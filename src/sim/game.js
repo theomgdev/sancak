@@ -279,6 +279,11 @@ export class Game {
     if (!p) return;
     if (p.leader) { const h = this.heroes[p.leader]; if (h && h.party === p.id) h.party = null; }
     for (const q of Object.values(this.parties)) if (q.army === p.id) q.army = null;
+    if (p.owner === 'player' && p.kind === 'caravan' && !p.disbanding) {
+      const cap = p.captain && this.heroes[p.captain];
+      if (cap) { cap.caravan = null; if (cap.alive && this.player && !this.player.companions.includes(cap.id)) { this.player.companions.push(cap.id); cap.party = this.player.partyId; } }
+      this.notify(`${p.name || 'Kervanın'} yolda dağıtıldı. Mallar ve muhafızlar kayıp${cap ? `; ${cap.name} sağ kurtulup bölüğüne döndü` : ''}.`, 'war');
+    }
     delete this.parties[p.id];
     this.emit('partyRemoved', p);
   }
@@ -307,6 +312,7 @@ export class Game {
     if (bandit(pa) && bandit(pb)) return false;
     if (bandit(pa) || bandit(pb)) return true;
     const ka = this.partyKingdomId(pa), kb = this.partyKingdomId(pb);
+    if ((pa.owner === 'player' && pb.kind === 'player') || (pb.owner === 'player' && pa.kind === 'player')) return false;
     if (pa.kind === 'player' || pb.kind === 'player') {
       const other = pa.kind === 'player' ? pb : pa;
       if (this.player.hostileTo?.includes(other.id)) return true;
@@ -316,6 +322,7 @@ export class Game {
   }
   partyKingdomId(p) {
     if (p.kind === 'player') return this.playerKingdomId();
+    if (p.owner === 'player') return this.playerKingdomId();
     if (p.kind === 'caravan' || p.kind === 'villager') { const s = this.settlements[p.home]; const k = s && this.kingdomOfSettlement(s); return k && k.id; }
     return p.kingdom;
   }

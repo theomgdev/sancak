@@ -1,9 +1,10 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
-import { RNG, hash, clamp, dist } from '../core/rng.js';
+import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
 import { autoResolve } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
+import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
 import { inheritGenes } from '../gfx/portrait.js';
@@ -326,7 +327,7 @@ export class Sim {
       const cheap = GOOD_IDS.map(gid => [gid, this.price(s, gid) / GOODS[gid].basePrice]).sort((a, b) => a[1] - b[1]).slice(0, 3);
       for (const [gid] of cheap) { const n = Math.min(Math.floor((s.market[gid] || 0) * 0.3), 25); if (n > 0) { s.market[gid] -= n; p.cargo[gid] = (p.cargo[gid] || 0) + n; } }
       p.lastTown = s.id; p.target = null; p.path = null;
-      if (p.owner === 'player') { const profit = Math.round(earn * 0.12 + 20); g.player.gold += profit; g.player.caravanIncome = (g.player.caravanIncome || 0) + profit; }
+      if (p.owner === 'player') { const profit = Math.round((earn * 0.12 + 20) * caravanProfitMul(g, p)); g.player.gold += profit; g.player.caravanIncome = (g.player.caravanIncome || 0) + profit; p.earned = (p.earned || 0) + profit; p.lastStop = { town: s.id, day: g.day, n: profit }; logIncome(g, 'cvLog', profit); }
       else { const c = g.clans[g.settlements[p.home] ? g.settlements[p.home].owner : null]; if (c) c.gold += Math.round(earn * 0.05); }
       s.prosperity = (s.prosperity || 0) + 2;
       return;
@@ -624,18 +625,15 @@ export class Sim {
           s.market[gid] = Math.max(0, have - c);
         }
         // workshops
+        ensureWorkshops(g, s);
         for (const w of s.workshops) {
-          const def = WORKSHOP_INDEX[w.type]; if (!def) continue;
-          const lv = w.level || 1;
-          let ok = true; for (const inp of def.inputs) if ((s.market[inp.good] || 0) < inp.n * lv * 2) ok = false;
-          let profit = 0;
-          if (ok) {
-            for (const inp of def.inputs) { s.market[inp.good] -= inp.n * lv * 2; profit -= this.price(s, inp.good) * inp.n * lv * 2; }
-            for (const out of def.outputs) { s.market[out.good] = (s.market[out.good] || 0) + out.n * lv * 2; profit += this.price(s, out.good) * out.n * lv * 2; }
-          }
-          profit = Math.round(profit * 0.8 + (ok ? 30 * lv : -15));
+          const { profit } = workshopDay(this, s, w, true);
           w.lastProfit = profit;
-          if (w.owner === 'player') { g.player.gold += profit; g.player.workshopIncome = (g.player.workshopIncome || 0) + profit; }
+          (w.history ||= []).push(profit); if (w.history.length > 14) w.history.shift();
+          if (w.owner === 'player') {
+            g.player.gold += profit; g.player.workshopIncome = (g.player.workshopIncome || 0) + profit; logIncome(g, 'wsLog', profit);
+            if (g.day % 7 === 0 && w.history.length >= 7 && w.history.slice(-7).reduce((a, b) => a + b, 0) < 0) g.notify(`${s.name} şehrindeki ${WORKSHOP_INDEX[w.type]?.name || 'atölyen'} bu hafta zarar etti. Başka bir zanaata dönüştürmeyi düşünebilirsin.`, 'war', { type: 'settlement', id: s.id });
+          } else if (g.day % 7 === (hashStr(s.id) % 7) && w.history.length >= 10 && w.history.reduce((a, b) => a + b, 0) < 0) aiRetoolWorkshop(this, s, w);
         }
         s.prosperity = clamp(s.prosperity + (foodShort > 2 ? -6 : 2) + (s.siege ? -5 : 0), 500, 14000);
         s.security = clamp((s.security || 50) + ((s.garrison.reduce((a, t) => a + t.count, 0) / 100) - 0.5), 0, 100);

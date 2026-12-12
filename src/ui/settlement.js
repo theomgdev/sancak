@@ -160,6 +160,10 @@ function inside(ctx, s) {
       act('Bölüğü Yönet', () => ctx.openParty());
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
+      if (s.kind === 'town') {
+        act('Atölyeler', async () => { const m = await import('./commerce.js'); m.openWorkshops({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Atölye satın al, büyüt, dönüştür' });
+        act('Kervansaray', async () => { const m = await import('./commerce.js'); m.openCaravanserai({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Kendi kervanını donat ve yola çıkar' });
+      }
       if (s.owner === g.player.clan) act('Tımarı Yönet', () => manageFief(ctx, s, drawSide));
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
     }

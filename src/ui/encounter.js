@@ -22,10 +22,12 @@ function strengthLine(g, p, q) {
   return `<p class="sk-enc__str">Karşındaki birlik <em>${fmt(healthyCount(q))}</em> sağlam savaşçıdan oluşuyor ve ${word} görünüyor. Senin yanında <em>${fmt(healthyCount(p))}</em> kişi var.</p>`;
 }
 
+const GOODS_NAME = id => GOODS[id]?.name || id;
 export async function openEncounter(ctx, partyId, forced) {
   const g = ctx.g, q = g.parties[partyId], p = playerParty(g);
   if (!q || !p) return;
   const h = q.leader ? g.heroes[q.leader] : null;
+  if (q.owner === 'player') return ownCaravan(ctx, q);
   const hostile = g.hostile(p, q);
   const art = h ? ctx.heroPortrait(h, 140) : shieldOf(g, q.clan, 120);
   const name = partyName(g, q);
@@ -259,3 +261,17 @@ export async function playerCaptured(ctx, q) {
   ctx.refresh();
 }
 export const openPlayerCaptured = playerCaptured;
+
+// Meeting your own caravan on the road: a report from its master, and a chance to send it elsewhere.
+async function ownCaravan(ctx, q) {
+  const g = ctx.g;
+  const cap = q.captain && g.heroes[q.captain];
+  const dest = q.target?.type === 'settlement' ? g.settlements[q.target.id] : null;
+  const cargo = Object.entries(q.cargo || {}).map(([gid, n]) => `${n} ${GOODS_NAME(gid)}`).join(', ') || 'boş sandıklar';
+  const text = `<p>${cap ? `<b>${cap.name}</b>` : 'Kervanbaşın'} atından inip selam veriyor. <i>“Efendim, ${dest ? dest.name + ' yolundayız' : 'mola veriyoruz'}. Yükümüz: ${cargo}. Bu sefer şimdiye dek ${fmt(q.earned || 0)} altın kazandırdık.”</i></p>`;
+  const towns = g.settlementsNear(q.x, q.y, 500, ['town']).filter(s => !g.atWar(g.kingdomOfSettlement(s)?.id, g.playerKingdomId())).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y)).slice(0, 4);
+  const opts = towns.map(s => ({ label: `${s.name} yönüne gönder`, value: s.id }));
+  opts.push({ label: 'Yolunuza devam edin', value: null, primary: true });
+  const v = await choice(q.name || 'Kervanın', text, opts, { portrait: cap ? ctx.heroPortrait(cap, 140) : shieldOf(g, g.player.clan, 120), cls: 'sk-enc' });
+  if (v) { const s = g.settlements[v]; ctx.sim.setDestination(q, s.x, s.y, { type: 'settlement', id: s.id }); q.mode = 'trade'; toast(`${q.name} ${s.name} yoluna koyuldu.`); }
+}

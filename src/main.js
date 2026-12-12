@@ -17,7 +17,7 @@ import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory } from './ui/quests.js';
 import { notablePortrait } from './ui/settlement.js';
 
-const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y) };
+const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y), focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
 window.__sancak = ctx;
 const lazy = {
   character: () => import('./ui/character.js').then(m => m.openCharacter),
@@ -390,7 +390,7 @@ function syncMap(g) {
   for (const q of Object.values(g.parties)) {
     if (q.inSettlement) continue;
     if (Math.abs(q.x - cam.x) > R || Math.abs(q.y - cam.y) > R) continue;
-    if (pp && q !== pp) { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
+    if (pp && q !== pp && q.owner !== 'player') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
     const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
     list.push({ id: q.id, kind: q.army ? 'lord' : q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: troopCount(q),
       color: q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,

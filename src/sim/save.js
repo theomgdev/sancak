@@ -1,5 +1,6 @@
 // Save / load through IndexedDB (falls back to localStorage). The world itself regenerates from the seed.
 import { Game } from './game.js';
+import { ITEMS } from '../data/items.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
 const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests'];
@@ -25,6 +26,7 @@ export function deserialize(json) {
   for (const f of FIELDS) if (o[f] !== undefined) g[f] = o[f];
   g.activeRealms = new Set(o.activeRealms || []);
   if (o.rng) g.rng.s = o.rng;
+  for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; // smithed weapons
   return g;
 }
 export async function saveGame(g) {

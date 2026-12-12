@@ -319,6 +319,10 @@ export function incomeBreakdown(g, sim) {
   const rows = [];
   let tax = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (!s) continue; if (s.kind === 'town') tax += s.prosperity * 0.04 * (0.5 + s.loyalty / 100); else if (s.kind === 'castle') tax += 40; else tax += s.hearth * 0.05; }
   if (tax) rows.push(['Vergiler', Math.round(tax)]);
+  let ws = 0, wn = 0; for (const s of Object.values(g.settlements)) if (s.kind === 'town') for (const w of s.workshops || []) if (w.owner === 'player') { ws += w.lastProfit || 0; wn++; }
+  if (wn) rows.push([`Atölyeler (${wn})`, Math.round(ws), true]);
+  const cv = Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player').length;
+  if (cv || g.player.cvLog?.length) { let s7 = 0; for (const e of g.player.cvLog || []) if (e.day > g.day - 7) s7 += e.n; rows.push([`Kervanlar (${cv}, haftalık ort.)`, Math.round(s7 / 7), true]); }
   if (g.player.mercenaryOf) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
   return rows;
 }
@@ -342,7 +346,7 @@ export function playerDaily(g, sim) {
   if (!p || !h) return;
   pl.stats.days++;
   const wages = -wageBreakdown(g).reduce((a, r) => a + r[1], 0);
-  const income = incomeBreakdown(g, sim).reduce((a, r) => a + r[1], 0);
+  const income = incomeBreakdown(g, sim).filter(r => !r[2]).reduce((a, r) => a + r[1], 0); // flagged rows are paid by the sim as they happen
   pl.gold += income;
   if (pl.gold >= wages) { pl.gold -= wages; pl.unpaid = false; }
   else { pl.unpaid = true; pl.gold = 0; g.notify('Askerlerine ücret ödeyemedin. Huzursuzlanıyorlar.', 'war'); }
