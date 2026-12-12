@@ -214,7 +214,7 @@ export function upgradeTroops(g, fromId, toId, n) {
   const p = playerParty(g); const st = p.troops.find(t => t.id === fromId); const tr = TROOPS[fromId];
   if (!st || !tr || !tr.upgrades.includes(toId)) return 0;
   const ready = Math.min(n, st.count - st.wounded, Math.floor(st.xp / tr.xpToUpgrade));
-  const cost = TROOPS[toId].upgradeCost ?? tr.upgradeCost ?? 10;
+  const cost = tr.upgradeCost || 10;
   let k = 0;
   for (; k < ready; k++) { if (g.player.gold < cost) break; g.player.gold -= cost; }
   if (!k) return 0;
@@ -319,7 +319,7 @@ export function incomeBreakdown(g, sim) {
   const rows = [];
   let tax = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (!s) continue; if (s.kind === 'town') tax += s.prosperity * 0.04 * (0.5 + s.loyalty / 100); else if (s.kind === 'castle') tax += 40; else tax += s.hearth * 0.05; }
   if (tax) rows.push(['Vergiler', Math.round(tax)]);
-  if (g.player.mercenaryOf) rows.push(['Paralı askerlik', Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
+  if (g.player.mercenaryOf) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
   return rows;
 }
 export function moraleBreakdown(g, sim) {

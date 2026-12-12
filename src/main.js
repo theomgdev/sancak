@@ -1,0 +1,541 @@
+// Sancak — boot, main loop, map wiring and HUD.
+import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
+import { Sim, partyName } from './sim/sim.js';
+import { troopCount, healthyCount, partyPower } from './sim/game.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN } from './sim/player.js';
+import { MapRenderer } from './render/mapRenderer.js';
+import { audio } from './audio/audio.js';
+import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
+import { renderPortrait } from './gfx/portrait.js';
+import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
+import { REALM_CELL } from './world/worldgen.js';
+import { CULTURES } from './data/cultures.js';
+import { saveGame, loadGame, hasSave, deleteSave } from './sim/save.js';
+import { openSettlement } from './ui/settlement.js';
+import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
+import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory } from './ui/quests.js';
+import { notablePortrait } from './ui/settlement.js';
+
+const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y) };
+window.__sancak = ctx;
+const lazy = {
+  character: () => import('./ui/character.js').then(m => m.openCharacter),
+  trade: () => import('./ui/trade.js').then(m => m.openTrade),
+  party: () => import('./ui/party.js').then(m => m.openParty),
+  recruit: () => import('./ui/party.js').then(m => m.openRecruit),
+  codex: () => import('./ui/encyclopedia.js').then(m => m.openEncyclopedia),
+  clan: () => import('./ui/realm.js').then(m => m.openClan),
+  kingdom: () => import('./ui/realm.js').then(m => m.openKingdom),
+  chronicle: () => import('./ui/realm.js').then(m => m.openChronicle),
+};
+ctx.openCharacter = async (id) => (await lazy.character())(ctx, id);
+ctx.openEncyclopedia = async (ref) => (await lazy.codex())(ctx, ref);
+ctx.openTrade = async (s) => (await lazy.trade())(ctx, s);
+ctx.openParty = async () => (await lazy.party())(ctx);
+ctx.openRecruit = async (s) => (await lazy.recruit())(ctx, s);
+ctx.openClan = async () => (await lazy.clan())(ctx);
+ctx.openKingdom = async () => (await lazy.kingdom())(ctx);
+ctx.openChronicle = async () => (await lazy.chronicle())(ctx);
+ctx.openQuests = () => openQuests(ctx);
+ctx.offerQuest = (giver) => offerQuest(ctx, giver);
+ctx.questsOnVictory = (party) => questsOnVictory(ctx, party);
+ctx.notablePortrait = (n, size) => notablePortrait(ctx.g, n, size);
+ctx.goTo = (t) => { const g = ctx.g, p = playerParty(g); if (!p || !t) return; const isS = !!g.settlements[t.id]; if (isS) ctx.sim.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); else { p.target = { type: 'party', id: t.id }; p.path = ctx.sim.pf.find(p.x, p.y, t.x, t.y, 8000); } ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null); g.player.waiting = false; if (ctx.paused) ctx.setSpeed(ctx.speed || 1); };
+
+// ---------------------------------------------------------------------------------------------
+const app = $('#app');
+const canvas = $('#map');
+let lastT = performance.now(), frameAcc = 0, settDirty = true, lastRealmCheck = -1;
+
+function heroPortrait(h, size = 96) {
+  const c = renderPortrait(h.genes, { age: ctx.g.age(h), female: h.female, culture: h.culture, size, attire: { tier: 3, colors: CULTURES[h.culture]?.colors }, frame: true });
+  return canvasCopy(c, size, size);
+}
+ctx.heroPortrait = heroPortrait;
+
+// ---------------------------------------------------------------------------------------------
+// title
+async function boot() {
+  const seed = (Date.now() % 100000) | 0;
+  ctx.g = new Game(seed); // a throwaway world for the title backdrop
+  try { initMap(ctx.g); } catch (e) { console.error(e); }
+  ctx.map && ctx.map.focus(0, 0, true);
+  ctx.map && ctx.map.setZoom(420);
+  ctx.g.ensureRealmsAround(0, 0); settDirty = true;
+  requestAnimationFrame(loop);
+  showTitle();
+}
+
+function showTitle() {
+  const saved = hasSave();
+  const t = el('div.sk-title', {},
+    el('div.sk-title__inner', {},
+      el('div.sk-title__orn', {}, '✠'),
+      el('h1', {}, 'Sancak'),
+      el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
+      el('div.sk-title__menu', {},
+        saved ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(); } }, 'Kaldığın yerden devam et') : null,
+        el('button.sk-btn' + (saved ? '' : '.primary'), { onclick: () => { audio.init(); t.remove(); newGame(); } }, 'Yeni sefer'),
+        el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
+      ),
+      el('p.sk-title__foot', {}, 'Her dünya bir tohumdan doğar; ufka yürüdükçe yeni krallıklar belirir.'),
+    ));
+  document.body.append(t);
+  audio.music('title', 'steppe');
+}
+function showAbout() {
+  const p = panel('Hakkında');
+  p.body.append(el('div.sk-about', { html: `
+    <p><b>Sancak</b>, tarayıcıda çalışan, sonsuz ve yordamsal bir ortaçağ dünyasında geçen bir korumalı alan RPG'sidir. Bölüğünü kur, ticaret yap, lordlara hizmet et, hanedanını büyüt, kendi krallığını kur.</p>
+    <p>Bütün grafikler, portreler, armalar, iç mekânlar, müzik ve sesler oyun içinde kodla üretilir; dışarıdan hazır görsel veya ses kullanılmaz.</p>
+    <h3>Emeği geçenler</h3>
+    <ul><li>three.js (MIT lisansı) — 3D harita motoru</li>
+    <li>IM Fell English SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
+    <li>Oyun tasarımı, kod, sanat ve müzik: Sancak ekibi</li></ul>
+    <h3>Kısayollar</h3>
+    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
+}
+
+async function newGame() {
+  const { openCreator } = await import('./ui/creator.js');
+  const seed = (Math.random() * 1e9) | 0;
+  openCreator({
+    seed,
+    onDone: async (res) => {
+      showLoading('Dünya doğuyor…');
+      await new Promise(r => setTimeout(r, 30));
+      const g = new Game(seed);
+      // find a realm of the chosen culture near the origin
+      let start = null;
+      outer: for (let r = 0; r < 6; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+        const rs = g.world.realmSeedPoint(i, j);
+        if (rs.culture === res.culture) { start = rs; break outer; }
+      }
+      start ||= g.world.realmSeedPoint(0, 0);
+      g.ensureRealmsAround(start.x, start.y);
+      const k = g.kingdoms[start.id] || Object.values(g.kingdoms)[0];
+      const towns = Object.values(g.settlements).filter(s => s.kind === 'town' && s.realmOrigin === k.id);
+      const town = towns[0] || Object.values(g.settlements).find(s => s.kind === 'town');
+      const h = createPlayer(g, { ...res, x: town.x + 3, y: town.y + 3 });
+      recomputePower(g, h);
+      if (res.renown) addRenown(g, res.renown);
+      g.player.known[town.id] = true;
+      g.notify(`${h.name}, ${town.name} kapılarında yolculuğuna başlıyor.`, 'good');
+      g.chronicle(`${h.name} adında genç bir maceraperest, ${town.name} yakınlarında ilk sancağını dikti.`);
+      startGame(g);
+      hideLoading();
+      setTimeout(() => intro(town), 400);
+    },
+  });
+}
+function intro(town) {
+  const g = ctx.g, h = playerHero(g);
+  choice('İlk sancak', `<p>Cebinde ${fmt(g.player.gold)} altın, arkanda bir avuç köylü delikanlı var. ${town.name} kalesinin bayrakları rüzgârda dalgalanıyor.</p>
+  <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek.</p>
+  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, [{ label: `${town.name} şehrine gir`, primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
+    .then(v => { if (v === 'enter') arrive(town); });
+}
+async function continueGame() {
+  showLoading('Kayıt yükleniyor…');
+  const g = await loadGame();
+  hideLoading();
+  if (!g) { toast('Kayıt okunamadı.', 'war'); newGame(); return; }
+  startGame(g);
+  toast('Kaldığın yerden devam ediyorsun.', 'good');
+}
+function showLoading(text) { hideLoading(); document.body.append(el('div.sk-loading', { id: 'sk-loading' }, el('div.sk-loading__seal'), el('div', {}, text))); }
+function hideLoading() { $('#sk-loading')?.remove(); }
+
+// ---------------------------------------------------------------------------------------------
+function initMap(g) {
+  if (ctx.map) { ctx.map.dispose(); ctx.map = null; }
+  const m = new MapRenderer(canvas, g.world, {});
+  ctx.map = m;
+  m.onClick = (pick, ev) => onMapClick(pick, ev);
+  m.onRightClick = (pick, ev) => onMapClick(pick, ev, true);
+  m.onHover = (pick, ev) => onMapHover(pick, ev);
+  addEventListener('resize', () => m.resize());
+  m.resize();
+}
+function startGame(g) {
+  ctx.g = g; ctx.sim = new Sim(g);
+  initMap(g);
+  g.on('notice', n => { if (n.kind !== 'info' || n.ref) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null); });
+  g.on('realm', () => { settDirty = true; });
+  g.on('owner', () => { settDirty = true; });
+  g.on('day', () => { playerDaily(g, ctx.sim); questsDaily(ctx); if (g.day % 1 === 0) autosave(); });
+  g.on('playerDeath', () => playerDied());
+  const p = playerParty(g);
+  ctx.map.focus(p.x, p.y, true); ctx.map.setZoom(150); ctx.map.follow(p.id);
+  settDirty = true; ctx.paused = true; ctx.speed = 1;
+  hud.build();
+  audio.music('map', playerHero(g).culture);
+  audio.ambience('map');
+}
+function openRef(ref) {
+  if (!ref) return;
+  if (ref.type === 'settlement' || ref.type === 'kingdom' || ref.type === 'hero' || ref.type === 'clan') {
+    if (ref.type === 'hero' && ctx.g.heroes[ref.id]?.clan === ctx.g.player.clan) ctx.openCharacter(ref.id);
+    else ctx.openEncyclopedia(ref);
+    if (ref.type === 'settlement') { const s = ctx.g.settlements[ref.id]; s && ctx.map.focus(s.x, s.y); }
+  } else if (ref.type === 'character') ctx.openCharacter();
+  else if (ref.type === 'clan') ctx.openClan();
+  else if (ref.type === 'quest') ctx.openQuests();
+}
+
+let autosaveBusy = false;
+async function autosave() {
+  if (autosaveBusy) return; autosaveBusy = true;
+  try { await saveGame(ctx.g); hud.flashSave(); } catch (e) { console.warn('save failed', e); }
+  autosaveBusy = false;
+}
+ctx.save = autosave;
+
+// ---------------------------------------------------------------------------------------------
+// map interaction
+function onMapClick(pick, ev, right = false) {
+  const g = ctx.g; if (!g?.player || anyPanel()) return;
+  audio.init();
+  const p = playerParty(g);
+  if (!pick) return;
+  if (pick.type === 'entity') {
+    const s = g.settlements[pick.id];
+    if (s) {
+      if (right) { ctx.openEncyclopedia({ type: 'settlement', id: s.id }); return; }
+      if (s.hidden && !g.player.known[s.id]) return;
+      ctx.sim.setDestination(p, s.x, s.y, { type: 'settlement', id: s.id });
+      ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null);
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      audio.sfx('click');
+      return;
+    }
+    const q = g.parties[pick.id];
+    if (q && q !== p) {
+      if (right) { if (q.leader) ctx.openEncyclopedia({ type: 'hero', id: q.leader }); return; }
+      if (Math.hypot(q.x - p.x, q.y - p.y) < 2.2) { encounter(q.id, false); return; }
+      p.target = { type: 'party', id: q.id }; p.tx = q.x; p.ty = q.y;
+      p.path = ctx.sim.pf.find(p.x, p.y, q.x, q.y, 8000); p.inSettlement = null;
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      audio.sfx('click');
+      return;
+    }
+  }
+  if (pick.type === 'ground') {
+    if (!ctx.sim.pf.speedAt(pick.x, pick.y)) { toast('Oraya yürünemez.', 'info'); return; }
+    ctx.sim.setDestination(p, pick.x, pick.y, { type: 'point' });
+    if (!p.path?.length) { toast('Oraya giden bir yol bulunamadı.', 'info'); return; }
+    ctx.map.setPath([[p.x, p.y], ...p.path]);
+    g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+    audio.sfx('click');
+  }
+}
+const hoverTip = el('div.sk-tip.sk-maptip');
+document.body.append(hoverTip);
+function onMapHover(pick, ev) {
+  const g = ctx.g;
+  if (!g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
+  const s = g.settlements[pick.id], q = g.parties[pick.id];
+  clear(hoverTip);
+  if (s) hoverTip.append(settlementTip(s));
+  else if (q) hoverTip.append(partyTip(q));
+  else { hoverTip.classList.remove('on'); return; }
+  hoverTip.classList.add('on');
+  const x = Math.min(ev.clientX + 18, innerWidth - hoverTip.offsetWidth - 10), y = Math.min(ev.clientY + 16, innerHeight - hoverTip.offsetHeight - 10);
+  hoverTip.style.transform = `translate(${x}px,${y}px)`;
+}
+const KIND_TR = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Haydut sığınağı' };
+function settlementTip(s) {
+  const g = ctx.g, k = g.kingdomOfSettlement(s), c = g.clans[s.owner];
+  const rows = [el('h4', {}, s.name), el('div.muted', {}, `${KIND_TR[s.kind]}${k ? ' · ' + k.name : ''}`)];
+  if (c) rows.push(el('div', {}, `Sahibi: ${c.name}`));
+  if (s.kind === 'town') rows.push(el('div', {}, `Refah ${fmt(s.prosperity)} · Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Milis ${fmt(s.militia)}`));
+  if (s.kind === 'castle') rows.push(el('div', {}, `Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Sur ${s.wallLevel}. derece`));
+  if (s.kind === 'village') rows.push(el('div', {}, `${fmt(s.hearth)} hane · ${(s.produces || []).map(p => p.good).join(', ')}`));
+  if (s.siege) rows.push(el('div.neg', {}, 'Kuşatma altında!'));
+  if (g.day < s.raidedUntil) rows.push(el('div.neg', {}, 'Yağmalanmış'));
+  const pk = g.playerKingdomId(); if (k && pk && g.atWar(pk, k.id)) rows.push(el('div.neg', {}, 'Düşman toprağı'));
+  const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, `Fiyatlar ${g.day - mem.day} gün önce görüldü`));
+  rows.push(el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, 'Tıkla: git · Sağ tık: ansiklopedi'));
+  return el('div', {}, rows);
+}
+function partyTip(q) {
+  const g = ctx.g, h = q.leader ? g.heroes[q.leader] : null, k = g.kingdoms[g.partyKingdomId(q)];
+  const pp = playerParty(g);
+  const ratio = partyPower(q, g) / Math.max(1, partyPower(pp, g));
+  const threat = ratio > 1.6 ? ['Ezici', 'neg'] : ratio > 1.05 ? ['Güçlü', 'neg'] : ratio > 0.6 ? ['Denk', ''] : ['Zayıf', 'pos'];
+  const rows = [el('h4', {}, partyName(g, q)), el('div.muted', {}, k ? k.name : q.kind === 'bandit' ? 'Kanun kaçakları' : '')];
+  rows.push(el('div', {}, `${fmt(healthyCount(q))} sağlam / ${fmt(troopCount(q))} kişi`));
+  rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0])));
+  if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
+  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor' }[q.mode];
+  if (mode) rows.push(el('div.muted', {}, mode));
+  if (q.besieging) rows.push(el('div.neg', {}, `${g.settlements[q.besieging]?.name} kuşatmasında`));
+  return el('div', {}, rows);
+}
+
+// ---------------------------------------------------------------------------------------------
+// encounters & arrival
+function encounter(partyId, forced) {
+  ctx.paused = true; hud.refresh();
+  openEncounter(ctx, partyId, forced).then(() => { ctx.map.setPath(null); hud.refresh(); });
+}
+function arrive(s) {
+  const g = ctx.g, p = playerParty(g);
+  ctx.paused = true;
+  p.path = null; p.target = null; ctx.map.setPath(null);
+  g.player.known[s.id] = true;
+  if (s.kind === 'hideout' && s.cleared) { toast('Sığınak boş; yalnızca küllenmiş ocaklar kalmış.'); return; }
+  questsOnArrive(ctx, s).catch(e => console.error(e)).then(() => openSettlement(ctx, s)).then(() => { hud.refresh(); });
+}
+ctx.arrive = arrive;
+function playerDied() {
+  choice('Son', `<p>${playerHero(ctx.g).name} hayatını kaybetti. Hanedanın hikâyesi burada bitiyor… şimdilik.</p>`, [{ label: 'Yeni sefer', primary: true }]).then(() => { deleteSave(); location.reload(); });
+}
+
+// ---------------------------------------------------------------------------------------------
+// loop
+function setSpeed(s) { ctx.speed = s; ctx.paused = s === 0; hud.refresh(); audio.setTimeScale && audio.setTimeScale(s || 1); }
+ctx.setSpeed = setSpeed;
+function weatherNow(g) {
+  const p = playerParty(g) || { x: 0, y: 0 };
+  const r = (Math.sin(g.day * 0.37 + p.x * 0.003) + Math.sin(g.day * 1.13 + 2 + p.y * 0.002)) * 0.5;
+  const b = g.world.biome(p.x, p.y);
+  if (g.season === 'winter' && (b === 'snow' || b === 'taiga' || b === 'mountain' || r > 0.3)) return r > 0.55 ? 'snow' : 'cloudy';
+  if (b === 'desert') return 'clear';
+  if (r > 0.75) return 'storm'; if (r > 0.5) return 'rain'; if (r > 0.3) return 'cloudy';
+  if (r < -0.85 && (g.hour < 9 || g.hour > 19)) return 'fog';
+  return 'clear';
+}
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  const g = ctx.g;
+  if (g && g.player && ctx.sim) {
+    const p = playerParty(g);
+    const blocked = anyPanel() || document.querySelector('.battle-root, .sk-creator, .sk-title, .sk-town');
+    if (!ctx.paused && !blocked && p) {
+      const moving = (p.path && p.path.length) || g.player.waiting;
+      if (moving) {
+        const hours = dt / HOUR_REAL_SEC * ctx.speed;
+        const before = g.day;
+        const intr = ctx.sim.advance(hours);
+        if (p.path && p.path.length) giveSkillXp(g, 'riding', hours * 0.6);
+        if (g.day !== before && g.player.waitUntil && g.day * 24 + g.hour >= g.player.waitUntil) { g.player.waiting = false; g.player.waitUntil = 0; ctx.paused = true; }
+        if (intr) handleInterrupt(intr);
+        else {
+          // reached a chased party?
+          if (p.target?.type === 'party') { const q = g.parties[p.target.id]; if (q && Math.hypot(q.x - p.x, q.y - p.y) < 1.8) { p.path = null; const id = q.id; p.target = null; encounter(id, false); } else if (!q) { p.target = null; p.path = null; } }
+          if (p.target?.type === 'point' && (!p.path || !p.path.length)) { p.target = null; ctx.paused = true; ctx.map.setPath(null); }
+        }
+        if (p.path && p.path.length) ctx.map.setPath([[p.x, p.y], ...p.path]); else if (!p.target) ctx.map.setPath(null);
+      }
+    }
+    // realms around the player
+    if (p && g.day !== lastRealmCheck) { lastRealmCheck = g.day; if (g.ensureRealmsAround(p.x, p.y)) settDirty = true; }
+  }
+  if (ctx.map) {
+    if (g) {
+      ctx.map.setTime(g.hour, g.season, g.player ? weatherNow(g) : 'clear');
+      syncMap(g);
+    }
+    ctx.map.update(dt);
+    ctx.map.render();
+  }
+  frameAcc += dt;
+  if (frameAcc > 0.25) { frameAcc = 0; hud.tick(); }
+}
+function handleInterrupt(intr) {
+  const g = ctx.g;
+  ctx.paused = true;
+  if (intr.type === 'arrive') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
+  else if (intr.type === 'encounter') encounter(intr.party, true);
+}
+
+const bannerCache = new Map();
+function clanBannerCanvas(clanId) {
+  const c = ctx.g.clans[clanId]; if (!c || !c.banner) return null;
+  let b = bannerCache.get(clanId);
+  if (!b) { try { b = canvasCopy(renderBanner(c.banner, 64, 96), 64, 96); } catch (e) { b = null; } bannerCache.set(clanId, b); }
+  return b;
+}
+ctx.clanBannerCanvas = clanBannerCanvas;
+let syncAcc = 0;
+function syncMap(g) {
+  const m = ctx.map;
+  const cam = m.getCameraTarget();
+  if (settDirty) {
+    settDirty = false;
+    const list = [];
+    for (const s of Object.values(g.settlements)) {
+      if (s.kind === 'hideout' && (s.cleared || (s.hidden && !g.player?.known[s.id]))) continue;
+      const c = g.clans[s.owner];
+      list.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, name: s.name, culture: s.culture, size: s.kind === 'town' ? s.prosperity / 5000 : s.kind === 'village' ? s.hearth / 400 : 1,
+        ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: !!s.siege, raided: g.day < s.raidedUntil, hidden: false });
+    }
+    m.setSettlements(list);
+  }
+  // parties (only those near the camera)
+  const pp = g.player ? playerParty(g) : null;
+  const R = Math.max(260, cam.zoom * 3);
+  const list = [];
+  for (const q of Object.values(g.parties)) {
+    if (q.inSettlement) continue;
+    if (Math.abs(q.x - cam.x) > R || Math.abs(q.y - cam.y) > R) continue;
+    if (pp && q !== pp) { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
+    const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
+    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: troopCount(q),
+      color: q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
+      label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
+  }
+  m.setParties(list);
+  // settlements state changes (siege flags) a few times per second
+  syncAcc++;
+  if (syncAcc % 120 === 0) settDirty = true;
+}
+ctx.markSettlementsDirty = () => { settDirty = true; };
+
+// ---------------------------------------------------------------------------------------------
+// HUD
+const hud = {
+  root: null,
+  build() {
+    this.root?.remove();
+    const g = ctx.g, h = playerHero(g);
+    const speedBtn = (s, label, title) => el('button.sk-speed', { dataset: { s }, title, onclick: () => setSpeed(s) }, label);
+    this.root = el('div.sk-hud', {},
+      el('div.sk-hud__top', {},
+        el('div.sk-hud__clock', {},
+          this.dial = el('canvas.sk-dial', { width: 56, height: 56 }),
+          el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
+          el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
+          this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde bekle (T)' }, 'Bekle'),
+        ),
+        el('div.sk-hud__stats', {},
+          this.sGold = stat('Altın', 'gold'), this.sTroops = stat('Asker', 'troops'), this.sFood = stat('Erzak', 'food'),
+          this.sMorale = stat('Moral', 'morale'), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
+        ),
+      ),
+      el('div.sk-hud__me', { onclick: () => ctx.openCharacter() },
+        this.portrait = el('div.sk-hud__portrait'),
+        el('div', {}, this.meName = el('div.sk-hud__name'), this.meSub = el('div.sk-hud__sub'), this.hpBar = el('div.sk-hud__hp'))),
+      el('nav.sk-hud__menu', {},
+        menuBtn('C', 'Karakter', () => ctx.openCharacter()), menuBtn('P', 'Bölük', () => ctx.openParty()),
+        menuBtn('Q', 'Görevler', () => ctx.openQuests()), menuBtn('L', 'Hanedan', () => ctx.openClan()),
+        menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
+        menuBtn('J', 'Vakayiname', () => ctx.openChronicle()), menuBtn('Esc', 'Ayarlar', () => openSettings())),
+      this.saveMark = el('div.sk-hud__save', {}, 'Kaydedildi'),
+      this.region = el('div.sk-hud__region'),
+    );
+    function stat(label, key) {
+      const v = el('b'); const e = el('div.sk-stat.' + key, {}, el('i.sk-ico.' + key), el('div', {}, el('span', {}, label), v));
+      e._v = v; return e;
+    }
+    function menuBtn(key, label, fn) { return el('button.sk-menu', { onclick: fn, title: `${label} (${key})` }, el('span.sk-key', {}, key), el('span', {}, label)); }
+    document.body.append(this.root);
+    tip(this.sGold, () => { const w = wageBreakdown(g), i = incomeBreakdown(g, ctx.sim); return el('div', {}, breakdown('Günlük gelir', i, i.reduce((a, r) => a + r[1], 0)), el('div', { style: { height: '.5rem' } }), breakdown('Günlük gider', w, w.reduce((a, r) => a + r[1], 0))); });
+    tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
+    tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
+    tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => ['grain', 'fish', 'meat', 'cheese', 'butter', 'olives', 'dates', 'grapes', 'honey'].includes(k)).map(([k, n]) => el('div', {}, `${k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.')); });
+    tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, `Hanedan katmanı ${c.tier}`), el('div', {}, `Ün: ${fmt(c.renown)}${next ? ' / ' + fmt(next) : ''}`), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
+    tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
+    this.refresh();
+  },
+  refresh() {
+    if (!this.root || !ctx.g?.player) return;
+    const g = ctx.g, p = playerParty(g), h = playerHero(g), c = playerClan(g);
+    if (!p || !h) return;
+    this.sGold._v.textContent = fmt(g.player.gold);
+    const lim = partyLimit(g, ctx.sim).total;
+    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}`;
+    this.sTroops.classList.toggle('warn', troopCount(p) > lim);
+    const fd = foodDays(g); this.sFood._v.textContent = fd > 99 ? '99+ gün' : `${Math.floor(fd)} gün`;
+    this.sFood.classList.toggle('warn', fd < 3);
+    this.sMorale._v.textContent = Math.round(p.morale); this.sMorale.classList.toggle('warn', p.morale < 30);
+    this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
+    this.meName.textContent = h.name;
+    const k = g.kingdoms[c.kingdom];
+    this.meSub.textContent = `${c.name} · ${k ? (g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : 'Bağımsız'}`;
+    clear(this.hpBar).append(bar(h.hp, 100, h.hp < 40 ? 'red' : 'green'));
+    if (!this.portrait.firstChild || this._pAge !== Math.floor(g.age(h))) { this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
+    for (const b of this.root.querySelectorAll('.sk-speed')) b.classList.toggle('on', (ctx.paused ? 0 : ctx.speed) === +b.dataset.s);
+    this.waitBtn.classList.toggle('primary', !!g.player.waiting);
+    this.tick();
+  },
+  tick() {
+    if (!this.root || !ctx.g?.player) return;
+    const g = ctx.g;
+    this.date.textContent = `${SEASON_TR[g.season]} ${g.dayOfSeason}, ${g.year}`;
+    const hh = Math.floor(g.hour), mm = Math.floor((g.hour % 1) * 60);
+    this.timeTxt.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam'}`;
+    drawDial(this.dial, g.hour);
+    this.sGold._v.textContent = fmt(g.player.gold);
+    const p = playerParty(g);
+    const b = g.world.biome(p.x, p.y);
+    const near = g.settlementsNear(p.x, p.y, 90, ['town', 'castle']).sort((a, c) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(c.x - p.x, c.y - p.y))[0];
+    const k = near && g.kingdomOfSettlement(near);
+    const region = `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
+    if (this.region.textContent !== region) { this.region.textContent = region; this.region.classList.remove('flash'); void this.region.offsetWidth; this.region.classList.add('flash'); }
+  },
+  flashSave() { if (!this.saveMark) return; this.saveMark.classList.remove('on'); void this.saveMark.offsetWidth; this.saveMark.classList.add('on'); },
+};
+ctx.hud = hud;
+function drawDial(c, hour) {
+  const x = c.getContext('2d'), w = c.width, r = w / 2;
+  x.clearRect(0, 0, w, w);
+  x.save(); x.translate(r, r);
+  x.beginPath(); x.arc(0, 0, r - 3, 0, Math.PI * 2); x.fillStyle = '#15130f'; x.fill();
+  x.strokeStyle = 'rgba(224,189,106,.7)'; x.lineWidth = 1.5; x.stroke();
+  // day/night disc
+  const a = (hour / 24) * Math.PI * 2 + Math.PI / 2;
+  x.rotate(a);
+  const gr = x.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, '#3b5f80'); gr.addColorStop(0.49, '#c9a861'); gr.addColorStop(0.51, '#1a1d2e'); gr.addColorStop(1, '#0b0c16');
+  x.beginPath(); x.arc(0, 0, r - 7, 0, Math.PI * 2); x.fillStyle = gr; x.fill();
+  x.fillStyle = '#f1d27a'; x.beginPath(); x.arc(0, -(r - 15), 5, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#e8e4d8'; x.beginPath(); x.arc(0, r - 15, 4, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1a1d2e'; x.beginPath(); x.arc(2, r - 16, 3.4, 0, Math.PI * 2); x.fill();
+  x.restore();
+  x.fillStyle = '#e0bd6a'; x.beginPath(); x.moveTo(r, 1); x.lineTo(r - 4, 8); x.lineTo(r + 4, 8); x.fill();
+}
+function toggleWait() {
+  const g = ctx.g; if (!g?.player) return;
+  g.player.waiting = !g.player.waiting;
+  if (g.player.waiting) { const p = playerParty(g); p.path = null; p.target = null; ctx.map.setPath(null); setSpeed(Math.max(3, ctx.speed)); }
+  else ctx.paused = true;
+  hud.refresh();
+}
+ctx.toggleWait = toggleWait;
+function openSettings() {
+  const p = panel('Ayarlar');
+  const v = audio.getVolume();
+  const slider = (label, key) => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: v[key] ?? 0.7 }); i.oninput = () => audio.setVolume({ [key]: +i.value }); return el('label.sk-set', {}, el('span', {}, label), i); };
+  p.body.append(
+    el('div.sk-section', {}, 'Ses'),
+    ...Object.keys(v).filter(k => k !== 'muted').map(k => slider({ master: 'Genel', music: 'Müzik', sfx: 'Efektler', ambience: 'Ortam', amb: 'Ortam', ui: 'Arayüz' }[k] || k, k)),
+    el('div.sk-section', {}, 'Oyun'),
+    el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+      el('button.sk-btn', { onclick: async () => { await autosave(); toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
+      el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında'),
+      el('button.sk-btn.danger', { onclick: async () => { if (await choice('Yeni sefer', 'Mevcut kayıt silinecek. Emin misin?', [{ label: 'Evet, sil ve baştan başla', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { await deleteSave(); location.reload(); } } }, 'Kaydı sil, baştan başla')),
+  );
+}
+
+// keyboard
+addEventListener('keydown', e => {
+  const g = ctx.g; if (!g?.player) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (document.querySelector('.battle-root, .sk-creator')) return;
+  const k = e.key.toLowerCase();
+  if (e.key === 'F5') { e.preventDefault(); autosave().then(() => toast('Oyun kaydedildi.', 'good')); return; }
+  if (anyPanel()) return;
+  if (e.key === ' ') { e.preventDefault(); if (ctx.paused) setSpeed(ctx.speed || 1); else { ctx.paused = true; hud.refresh(); } }
+  else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
+  else if (k === 'c') ctx.openCharacter(); else if (k === 'p') ctx.openParty(); else if (k === 'n') ctx.openEncyclopedia();
+  else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'j') ctx.openChronicle();
+  else if (k === 'q') ctx.openQuests(); else if (k === 't') toggleWait();
+  else if (e.key === 'Escape') openSettings();
+  else if (k === 'f') { const p = playerParty(g); ctx.map.focus(p.x, p.y); ctx.map.follow(p.id); }
+});
+addEventListener('pointerdown', () => audio.init(), { once: true });
+
+boot().catch(e => { console.error(e); document.body.append(el('pre.sk-fatal', {}, 'Başlatma hatası: ' + (e && e.stack || e))); });

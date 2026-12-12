@@ -1,0 +1,85 @@
+/* Sancak — map HUD, title screen, loading, map tooltip. */
+#app { position: fixed; inset: 0; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.sk-labels { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---------- HUD ---------- */
+.sk-hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--text); }
+.sk-hud > * { pointer-events: auto; }
+.sk-hud__top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; }
+.sk-hud__clock, .sk-hud__stats, .sk-hud__me, .sk-hud__menu {
+  background: linear-gradient(180deg, rgba(34,30,24,.94), rgba(21,19,15,.94)), var(--grain); box-shadow: 0 6px 22px rgba(0,0,0,.45), inset 0 0 0 1px rgba(224,189,106,.25);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.sk-hud__clock { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; }
+.sk-dial { width: 56px; height: 56px; }
+.sk-hud__date { font-family: var(--display); letter-spacing: .06em; font-size: 1.02rem; color: var(--gold-hi); white-space: nowrap; }
+.sk-hud__time { font-size: .86rem; color: var(--vellum-dim); white-space: nowrap; }
+.sk-speeds { display: flex; gap: 2px; margin-left: 4px; }
+.sk-speed { border: 0; background: var(--ink-3); color: var(--vellum-dim); font-size: .72rem; padding: 6px 7px; cursor: pointer; min-width: 30px; letter-spacing: -.12em; }
+.sk-speed:hover { color: var(--vellum); background: var(--ink-4); }
+.sk-speed.on { background: var(--oxblood); color: var(--vellum); box-shadow: inset 0 0 0 1px rgba(224,189,106,.45); }
+.sk-hud__stats { display: flex; gap: 2px; padding: 6px 8px; }
+.sk-stat { display: flex; align-items: center; gap: 7px; padding: 2px 9px; cursor: help; min-width: 70px; }
+.sk-stat span { display: block; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--vellum-faint); font-family: var(--display); }
+.sk-stat b { font-weight: 500; font-size: 1.02rem; color: var(--vellum); white-space: nowrap; }
+.sk-stat.warn b { color: #e07a5f; animation: sk-pulse 1.2s ease-in-out infinite; }
+@keyframes sk-pulse { 50% { opacity: .55; } }
+.sk-ico { width: 20px; height: 20px; display: inline-block; flex: 0 0 20px; background: center/contain no-repeat; opacity: .92; }
+.sk-ico.gold { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><ellipse cx='10' cy='13' rx='7' ry='3' fill='%23b8903e'/><ellipse cx='10' cy='10' rx='7' ry='3' fill='%23e0bd6a' stroke='%237a5a20'/><ellipse cx='10' cy='7' rx='7' ry='3' fill='%23f0cf7e' stroke='%237a5a20'/></svg>"); }
+.sk-ico.troops { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M4 18V7l3-4 3 4v11z' fill='%23a33a2a'/><path d='M10 18V8l3-4 3 4v10z' fill='%237a1f1f' stroke='%23e0bd6a' stroke-width='.6'/><path d='M7 3v15M13 4v14' stroke='%23d8cba9' stroke-width='.7'/></svg>"); }
+.sk-ico.food { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 18c-4 0-6-3-6-6 0-4 3-7 6-7s6 3 6 7c0 3-2 6-6 6z' fill='%23b8903e'/><path d='M10 5V2M8 2h4' stroke='%23e9dfc6'/><path d='M6 10h8M6.5 13h7' stroke='%237a5a20' stroke-width='.8'/></svg>"); }
+.sk-ico.morale { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M4 2v17' stroke='%23d8cba9' stroke-width='1.4'/><path d='M5 3h11l-3 4 3 4H5z' fill='%233f6f63' stroke='%23e0bd6a' stroke-width='.6'/></svg>"); }
+.sk-ico.renown { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 1l2.6 5.6 6 .7-4.5 4 1.3 6L10 14.3 4.6 17.3l1.3-6-4.5-4 6-.7z' fill='%23e0bd6a' stroke='%237a5a20' stroke-width='.7'/></svg>"); }
+.sk-ico.influence { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M3 14l2-8 3 4 2-6 2 6 3-4 2 8z' fill='%23b8903e' stroke='%237a5a20' stroke-width='.7'/><rect x='3' y='14' width='14' height='3' fill='%23e0bd6a'/></svg>"); }
+
+.sk-hud__me { position: absolute; left: 12px; top: 10px; display: flex; gap: 10px; padding: 7px 14px 7px 7px; align-items: center; cursor: pointer; }
+.sk-hud__me:hover { box-shadow: 0 6px 22px rgba(0,0,0,.45), inset 0 0 0 1px rgba(224,189,106,.6); }
+.sk-hud__portrait canvas { display: block; width: 62px; height: 62px; }
+.sk-hud__name { font-family: var(--display); font-size: 1.12rem; letter-spacing: .05em; }
+.sk-hud__sub { font-size: .84rem; color: var(--vellum-dim); margin-bottom: 4px; max-width: 220px; }
+.sk-hud__hp { width: 150px; }
+.sk-hud__menu { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; }
+.sk-menu { border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 7px 11px; color: var(--vellum-2); font-family: var(--display); letter-spacing: .05em; font-size: .92rem; }
+.sk-menu:hover { background: var(--ink-3); color: var(--vellum); }
+.sk-menu .sk-key { font-size: .66rem; }
+.sk-hud__save { position: absolute; right: 16px; bottom: 16px; font-family: var(--display); color: var(--gold-hi); opacity: 0; transition: opacity .4s; letter-spacing: .08em; }
+.sk-hud__save.flash { opacity: 1; }
+.sk-hud__region { position: absolute; left: 50%; top: 23%; transform: translateX(-50%); text-align: center; font-family: var(--display); font-size: 2.3rem; letter-spacing: .14em; color: var(--vellum); text-shadow: 0 2px 18px #000, 0 0 2px #000; opacity: 0; transition: opacity 1.2s; pointer-events: none; white-space: nowrap; }
+.sk-hud__region small { display: block; font-size: .95rem; letter-spacing: .3em; color: var(--gold-hi); }
+.sk-hud__region.on { opacity: 1; }
+
+/* ---------- map tooltip ---------- */
+.sk-maptip { max-width: 300px; }
+.sk-maptip.on { opacity: 1; }
+.sk-maptip h4 { color: var(--gold-hi); margin-bottom: .2rem; }
+
+/* ---------- title ---------- */
+.sk-title { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 55%, rgba(10,8,6,.15), rgba(10,8,6,.82) 75%); animation: sk-fade 1.2s ease-out both; }
+.sk-title__inner { text-align: center; padding: 3rem 4rem; position: relative; }
+.sk-title__orn { font-size: 2.2rem; color: var(--gold); opacity: .8; }
+.sk-title h1 { font-size: clamp(4rem, 11vw, 8.5rem); letter-spacing: .16em; line-height: .95; color: var(--vellum); text-shadow: 0 4px 30px rgba(0,0,0,.9), 0 0 1px #000; margin: .3rem 0 .2rem; }
+.sk-title__sub { font-family: var(--display); letter-spacing: .14em; font-size: 1.12rem; color: var(--gold-hi); text-shadow: 0 2px 10px #000; margin: 0 0 2.2rem; }
+.sk-title__menu { display: flex; flex-direction: column; gap: .55rem; align-items: center; }
+.sk-title__menu .sk-btn { min-width: 300px; justify-content: center; font-size: 1.1rem; padding: .75em 1.4em; }
+.sk-title__foot { margin-top: 2.4rem; color: var(--vellum-dim); font-style: italic; text-shadow: 0 1px 6px #000; }
+@keyframes sk-fade { from { opacity: 0; } }
+
+.sk-loading { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; align-content: center; gap: 1rem; background: rgba(15,13,10,.92); font-family: var(--display); letter-spacing: .1em; color: var(--vellum-2); }
+.sk-loading__seal { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--gold); border-top-color: transparent; animation: sk-spin 1s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+.sk-about { max-width: 640px; line-height: 1.5; }
+.sk-about h3 { color: var(--gold-hi); margin: 1rem 0 .3rem; }
+.sk-set { display: grid; grid-template-columns: 160px 1fr 40px; gap: .8rem; align-items: center; margin: .5rem 0; }
+.sk-fatal { position: fixed; inset: 2rem; z-index: 2000; background: #200; color: #fcc; padding: 1rem; overflow: auto; white-space: pre-wrap; font: 12px/1.4 monospace; user-select: text; }
+.sk-battlehost { position: fixed; inset: 0; z-index: 1000; }
+
+@media (max-width: 1100px) {
+  .sk-hud__stats .sk-stat span { display: none; }
+  .sk-stat { min-width: 0; padding: 2px 5px; }
+  .sk-menu span:not(.sk-key) { display: none; }
+}
+@media (max-width: 760px) {
+  .sk-hud__top { flex-direction: column; left: auto; right: 8px; transform: none; }
+  .sk-hud__me { top: auto; bottom: 64px; }
+}

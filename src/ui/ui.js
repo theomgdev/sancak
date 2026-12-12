@@ -78,7 +78,7 @@ export function panel(title, { wide = false, onClose = null, cls = '', sub = '' 
 export function topPanel() { return stack[stack.length - 1]; }
 export function closeAllPanels() { for (const p of stack.slice()) p.close(); }
 export function anyPanel() { return stack.length > 0; }
-addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) { e.stopPropagation(); stack[stack.length - 1].close(); } }, true);
+if (typeof addEventListener !== "undefined") addEventListener("keydown", e => { if (e.key === "Escape" && stack.length) { e.stopPropagation(); stack[stack.length - 1].close(); } }, true);
 
 // ----- tabs ---------------------------------------------------------------------------------
 export function tabs(defs, initial = 0, onChange = null) {

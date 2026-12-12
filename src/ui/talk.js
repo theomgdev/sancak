@@ -1,0 +1,165 @@
+// Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
+import { el, choice, toast, fmt } from './ui.js';
+import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, TIER_RENOWN } from '../sim/player.js';
+import { troopCount, partyPower } from '../sim/game.js';
+import { RNG, hash } from '../core/rng.js';
+import { lordGreeting, relationBand } from '../data/flavor.js';
+
+const tierOf = c => c.tier || 0;
+function topTrait(h) { return Object.entries(h.traits || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]?.[0] || 'honor'; }
+function relWord(r) { return r >= 50 ? 'dost' : r >= 15 ? 'yakın' : r > -10 ? 'tarafsız' : r > -40 ? 'soğuk' : 'düşman'; }
+
+export function isRuler(g, h) { const k = g.kingdomOfClan(h.clan); return !!k && k.ruler === h.clan && g.clans[h.clan]?.leader === h.id; }
+
+export function joinKingdom(g, k, mercenary) {
+  const c = playerClan(g);
+  const old = c.kingdom && g.kingdoms[c.kingdom];
+  if (old) old.clans = old.clans.filter(x => x !== c.id);
+  c.kingdom = k.id; if (!k.clans.includes(c.id)) k.clans.push(c.id);
+  c.mercenary = !!mercenary;
+  g.player.mercenaryOf = mercenary ? k.id : null;
+  g.player.joinedDay = g.day;
+  const pp = playerParty(g); pp.kingdom = k.id;
+  for (const sid of c.fiefs) { /* fiefs follow the clan */ }
+  g.emit('owner', {});
+}
+export function leaveKingdom(g, betray = false) {
+  const c = playerClan(g); const k = g.kingdoms[c.kingdom]; if (!k) return;
+  k.clans = k.clans.filter(x => x !== c.id); c.kingdom = null; c.mercenary = false; g.player.mercenaryOf = null; playerParty(g).kingdom = null;
+  const ruler = g.heroes[g.clans[k.ruler]?.leader];
+  if (ruler) changeRelation(g, ruler, betray ? -30 : -5);
+  if (betray && c.fiefs.length) { addTrait(g, 'honor', -20); g.chronicle(`${c.name}, ${k.name} ile bağını kopardı ve topraklarıyla birlikte ayrıldı.`); }
+  g.emit('owner', {});
+}
+export function mercenaryWage(g) { return Math.max(20, Math.round(Math.pow(partyPower(playerParty(g), g), 0.85) * 1.2)); }
+
+export async function openLordTalk(ctx, h, opt = {}) {
+  const g = ctx.g, me = playerHero(g), clan = playerClan(g);
+  const rng = new RNG(hash(g.day, h.id.length, g.hour | 0));
+  const k = g.kingdomOfClan(h.clan);
+  const pk = g.playerKingdomId();
+  const ruler = isRuler(g, h);
+  let greet = '';
+  try { greet = lordGreeting(rng, h.relation || 0, topTrait(h), { name: me.name, lord: h.name, clan: clan.name }); } catch (e) { }
+  const title = `${h.name}${ruler ? ` · ${k?.name} Hükümdarı` : k ? ` · ${g.clans[h.clan]?.name}` : ''}`;
+  let first = true;
+  while (true) {
+    const lines = [];
+    if (first && greet) lines.push(`<p><i>“${greet}”</i></p>`);
+    first = false;
+    lines.push(`<p class="muted">İlişki: ${h.relation || 0} (${relWord(h.relation || 0)}) · Yaş ${Math.floor(g.age(h))}${h.spouse ? ` · Eşi ${g.heroes[h.spouse]?.name || '—'}` : ''}</p>`);
+    const opts = [];
+    opts.push({ label: 'Krallığın ahvali nasıl?', value: 'news' });
+    if (ruler && !pk && tierOf(clan) >= 1) opts.push({ label: 'Kılıcımı paralı asker olarak sunuyorum.', value: 'merc', tip: `Günlük ${fmt(mercenaryWage(g))} altın.` });
+    if (ruler && (!pk || g.player.mercenaryOf === k.id) && tierOf(clan) >= 2) opts.push({ label: 'Size sadakat yemini etmek istiyorum.', value: 'vassal', primary: (h.relation || 0) >= 0 });
+    if (ruler && pk === k.id && g.player.mercenaryOf === k.id) opts.push({ label: 'Sözleşmemi bitirmek istiyorum.', value: 'endmerc' });
+    if (ruler && pk === k.id && !g.player.mercenaryOf) opts.push({ label: 'Yeminimden çözülmek istiyorum.', value: 'leave', danger: true });
+    if (pk && pk === k?.id && !g.player.mercenaryOf && ruler) opts.push({ label: 'Hizmetlerimin karşılığında bir tımar istiyorum.', value: 'fief' });
+    opts.push({ label: 'Senin için yapabileceğim bir iş var mı?', value: 'quest' });
+    const theirMen = g.player.prisonerHeroes.map(id => g.heroes[id]).filter(x => x && g.kingdomOfClan(x.clan) === k && x.id !== h.id);
+    if (theirMen.length) opts.push({ label: `Elimdeki esirleriniz için fidye konuşalım (${theirMen.length})`, value: 'ransom' });
+    if (canCourt(g, me, h)) opts.push({ label: courtLabel(g, h), value: 'court' });
+    if (h.prisonerOf === 'player') opts.push({ label: 'Seni serbest bırakıyorum.', value: 'free' });
+    if (opt.party && !g.hostile(playerParty(g), opt.party) && opt.party.kind === 'lord') opts.push({ label: 'Bana katıl, birlikte sefere çıkalım.', value: 'follow', tip: 'İlişki 20 ve üzeri gerekir.' });
+    opts.push({ label: 'Hoşça kal.', value: 'bye' });
+    const v = await choice(title, lines.join(''), opts, { portrait: ctx.heroPortrait(h, 140), cls: 'sk-talk' });
+    if (v === 'bye' || v == null) return;
+    if (v === 'news') {
+      const wars = (k?.wars || []).map(id => g.kingdoms[id]?.name).filter(Boolean);
+      const fiefs = k ? Object.values(g.settlements).filter(s => s.owner && k.clans.includes(s.owner) && s.kind !== 'village').length : 0;
+      await choice(title, `<p>${k ? `${k.name}, ${k.clans.length} hanedan ve ${fiefs} kale ile şehre hükmediyor.` : 'Bir krallığa bağlı değilim.'} ${wars.length ? `Şu an ${wars.join(', ')} ile savaştayız.` : 'Şimdilik sınırlarımız sakin.'}</p>${k?.marshal ? `<p>Ordumuzun başında ${g.heroes[g.clans[k.marshal]?.leader]?.name || 'bir mareşal'} var.</p>` : ''}`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+    } else if (v === 'merc') {
+      const w = mercenaryWage(g);
+      const r = await choice(title, `<p><i>“Kılıcın keskin, adın duyuluyor. Sana günde <b>${fmt(w)}</b> altın veririm. Otuz gün boyunca düşmanlarım senin de düşmanın olacak.”</i></p>`, [{ label: 'Anlaştık.', value: 'y', primary: true }, { label: 'Biraz düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r === 'y') { joinKingdom(g, k, true); g.player.mercWage = w; g.player.mercUntil = g.day + 30; toast(`${k.name} hizmetine paralı asker olarak girdin.`, 'good'); g.chronicle(`${clan.name} hanedanı ${k.name} hizmetine paralı asker olarak girdi.`); changeRelation(g, h, 3); }
+    } else if (v === 'endmerc') {
+      leaveKingdom(g, false); toast('Sözleşmen sona erdi.');
+    } else if (v === 'vassal') {
+      if ((h.relation || 0) < -5) { await choice(title, `<p><i>“Sana güvenmiyorum. Önce sadakatini kanıtla.”</i></p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const r = await choice(title, `<p><i>“Diz çök ve yemin et: ${k.name} tacına sadık kalacak, savaşta yanımda duracak, barışta öğüdünü esirgemeyeceksin. Karşılığında hanedanın soyluların arasında yer alacak.”</i></p>`, [{ label: 'Yemin ediyorum.', value: 'y', primary: true }, { label: 'Henüz değil.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r === 'y') { joinKingdom(g, k, false); clan.influence = (clan.influence || 0) + 20; changeRelation(g, h, 10); addRenown(g, 25); toast(`Artık ${k.name} vasalısın.`, 'good'); g.chronicle(`${me.name}, ${h.name} huzurunda diz çöküp ${k.name} tacına yemin etti.`); g.emit('vassal', { kingdom: k.id }); }
+    } else if (v === 'leave') {
+      const r = await choice(title, `<p><i>“Demek gidiyorsun.”</i> ${clan.fiefs.length ? 'Tımarlarınla birlikte ayrılmak ihanet sayılır ve krallık sana savaş açar.' : ''}</p>`, [{ label: 'Yolumu ayırıyorum.', value: 'y', danger: true }, { label: 'Vazgeçtim.', value: 'n' }]);
+      if (r === 'y') { const fiefs = clan.fiefs.length; leaveKingdom(g, fiefs > 0); if (fiefs) { const nk = { id: 'p_' + clan.id }; g.player.rebelFrom = k.id; } toast('Yeminini çözdün.'); }
+    } else if (v === 'fief') {
+      const avail = clan.influence || 0;
+      if (avail < 80 || (h.relation || 0) < 10) { await choice(title, `<p><i>“Toprak, sadakatin kanıtlandığında verilir.”</i> (Gerekli: 80 nüfuz ve 10 ilişki. Sende ${fmt(avail)} nüfuz var.)</p>`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const rulerClan = g.clans[k.ruler];
+      const cand = (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'castle')[0] || (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'village')[0];
+      if (!cand) { await choice(title, '<p><i>“Şu an verebileceğim boş bir toprak yok.”</i></p>', [{ label: 'Tamam.', primary: true }]); continue; }
+      clan.influence -= 80; g.setOwner(cand, clan); toast(`${cand.name} artık senin tımarın!`, 'good'); g.chronicle(`${h.name}, ${cand.name} tımarını ${clan.name} hanedanına bağışladı.`);
+    } else if (v === 'quest') {
+      const q = ctx.offerQuest ? await ctx.offerQuest({ type: 'hero', hero: h }) : null;
+      if (!q) await choice(title, '<p><i>“Şu an sana verebileceğim bir iş yok.”</i></p>', [{ label: 'Tamam.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+    } else if (v === 'ransom') {
+      const total = theirMen.reduce((a, x) => a + ransomFor(g, x), 0);
+      const r = await choice(title, `<p>${theirMen.map(x => x.name).join(', ')} için <b>${fmt(total)}</b> altın fidye öneriyor.</p>`, [{ label: 'Kabul et', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
+      if (r === 'y') { for (const x of theirMen) { x.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== x.id); changeRelation(g, x, 5); } g.player.gold += total; changeRelation(g, h, 4); toast(`${fmt(total)} altın fidye aldın.`, 'good'); }
+    } else if (v === 'free') {
+      h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== h.id); changeRelation(g, h, 20); addTrait(g, 'mercy', 6); addTrait(g, 'honor', 3); toast(`${h.name} serbest. Bu iyiliği unutmayacak.`, 'good'); return;
+    } else if (v === 'court') {
+      await courtship(ctx, h);
+    } else if (v === 'follow') {
+      if ((h.relation || 0) < 20 || (pk !== g.partyKingdomId(opt.party))) { await choice(title, '<p><i>“Kendi işlerim var. Belki başka zaman.”</i></p>', [{ label: 'Peki.', primary: true }]); continue; }
+      opt.party.army = g.player.partyId; opt.party.follow = g.player.partyId; toast(`${h.name} birliğine katıldı.`, 'good'); g.player.army = (g.player.army || []); g.player.army.push(opt.party.id); return;
+    }
+  }
+}
+export function ransomFor(g, h) { const c = g.clans[h.clan]; return Math.round(300 + (c?.tier || 1) * 400 + (h.power || 50) * 2); }
+
+// ------------------------------------------------------------------ courtship
+function canCourt(g, me, h) {
+  if (!h.alive || h.spouse || me.spouse || h.female === me.female) return false;
+  const a = g.age(h); if (a < 18 || a > 45) return false;
+  if (h.clan === g.player.clan) return false;
+  const c = g.clans[h.clan]; if (c && c.leader === h.id && isRuler(g, h)) return false;
+  return true;
+}
+function courtLabel(g, h) {
+  const st = (g.player.courting || {})[h.id] || 0;
+  return ['Seninle biraz konuşabilir miyim?', 'Yeniden görüşmek güzel. Yürüyelim mi?', 'Ailenle konuşmak istiyorum.'][Math.min(2, st)];
+}
+async function courtship(ctx, h) {
+  const g = ctx.g, me = playerHero(g);
+  const cs = (g.player.courting ||= {});
+  const st = cs[h.id] || 0;
+  const last = (g.player.courtDay ||= {})[h.id] || -99;
+  if (g.day - last < 3) { await choice(h.name, '<p><i>“Daha dün konuştuk. Biraz zaman ver.”</i></p>', [{ label: 'Elbette.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); return; }
+  g.player.courtDay[h.id] = g.day;
+  if (st < 2) {
+    const topics = [
+      { label: 'Şiirden ve eski destanlardan söz et', skill: 'charm', trait: 'mercy' },
+      { label: 'Sefer hikâyeleri anlat', skill: 'leadership', trait: 'valor' },
+      { label: 'Ticaret ve dünyanın hâlinden konuş', skill: 'trade', trait: 'calculating' },
+      { label: 'Ailenin şanından bahset', skill: 'charm', trait: 'honor' },
+    ];
+    const rng = new RNG(hash(h.id.length, g.day, st));
+    const picks = rng.shuffle([...topics]).slice(0, 3);
+    const v = await choice(h.name, `<p>${h.name} seninle yürümeyi kabul ediyor. Ne hakkında konuşacaksın?</p>`, picks.map((t, i) => ({ label: t.label, value: i })), { portrait: ctx.heroPortrait(h, 140) });
+    const t = picks[v]; if (!t) return;
+    const lik = (h.traits?.[t.trait] || 0) * 18 + (me.skills[t.skill] || 0) * 0.35 + (h.relation || 0) * 0.3 + rng.int(-15, 30);
+    giveSkillXp(g, 'charm', 25);
+    if (lik > 25) { cs[h.id] = st + 1; changeRelation(g, h, 6); await choice(h.name, `<p>${h.female ? 'Gözleri parlıyor' : 'Yüzünde bir gülümseme beliriyor'}. <i>“Seninle konuşmak hoşuma gidiyor.”</i></p>`, [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+    else { changeRelation(g, h, -2); await choice(h.name, '<p>Sohbet tatsız geçti. Belki başka bir zaman, başka bir konu.</p>', [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+    return;
+  }
+  // final: talk to clan leader, dowry/bride price
+  const c = g.clans[h.clan]; const head = g.heroes[c?.leader];
+  const price = Math.round(800 + (c?.tier || 1) * 600 - playerClan(g).renown * 0.5);
+  const r = await choice(head?.name || h.name, `<p><i>“${h.name} ile evlenmek istiyorsun, öyle mi? Hanedanımızın şanına yaraşır bir başlık parası isterim: <b>${fmt(Math.max(200, price))}</b> altın.”</i></p>`, [{ label: 'Kabul ediyorum', value: 'y', primary: true, disabled: g.player.gold < Math.max(200, price) }, { label: 'Pazarlık et (Hitabet)', value: 'b' }, { label: 'Şimdi değil', value: 'n' }], { portrait: head ? ctx.heroPortrait(head, 140) : null });
+  let pay = Math.max(200, price);
+  if (r === 'b') { const disc = Math.min(0.5, (me.skills.charm || 0) / 400); pay = Math.round(pay * (1 - disc)); giveSkillXp(g, 'charm', 40); const r2 = await choice(head?.name || h.name, `<p><i>“Peki, ${fmt(pay)} altın.”</i></p>`, [{ label: 'Anlaştık', value: 'y', primary: true, disabled: g.player.gold < pay }, { label: 'Vazgeç', value: 'n' }]); if (r2 !== 'y') return; }
+  else if (r !== 'y') return;
+  g.player.gold -= pay;
+  marry(g, me, h);
+  toast(`${h.name} ile evlendin!`, 'family');
+}
+export function marry(g, me, h) {
+  const oc = g.clans[h.clan]; if (oc) oc.members = oc.members.filter(m => m !== h.id);
+  h.clan = g.player.clan; playerClan(g).members.push(h.id); me.spouse = h.id; h.spouse = me.id;
+  if (h.party) { const p = g.parties[h.party]; if (p) { const home = g.settlements[p.home]; g.removeParty(p); } h.party = null; }
+  h.companionOf = g.player.clan; g.player.companions.push(h.id); h.party = g.player.partyId; h.relation = 60;
+  if (oc) { const head = g.heroes[oc.leader]; if (head) changeRelation(g, head, 15); }
+  g.chronicle(`${me.name} ile ${h.name} evlendi. Düğün şenlikleri günlerce sürdü.`);
+  addRenown(g, 20);
+}
