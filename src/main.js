@@ -7,6 +7,7 @@ import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
 import { audio } from './audio/audio.js';
+import { overloadFactor } from './sim/load.js';
 import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
@@ -459,6 +460,7 @@ ctx.markSettlementsDirty = () => { settDirty = true; };
 const hud = {
   root: null,
   build() {
+    const self = this;
     this.root?.remove();
     const g = ctx.g, h = playerHero(g);
     const speedBtn = (s, label, title) => el('button.sk-speed', { dataset: { s }, title, onclick: () => setSpeed(s) }, label);
@@ -472,7 +474,7 @@ const hud = {
         ),
         el('div.sk-hud__stats', {},
           this.sGold = stat('Altın', 'gold'), this.sTroops = stat('Asker', 'troops'), this.sFood = stat('Erzak', 'food'),
-          this.sMorale = stat('Moral', 'morale'), this.sSpeed = stat('Hız', 'speed'), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
+          this.sMorale = stat('Moral', 'morale'), this.sSpeed = stat('Hız', 'speed', true), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
         ),
       ),
       el('div.sk-hud__me', { onclick: () => ctx.openCharacter() },
@@ -486,9 +488,10 @@ const hud = {
       this.saveMark = el('div.sk-hud__save', {}, 'Kaydedildi'),
       this.region = el('div.sk-hud__region'),
     );
-    function stat(label, key) {
-      const v = el('b'); const e = el('div.sk-stat.' + key, {}, el('i.sk-ico.' + key), el('div', {}, el('span', {}, label), v));
-      e._v = v; return e;
+    function stat(label, key, tagged = false) {
+      const v = el('b'); const t = tagged ? el('em.sk-stat__tag') : null;
+      const e = el('div.sk-stat.' + key, {}, el('i.sk-ico.' + key), el('div', {}, el('span', {}, label, t), v));
+      e._v = v; if (t) self.sSpeedTag = t; return e;
     }
     function menuBtn(key, label, fn, cls = '') { return el('button.sk-menu' + (cls ? '.' + cls : ''), { onclick: fn, title: `${label} (${key})` }, el('span.sk-key', {}, key), el('span', {}, label)); }
     document.body.append(this.root);
@@ -497,7 +500,7 @@ const hud = {
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
     tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => ['grain', 'fish', 'meat', 'cheese', 'butter', 'olives', 'dates', 'grapes', 'honey'].includes(k)).map(([k, n]) => el('div', {}, `${k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.')); });
     tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, `Hanedan katmanı ${c.tier}`), el('div', {}, `Ün: ${fmt(c.renown)}${next ? ' / ' + fmt(next) : ''}`), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
-    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda daha yavaş yürürsün.`)); });
+    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün.`)); });
     tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
     this.refresh();
   },
@@ -513,7 +516,7 @@ const hud = {
     const fd = foodDays(g); this.sFood._v.textContent = fd > 99 ? '99+ gün' : `${Math.floor(fd)} gün`;
     this.sFood.classList.toggle('warn', fd < 3);
     this.sMorale._v.textContent = Math.round(p.morale); this.sMorale.classList.toggle('warn', p.morale < 30);
-    this.sSpeed._v.textContent = ctx.sim ? ctx.sim.partySpeed(p).toFixed(1).replace('.', ',') : '';
+    this.paceTick(g, p);
     this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
     this.meName.textContent = h.name;
     const k = g.kingdoms[c.kingdom];
@@ -538,6 +541,22 @@ const hud = {
     const k = near && g.kingdomOfSettlement(near);
     const region = `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
     if (this.region.textContent !== region) { this.region.textContent = region; this.region.classList.remove('flash'); void this.region.offsetWidth; this.region.classList.add('flash'); }
+    this.paceTick(g, p);
+  },
+  // pace: the speed readout shows the real march (terrain and slope included) and, quietly, why it is slow
+  paceTick(g, p) {
+    if (!ctx.sim || !this.sSpeed) return;
+    const r = ctx.sim.speedRows(p, true);
+    const w = cargoWeight(g), cap = carryCapacity(g), over = w > cap;
+    const climb = p.moving && (p.slope ?? 1) < 0.85;
+    this.sSpeed._v.textContent = (p.moving ? r.total : ctx.sim.partySpeed(p)).toFixed(1).replace('.', ',');
+    const tag = over ? 'yük ağır' : climb ? (p.grade > 0 ? '▲ yokuş' : '▼ iniş') : '';
+    if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
+    this.sSpeed.classList.toggle('slow', over || climb);
+    // one quiet word when the load first tips over, and a single hint the first time a climb bites
+    if (over && !this.wasOver) { const pct = Math.round((1 - overloadFactor(w, cap)) * 100); toast(`Yük taşıma sınırını aştı, bölük %${pct} yavaş yürüyor. Envanterden (I) mal bırakabilir ya da yük atı alabilirsin.`, 'war'); }
+    this.wasOver = over;
+    if (climb && p.grade > 0 && !g.player.seenSlopeHint) { g.player.seenSlopeHint = true; toast('Dik yokuşu tırmanırken bölük yavaşlar. Hız göstergesinin üstüne gelince nedenini görürsün.'); }
   },
   flashSave() { if (!this.saveMark) return; this.saveMark.classList.remove('on'); void this.saveMark.offsetWidth; this.saveMark.classList.add('on'); },
 };

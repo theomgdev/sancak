@@ -30,3 +30,4 @@
   .skinv-grid { grid-template-columns: 1fr; overflow-y: auto; }
   .skinv-col { overflow: visible; }
 }
+.skinv-slow { font-style: normal; color: #d9a55a; font-size: .85rem; }

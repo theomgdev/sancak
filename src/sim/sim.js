@@ -8,6 +8,7 @@ import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
 import { armyDay, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
+import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -65,10 +66,14 @@ export class Sim {
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
     if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
+    if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
     const capped = (p.army && this.g.parties[p.army]) || (p.kind === 'player' && (g.player.army || []).length);
     if (capped && s > ARMY_SPEED_CAP) add('Ordu düzeni', ARMY_SPEED_CAP - s);
     if (s < 1) add('En düşük', 1 - s); else if (s > 12) add('En yüksek', 12 - s);
-    if (withTerrain) { const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add('Arazi', s * (f - 1)); }
+    if (withTerrain) {
+      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add('Arazi', s * (f - 1));
+      const sf = p.moving ? (p.slope ?? 1) : 1; if (sf < 0.995) add(p.grade > 0 ? 'Yokuş' : 'Dik iniş', s * (sf - 1));
+    }
     return { rows, total: s, weather: w };
   }
   setDestination(p, x, y, target = null) {
@@ -89,7 +94,9 @@ export class Sim {
         else if (dist(q.x, q.y, p.tx, p.ty) > 3) { p.tx = q.x; p.ty = q.y; p.path = [[q.x, q.y]]; if (!this.pf.clearLine(p.x, p.y, q.x, q.y)) p.path = this.pf.find(p.x, p.y, q.x, q.y, 3000); }
       }
       if (!p.path || !p.path.length) { p.moving = false; continue; }
-      let budget = this.partySpeed(p) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y));
+      // the lie of the land: climbing towards the next waypoint slows the march
+      { const [wx, wy] = p.path[0]; const gr = this.pf.gradeAt(p.x, p.y, Math.atan2(wy - p.y, wx - p.x)); p.grade = gr; p.slope = slopeFactor(gr); }
+      let budget = this.partySpeed(p) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y)) * p.slope;
       while (budget > 0 && p.path.length) {
         const [wx, wy] = p.path[0];
         const d = dist(p.x, p.y, wx, wy);

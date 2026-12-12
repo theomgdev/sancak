@@ -39,3 +39,23 @@ test('dropping goods takes no more than you have', () => {
   assert.strictEqual(dropGood(g, 'grain', 9), 5);
   assert.ok(!('grain' in g.player.inventory.goods));
 });
+
+import { Sim } from '../src/sim/sim.js';
+import { overloadFactor, slopeFactor } from '../src/sim/load.js';
+
+test('overload and climbing slow the march, gently', () => {
+  assert.strictEqual(overloadFactor(90, 100), 1);
+  assert.ok(Math.abs(overloadFactor(110, 100) - 0.95) < 1e-9);
+  assert.strictEqual(overloadFactor(1000, 100), 0.6, 'never below 60%');
+  assert.strictEqual(slopeFactor(0.05), 1, 'gentle rises cost nothing');
+  assert.ok(slopeFactor(0.5) < 0.85 && slopeFactor(0.5) > 0.75);
+  assert.strictEqual(slopeFactor(5), 0.6);
+  assert.ok(slopeFactor(-1) > 0.9 && slopeFactor(-1) < 1);
+  const { g } = setup(); const sim = new Sim(g); const p = g.parties[g.player.partyId];
+  g.player.inventory.goods = { grain: 1 };
+  const free = sim.partySpeed(p);
+  g.player.inventory.goods = { grain: 1000 };
+  const loaded = sim.speedRows(p);
+  assert.ok(loaded.rows.some(r => r[0] === 'Aşırı yük'));
+  assert.ok(loaded.total < free && loaded.total >= free * 0.6 - 1e-9);
+});

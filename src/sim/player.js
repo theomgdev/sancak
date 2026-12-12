@@ -124,19 +124,7 @@ export function rememberPrices(g, sim, s) {
   const pr = {}; for (const gid of GOOD_IDS) pr[gid] = sim.price(s, gid);
   g.player.priceMemory[s.id] = { day: g.day, prices: pr, name: s.name };
 }
-export function cargoWeight(g) {
-  let w = 0;
-  for (const [gid, n] of Object.entries(g.player.inventory.goods)) w += (GOODS[gid]?.weight || 1) * n;
-  for (const it of g.player.inventory.items) w += (ITEMS[it.id]?.weight || 1) * it.count;
-  return w;
-}
-export function carryCapacity(g) {
-  const p = playerParty(g); let c = 30;
-  for (const t of p.troops) c += t.count * (TROOPS[t.id]?.mounted ? 40 : 10);
-  for (const it of g.player.inventory.items) if (ITEMS[it.id]?.type === 'horse') c += 60 * it.count;
-  c += (g.player.inventory.goods.horses || 0) * 50;
-  return c;
-}
+export { cargoWeight, carryCapacity } from './load.js';
 export function shopFor(g, s) {
   const week = Math.floor(g.day / 7);
   const cached = g.player.shops[s.id];

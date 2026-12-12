@@ -84,3 +84,6 @@
   .sk-hud__top { flex-direction: column; left: auto; right: 8px; transform: none; }
   .sk-hud__me { top: auto; bottom: 64px; }
 }
+.sk-stat__tag { display: inline; margin-left: .35rem; font-style: normal; letter-spacing: .04em; text-transform: none; color: #d9a55a; }
+.sk-stat__tag:empty { display: none; }
+.sk-stat.slow b { color: #d9a55a; }

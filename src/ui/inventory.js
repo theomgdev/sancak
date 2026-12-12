@@ -3,6 +3,7 @@
 import { ITEMS, itemPower } from '../data/items.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, playerHero, playerParty } from '../sim/player.js';
 import { inventorySummary, dropGood, CAT_NAME } from '../sim/inventory.js';
+import { overloadFactor } from '../sim/load.js';
 import { goodIcon, itemIcon, ensureTradeCss } from './trade.js';
 import { TYPE_LABEL, keyStat, slotFor } from './character.js';
 
@@ -46,9 +47,10 @@ export function openInventory(ctx) {
     const fd = sum.foodDays;
     return el('div.skinv-head', {},
       el('div.skinv-stat', {}, el('span', {}, 'Kese'), el('b.gold', {}, `${fmt(g.player.gold)} altın`)),
-      el('div.skinv-stat.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, heybedeki her at 60, yük atı 50 kg taşır.')) },
+      el('div.skinv-stat.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, heybedeki her at 60, yük atı 50 kg taşır.'), el('div.muted', {}, 'Sınırı aşınca bölük yavaşlar: %10 fazlası %5, yarısı kadar fazlası %25 yavaşlatır, en fazla %40.')) },
         el('span', {}, 'Yük'), el('div.skinv-bar', {}, bar(sum.weight, sum.capacity, sum.over ? 'red' : pct > 0.85 ? '' : 'green')),
-        el('b', { class: sum.over ? 'neg' : '' }, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`)),
+        el('b', { class: sum.over ? 'neg' : '' }, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`),
+        sum.over ? el('em.skinv-slow', {}, `bölük %${Math.round((1 - overloadFactor(sum.weight, sum.capacity)) * 100)} yavaş`) : null),
       el('div.skinv-stat', { tip: 'Bölüğün ve esirlerin bu erzakla kaç gün doyar.' }, el('span', {}, 'Erzak'), el('b', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, `${fd >= 99 ? '99+' : Math.floor(fd)} gün`)),
       el('div.skinv-stat', { tip: 'Malların bildiğin pazar fiyatlarıyla, eşyaların demirci fiyatıyla tahmini değeri.' }, el('span', {}, 'Değer'), el('b', {}, `≈ ${fmt(sum.goodsValue + sum.itemsValue)} altın`)));
   }

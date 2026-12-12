@@ -1,7 +1,20 @@
 // Coarse-grid A* over the infinite terrain, with a cached speed field.
 const CELL = 8;
 export class PathFinder {
-  constructor(world) { this.world = world; this.cache = new Map(); }
+  constructor(world) { this.world = world; this.cache = new Map(); this.hcache = new Map(); }
+  // terrain height on the same coarse grid, cached (for slopes)
+  heightAt(x, y) {
+    const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), k = ci * 1000003 + cj;
+    let v = this.hcache.get(k);
+    if (v === undefined) { v = this.world.height((ci + 0.5) * CELL, (cj + 0.5) * CELL); if (this.hcache.size > 400000) this.hcache.clear(); this.hcache.set(k, v); }
+    return v;
+  }
+  // grade along a heading, one grid cell ahead
+  gradeAt(x, y, heading) {
+    const h0 = this.heightAt(x, y), h1 = this.heightAt(x + Math.cos(heading) * CELL, y + Math.sin(heading) * CELL);
+    if (h0 < 0 || h1 < 0) return 0;
+    return (h1 - h0) / CELL;
+  }
   cellSpeed(ci, cj) {
     const k = ci * 1000003 + cj;
     let v = this.cache.get(k);

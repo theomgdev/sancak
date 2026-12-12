@@ -5,6 +5,7 @@ import { ITEMS, itemPower, WEAPON_TYPES } from '../data/items.js';
 import { CULTURES } from '../data/cultures.js';
 import { dist, hashStr } from '../core/rng.js';
 import audio from '../audio/audio.js';
+import { overloadFactor } from '../sim/load.js';
 import {
   marketPrice, buyGood, sellGood, rememberPrices, cargoWeight, carryCapacity, shopFor, itemPrice, buyItem, sellItem,
   foodDays, playerHero, playerParty, equipItem, SLOTS, slotAccepts,
@@ -617,7 +618,7 @@ export function openTrade(ctx, settlement) {
     footer.append(
       el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kesen'), el('div', {}, `Bu ziyarette harcanan: ${fmt(session.spent)} · kazanılan: ${fmt(session.earned)}`)) },
         el('span.tr-lab', {}, 'Kese'), coin(g.player.gold, 'big'), net ? el('span.tr-net.' + (net > 0 ? 'pos' : 'neg'), {}, sign(net)) : null),
-      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, 'Taşıma sınırını aştın.') : null) },
+      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, `Taşıma sınırını aştın, bölük %${Math.round((1 - overloadFactor(w, cap)) * 100)} yavaş yürür.`) : null) },
         el('span.tr-lab', {}, 'Yük'), el('div.tr-loadbar', {}, bar(w, cap, w > cap ? 'red' : w > cap * 0.85 ? '' : 'green')), el('span.tr-v', { class: w > cap ? 'neg' : '' }, `${fmt(w)}/${fmt(cap)} kg`)),
       el('div.tr-foot__cell.food', { tip: () => foodTip(g) },
         el('span.tr-lab', {}, 'Erzak'), el('span.tr-v', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, `${fd >= 99 ? '99+' : fd.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} gün`),
