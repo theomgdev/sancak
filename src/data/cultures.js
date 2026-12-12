@@ -1,0 +1,78 @@
+// Seven original culture archetypes. Kingdoms in the infinite world draw one of these.
+// Names, words and looks are Sancak's own.
+export const CULTURES = {
+  steppe: {
+    id: 'steppe', name: 'Bozkır', people: 'Bozkırlılar', realmWord: 'Hanlığı', rulerTitle: 'Han', lordTitle: 'Bey', ladyTitle: 'Hatun',
+    colors: ['#c49a3a', '#1f5f63', '#e9dfc8', '#8a2f22'],
+    skin: [0.55, 0.75], hair: ['#1b1410', '#2b1d14', '#3a2a1c'], beard: 0.6,
+    biome: ['steppe', 'plains'], music: 'hijaz',
+    roofs: 'felt', stone: '#b49a74', wood: '#7a5636',
+    syll: ['ar','tu','bay','ka','ra','ul','ga','ta','sen','kut','al','tay','do','ğan','er','mur','yıl','bu','ğa','çin','tek','in','öz','ay','kan','şa','man','ba','tur','göz']
+  },
+  north: {
+    id: 'north', name: 'Kuzey', people: 'Kuzeyliler', realmWord: 'Yarlığı', rulerTitle: 'Kral', lordTitle: 'Yarl', ladyTitle: 'Leydi',
+    colors: ['#2e4a6b', '#d8d2c4', '#6b2a2a', '#9aa7a8'],
+    skin: [0.9, 0.98], hair: ['#c8a46a', '#8b5a2b', '#d9c08a', '#5a3a22'], beard: 0.85,
+    biome: ['taiga', 'snow', 'coast'], music: 'dorian',
+    roofs: 'turf', stone: '#8d8f8a', wood: '#5b4330',
+    syll: ['sig','ulf','hal','dor','rik','bjor','ka','tor','vald','ein','gar','ste','run','hild','as','mund','ol','frey','brand','ing','vid','sven','ar','ny','grim']
+  },
+  west: {
+    id: 'west', name: 'Batı', people: 'Batılılar', realmWord: 'Krallığı', rulerTitle: 'Kral', lordTitle: 'Kont', ladyTitle: 'Kontes',
+    colors: ['#7a1f1f', '#d9b44a', '#2c2c34', '#e7e1d4'],
+    skin: [0.82, 0.95], hair: ['#4a2f1d', '#2a1a12', '#8a6a3a', '#b07a3a'], beard: 0.5,
+    biome: ['plains', 'forest', 'hills'], music: 'mixolydian',
+    roofs: 'slate', stone: '#a59a88', wood: '#6a4a30',
+    syll: ['al','ber','ric','mon','tes','va','len','ge','rau','mer','ot','fre','de','lan','cel','gil','ard','mar','bel','ro','her','vin','aud','sel']
+  },
+  desert: {
+    id: 'desert', name: 'Çöl', people: 'Çöllüler', realmWord: 'Emirliği', rulerTitle: 'Sultan', lordTitle: 'Emir', ladyTitle: 'Hanım',
+    colors: ['#d8c39a', '#2f6e5a', '#a8452a', '#3b2a4a'],
+    skin: [0.45, 0.7], hair: ['#120d0a', '#1d1510', '#2a1d12'], beard: 0.75,
+    biome: ['desert', 'oasis'], music: 'hijaz',
+    roofs: 'flat', stone: '#d2b98a', wood: '#7a5a3a',
+    syll: ['ha','sim','na','zir','fa','rid','ka','mil','sa','lih','ja','mal','ra','shid','ta','riq','am','ir','yu','suf','nur','an','ba','dir','qa']
+  },
+  empire: {
+    id: 'empire', name: 'İmparatorluk', people: 'Eski Soylular', realmWord: 'Despotluğu', rulerTitle: 'Despot', lordTitle: 'Arkhon', ladyTitle: 'Arkhontissa',
+    colors: ['#5a2a5e', '#c9a14a', '#efe6d2', '#2b3b5c'],
+    skin: [0.75, 0.9], hair: ['#1e1510', '#3a2516', '#5a3b22'], beard: 0.55,
+    biome: ['plains', 'hills', 'coast'], music: 'phrygian',
+    roofs: 'tile', stone: '#cbbfa6', wood: '#6e4e34',
+    syll: ['the','o','do','ra','ni','ko','las','ma','ri','os','ka','ly','pho','ros','me','ne','sto','is','ia','ze','no','vas','an','dra','kles']
+  },
+  forest: {
+    id: 'forest', name: 'Orman', people: 'Ormanlılar', realmWord: 'Knezliği', rulerTitle: 'Veliki Knez', lordTitle: 'Knez', ladyTitle: 'Knegina',
+    colors: ['#3f5a2e', '#b8442c', '#e3d6b4', '#2a2218'],
+    skin: [0.85, 0.96], hair: ['#6a4a2a', '#c09a5a', '#3a2818', '#8a6a42'], beard: 0.8,
+    biome: ['forest', 'taiga', 'marsh'], music: 'aeolian',
+    roofs: 'thatch', stone: '#8a8270', wood: '#5a3e26',
+    syll: ['vla','di','mir','sva','to','bor','ya','ro','sla','ve','dan','mi','la','go','ra','zd','bog','ni','ko','lyu','dmi','ost','ra','ve','sna']
+  },
+  highland: {
+    id: 'highland', name: 'Yayla', people: 'Yaylalılar', realmWord: 'Birliği', rulerTitle: 'Yüce Reis', lordTitle: 'Reis', ladyTitle: 'Bayan',
+    colors: ['#2f5e3a', '#c8b27a', '#3a3a5a', '#9c3b2e'],
+    skin: [0.88, 0.97], hair: ['#a0522d', '#c46a2a', '#4a2f1d', '#d9a066'], beard: 0.7,
+    biome: ['hills', 'mountain', 'forest'], music: 'pentatonic',
+    roofs: 'thatch', stone: '#7d7a70', wood: '#4e3a28',
+    syll: ['cae','dan','bri','fer','gus','mor','eth','lan','cor','mac','fi','onn','dru','ail','in','eva','rhy','brac','con','gal','tal','ys','mel','dw']
+  },
+};
+export const CULTURE_IDS = Object.keys(CULTURES);
+
+export function makeName(rng, culture, female = false) {
+  const c = CULTURES[culture];
+  const n = rng.int(2, 3);
+  let s = '';
+  for (let i = 0; i < n; i++) s += rng.pick(c.syll);
+  if (female) s += rng.pick({ steppe: ['ay', 'gül', 'han', 'su'], north: ['a', 'hild', 'ny', 'dis'], west: ['ine', 'a', 'elle', 'is'], desert: ['a', 'iye', 'ra', 'na'], empire: ['ia', 'a', 'ene', 'ina'], forest: ['a', 'ka', 'ya', 'na'], highland: ['ann', 'wen', 'a', 'ith'] }[culture]);
+  s = s.replace(/(.)\1\1+/g, '$1$1');
+  return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1, 11);
+}
+export function makePlaceName(rng, culture) {
+  const c = CULTURES[culture];
+  let s = rng.pick(c.syll) + rng.pick(c.syll) + (rng.chance(0.5) ? rng.pick(c.syll) : '');
+  const suffix = { steppe: ['kent', 'balık', 'yurt', 'ordu', ''], north: ['heim', 'vik', 'stad', 'fjord', ''], west: ['mont', 'burg', 'val', 'court', ''], desert: ['abad', 'iye', 'qasr', 'ra', ''], empire: ['polis', 'ion', 'eia', 'kastro', ''], forest: ['grad', 'sk', 'ov', 'mir', ''], highland: ['dun', 'ach', 'more', 'glen', ''] }[culture];
+  s += rng.pick(suffix);
+  return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1, 13);
+}

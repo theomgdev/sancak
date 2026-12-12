@@ -1,0 +1,220 @@
+// Infinite deterministic world: terrain, biomes, rivers, realms and settlement sites.
+// Pure functions of (seed, x, y). No state here — the simulation layers state on top.
+import { Noise2 } from '../core/noise.js';
+import { hash, hash01, RNG, clamp, smooth } from '../core/rng.js';
+import { CULTURES, CULTURE_IDS, makePlaceName } from '../data/cultures.js';
+
+export const CHUNK = 128;          // render/terrain chunk size (world units)
+export const REALM_CELL = 900;     // one kingdom seed per cell
+export const TOWN_CELL = 300, CASTLE_CELL = 230, VILLAGE_CELL = 88, HIDEOUT_CELL = 420;
+export const SEA_LEVEL = 0;
+
+export const BIOMES = {
+  sea: { name: 'Deniz', color: [0.12, 0.22, 0.30], speed: 0 },
+  beach: { name: 'Kıyı', color: [0.78, 0.72, 0.55], speed: 0.9 },
+  plains: { name: 'Ova', color: [0.45, 0.55, 0.27], speed: 1 },
+  steppe: { name: 'Bozkır', color: [0.66, 0.62, 0.36], speed: 1.08 },
+  desert: { name: 'Çöl', color: [0.84, 0.71, 0.47], speed: 0.82 },
+  oasis: { name: 'Vaha', color: [0.42, 0.55, 0.30], speed: 1 },
+  forest: { name: 'Orman', color: [0.22, 0.38, 0.17], speed: 0.72 },
+  taiga: { name: 'Tayga', color: [0.24, 0.34, 0.24], speed: 0.7 },
+  snow: { name: 'Karlı Düzlük', color: [0.88, 0.9, 0.92], speed: 0.6 },
+  marsh: { name: 'Bataklık', color: [0.30, 0.38, 0.25], speed: 0.55 },
+  hills: { name: 'Tepeler', color: [0.48, 0.50, 0.30], speed: 0.8 },
+  mountain: { name: 'Dağlar', color: [0.50, 0.47, 0.42], speed: 0.35 },
+  river: { name: 'Nehir', color: [0.18, 0.32, 0.40], speed: 0.45 },
+};
+
+export class World {
+  constructor(seed = 1337) {
+    this.seed = seed >>> 0;
+    this.nC = new Noise2(hash(seed, 1));   // continents
+    this.nT = new Noise2(hash(seed, 2));   // terrain detail
+    this.nM = new Noise2(hash(seed, 3));   // mountains
+    this.nR = new Noise2(hash(seed, 4));   // rivers
+    this.nW = new Noise2(hash(seed, 5));   // warp
+    this.nClim = new Noise2(hash(seed, 6)); // temperature
+    this.nMoist = new Noise2(hash(seed, 7));
+    this.nB = new Noise2(hash(seed, 8));   // borders
+    this._realmCache = new Map();
+    this._siteCache = new Map();
+  }
+
+  // --- terrain -----------------------------------------------------------
+  // Returns elevation in world height units: <0 water, 0..~60 land.
+  rawHeight(x, y) {
+    const wx = x + this.nW.fbm(x / 900, y / 900, 3) * 260;
+    const wy = y + this.nW.fbm(x / 900 + 31, y / 900 - 17, 3) * 260;
+    const cont = this.nC.fbm(wx / 5200, wy / 5200, 4) * 0.9 + 0.32; // bias to land
+    const det = this.nT.fbm(wx / 420, wy / 420, 5);
+    const mmask = smooth(0.05, 0.45, this.nM.fbm(wx / 1900 + 9, wy / 1900 - 4, 3));
+    const ridge = this.nM.ridged(wx / 520, wy / 520, 5);
+    let h = cont * 30 + det * 7 + mmask * ridge * ridge * 55;
+    return h;
+  }
+  riverValue(x, y) {
+    const wx = x + this.nW.fbm(x / 600 - 50, y / 600 + 50, 3) * 140;
+    const wy = y + this.nW.fbm(x / 600 + 77, y / 600 + 13, 3) * 140;
+    return Math.abs(this.nR.fbm(wx / 1700, wy / 1700, 3));
+  }
+  height(x, y) {
+    let h = this.rawHeight(x, y);
+    if (h > 0 && h < 34) {
+      const r = this.riverValue(x, y);
+      const width = 0.010;
+      if (r < width * 2.2) {
+        const t = smooth(width * 2.2, width * 0.5, r); // 0 outside, 1 at center
+        const bed = -1.6;
+        h = h * (1 - t * 0.98) + bed * t;
+        if (r < width * 2.2 && r >= width) h = Math.max(h, 0.4 * (1 - t) + h * t);
+      }
+    }
+    return h;
+  }
+  isRiver(x, y) { const h = this.rawHeight(x, y); return h > 0 && h < 34 && this.riverValue(x, y) < 0.0105; }
+  climate(x, y) {
+    const temp = this.nClim.fbm(x / 6000, y / 6000, 3) * 1.1 + this.nClim.n(x / 900, y / 900) * 0.12;
+    const moist = this.nMoist.fbm(x / 3200, y / 3200, 4) + this.nMoist.n(x / 500, y / 500) * 0.1;
+    return { temp, moist };
+  }
+  biome(x, y, h = this.height(x, y)) {
+    if (h < SEA_LEVEL) return this.isRiver(x, y) ? 'river' : 'sea';
+    if (h < 0.9 && !this.isRiver(x, y)) return 'beach';
+    if (h > 46) return 'mountain';
+    const { temp, moist } = this.climate(x, y);
+    if (h > 32) return temp < -0.3 ? 'snow' : 'hills';
+    if (temp < -0.42) return 'snow';
+    if (temp < -0.18) return moist > -0.15 ? 'taiga' : 'steppe';
+    if (temp > 0.38) {
+      if (moist > 0.35) return 'oasis';
+      return moist > 0.1 ? 'steppe' : 'desert';
+    }
+    if (moist > 0.42 && h < 8) return 'marsh';
+    if (moist > 0.1) return 'forest';
+    if (moist < -0.28) return 'steppe';
+    return 'plains';
+  }
+  speedAt(x, y) {
+    const h = this.height(x, y);
+    if (h < SEA_LEVEL) return this.isRiver(x, y) ? BIOMES.river.speed : 0;
+    return BIOMES[this.biome(x, y, h)].speed;
+  }
+  passable(x, y) { const h = this.height(x, y); return h >= SEA_LEVEL || this.isRiver(x, y); }
+  treeDensity(x, y, b = this.biome(x, y)) {
+    const base = { forest: 0.75, taiga: 0.7, marsh: 0.25, plains: 0.07, hills: 0.18, oasis: 0.25, steppe: 0.015, snow: 0.05, mountain: 0.05 }[b] || 0;
+    if (!base) return 0;
+    const n = this.nT.n(x / 60, y / 60) * 0.5 + 0.5;
+    return clamp(base * (0.4 + n * 1.2), 0, 1);
+  }
+
+  // --- realms -------------------------------------------------------------
+  realmSeedPoint(ci, cj) {
+    const k = ci + ',' + cj;
+    let r = this._realmCache.get(k);
+    if (r) return r;
+    const rng = new RNG(hash(this.seed, ci, cj, 77));
+    // try a few jittered points, prefer land
+    let best = null;
+    for (let t = 0; t < 8; t++) {
+      const x = (ci + 0.15 + rng.next() * 0.7) * REALM_CELL, y = (cj + 0.15 + rng.next() * 0.7) * REALM_CELL;
+      const h = this.height(x, y);
+      if (h > 2 && h < 40) { best = { x, y }; break; }
+      if (!best) best = { x, y };
+    }
+    const b = this.biome(best.x, best.y);
+    const culture = this.cultureForBiome(b, rng);
+    r = { id: `R${ci}_${cj}`, ci, cj, x: best.x, y: best.y, culture, seed: hash(this.seed, ci, cj, 99) };
+    this._realmCache.set(k, r);
+    return r;
+  }
+  cultureForBiome(b, rng) {
+    const fits = CULTURE_IDS.filter(c => CULTURES[c].biome.includes(b));
+    if (fits.length && rng.chance(0.82)) return rng.pick(fits);
+    return rng.pick(CULTURE_IDS);
+  }
+  // Initial (generation-time) realm that owns a point. Borders are warped Voronoi.
+  realmAt(x, y) {
+    const bx = x + this.nB.fbm(x / 700, y / 700, 3) * 220, by = y + this.nB.fbm(x / 700 + 40, y / 700 - 40, 3) * 220;
+    const ci = Math.floor(bx / REALM_CELL), cj = Math.floor(by / REALM_CELL);
+    let best = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const r = this.realmSeedPoint(ci + i, cj + j);
+      const d = (r.x - bx) ** 2 + (r.y - by) ** 2;
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best;
+  }
+
+  // --- settlement sites -----------------------------------------------------
+  // Each grid cell of each type yields at most one candidate site.
+  siteInCell(kind, ci, cj) {
+    const key = kind + ci + ',' + cj;
+    if (this._siteCache.has(key)) return this._siteCache.get(key);
+    const cell = { town: TOWN_CELL, castle: CASTLE_CELL, village: VILLAGE_CELL, hideout: HIDEOUT_CELL }[kind];
+    const salt = { town: 11, castle: 12, village: 13, hideout: 14 }[kind];
+    const rng = new RNG(hash(this.seed, ci, cj, salt));
+    let site = null;
+    const ox = kind === 'castle' ? 0.5 : kind === 'hideout' ? 0.25 : 0; // offset grids so types don't align
+    for (let t = 0; t < 6 && !site; t++) {
+      const x = (ci + ox + 0.12 + rng.next() * 0.76) * cell, y = (cj + ox + 0.12 + rng.next() * 0.76) * cell;
+      const h = this.height(x, y);
+      if (h < 1.5) continue;
+      const b = this.biome(x, y, h);
+      if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert'].includes(b) && h < 50) site = { x, y, b }; continue; }
+      if (b === 'mountain' || b === 'beach' || b === 'river' || h > 40) continue;
+      if (kind === 'village' && rng.chance(b === 'desert' || b === 'snow' ? 0.55 : 0.1)) continue;
+      // keep away from water edges a bit
+      if (this.height(x + 4, y) < 0.5 || this.height(x - 4, y) < 0.5 || this.height(x, y + 4) < 0.5 || this.height(x, y - 4) < 0.5) continue;
+      site = { x, y, b };
+    }
+    if (site) {
+      site.kind = kind; site.id = `${kind[0].toUpperCase()}${ci}_${cj}`;
+      site.ci = ci; site.cj = cj;
+      const realm = this.realmAt(site.x, site.y);
+      site.realm = realm.id; site.culture = realm.culture;
+      site.name = makePlaceName(new RNG(hash(this.seed, ci, cj, salt + 100)), realm.culture);
+      site.seed = hash(this.seed, ci, cj, salt + 200);
+    }
+    this._siteCache.set(key, site);
+    return site;
+  }
+  // All raw sites in a rectangle, with spacing rules applied (villages avoid towns/castles, castles avoid towns).
+  sitesInRect(x0, y0, x1, y1, kinds = ['town', 'castle', 'village', 'hideout']) {
+    const out = [];
+    for (const kind of kinds) {
+      const cell = { town: TOWN_CELL, castle: CASTLE_CELL, village: VILLAGE_CELL, hideout: HIDEOUT_CELL }[kind];
+      for (let ci = Math.floor(x0 / cell) - 1; ci <= Math.floor(x1 / cell) + 1; ci++)
+        for (let cj = Math.floor(y0 / cell) - 1; cj <= Math.floor(y1 / cell) + 1; cj++) {
+          const s = this.siteInCell(kind, ci, cj);
+          if (!s || s.x < x0 || s.x >= x1 || s.y < y0 || s.y >= y1) continue;
+          if (!this.siteValid(s)) continue;
+          out.push(s);
+        }
+    }
+    return out;
+  }
+  siteValid(s) {
+    if (s._valid !== undefined) return s._valid;
+    let ok = true;
+    const near = (kind, cell, r) => {
+      const ci = Math.floor(s.x / cell), cj = Math.floor(s.y / cell);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const o = this.siteInCell(kind, ci + i, cj + j);
+        if (o && o !== s && (o.x - s.x) ** 2 + (o.y - s.y) ** 2 < r * r && (kind !== s.kind || o.id < s.id)) {
+          if (kind === s.kind || this.siteValid(o)) return true;
+        }
+      }
+      return false;
+    };
+    if (s.kind === 'castle') ok = !near('town', TOWN_CELL, 110);
+    else if (s.kind === 'village') ok = !near('town', TOWN_CELL, 42) && !near('castle', CASTLE_CELL, 34) && !near('village', VILLAGE_CELL, 40);
+    else if (s.kind === 'hideout') ok = !near('town', TOWN_CELL, 120) && !near('castle', CASTLE_CELL, 80) && !near('village', VILLAGE_CELL, 50);
+    s._valid = ok;
+    return ok;
+  }
+  // Settlements that initially belong to a realm (scan its neighbourhood).
+  sitesOfRealm(realm) {
+    const x0 = (realm.ci - 1) * REALM_CELL, y0 = (realm.cj - 1) * REALM_CELL;
+    return this.sitesInRect(x0, y0, x0 + REALM_CELL * 3, y0 + REALM_CELL * 3).filter(s => s.realm === realm.id);
+  }
+}
