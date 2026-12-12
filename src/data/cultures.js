@@ -73,8 +73,18 @@ export function makeName(rng, culture, female = false) {
   const c = CULTURES[culture];
   const n = rng.int(2, 3);
   let s = '';
-  for (let i = 0; i < n; i++) { const y = rng.pick(c.syll); if ((s + y).length > 9 && i >= 2) break; s += y; }
-  if (female) s += rng.pick({ steppe: ['ay', 'gül', 'han', 'su'], north: ['a', 'hild', 'ny', 'dis'], west: ['ine', 'a', 'elle', 'is'], desert: ['a', 'iye', 'ra', 'na'], empire: ['ia', 'a', 'ene', 'ina'], forest: ['a', 'ka', 'ya', 'na'], highland: ['ann', 'wen', 'a', 'ith'] }[culture]);
+  // never the same syllable twice in a row ("Kutkutöz")
+  const stutters = t => /(.{2,})\1/i.test(t);
+  for (let i = 0; i < n; i++) {
+    let y = rng.pick(c.syll); for (let k = 0; k < 6 && stutters(s + y); k++) y = rng.pick(c.syll);
+    if (stutters(s + y) || ((s + y).length > 9 && i >= 2)) break;
+    s += y;
+  }
+  if (female) {
+    const ends = { steppe: ['ay', 'gül', 'han', 'su'], north: ['a', 'hild', 'ny', 'dis'], west: ['ine', 'a', 'elle', 'is'], desert: ['a', 'iye', 'ra', 'na'], empire: ['ia', 'a', 'ene', 'ina'], forest: ['a', 'ka', 'ya', 'na'], highland: ['ann', 'wen', 'a', 'ith'] }[culture];
+    let e = rng.pick(ends); for (let k = 0; k < 4 && stutters(s + e); k++) e = rng.pick(ends);
+    s += e;
+  }
   return cap(polish(s));
 }
 export function makePlaceName(rng, culture) {

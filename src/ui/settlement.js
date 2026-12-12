@@ -2,7 +2,7 @@
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
-import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { renderShield } from '../gfx/heraldry.js';
@@ -14,6 +14,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile } from './encounter.js';
+import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
 const SEASON_KEY = ['spring', 'summer', 'autumn', 'winter'];
@@ -266,7 +267,7 @@ function inside(ctx, s) {
       else if (rid === 'merchant') ctx.openTrade(s);
       else if (rid === 'smith') ctx.openTrade(s);
       else if (rid === 'herald') await arena(ctx, s);
-      else if (rid === 'guard') await choice('Muhafız', `<p><i>“${s.name} sakin. ${s.siege ? 'Ama surların önünde düşman var!' : 'Şimdilik.'}”</i></p>`, [{ label: 'Tamam', primary: true }]);
+      else if (rid === 'guard') { if (await guardTalk(ctx, s, venue) === 'out') { toast('Muhafızlar seni kapı dışarı etti.', 'war'); return go(venueList(g, s).find(x => x.id === 'market' || x.id === 'village')?.id || venueList(g, s)[0].id); } }
       drawSide(); drawHead(); refreshPeople(); ctx.refresh();
     }
     async function hotspot(id) {
@@ -343,6 +344,37 @@ async function wandererTalk(ctx, s, h) {
 }
 const SK_TR = { oneHanded: 'Tek El', twoHanded: 'İki El', polearm: 'Mızrak', bow: 'Yay', crossbow: 'Arbalet', throwing: 'Fırlatma', riding: 'Binicilik', athletics: 'Atletizm', smithing: 'Demircilik', scouting: 'İzcilik', tactics: 'Taktik', roguery: 'Hilekârlık', charm: 'Hitabet', leadership: 'Liderlik', trade: 'Ticaret', steward: 'Kâhyalık', medicine: 'Hekimlik', engineering: 'Mühendislik' };
 const skillTR = k => SK_TR[k] || k;
+
+// a gate guard in a lord's hall: small talk, and two long shots for the bold
+async function guardTalk(ctx, s, venue) {
+  const g = ctx.g, p = playerParty(g);
+  const calm = `<p><i>“${s.name} sakin. ${s.siege ? 'Ama surların önünde düşman var!' : 'Şimdilik.'}”</i></p>`;
+  const mine = s.owner === g.player.clan;
+  if (venue === 'dungeon' || mine) return choice(venue === 'dungeon' ? 'Zindancı' : 'Muhafız', mine ? '<p><i>“Emrin olur, efendim. Kapılar tutuluyor.”</i></p>' : calm, [{ label: 'Tamam', primary: true }]);
+  const cost = bribeCost(g, s), informant = (g.player.informants || {})[s.id] >= g.day;
+  const tried = !canTryGuard(g, s), st = guardTroop(s);
+  const opts = [];
+  if (!informant) opts.push({ label: `Kesesine ${fmt(cost)} altın sıkıştır, gözün kulağın olsun`, value: 'bribe', disabled: tried || g.player.gold < cost, tip: tried ? 'Bugün yeterince dikkat çektin.' : 'Kabul edip sözünü tutarsa yirmi gün boyunca buradan haber yollar. Para gidebilir, beyine de yetiştirebilir.' });
+  if (st) opts.push({ label: 'Efendisini bırakıp seninle gelmeye ikna et', value: 'desert', disabled: tried || troopCount(p) >= partyLimit(g).total, tip: tried ? 'Bugün yeterince dikkat çektin.' : 'Zor iş. Cazibe, önderlik ve ünün işe yarar; kasabanın küskünlüğü de. Yakalanırsan kapı dışarı edilirsin.' });
+  opts.push({ label: 'Hoşça kal', value: 'bye', primary: true });
+  const v = await choice('Muhafız', calm + (informant ? '<p>Göz kırpıyor. Haberlerin yolda.</p>' : ''), opts);
+  const owner = g.heroes[g.clans[s.owner]?.leader];
+  if (v === 'bribe') {
+    g.player.gold -= cost;
+    const r = tryBribe(g, s);
+    giveSkillXp(g, 'roguery', 30);
+    if (r.ok) { s.lastGarrisonSeen = (s.garrison || []).reduce((a, t) => a + t.count, 0); return choice('Muhafız', `<p>Keseyi tartıp kemerine sokuyor. <i>“Kim gelir kim gider, bilirsin. Garnizonda ${fmt(s.lastGarrisonSeen)} kişi var. Bir şey olursa sana haber uçururum.”</i></p>`, [{ label: 'Güzel', primary: true }]); }
+    if (r.caught) { if (owner) changeRelation(g, owner, -4); await choice('Muhafız', `<p><i>“Beni satın alabileceğini mi sandın?”</i> Parayı alıyor, sonra arkadaşlarını çağırıyor.${owner ? ` ${owner.name} bunu duyacak.` : ''}</p>`, [{ label: 'Eyvah', primary: true }]); return 'out'; }
+    return choice('Muhafız', '<p>Parayı alıyor, başını sallıyor ama gözleri kaçamak. Ondan haber geleceğe benzemiyor.</p>', [{ label: 'Tamam', primary: true }]);
+  }
+  if (v === 'desert') {
+    const r = tryDesert(g, p, s);
+    giveSkillXp(g, 'charm', 30);
+    if (r.ok) { addTrait(g, 'honor', -2); return choice('Muhafız', `<p>Uzun uzun düşünüyor. <i>“Üç aydır ulufe yok... Peki. Akşam nöbet değişirken arka kapıda ol.”</i></p><p>Bir ${TROOPS[r.troop]?.name || 'asker'} saflarına katıldı.</p>`, [{ label: 'Hoş geldin', primary: true }]); }
+    if (r.caught) { if (owner) changeRelation(g, owner, -6); await choice('Muhafız', `<p><i>“Bana ihaneti mi teklif ediyorsun?”</i> Mızrağının dibini yere vuruyor; nöbetçiler koşuyor.${owner ? ` ${owner.name} bunu unutmayacak.` : ''}</p>`, [{ label: 'Kaç', primary: true }]); return 'out'; }
+    return choice('Muhafız', '<p><i>“Karnım tok, efendim sağlam. Sen yoluna bak.”</i></p>', [{ label: 'Tamam', primary: true }]);
+  }
+}
 
 async function rumor(ctx, s) {
   const g = ctx.g;

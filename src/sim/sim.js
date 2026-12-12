@@ -7,6 +7,7 @@ import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
 import { armyDay, ARMY_SPEED_CAP } from './army.js';
+import { informantReports } from './guard.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -631,7 +632,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) armyDay(g);
+    if (g.player) { armyDay(g); informantReports(g); }
     this.recruitRefresh();
     g.emit('day');
   }
