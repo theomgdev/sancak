@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 v=$(date +%s)
 sed -i -E "s#src/main\.js(\?v=[0-9]+)?#src/main.js?v=$v#" index.html
+sed -i -E "s#(css/[a-z-]+\.css)(\?v=[0-9]+)?\"#\1?v=$v\"#g" index.html
 git add -A
 git -c user.name="theomgdev" -c user.email="theomgdev@users.noreply.github.com" commit -qm "$1
 

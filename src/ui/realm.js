@@ -125,8 +125,24 @@ function memberCard(ctx, h) {
       h.alive ? E('div.rl-mem__hp', { tip: `Sağlık ${Math.round(h.hp ?? 100)}/100` }, UI.bar(h.hp ?? 100, 100, (h.hp ?? 100) < 40 ? 'red' : 'green')) : null,
       sk.length ? E('div.rl-mem__sk', {}, sk.map(([id, v]) => E('span.sk-chip', {}, `${SKILL_INDEX[id]?.name || id} ${v}`))) : null,
       roles.length ? E('div.rl-mem__sk', {}, roles.map(r => E('span.sk-chip.green', {}, r))) : null,
-      !h.isPlayer && h.alive ? relChip(h.relation) : null),
+      !h.isPlayer && h.alive ? relChip(h.relation) : null,
+      familyAction(ctx, h)),
     E('button.rl-mem__cx', { title: 'Kodekste aç', onclick: e => { e.stopPropagation(); openEncyclopedia(ctx, { type: 'hero', id: h.id }); } }, kindIcon('culture')));
+}
+// kin at home can ride with you; kin in the party can be sent home
+function familyAction(ctx, h) {
+  const g = ctx.g;
+  if (!h.alive || h.isPlayer || h.companionOf || h.prisonerOf || h.governorOf || h.caravan) return null;
+  if (heroAge(g, h) < 16) return null;
+  const inParty = (g.player.companions || []).includes(h.id);
+  const go = e => {
+    e.stopPropagation();
+    if (inParty) { g.player.companions = g.player.companions.filter(x => x !== h.id); h.party = null; for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === h.id) g.player.roles[r] = null; UI.toast(`${h.name} konağa döndü.`); }
+    else { g.player.companions.push(h.id); h.party = g.player.partyId; h.isLord = true; UI.toast(`${h.name} bölüğüne katıldı.`, 'good'); }
+    const p = e.target.closest('.sk-panel'); const reopen = () => { p?.querySelector('button.sk-x')?.click(); openClan(ctx); };
+    reopen();
+  };
+  return E('button.sk-btn.small', { onclick: go, tip: inParty ? 'Konağa gönder: bölükten ayrılır, evde bekler.' : 'Bölüğe al: seninle yola çıkar, görev verebilirsin.' }, inParty ? 'Konağa gönder' : 'Bölüğe al');
 }
 function clanMembers(ctx, c, members) {
   const alive = members.filter(h => h.alive), dead = members.filter(h => !h.alive);

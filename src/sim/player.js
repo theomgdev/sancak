@@ -41,6 +41,7 @@ export function createPlayer(g, o) {
   for (const s of SKILL_IDS) h.skillXp[s] = xpForLevel(h.skills[s]);
   h.equip = {};
   clan.leader = h.id; clan.members.push(h.id);
+  makePlayerFamily(g, h, clan, rng.fork('family'), (o.background || []).map(b => b.id));
   const p = g.makeParty('player', o.x, o.y, { leader: h.id, clan: clanId });
   p.morale = 65; h.party = p.id;
   g.player = {
@@ -439,4 +440,30 @@ export function succeed(g, sim, heir) {
   g.player.heirs = (g.player.heirs || 0) + 1;
   g.chronicle(`${dead?.name || 'Hanedan reisi'} öldü. ${c.name} sancağını ${heir.name} devraldı.`);
   return true;
+}
+
+// The player's blood: parents (alive or lost, as the chosen calling says) and one or two siblings
+// waiting at home. They fill the dynasty tree from the first day and are the first heirs.
+export function makePlayerFamily(g, h, clan, rng, picks = []) {
+  const age = g.age(h);
+  const lost = picks.includes('revenge'), exiled = picks.includes('exile');
+  const fa = g.makeHero(rng.fork('fa'), { culture: h.culture, female: false, age: age + rng.int(24, 34), clan: clan.id, isLord: false });
+  const mo = g.makeHero(rng.fork('mo'), { culture: h.culture, female: true, age: g.age(fa) - rng.int(2, 8), clan: clan.id, isLord: false });
+  fa.spouse = mo.id; mo.spouse = fa.id;
+  h.father = fa.id; h.mother = mo.id;
+  const sibs = [];
+  const nSib = rng.chance(0.35) ? 2 : 1;
+  for (let i = 0; i < nSib; i++) {
+    const sa = i === 0 ? clamp(age - rng.int(4, 7), 13, 19) : clamp(age + rng.int(-2, 3), 16, 40);
+    const sb = g.makeHero(rng.fork('sib' + i), { culture: h.culture, female: rng.chance(0.5), age: sa, clan: clan.id, father: fa.id, mother: mo.id, isLord: false });
+    sibs.push(sb);
+  }
+  const kids = [h, ...sibs].sort((a, b) => a.birthDay - b.birthDay).map(x => x.id);
+  fa.children = kids.slice(); mo.children = kids.slice();
+  const bury = (x, daysAgo, cause) => { x.alive = false; x.deathDay = g.day - daysAgo; x.deathCause = cause; };
+  if (lost) { const d = rng.int(40, 160); bury(fa, d, 'Eşkıya baskınında öldürüldü'); bury(mo, d, 'Eşkıya baskınında öldürüldü'); }
+  else if (exiled) { if (rng.chance(0.5)) bury(fa, rng.int(200, 900), 'Hastalıktan öldü'); }
+  else if (rng.chance(0.45)) bury(fa, rng.int(150, 1200), rng.pick(['Hastalıktan öldü', 'Bir seferden dönmedi', 'Kış ateşinden öldü']));
+  for (const x of [fa, mo, ...sibs]) clan.members.push(x.id);
+  return { father: fa, mother: mo, siblings: sibs };
 }
