@@ -102,7 +102,7 @@ function showAbout() {
     <li>IM Fell English SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
     <li>Oyun tasarımı, kod, sanat ve müzik: Sancak ekibi</li></ul>
     <h3>Kısayollar</h3>
-    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
+    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
 }
 
 async function newGame() {
@@ -584,6 +584,16 @@ addEventListener('keydown', e => {
     const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
     for (const s of Object.values(g.settlements)) if (s.kind === 'town' && s.owner !== g.player.clan) { const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = s; } }
     if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(`Sınama: ${best.name} artık senin.`, 'good'); hud.refresh(); }
+    return;
+  }
+  // F8 (dev only): swear to the nearest kingdom and get influence, to try armies.
+  if (e.key === 'F8' && /[?&]dev=1/.test(location.search)) {
+    e.preventDefault();
+    import('./ui/talk.js').then(({ joinKingdom }) => {
+      const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
+      for (const s of Object.values(g.settlements)) { const k = g.kingdoms[g.clans[s.owner]?.kingdom]; if (!k || s.owner === g.player.clan) continue; const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = k; } }
+      if (best) { if (!g.clans[g.player.clan].kingdom) joinKingdom(g, best, false); g.clans[g.player.clan].influence = (g.clans[g.player.clan].influence || 0) + 300; toast(`Sınama: ${best.name} sancağı altındasın, +300 nüfuz.`, 'good'); hud.refresh(); }
+    });
     return;
   }
   if (anyPanel() || ctx.inTown) return;
