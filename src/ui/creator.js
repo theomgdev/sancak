@@ -470,7 +470,7 @@ function ensureCss() {
   document.head.append(l);
 }
 
-export function openCreator({ seed = 1, onDone = null } = {}) {
+export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   if (!HAS_DOM || !UI) throw new Error('openCreator needs a DOM');
   ensureCss();
   const { el, clear, fmt, canvasCopy, hideTip, anyPanel } = UI;
@@ -855,6 +855,10 @@ export function openCreator({ seed = 1, onDone = null } = {}) {
   function cleanup() { removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
   addEventListener('keydown', onKey);
   refresh(true);
+  if (auto) { // test shortcut: first option of every stage, straight into the world
+    for (const stg of backgroundStages(st.culture)) if (stg.id !== 'origin') st.picks[stg.id] = stg.options[0].id;
+    setTimeout(finish, 50);
+  }
 
   return {
     root,

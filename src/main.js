@@ -72,6 +72,7 @@ async function boot() {
   ctx.map && ctx.map.setZoom(420);
   ctx.g.ensureRealmsAround(0, 0); settDirty = true;
   requestAnimationFrame(loop);
+  if (/[?&]dev=1/.test(location.search) && /[?&]quick=1/.test(location.search)) { newGame(true); return; }
   showTitle();
 }
 
@@ -105,11 +106,11 @@ function showAbout() {
     <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
 }
 
-async function newGame() {
+async function newGame(auto = false) {
   const { openCreator } = await import('./ui/creator.js');
   const seed = (Math.random() * 1e9) | 0;
   openCreator({
-    seed,
+    seed, auto,
     onDone: async (res) => {
       showLoading('Dünya doğuyor…');
       await new Promise(r => setTimeout(r, 30));
@@ -134,7 +135,7 @@ async function newGame() {
       g.chronicle(`${h.name} adında genç bir maceraperest, ${town.name} yakınlarında ilk sancağını dikti.`);
       startGame(g);
       hideLoading();
-      setTimeout(() => intro(town), 400);
+      if (!auto) setTimeout(() => intro(town), 400);
     },
   });
 }
