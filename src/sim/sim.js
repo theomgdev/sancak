@@ -5,6 +5,7 @@ import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX }
 import { autoResolve } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome } from './fief.js';
+import { councilDay, propose as councilPropose } from './council.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -767,11 +768,15 @@ export class Sim {
     for (const k of ks) {
       for (const [oid, v] of Object.entries(k.exhaustion)) k.exhaustion[oid] = Math.max(0, v - 0.15 + (k.wars.includes(oid) ? 0.45 : 0));
       const playerRuled = k.id === g.playerKingdomId() && k.ruler === g.player?.clan;
+      const playerVassal = k.id === g.playerKingdomId() && !playerRuled && !g.player?.mercenaryOf;
+      councilDay(g, this, k);
+      // In the player's own realm war and peace go through the council, so the player gets a vote.
+      const decide = (type, o) => { if (playerVassal) { if (!k.pending && g.clans[k.ruler]) councilPropose(g, this, k, g.clans[k.ruler], { type, target: o.id }, { free: true }); } else if (type === 'war') this.declareWar(k, o); else this.makePeace(k, o); };
       // peace
       for (const oid of k.wars.slice()) {
         if (playerRuled) break;
         const o = g.kingdoms[oid]; if (!o) continue;
-        if ((k.exhaustion[oid] || 0) > 30 && this.rng.chance(0.06)) this.makePeace(k, o);
+        if ((k.exhaustion[oid] || 0) > 30 && this.rng.chance(0.06)) decide('peace', o);
       }
       // war
       if (!playerRuled && k.wars.length < 2 && this.rng.chance(0.03)) {
@@ -779,7 +784,7 @@ export class Sim {
         if (neigh.length) {
           const myP = this.kingdomPower(k);
           const target = neigh.map(o => [o, this.kingdomPower(o)]).sort((a, b) => a[1] - b[1])[0];
-          if (target && myP > target[1] * 0.9) this.declareWar(k, target[0]);
+          if (target && myP > target[1] * 0.9) decide('war', target[0]);
         }
       }
       // marshal: strongest party leader

@@ -4,6 +4,7 @@
 // applies exactly the same report each day, so the tooltips never lie.
 import { clamp, hashStr } from '../core/rng.js';
 import { TROOPS, recruitsFor } from '../data/troops.js';
+import { lawRows, lawMod } from './council.js';
 
 export const BUILDINGS = {
   walls:    { name: 'Surlar',          icon: '♜', kinds: ['town', 'castle'], cost: 160, max: 3, desc: 'Kuşatmada savunmanın en büyük dayanağı. Her seviye kuşatanların işini zorlaştırır.', eff: lv => `Sur seviyesi ${lv}` },
@@ -63,6 +64,7 @@ export function buildRate(g, s) {
   const base = rows.reduce((a, r) => a + r[1], 0);
   const k = level(s, 'kilns'); if (k) rows.push([`Kireç ocakları (${k})`, Math.round(base * 0.25 * k * 10) / 10]);
   const gov = governorOf(g, s); if (gov) { const e = Math.round(base * Math.min(0.6, (gov.skills.engineering || 0) / 250) * 10) / 10; if (e) rows.push([`Vali: ${gov.name} (Mühendislik)`, e]); }
+  { const K = g.kingdomOfSettlement ? g.kingdomOfSettlement(s) : null; const bm = lawMod(g, K, 'build'); if (bm) rows.push(['Kanunlar', Math.round(base * bm * 10) / 10]); }
   if (s.siege) rows.push(['Kuşatma altında', -Math.round(rows.reduce((a, r) => a + r[1], 0) * 0.8 * 10) / 10]);
   return { rows, total: Math.max(0, Math.round(rows.reduce((a, r) => a + r[1], 0) * 10) / 10) };
 }
@@ -76,6 +78,7 @@ export function taxIncome(g, s) {
   const m = level(s, 'market'); if (m && s.kind === 'town') rows.push([`Kapalı çarşı (${m})`, base * 0.1 * m]);
   const t = TAX[s.tax] || TAX.normal; if (t.mul !== 1) rows.push([`Vergi oranı: ${t.name}`, (base + (rows[1]?.[1] || 0)) * (t.mul - 1)]);
   const gov = governorOf(g, s); if (gov && (gov.skills.steward || 0) > 20) rows.push([`Vali: ${gov.name} (Kâhyalık)`, base * Math.min(0.25, gov.skills.steward / 800)]);
+  for (const [l, v] of lawRows(g, g.kingdomOfSettlement ? g.kingdomOfSettlement(s) : null, 'tax', base)) rows.push([l, v]);
   if (s.siege) rows.push(['Kuşatma', -base * 0.6]);
   const out = rows.map(([a, b]) => [a, Math.round(b)]);
   return { rows: out, total: Math.max(0, out.reduce((a, r) => a + r[1], 0)) };
@@ -88,6 +91,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   const gov = governorOf(g, s);
   const tax = TAX[s.tax] || TAX.normal;
   const isTown = s.kind === 'town';
+  const K = g.kingdomOfSettlement ? g.kingdomOfSettlement(s) : null;
   const r = { prosperity: [], loyalty: [], security: [], militia: [], food: [], garrison: [] };
   const add = (k, label, v) => { if (v && Math.abs(v) >= 0.05) r[k].push([label, Math.round(v * 10) / 10]); };
 
@@ -110,6 +114,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
     if (s.daily === 'housing' && !s.build.queue.length) add('prosperity', 'Mahalle inşası', 1);
     add('prosperity', `Vergi: ${tax.name}`, tax.prosperity);
     if (gov) add('prosperity', `Vali: ${gov.name} (Kâhyalık)`, Math.min(2, (gov.skills.steward || 0) / 120));
+    for (const [l, v] of lawRows(g, K, 'prosperity')) add('prosperity', l, v);
     if (s.loyalty < 25) add('prosperity', 'Huzursuz halk', -2);
     if ((s.security || 50) < 20) add('prosperity', 'Sokaklarda haydutlar', -1);
     if (s.prosperity > 9000) add('prosperity', 'Kalabalık ve pahalılık', -(s.prosperity - 9000) / 2000);
@@ -126,6 +131,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   if (s.daily === 'festival' && !s.build.queue.length) add('loyalty', 'Şenlikler', 1);
   add('loyalty', `Vergi: ${tax.name}`, tax.loyalty);
   if (starving) add('loyalty', 'Açlık', -2);
+  for (const [l, v] of lawRows(g, K, 'loyalty')) add('loyalty', l, v);
   if (owner && owner.fiefs.length > 4 && owner.id === g.player?.clan) add('loyalty', 'Çok dağınık topraklar', -0.2 * (owner.fiefs.length - 4));
 
   // ---- security
@@ -133,6 +139,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   if (s.militia > 40) add('security', 'Milis devriyeleri', Math.min(0.6, s.militia / 300));
   if (gov) add('security', `Vali: ${gov.name} (Taktik)`, Math.min(1, (gov.skills.tactics || 0) / 200));
   if (s.siege) add('security', 'Kuşatma', -1);
+  for (const [l, v] of lawRows(g, K, 'security')) add('security', l, v);
 
   // ---- militia
   const cap = militiaCap(s), mil = s.militia || 0;
@@ -141,6 +148,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
     const ml = level(s, 'militia'); if (ml) add('militia', `Milis ocağı (${ml})`, ml * 0.5);
     if (s.daily === 'drills' && !s.build.queue.length) add('militia', 'Milis talimi', 1);
     if (gov) add('militia', `Vali: ${gov.name}`, Math.min(1, (gov.skills.leadership || 0) / 250));
+    for (const [l, v] of lawRows(g, K, 'militia')) add('militia', l, v);
   } else if (mil > cap + 1) add('militia', 'Tavanın üstünde, dağılıyor', -Math.min(3, (mil - cap) * 0.1));
   if (starving) add('militia', 'Açlık', -1);
 

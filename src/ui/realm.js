@@ -7,6 +7,8 @@ import {
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
 } from './encyclopedia.js';
 import { taxIncome, BUILDINGS as FIEF_B } from '../sim/fief.js';
+import * as CN from '../sim/council.js';
+const { LAWS, lawsOf } = CN;
 import { TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { TROOPS } from '../data/troops.js';
@@ -296,12 +298,13 @@ function kingdomNow(ctx) {
     const t = UI.tabs([
       { label: 'Genel', render: () => kingdomOverview(ctx, k) },
       rules ? { label: '♛ Taht', render: () => throneTab(ctx, k, p) } : null,
+      { label: k.pending ? '⚖ Divan •' : '⚖ Divan', render: () => councilTab(ctx, k, p) },
       { label: `Hanedanlar (${k.clans.length})`, render: () => kingdomClans(ctx, k) },
       { label: `Savaşlar (${k.wars.length})`, render: () => kingdomWars(ctx, k) },
       { label: 'Topraklar', render: () => kingdomFiefs(ctx, k) },
       { label: 'Diplomasi', render: () => E('div.rl-pane', {}, sec('Savaş ve Barış Çizelgesi', relationMatrix(ctx, k.id)), sec('Güç Dengesi', powerBars(ctx, k.id))) },
-    ].filter(Boolean), rules && ctx._throneFirst ? 1 : 0);
-    ctx._throneFirst = false;
+    ].filter(Boolean), ctx._councilFirst ? (rules ? 2 : 1) : rules && ctx._throneFirst ? 1 : 0);
+    ctx._throneFirst = false; ctx._councilFirst = false;
     p.body.append(t.el);
     return p;
   }
@@ -338,7 +341,7 @@ function kingdomOverview(ctx, k) {
           E('div', {}, E('span.muted', {}, 'Kültür: '), codexLink(ctx, { type: 'culture', id: k.culture }))),
         k.wars.length ? E('div.rl-warn', {}, `${k.wars.length} cephede savaştayız: `, ...k.wars.flatMap((id, i) => [i ? ', ' : '', codexLink(ctx, { type: 'kingdom', id })])) : E('div.rl-peace', {}, 'Sınırlarımızda barış var.')),
       E('div.rl-top__stats', {}, stat('Askerî güç', fmt(pw), 'gold'), stat('Sahadaki asker', fmt(men)), stat('Hanedan', fmt(clans.length)), stat('Şehir/Kale', fmt(fiefs.filter(s => s.kind !== 'village').length)), stat('Köy', fmt(fiefs.filter(s => s.kind === 'village').length)))),
-    k.policies?.length ? sec('Yürürlükteki Kanunlar', E('div', {}, k.policies.map(x => E('span.sk-chip', {}, typeof x === 'string' ? x : (x.name || x.id || ''))))) : null,
+    lawsOf(k).length ? sec('Yürürlükteki Kanunlar', E('div', {}, lawsOf(k).map(id => E('span.sk-chip', { tip: LAWS[id].desc }, LAWS[id].name)))) : null,
     sec('Krallığın Gücü Komşularına Karşı', powerBars(ctx, k.id, true)),
     E('div', {}, E('button.sk-btn.small', { onclick: () => openEncyclopedia(ctx, { type: 'kingdom', id: k.id }) }, kindIcon('culture'), 'Kodekste aç')));
 }
@@ -672,4 +675,62 @@ function throneTab(ctx, k, panelApi) {
         E('td.r', {}, fmt(o.price) + ' d'),
         E('td', {}, E('small.muted', {}, o.atWarWithUs ? 'savaştayız' : o.ok ? 'reisiyle konuş' : 'ilişki yetmez')))))) : empty('Şu an kimse kulak vermiyor.'),
       E('p.muted', {}, 'Bir hanedanı kazanmak için reisini haritada bul ve onunla konuş. Topraklı hanedanlar daha pahalıdır ve eski krallıklarını sana düşman eder.')));
+}
+
+
+// ---- Divan: laws, the pending decision, the record of past decisions ----------------------------
+const MOD_NAMES = { loyalty: ['Sadakat', '/gün'], prosperity: ['Refah', '/gün'], militia: ['Milis', '/gün'], security: ['Asayiş', '/gün'], tax: ['Vergi', '%'], build: ['İnşaat hızı', '%'], clanInfluence: ['Hanedan nüfuzu', '/gün/tımar'], rulerInfluence: ['Hükümdar nüfuzu', '/gün'], overruleCost: ['Hükümdar iradesinin bedeli', '%'] };
+function modText(mods) {
+  return Object.entries(mods).map(([k, v]) => { const [n, u] = MOD_NAMES[k] || [k, '']; const val = u === '%' ? `${v > 0 ? '+' : '−'}%${Math.round(Math.abs(v) * 100)}` : `${v > 0 ? '+' : '−'}${Math.abs(v)}${u}`; return `${n} ${val}`; }).join(' · ');
+}
+function leaning(v) { return v > 0.5 ? 'çok sever' : v > 0.15 ? 'sever' : v < -0.5 ? 'nefret eder' : v < -0.15 ? 'sevmez' : 'umursamaz'; }
+function councilTab(ctx, k, panelApi) {
+  const g = ctx.g, sim = ctx.sim;
+  const mine = g.clans[g.player.clan];
+  const isRuler = k.ruler === mine?.id;
+  const root = E('div.rl-pane.cn');
+  const redraw = () => { const host = root.parentNode; if (!host) return; const n = councilTab(ctx, k, panelApi); host.replaceChild(n, root); };
+  root.append(E('div.rl-stats', {}, stat('Nüfuzun', fmt(mine?.influence || 0), 'gold', 'Divanda oy ağırlığın ve önerilerin nüfuzla ödenir.'), stat('Yürürlükteki kanun', fmt(lawsOf(k).length)), stat('Öneri bedeli', `${CN.PROPOSE_COST}`), stat('Hükümdar iradesi', `${CN.overruleCost(g, k)}`, '', 'Hükümdarın divanın kararını çiğnemesinin nüfuz bedeli.')));
+  // pending decision
+  const d = k.pending;
+  if (d) {
+    const t = CN.tally(d), my = d.votes[mine?.id];
+    const prop = g.clans[d.proposer];
+    const card = E('div.cn-dec.sk-card', {},
+      E('div.cn-dec__q', {}, CN.describeDecision(g, d)),
+      E('div.muted', {}, `Öneren: ${prop?.name || '?'} · oylama ${Math.max(0, d.until - g.day)} gün içinde kapanır`),
+      (d.type === 'enact' || d.type === 'repeal') ? E('p.cn-law', {}, LAWS[d.law].desc, E('br'), E('span.gold', {}, modText(LAWS[d.law].mods))) : null,
+      E('div.cn-scale', {}, E('div.cn-scale__y', { style: { flex: String(Math.max(0.01, t.yes)) } }, `Evet ${t.yes.toFixed(1)}`), E('div.cn-scale__n', { style: { flex: String(Math.max(0.01, t.no)) } }, `Hayır ${t.no.toFixed(1)}`)),
+      E('div.cn-voters', {}, Object.entries(d.votes).map(([cid, v]) => { const c = g.clans[cid]; return c ? E('span.sk-chip' + (v.yes ? '.green' : '.red'), { tip: v.stance != null ? `Eğilim ${v.stance > 0 ? '+' : ''}${v.stance}` : 'Senin oyun' }, `${c.name} ${v.yes ? '✓' : '✗'}${v.w > 2 ? ' ◆' : ''}`) : null; })));
+    if (mine && k.clans.includes(mine.id) && !g.player.mercenaryOf) {
+      const row = E('div.cn-vote');
+      for (const yes of [true, false]) for (const L of CN.VOTE_LEVELS) {
+        const on = my && my.yes === yes && my.spent === L.cost;
+        row.append(E('button.sk-btn.small' + (on ? '.primary' : yes ? '.green' : '.danger'), { disabled: (mine.influence + (my?.spent || 0)) < L.cost ? true : null, onclick: () => { if (CN.playerVote(g, k, yes, L.id)) { UI.toast(`Oyun: ${yes ? 'Evet' : 'Hayır'} (${L.name}).`); redraw(); } } }, `${yes ? 'Evet' : 'Hayır'} · ${L.name}${L.cost ? ` (${L.cost})` : ''}`));
+      }
+      card.append(E('div.sk-section', {}, my ? 'Oyunu değiştir' : 'Oyunu ver'), row);
+    }
+    if (isRuler) {
+      const oc = CN.overruleCost(g, k);
+      card.append(E('div.sk-section', {}, 'Son söz senin'), E('div.cn-vote', {},
+        E('button.sk-btn.small', { onclick: () => { const r = CN.resolve(g, sim, k); UI.toast(`Divanın kararına uydun: ${r.passes ? 'kabul' : 'ret'}.`); ctx.refresh?.(); redraw(); } }, `Divana uy (${t.passes ? 'kabul' : 'ret'})`),
+        E('button.sk-btn.small.green', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, true); UI.toast('Fermanın: kabul.', 'good'); ctx.refresh?.(); redraw(); } }, `Ferman: kabul (${oc})`),
+        E('button.sk-btn.small.danger', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, false); UI.toast('Fermanın: ret.'); ctx.refresh?.(); redraw(); } }, `Ferman: ret (${oc})`)));
+    }
+    root.append(sec('Divanın önündeki mesele', card));
+  } else root.append(sec('Divanın önündeki mesele', E('p.muted', {}, 'Şu an oylanan bir mesele yok. Hanedan reisleri nüfuzları yettiğinde kanun, savaş ve barış önerir.')));
+  // laws
+  const have = lawsOf(k);
+  const lawRow = id => {
+    const L = LAWS[id], on = have.includes(id);
+    const canProp = !k.pending && mine && k.clans.includes(mine.id) && !g.player.mercenaryOf && (mine.influence || 0) >= CN.PROPOSE_COST;
+    const conf = CN.conflictsWith(id).filter(x => have.includes(x));
+    return E('div.cn-lawrow' + (on ? '.on' : ''), {},
+      E('div.cn-lawrow__t', {}, E('b', {}, (on ? '✦ ' : '') + L.name), E('div.muted.small', {}, L.desc), E('div.gold.small', {}, modText(L.mods)),
+        E('div.muted.small', {}, `Hükümdar ${leaning(L.ruler)} · beyler ${leaning(L.lords)} · halk ${leaning(L.commons)}${conf.length ? ` · ${conf.map(x => LAWS[x].name).join(', ')} kanununu kaldırır` : ''}`)),
+      E('button.sk-btn.small', { disabled: canProp ? null : true, onclick: () => { const dd = CN.propose(g, sim, k, mine, { type: on ? 'repeal' : 'enact', law: id }); if (dd) { UI.toast('Önerin divana sunuldu.'); redraw(); } } }, on ? 'Kaldırılmasını öner' : 'Öner'));
+  };
+  root.append(sec('Kanunlar', E('div.cn-laws', {}, [...have, ...CN.LAW_IDS.filter(x => !have.includes(x))].map(lawRow))));
+  if (k.councilLog?.length) root.append(sec('Divan defteri', E('table.sk-table.rl-table', {}, E('tbody', {}, k.councilLog.slice(0, 12).map(r => E('tr', {}, E('td.muted', {}, g.dateText ? `${r.day}. gün` : r.day), E('td', {}, r.text), E('td', { class: r.passes ? 'pos' : 'neg' }, r.passes ? 'Kabul' : 'Ret'), E('td.muted', {}, `${r.yes} / ${r.no}${r.overruled ? ' · ferman' : ''}`)))))));
+  return root;
 }

@@ -192,6 +192,7 @@ function openRef(ref) {
   } else if (ref.type === 'character') ctx.openCharacter();
   else if (ref.type === 'clan') ctx.openClan();
   else if (ref.type === 'quest') ctx.openQuests();
+  else if (ref.type === 'council') { ctx._councilFirst = true; ctx.openKingdom && ctx.openKingdom(); }
 }
 
 let autosaveBusy = false;
