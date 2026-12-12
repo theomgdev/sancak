@@ -10,6 +10,7 @@ import { makeGenes } from '../gfx/portrait.js';
 import { makeName } from '../data/cultures.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName, DAYS_PER_YEAR } from './game.js';
 import { recruitCost } from './sim.js';
+import { foodFactor } from './realism.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -376,10 +377,14 @@ export function findNotable(g, nid) {
   for (const s of Object.values(g.settlements)) for (const n of s.notables) if (n.id === nid) return n;
   return null;
 }
+export function biomeHere(g, p = playerParty(g)) {
+  if (!p || !g.world) return 'plains';
+  const h = g.world.height(p.x, p.y); return h < 0 ? 'river' : g.world.biome(p.x, p.y, h);
+}
 export function foodDays(g) {
   const p = playerParty(g); const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0), 0);
   const prisoners = p.prisoners.reduce((a, t) => a + t.count, 0);
-  return food / Math.max(0.05, (troopCount(p) + 1 + prisoners * 0.5) * 0.05);
+  return food / Math.max(0.05, (troopCount(p) + 1 + prisoners * 0.5) * 0.05 * (1 - (g.player.foodSave || 0)) * foodFactor(g, p, biomeHere(g, p)));
 }
 
 // ---------------- succession -----------------

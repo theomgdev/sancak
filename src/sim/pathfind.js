@@ -1,7 +1,14 @@
 // Coarse-grid A* over the infinite terrain, with a cached speed field.
 const CELL = 8;
 export class PathFinder {
-  constructor(world) { this.world = world; this.cache = new Map(); this.hcache = new Map(); }
+  constructor(world) { this.world = world; this.cache = new Map(); this.hcache = new Map(); this.bcache = new Map(); }
+  // biome on the same coarse grid, cached
+  biomeAt(x, y) {
+    const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), k = ci * 1000003 + cj;
+    let v = this.bcache.get(k);
+    if (v === undefined) { const X = (ci + 0.5) * CELL, Y = (cj + 0.5) * CELL, h = this.world.height(X, Y); v = h < 0 ? (this.world.isRiver(X, Y) ? 'river' : 'sea') : this.world.biome(X, Y, h); if (this.bcache.size > 400000) this.bcache.clear(); this.bcache.set(k, v); }
+    return v;
+  }
   // terrain height on the same coarse grid, cached (for slopes)
   heightAt(x, y) {
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), k = ci * 1000003 + cj;

@@ -9,6 +9,8 @@ import { councilDay, propose as councilPropose } from './council.js';
 import { armyDay, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
+import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
+import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -47,6 +49,7 @@ export class Sim {
 
   // ---------------- movement ----------------
   partySpeed(p) { return this.speedRows(p).total; }
+  mountedBonus(p) { const n = Math.max(1, troopCount(p)); let m = 0; for (const t of p.troops) if (TROOPS[t.id]?.mounted) m += t.count; return 1.6 * (m / n); }
   // Travel speed with its reasons, each step as an added amount so the rows sum to the total.
   speedRows(p, withTerrain = false) {
     const g = this.g, rows = [];
@@ -71,7 +74,9 @@ export class Sim {
     if (capped && s > ARMY_SPEED_CAP) add('Ordu düzeni', ARMY_SPEED_CAP - s);
     if (s < 1) add('En düşük', 1 - s); else if (s > 12) add('En yüksek', 12 - s);
     if (withTerrain) {
-      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add('Arazi', s * (f - 1));
+      const b = this.pf.biomeAt(p.x, p.y);
+      const ml = mountedLoss(b); if (ml && mounted) add(`Atlar ${thickWord(b)} yedekte`, -1.6 * (mounted / n) * ml);
+      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add(`Arazi: ${BIOMES[b]?.name || 'arazi'}`, s * (f - 1));
       const sf = p.moving ? (p.slope ?? 1) : 1; if (sf < 0.995) add(p.grade > 0 ? 'Yokuş' : 'Dik iniş', s * (sf - 1));
     }
     return { rows, total: s, weather: w };
@@ -96,7 +101,9 @@ export class Sim {
       if (!p.path || !p.path.length) { p.moving = false; continue; }
       // the lie of the land: climbing towards the next waypoint slows the march
       { const [wx, wy] = p.path[0]; const gr = this.pf.gradeAt(p.x, p.y, Math.atan2(wy - p.y, wx - p.x)); p.grade = gr; p.slope = slopeFactor(gr); }
-      let budget = this.partySpeed(p) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y)) * p.slope;
+      let base = this.partySpeed(p);
+      if (p.kind === 'player' || p.kind === 'lord') { const ml = mountedLoss(this.pf.biomeAt(p.x, p.y)); if (ml) base -= this.mountedBonus(p) * ml; }
+      let budget = Math.max(0.5, base) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y)) * p.slope;
       while (budget > 0 && p.path.length) {
         const [wx, wy] = p.path[0];
         const d = dist(p.x, p.y, wx, wy);
@@ -153,6 +160,19 @@ export class Sim {
       g.notify(`İzcilerin ${s.name} buldu: dumanı ağaçların arasından yükseliyor.`, 'war', { type: 'settlement', id: s.id });
     }
   }
+  // fresh food rots a little in the heat; a word now and then, not every day
+  spoilDay() {
+    const g = this.g, pp = g.parties[g.player.partyId]; if (!pp) return;
+    const lost = spoilFood(g, this.pf.biomeAt(pp.x, pp.y), () => this.rng.next());
+    const total = lost.reduce((a, l) => a + l[1], 0);
+    g.player.spoiledSince = (g.player.spoiledSince || 0) + total;
+    if (g.player.spoiledSince >= 3 && g.day - (g.player.spoilNoteDay ?? -99) >= 4) {
+      const salty = (g.player.inventory.goods.salt || 0) > 0;
+      const hint = !salty && lost.some(l => l[0] === 'fish' || l[0] === 'meat') ? ' Yanında tuz olsa balık ve et daha uzun dayanır.' : '';
+      g.notify(`Sıcakta erzakın bir kısmı bozuldu${total ? ': ' + spoilText(lost) : ''}.${hint}`, 'info');
+      g.player.spoilNoteDay = g.day; g.player.spoiledSince = 0;
+    }
+  }
   isActive(p) {
     const pp = this.g.parties[this.g.player.partyId];
     if (!pp) return true;
@@ -161,7 +181,7 @@ export class Sim {
 
   eat(p, days) {
     const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5;
-    const need = n * 0.05 * days * (p.kind === 'player' ? (1 - (this.g.player.foodSave || 0)) : 1);
+    const need = n * 0.05 * days * (p.kind === 'player' ? (1 - (this.g.player.foodSave || 0)) * foodFactor(this.g, p, this.pf.biomeAt(p.x, p.y)) : 1);
     if (p.kind === 'player') {
       const inv = this.g.player.inventory;
       let left = need;
@@ -205,7 +225,11 @@ export class Sim {
     }
     return out;
   }
-  sight(p) { return (this.g.isNight ? 7 : 12) * (p.kind === 'player' ? 1 + (this.g.player.sightBonus || 0) : 1); }
+  sight(p) {
+    const base = (this.g.isNight ? 7 : 12) * (p.kind === 'player' ? 1 + (this.g.player.sightBonus || 0) : 1);
+    if (p.kind !== 'player') return base;
+    return base * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt ? this.g.weatherAt(p.x, p.y) : 'clear');
+  }
 
   // returns true if fleeing
   dangerCheck(p) {
@@ -639,7 +663,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) { armyDay(g); informantReports(g); }
+    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); }
     this.recruitRefresh();
     g.emit('day');
   }

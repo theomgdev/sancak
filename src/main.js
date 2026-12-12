@@ -2,12 +2,14 @@
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
-import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
 import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
 import { audio } from './audio/audio.js';
 import { overloadFactor } from './sim/load.js';
+import { foodRows } from './sim/realism.js';
+import { GOODS, FOOD_IDS } from './data/goods.js';
 import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
@@ -498,9 +500,9 @@ const hud = {
     tip(this.sGold, () => { const w = wageBreakdown(g), i = incomeBreakdown(g, ctx.sim); return el('div', {}, breakdown('Günlük gelir', i, i.reduce((a, r) => a + r[1], 0)), el('div', { style: { height: '.5rem' } }), breakdown('Günlük gider', w, w.reduce((a, r) => a + r[1], 0))); });
     tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
-    tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => ['grain', 'fish', 'meat', 'cheese', 'butter', 'olives', 'dates', 'grapes', 'honey'].includes(k)).map(([k, n]) => el('div', {}, `${k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.')); });
+    tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => FOOD_IDS.includes(k)).map(([k, n]) => el('div', {}, `${GOODS[k]?.name || k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.'), ...(() => { const p = playerParty(g), rows = foodRows(g, p, biomeHere(g, p)); return rows.length ? [el('div', { style: { marginTop: '.4rem' } }, el('b', {}, 'Bugünkü tüketim')), ...rows.map(([l, f]) => el('div', {}, `${l}: ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`))] : []; })()); });
     tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, `Hanedan katmanı ${c.tier}`), el('div', {}, `Ün: ${fmt(c.renown)}${next ? ' / ' + fmt(next) : ''}`), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
-    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün.`)); });
+    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün; sık arazide atlar yedekte yürür.`)); });
     tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
     this.refresh();
   },
