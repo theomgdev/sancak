@@ -82,9 +82,9 @@ export class World {
     if (h < 0.9 && !this.isRiver(x, y)) return 'beach';
     if (h > 46) return 'mountain';
     const { temp, moist } = this.climate(x, y);
-    if (h > 32) return temp < -0.3 ? 'snow' : 'hills';
-    if (temp < -0.42) return 'snow';
-    if (temp < -0.18) return moist > -0.15 ? 'taiga' : 'steppe';
+    if (h > 32) return temp < -0.12 ? 'snow' : 'hills';
+    if (temp < -0.66) return 'snow';
+    if (temp < -0.28) return moist > -0.15 ? 'taiga' : 'steppe';
     if (temp > 0.38) {
       if (moist > 0.35) return 'oasis';
       return moist > 0.1 ? 'steppe' : 'desert';

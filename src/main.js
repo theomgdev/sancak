@@ -19,6 +19,11 @@ import { notablePortrait } from './ui/settlement.js';
 
 const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y), focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
 window.__sancak = ctx;
+// surface unexpected script errors instead of failing silently
+window.__errors = [];
+const reportError = (msg) => { window.__errors.push(String(msg).slice(0, 400)); try { toast('Bir aksaklık oldu: ' + String(msg).slice(0, 140), 'war'); } catch (e) { /* */ } };
+addEventListener('error', e => reportError(e.message + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+addEventListener('unhandledrejection', e => reportError(e.reason && (e.reason.stack || e.reason.message) || e.reason));
 const lazy = {
   character: () => import('./ui/character.js').then(m => m.openCharacter),
   trade: () => import('./ui/trade.js').then(m => m.openTrade),
@@ -294,7 +299,7 @@ function arrive(s) {
   p.path = null; p.target = null; ctx.map.setPath(null);
   g.player.known[s.id] = true;
   if (s.kind === 'hideout' && s.cleared) { toast('Sığınak boş; yalnızca küllenmiş ocaklar kalmış.'); return; }
-  questsOnArrive(ctx, s).catch(e => console.error(e)).then(() => openSettlement(ctx, s)).then(() => { hud.refresh(); });
+  questsOnArrive(ctx, s).catch(e => console.error(e)).then(() => openSettlement(ctx, s)).then(() => { hud.refresh(); }).catch(e => reportError(e && e.stack || e));
 }
 ctx.arrive = arrive;
 function playerDied() {
