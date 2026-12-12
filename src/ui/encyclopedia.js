@@ -847,7 +847,7 @@ PAGES.notable = (ctx, r, L, nav) => {
 };
 
 const KIND_LEAD = {
-  castle: (s, C, b) => `${s.name}, ${b} üzerinde yükselen, ${['', 'tek kat ahşap', 'taş', 'çifte taş'][s.wallLevel || 1] || 'taş'} surlarla çevrili bir ${C.people.toLocaleLowerCase('tr')} kalesi. Ambarlarında aşağı yukarı ${fmt(s.food || 0)} ölçek erzak saklanır; kuşatmaya ne kadar dayanacağını o belirler.`,
+  castle: (s, C, b) => `${s.name}, ${b} üzerinde yükselen, ${['', 'tek kat ahşap', 'taş', 'çifte taş'][s.wallLevel || 1] || 'taş'} surlarla çevrili bir ${C.people.toLocaleLowerCase('tr')} kalesi. Ambarlarında aşağı yukarı ${fmt(s.foodStock || 0)} ölçek erzak saklanır; kuşatmaya ne kadar dayanacağını o belirler.`,
 };
 PAGES.settlement = (ctx, r, L, nav) => {
   const g = ctx.g, s = g.settlements[r.id];

@@ -561,7 +561,7 @@ addEventListener('keydown', e => {
     if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(`Sınama: ${best.name} artık senin.`, 'good'); hud.refresh(); }
     return;
   }
-  if (anyPanel()) return;
+  if (anyPanel() || ctx.inTown) return;
   if (e.key === ' ') { e.preventDefault(); if (ctx.paused) setSpeed(ctx.speed || 1); else { ctx.paused = true; hud.refresh(); } }
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
   else if (k === 'c') ctx.openCharacter(); else if (k === 'p') ctx.openParty(); else if (k === 'n') ctx.openEncyclopedia();

@@ -4,7 +4,7 @@ import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITI
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
 import { autoResolve } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
-import { fiefDay, taxIncome } from './fief.js';
+import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
@@ -17,6 +17,7 @@ export class Sim {
     this.rng = new RNG(hash(game.seed, 999));
     this.hourAcc = 0; this.aiCursor = 0;
     this.paused = false;
+    for (const s of Object.values(game.settlements || {})) if (s.kind !== 'village') ensureFief(s);
   }
 
   // ---------------- time ----------------

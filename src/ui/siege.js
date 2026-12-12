@@ -32,7 +32,7 @@ async function siegeCamp(ctx, s) {
     const eng = sg.engines;
     const days = Math.floor((g.day * 24 + g.hour - sg.start) / 24);
     const txt = `<p>Kuşatmanın ${days + 1}. günü. ${s.name} surları ${'▮'.repeat(s.wallLevel || 1)} · Sur sağlamlığı %${Math.round(sg.wallHp * 100)}</p>
-      <p>Savunanlar: <b>${fmt(garrisonCount(s))}</b> kişi · Erzak: ${fmt(Math.round(s.food || 0))} · Senin bölüğün: <b>${fmt(healthyCount(p))}</b> sağlam asker</p>
+      <p>Savunanlar: <b>${fmt(garrisonCount(s))}</b> kişi · Erzak: ${fmt(Math.round(s.foodStock || 0))} · Senin bölüğün: <b>${fmt(healthyCount(p))}</b> sağlam asker</p>
       <p class="muted">Kuşatma aletleri: ${eng.ladders} merdiven · ${eng.ram ? 'koçbaşı hazır' : 'koçbaşı yok'} · ${eng.towers} kule · ${eng.trebuchets} mancınık</p>`;
     const opts = [];
     for (const e of ENGINES) {
@@ -62,8 +62,8 @@ async function siegeCamp(ctx, s) {
 function passDay(ctx, s) {
   const g = ctx.g, p = playerParty(g), sg = s.siege;
   for (let h = 0; h < 24; h += 4) { g.player.safeUntil = g.day * 24 + g.hour + 5; ctx.sim.advance(4); }
-  s.food = Math.max(0, (s.food || 0) - Math.max(4, garrisonCount(s) * 0.08));
-  if (s.food <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(`${s.name} açlıktan kırılıyor!`, 'war'); }
+  s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
+  if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(`${s.name} açlıktan kırılıyor!`, 'war'); }
   sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0));
   ctx.refresh();
 }

@@ -136,7 +136,7 @@ function inside(ctx, s) {
         facts.push(['Sadakat', fmt(Math.round(s.loyalty ?? 60)), 'Halkın sahibine bağlılığı. Düşükse isyan çıkabilir.']);
         facts.push(['Güvenlik', fmt(Math.round(s.security ?? 50)), 'Yollardaki haydut tehdidi ve suç oranı.']);
         facts.push(['Garnizon', fmt(s.garrison.reduce((a, t) => a + t.count, 0)), 'Surları koruyan askerler.']);
-        facts.push(['Erzak', fmt(Math.round(s.food ?? 0)), 'Kuşatmaya dayanma süresi.']);
+        facts.push(['Erzak', fmt(Math.round(s.foodStock ?? 0)), 'Kuşatmaya dayanma süresi.']);
         facts.push(['Sur', '▮'.repeat(s.wallLevel || 1), 'Surların seviyesi.']);
       } else if (s.kind === 'village') {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
