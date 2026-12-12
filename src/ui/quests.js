@@ -138,6 +138,7 @@ function accept(ctx, q) {
   g.player.quests.push(q);
   if (q.kind === 'deliver_goods' && q.giveGoods) g.player.inventory.goods[q.good] = (g.player.inventory.goods[q.good] || 0) + q.count;
   if (q.kind === 'train_militia') { addTroops(p, q.recruit, q.count); }
+  if (q.kind === 'relic_retrieval' && q.to) { g.player.known[q.to] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
   if (q.kind === 'smuggle') { g.player.inventory.goods.contraband = (g.player.inventory.goods.contraband || 0); q.crate = true; }
   if (q.spawn) {
     const s = g.settlements[q.from]; const rng = new RNG(hash(hashStr(q.id), 3));

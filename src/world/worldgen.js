@@ -6,7 +6,7 @@ import { CULTURES, CULTURE_IDS, makePlaceName } from '../data/cultures.js';
 
 export const CHUNK = 128;          // render/terrain chunk size (world units)
 export const REALM_CELL = 900;     // one kingdom seed per cell
-export const TOWN_CELL = 300, CASTLE_CELL = 230, VILLAGE_CELL = 88, HIDEOUT_CELL = 420;
+export const TOWN_CELL = 300, CASTLE_CELL = 230, VILLAGE_CELL = 88, HIDEOUT_CELL = 240;
 export const SEA_LEVEL = 0;
 
 export const BIOMES = {
@@ -155,12 +155,12 @@ export class World {
     const rng = new RNG(hash(this.seed, ci, cj, salt));
     let site = null;
     const ox = kind === 'castle' ? 0.5 : kind === 'hideout' ? 0.25 : 0; // offset grids so types don't align
-    for (let t = 0; t < 6 && !site; t++) {
+    for (let t = 0, tries = kind === 'hideout' ? 12 : 6; t < tries && !site; t++) {
       const x = (ci + ox + 0.12 + rng.next() * 0.76) * cell, y = (cj + ox + 0.12 + rng.next() * 0.76) * cell;
       const h = this.height(x, y);
       if (h < 1.5) continue;
       const b = this.biome(x, y, h);
-      if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert'].includes(b) && h < 50) site = { x, y, b }; continue; }
+      if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert', 'steppe', 'plains', 'oasis'].includes(b) && h < 50) site = { x, y, b }; continue; }
       if (b === 'mountain' || b === 'beach' || b === 'river' || h > 40) continue;
       if (kind === 'village' && rng.chance(b === 'desert' || b === 'snow' ? 0.55 : 0.1)) continue;
       // keep away from water edges a bit
@@ -168,7 +168,7 @@ export class World {
       site = { x, y, b };
     }
     if (site) {
-      site.kind = kind; site.id = `${kind[0].toUpperCase()}${ci}_${cj}`;
+      site.kind = kind; site.id = kind === 'hideout' ? `HD${ci}_${cj}` : `${kind[0].toUpperCase()}${ci}_${cj}`; // hideouts moved to a denser grid: new prefix so ids never clash with older saves
       site.ci = ci; site.cj = cj;
       const realm = this.realmAt(site.x, site.y);
       site.realm = realm.id; site.culture = realm.culture;
@@ -208,7 +208,7 @@ export class World {
     };
     if (s.kind === 'castle') ok = !near('town', TOWN_CELL, 110);
     else if (s.kind === 'village') ok = !near('town', TOWN_CELL, 42) && !near('castle', CASTLE_CELL, 34) && !near('village', VILLAGE_CELL, 40);
-    else if (s.kind === 'hideout') ok = !near('town', TOWN_CELL, 120) && !near('castle', CASTLE_CELL, 80) && !near('village', VILLAGE_CELL, 50);
+    else if (s.kind === 'hideout') ok = !near('town', TOWN_CELL, 75) && !near('castle', CASTLE_CELL, 50) && !near('village', VILLAGE_CELL, 22) && !near('hideout', HIDEOUT_CELL, 120);
     s._valid = ok;
     return ok;
   }

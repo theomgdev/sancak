@@ -172,8 +172,27 @@ function initMap(g) {
   if (!initMap._rs) { initMap._rs = true; addEventListener('resize', () => ctx.map && ctx.map.resize()); }
   m.resize();
 }
+// Screens load lazily; warm them up in idle time after the game starts, so the first click on
+// Recruit, Trade, the codex or a battle never waits on module downloads.
+function preloadScreens() {
+  const mods = [() => import('./ui/party.js'), () => import('./ui/trade.js'), () => import('./ui/character.js'), () => import('./ui/army.js'),
+    () => import('./ui/encyclopedia.js'), () => import('./ui/realm.js'), () => import('./ui/smithy.js'), () => import('./ui/commerce.js'),
+    () => import('./ui/fief.js'), () => import('./ui/talk.js'), () => import('./scenes/battleScene.js')];
+  const idle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, { timeout: 4000 }) : fn => setTimeout(fn, 300);
+  const next = () => { const f = mods.shift(); if (!f) return; f().catch(() => { }).then(() => idle(next)); };
+  idle(next);
+}
+// Slow-frame log: any main-thread task over 400 ms is recorded with the last thing clicked, so a
+// "the screen came 3 seconds late" report names the exact action. Read it with __slow in the console.
+window.__slow = [];
+let lastAction = '';
+addEventListener('pointerdown', e => { const t = e.target; lastAction = ((t && (t.closest && t.closest('button,[role=button],a')) || t)?.textContent || t?.className || '').toString().trim().slice(0, 60); }, true);
+try {
+  new PerformanceObserver(list => { for (const en of list.getEntries()) if (en.duration > 400) { window.__slow.push({ ms: Math.round(en.duration), after: lastAction, at: new Date().toLocaleTimeString() }); if (window.__slow.length > 50) window.__slow.shift(); if (/[?&]dev=1/.test(location.search)) console.warn('[yavaş]', Math.round(en.duration) + ' ms', lastAction); } }).observe({ type: 'longtask', buffered: false });
+} catch (e) { /* longtask timing is not available in every browser */ }
 function startGame(g) {
   ctx.g = g; ctx.sim = new Sim(g);
+  preloadScreens();
   initMap(g);
   g.on('notice', n => { if (n.kind !== 'info' || n.ref) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null); });
   g.on('realm', () => { settDirty = true; });
@@ -370,7 +389,9 @@ function loop(t) {
     // realms around the player
     if (p && g.day !== lastRealmCheck) { lastRealmCheck = g.day; if (g.ensureRealmsAround(p.x, p.y)) settDirty = true; }
   }
-  if (ctx.map) {
+  // the town and battle screens cover the whole map: skip drawing it so they get the GPU to themselves
+  const covered = !!document.querySelector('.sk-town:not(.closing), .battle-root');
+  if (ctx.map && !covered) {
     if (g) {
       ctx.map.setTime(g.hour, g.season, g.player ? weatherNow(g) : 'clear');
       syncMap(g);

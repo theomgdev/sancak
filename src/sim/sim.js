@@ -34,8 +34,11 @@ export class Sim {
       if (Math.floor(g.hour) !== before) {
         if (g.hour >= 24) { g.hour -= 24; g.day++; this.daily(); }
         this.hourly();
-        if (this.interrupt) { const i = this.interrupt; this.interrupt = null; return i; }
       }
+      // surface interrupts after every step, not only on the hour: when the player reaches a
+      // settlement mid-hour its path is empty, the game loop stops advancing time, and an arrival
+      // held for the next hour boundary would strand the player at the gate
+      if (this.interrupt) { const i = this.interrupt; this.interrupt = null; return i; }
     }
     return null;
   }
@@ -68,6 +71,7 @@ export class Sim {
     return { rows, total: s, weather: w };
   }
   setDestination(p, x, y, target = null) {
+    if (p.kind === 'player' && this.interrupt && this.interrupt.type === 'arrive') this.interrupt = null; // a new order replaces a stale arrival
     p.target = target; p.tx = x; p.ty = y;
     p.path = this.pf.find(p.x, p.y, x, y, p.kind === 'player' ? 20000 : 5000);
     p.inSettlement = null;
@@ -124,11 +128,22 @@ export class Sim {
       if (p.disorganized > 0) p.disorganized--;
     }
     this.encounters(parties);
+    this.scoutHideouts();
     this.sieges();
     this.raids();
     // food
     for (const p of parties) if (p.kind === 'lord' || p.kind === 'player') this.eat(p, 1 / 24);
     g.emit('hour');
+  }
+  // The player stumbles on hidden bandit lairs that come within a few sight ranges.
+  scoutHideouts() {
+    const g = this.g, pp = g.parties[g.player?.partyId]; if (!pp || !g.player.known) return;
+    const r = this.sight(pp) * 2.6;
+    for (const s of g.settlementsNear(pp.x, pp.y, r, ['hideout'])) {
+      if (s.cleared || g.player.known[s.id]) continue;
+      g.player.known[s.id] = true;
+      g.notify(`İzcilerin ${s.name} buldu: dumanı ağaçların arasından yükseliyor.`, 'war', { type: 'settlement', id: s.id });
+    }
   }
   isActive(p) {
     const pp = this.g.parties[this.g.player.partyId];
@@ -217,7 +232,7 @@ export class Sim {
     if (this.chaseCheck(p, q => q.kind !== 'lord' || troopCount(q) < troopCount(p))) return;
     if (!p.path || !p.path.length || this.rng.chance(0.15)) {
       const home = this.g.settlements[p.home];
-      const cx = home ? home.x : p.x, cy = home ? home.y : p.y;
+      const cx = home ? home.x : p.haunt ? p.haunt.x : p.x, cy = home ? home.y : p.haunt ? p.haunt.y : p.y;
       for (let t = 0; t < 5; t++) {
         const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(8, 70);
         const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
@@ -403,6 +418,7 @@ export class Sim {
           if (p.kind === 'player' || q.kind === 'player') {
             if (aggressor.kind === 'player') continue; // player initiates via UI
             if (g.player.safeUntil > g.day * 24 + g.hour) continue;
+            if (this.interrupt && this.interrupt.type === 'arrive') continue; // already through the gates
             this.interrupt = { type: 'encounter', party: aggressor.id, forced: true };
             done.add(p.id); done.add(q.id);
             return;
@@ -687,8 +703,18 @@ export class Sim {
     const pp = g.parties[g.player.partyId];
     const active = Object.values(g.settlements).filter(s => !pp || (Math.abs(s.x - pp.x) < 1300 && Math.abs(s.y - pp.y) < 1300));
     let caravans = 0, villagers = 0, bandits = 0;
-    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit') bandits++; }
+    const banditList = [];
+    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit') { bandits++; banditList.push(p); } }
+    // homeless looters far behind the player scatter, so the cap keeps the roads ahead busy
+    if (pp) for (const q of banditList.slice()) if (!q.home && (Math.abs(q.x - pp.x) > 1600 || Math.abs(q.y - pp.y) > 1600)) { g.removeParty(q); banditList.splice(banditList.indexOf(q), 1); bandits--; }
+    const banditsNear = (x, y, r) => { let n = 0; for (const q of banditList) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) n++; return n; };
     for (const s of active) {
+      // looters gather on the roads around villages, not only at hideouts (thinner where the land is well kept)
+      const nearPlayer = pp && Math.abs(s.x - pp.x) < 450 && Math.abs(s.y - pp.y) < 450;
+      if (s.kind === 'village' && bandits < 170 && this.rng.chance((nearPlayer ? 0.05 : 0.01) + 0.04 * (1 - (s.security ?? 60) / 100)) && banditsNear(s.x, s.y, 120) < (nearPlayer ? 3 : 1)) {
+        const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(18, 45), x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r;
+        if (this.pf.speedAt(x, y) > 0) { const p = this.spawnLooters(x, y); banditList.push(p); bandits++; }
+      }
       if (s.kind === 'village' && g.day >= s.raidedUntil) {
         const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
         if (val > 400 && s.boundTo && villagers < 140 && this.rng.chance(0.5)) {
@@ -708,12 +734,22 @@ export class Sim {
       } else if (s.kind === 'hideout' && !s.cleared) {
         s.spawnTimer = (s.spawnTimer || 0) - 1;
         const mine = Object.values(g.parties).filter(p => p.home === s.id).length;
-        if (s.spawnTimer <= 0 && mine < 3 && bandits < 90) {
+        if (s.spawnTimer <= 0 && mine < 3 && bandits < 170) {
           s.spawnTimer = this.rng.int(3, 8);
           this.spawnBandits(s);
         }
       }
     }
+  }
+  spawnLooters(x, y) {
+    const g = this.g, bt = BANDIT_TYPES[0];
+    const p = g.makeParty('bandit', x, y, { home: null, name: bt.name, banditType: bt.id });
+    p.haunt = { x, y };
+    const n = this.rng.int(bt.size[0], bt.size[1]);
+    for (let i = 0; i < n; i++) addTroops(p, this.rng.pick(bt.troops), 1);
+    if (this.rng.chance(0.1)) addTroops(p, bt.boss, 1);
+    p.gold = this.rng.int(20, 160); p.morale = 45;
+    return p;
   }
   spawnBandits(s, size = null) {
     const g = this.g;

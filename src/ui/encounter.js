@@ -183,7 +183,11 @@ async function aftermath(ctx, q, result, side, extra) {
   if (won) {
     g.player.stats.won++; g.player.recentWins = (g.player.recentWins || 0) + 1;
     addRenown(g, result.renown || 1);
-    if (q.kind === 'bandit') addTrait(g, 'valor', 4);
+    if (q.kind === 'bandit') {
+      addTrait(g, 'valor', 4);
+      const lair = g.settlements[q.home];
+      if (lair && lair.kind === 'hideout' && !lair.cleared && !g.player.known[lair.id]) { g.player.known[lair.id] = true; g.notify(`Sağ kalan bir haydut yuvalarının yerini söyledi: ${lair.name}.`, 'war', { type: 'settlement', id: lair.id }); ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
+    }
     if (partyPower(q, g) > partyPower(p, g)) addTrait(g, 'valor', 6);
     await loot(ctx, q, result, enemyTotals, extra);
   } else {
