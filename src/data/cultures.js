@@ -60,19 +60,29 @@ export const CULTURES = {
 };
 export const CULTURE_IDS = Object.keys(CULTURES);
 
+// Phonotactic clean-up: no word-initial ğ, no ğ after a consonant, no triple letters,
+// and no clumsy vowel pile-ups at syllable joins.
+function polish(s) {
+  s = s.replace(/(.)\1\1+/g, '$1$1');
+  s = s.replace(/^ğ/, 'g').replace(/([bcçdfghjklmnprsştvyz])ğ/g, '$1g');
+  s = s.replace(/([aeıioöuü])([aeıioöuü])([aeıioöuü])/g, '$1$3');
+  return s;
+}
+const cap = (s) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
 export function makeName(rng, culture, female = false) {
   const c = CULTURES[culture];
   const n = rng.int(2, 3);
   let s = '';
-  for (let i = 0; i < n; i++) s += rng.pick(c.syll);
+  for (let i = 0; i < n; i++) { const y = rng.pick(c.syll); if ((s + y).length > 9 && i >= 2) break; s += y; }
   if (female) s += rng.pick({ steppe: ['ay', 'gül', 'han', 'su'], north: ['a', 'hild', 'ny', 'dis'], west: ['ine', 'a', 'elle', 'is'], desert: ['a', 'iye', 'ra', 'na'], empire: ['ia', 'a', 'ene', 'ina'], forest: ['a', 'ka', 'ya', 'na'], highland: ['ann', 'wen', 'a', 'ith'] }[culture]);
-  s = s.replace(/(.)\1\1+/g, '$1$1');
-  return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1, 11);
+  return cap(polish(s));
 }
 export function makePlaceName(rng, culture) {
   const c = CULTURES[culture];
-  let s = rng.pick(c.syll) + rng.pick(c.syll) + (rng.chance(0.5) ? rng.pick(c.syll) : '');
   const suffix = { steppe: ['kent', 'balık', 'yurt', 'ordu', ''], north: ['heim', 'vik', 'stad', 'fjord', ''], west: ['mont', 'burg', 'val', 'court', ''], desert: ['abad', 'iye', 'qasr', 'ra', ''], empire: ['polis', 'ion', 'eia', 'kastro', ''], forest: ['grad', 'sk', 'ov', 'mir', ''], highland: ['dun', 'ach', 'more', 'glen', ''] }[culture];
-  s += rng.pick(suffix);
-  return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1, 13);
+  let s = rng.pick(c.syll) + rng.pick(c.syll);
+  const extra = rng.chance(0.5) ? rng.pick(c.syll) : '';
+  const suf = rng.pick(suffix);
+  if ((s + extra + suf).length <= 12) s += extra;
+  return cap(polish(s + suf));
 }
