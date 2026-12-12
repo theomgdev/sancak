@@ -1,0 +1,580 @@
+// Sancak — item catalogue, smith stock and weapon crafting.
+// Pure data + pure functions. Deterministic; no DOM.
+import { RNG, hashStr, hash01, clamp } from '../core/rng.js';
+
+export const ITEM_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
+export const WEAPON_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield'];
+export const ARMOR_TYPES = ['head', 'body', 'hands', 'legs', 'cape'];
+export const MOUNT_TYPES = ['horse', 'harness'];
+
+const BASE_PRICE = { '1h': 60, '2h': 95, polearm: 55, bow: 75, xbow: 115, throw: 40, ammo: 22, shield: 42, head: 48, body: 95, hands: 26, legs: 36, cape: 32, horse: 240, harness: 120 };
+const TIER_PRICE = [0.35, 2.2, 4.4, 8.5, 16, 30, 52];
+
+// Item weight (kg) from type/kind/stats.
+function weightOf(type, kind, s) {
+  switch (type) {
+    case '1h': return kind === 'mace' ? 1.9 : kind === 'axe' ? 1.6 : kind === 'dagger' ? 0.5 : 1.3;
+    case '2h': return kind === 'mace' ? 3.4 : kind === 'axe' ? 2.8 : 2.4;
+    case 'polearm': return kind === 'lance' ? 3.2 : kind === 'halberd' ? 3.5 : kind === 'pike' ? 3.6 : kind === 'fork' ? 2.2 : 2.0;
+    case 'bow': return kind === 'longbow' ? 1.1 : 0.8;
+    case 'xbow': return 3.0 + (s.dmg || 60) / 40;
+    case 'throw': return kind === 'stone' ? 2.5 : kind === 'axe' ? 2.4 : 2.0;
+    case 'ammo': return kind === 'bolts' ? 0.6 : 0.4;
+    case 'shield': return 2 + (s.hp || 300) / 160;
+    case 'head': return 0.4 + (s.armor || 0) * 0.07;
+    case 'body': return 1.5 + (s.armor || 0) * 0.42;
+    case 'hands': return 0.2 + (s.armor || 0) * 0.08;
+    case 'legs': return 0.4 + (s.armor || 0) * 0.12;
+    case 'cape': return 0.6 + (s.armor || 0) * 0.15;
+    case 'horse': return 0;
+    case 'harness': return 4 + (s.armor || 0) * 0.5;
+  }
+  return 1;
+}
+
+export const ITEMS = {};
+function add(type, rows) {
+  for (const r of rows) {
+    const [id, name, culture, tier, kind, stats, desc, priceOverride] = r;
+    if (ITEMS[id]) throw new Error('duplicate item ' + id);
+    const s = { ...stats };
+    if ((type === '1h' || type === '2h' || type === 'polearm') && s.dmg == null) s.dmg = Math.max(s.swing || 0, s.thrust || 0);
+    const jitter = 0.9 + 0.2 * hash01(hashStr(id));
+    const price = priceOverride || Math.max(1, Math.round(BASE_PRICE[type] * TIER_PRICE[tier] * jitter));
+    ITEMS[id] = { id, name, type, kind, culture: culture || null, tier, price, weight: +weightOf(type, kind, s).toFixed(1), stats: s, desc };
+  }
+}
+
+// ---------------------------------------------------------------- 1H
+// [id, name, culture, tier, kind, {swing, thrust, speed, reach}, desc]
+add('1h', [
+  ['club', 'Budaklı Sopa', null, 0, 'mace', { swing: 14, speed: 92, reach: 70 }, 'Meşe dalından yontulmuş; kemik kırar, ruh kırmaz.'],
+  ['knife', 'Kasap Bıçağı', null, 0, 'dagger', { swing: 12, thrust: 15, speed: 104, reach: 42 }, 'Sofrada et, yolda can keser.'],
+  ['hatchet', 'El Baltası', null, 1, 'axe', { swing: 22, speed: 90, reach: 62 }, 'Odun yarmak için dövülmüş, savaşa sonradan alışmış.'],
+  ['short_sword', 'Kısa Kılıç', null, 1, 'sword', { swing: 22, thrust: 20, speed: 96, reach: 78 }, 'Ucuz demirden, dürüst bir silah.'],
+  ['iron_mace', 'Demir Topuz', null, 2, 'mace', { swing: 26, speed: 86, reach: 68 }, 'Zırhı delmez ama altındakini sarsar.'],
+  ['arming_sword', 'Yol Kılıcı', null, 3, 'sword', { swing: 29, thrust: 24, speed: 95, reach: 88 }, 'Dengesi iyi, kını sade; yolcunun güvencesi.'],
+  ['steppe_saber', 'Bozkır Kılıcı', 'steppe', 2, 'saber', { swing: 27, thrust: 12, speed: 98, reach: 86 }, 'Hafif eğri ağzı at üstünden savruluşa göre çekilmiş.'],
+  ['curved_saber', 'Kurt Dişi Kılıç', 'steppe', 3, 'saber', { swing: 31, thrust: 14, speed: 99, reach: 90 }, 'Ağzındaki oluk kurt dişi gibi kıvrılır.'],
+  ['steppe_gurz', 'Bozkır Gürzü', 'steppe', 3, 'mace', { swing: 30, speed: 88, reach: 72 }, 'Yıldız başlı, kayış kabzalı; atlıdan atlıya sallanır.'],
+  ['khan_saber', 'Han Kılıcı', 'steppe', 5, 'saber', { swing: 39, thrust: 17, speed: 101, reach: 94 }, 'Kabzasında gümüş tel, ağzında yedi su verilmiş çelik.'],
+  ['north_hand_axe', 'Kuzey El Baltası', 'north', 1, 'axe', { swing: 24, speed: 91, reach: 64 }, 'Fiyort köylerinde her erkeğin kuşağında bir tane bulunur.'],
+  ['bearded_axe', 'Sakallı Balta', 'north', 2, 'axe', { swing: 30, speed: 89, reach: 70 }, 'Uzun alt ağzı kalkanın kenarını yakalayıp çeker.'],
+  ['jarl_sword', 'Yarl Kılıcı', 'north', 4, 'sword', { swing: 35, thrust: 22, speed: 93, reach: 90 }, 'Geniş oluklu ağız, ceviz biçimli topuz.'],
+  ['seawolf_sword', 'Deniz Kurdu Kılıcı', 'north', 5, 'sword', { swing: 39, thrust: 25, speed: 94, reach: 92 }, 'Ağzındaki desen dalgaları andırır; sahibini denizde de korur derler.'],
+  ['squire_sword', 'Silahtar Kılıcı', 'west', 2, 'sword', { swing: 27, thrust: 25, speed: 95, reach: 86 }, 'Haç balçaklı, düz ağızlı; batının ilk dersi.'],
+  ['flanged_mace', 'Dilimli Topuz', 'west', 3, 'mace', { swing: 32, speed: 86, reach: 70 }, 'Yedi dilimi zırh levhalarını ezer.'],
+  ['knight_sword', 'Şövalye Kılıcı', 'west', 4, 'sword', { swing: 35, thrust: 30, speed: 95, reach: 94 }, 'Sivri ucu zincir halkaları arasına girer.'],
+  ['count_sword', 'Kont Kılıcı', 'west', 5, 'sword', { swing: 38, thrust: 33, speed: 96, reach: 98 }, 'Topuzuna hanedanın arması kazınmış.'],
+  ['desert_pala', 'Çöl Palası', 'desert', 2, 'saber', { swing: 28, thrust: 10, speed: 95, reach: 82 }, 'Geniş uçlu, ağır ağızlı; tek vuruşta biter.'],
+  ['crescent_sword', 'Hilal Kılıç', 'desert', 3, 'saber', { swing: 32, thrust: 13, speed: 98, reach: 88 }, 'Yay gibi eğrilmiş ağzı ay ışığında parlar.'],
+  ['desert_mace', 'Kum Topuzu', 'desert', 3, 'mace', { swing: 29, speed: 90, reach: 70 }, 'Bakır kakmalı, armut başlı.'],
+  ['emir_sword', 'Emir Kılıcı', 'desert', 5, 'saber', { swing: 38, thrust: 18, speed: 100, reach: 93 }, 'Kınında akik taşları, ağzında hareli desen.'],
+  ['legion_sword', 'Lejyon Kılıcı', 'empire', 2, 'sword', { swing: 23, thrust: 30, speed: 100, reach: 74 }, 'Kısa ve sivri; kalkan duvarının ardından saplanmak için.'],
+  ['cavalry_spatha', 'Süvari Kılıcı', 'empire', 3, 'sword', { swing: 31, thrust: 24, speed: 94, reach: 96 }, 'Uzun ağzı atlıya yerdeki düşmana erişim verir.'],
+  ['ceremony_mace', 'Kanatlı Topuz', 'empire', 4, 'mace', { swing: 34, speed: 87, reach: 72 }, 'Altı kanatlı başı subaylık nişanı sayılır.'],
+  ['archon_sword', 'Arkhon Kılıcı', 'empire', 5, 'sword', { swing: 37, thrust: 33, speed: 96, reach: 95 }, 'Kabzası fildişi, balçağı mor mineli.'],
+  ['forest_axe', 'Orman Baltası', 'forest', 1, 'axe', { swing: 25, speed: 88, reach: 66 }, 'Kayın sapı ele oturur, ağzı hiç körelmez.'],
+  ['wolfhead_mace', 'Kurt Başlı Topuz', 'forest', 3, 'mace', { swing: 31, speed: 87, reach: 70 }, 'Başı uluyan bir kurt biçiminde dökülmüş.'],
+  ['knez_sword', 'Knez Kılıcı', 'forest', 4, 'sword', { swing: 34, thrust: 24, speed: 94, reach: 90 }, 'Kabzası örme gümüş, balçağı kısa ve kalın.'],
+  ['clan_dirk', 'Klan Kaması', 'highland', 1, 'dagger', { swing: 18, thrust: 24, speed: 105, reach: 50 }, 'Yayla erkeği bunu yemekte de, kavgada da kullanır.'],
+  ['clan_sword', 'Klan Kılıcı', 'highland', 3, 'sword', { swing: 31, thrust: 22, speed: 94, reach: 88 }, 'Sepet balçaklı, ağzı kayalarda bilenmiş.'],
+  ['chief_sword', 'Reis Kılıcı', 'highland', 5, 'sword', { swing: 37, thrust: 26, speed: 95, reach: 93 }, 'Atalarının adı ağzına harf harf işlenmiş.'],
+]);
+
+// ---------------------------------------------------------------- 2H
+add('2h', [
+  ['wood_axe', 'Oduncu Baltası', null, 0, 'axe', { swing: 30, speed: 78, reach: 92 }, 'Ağacı da, kapıyı da devirir.'],
+  ['flail', 'Harman Döveni', null, 0, 'mace', { swing: 26, speed: 80, reach: 96 }, 'Tahıl döven zincirli sap; öfkeli köylünün silahı.'],
+  ['great_axe', 'Uzun Saplı Balta', 'north', 3, 'axe', { swing: 42, speed: 82, reach: 110 }, 'İki elle savrulur, kalkanı ikiye böler.'],
+  ['hassa_axe', 'Hassa Baltası', 'north', 5, 'axe', { swing: 52, speed: 84, reach: 116 }, 'Yalnızca yemin etmiş hassalar taşıyabilir.'],
+  ['longsword', 'Uzun Kılıç', 'west', 3, 'sword', { swing: 38, thrust: 31, speed: 88, reach: 112 }, 'Bir buçuk el kabzalı, dengeli ve ölümcül.'],
+  ['war_hammer', 'Savaş Çekici', 'west', 4, 'mace', { swing: 44, thrust: 18, speed: 80, reach: 100 }, 'Tepesi gaga, arkası çekiç; plakayı çökertir.'],
+  ['great_sword', 'Büyük Kılıç', 'west', 5, 'sword', { swing: 50, thrust: 34, speed: 84, reach: 124 }, 'Mızrak ormanını biçmek için dövülmüş.'],
+  ['falx', 'Oraklı Kılıç', 'highland', 3, 'sickle', { swing: 41, thrust: 8, speed: 85, reach: 104 }, 'İçe kıvrık ağzı kalkanın ardındaki eli bulur.'],
+  ['heavy_falx', 'Kaya Yaran', 'highland', 5, 'sickle', { swing: 53, thrust: 10, speed: 84, reach: 110 }, 'Dağ demircilerinin gururu; miğferi kabuk gibi soyar.'],
+  ['empire_maul', 'Lejyon Gürzü', 'empire', 4, 'mace', { swing: 45, speed: 79, reach: 98 }, 'Kuşatma kapılarında nöbet tutanların ağır gürzü.'],
+  ['forest_war_axe', 'Savaş Baltası', 'forest', 3, 'axe', { swing: 41, speed: 83, reach: 106 }, 'Yay biçimli ağız, kurt kılı sarılı sap.'],
+  ['twin_pala', 'Çift El Palası', 'desert', 4, 'saber', { swing: 46, thrust: 14, speed: 87, reach: 108 }, 'Kum fırtınası gibi savrulan geniş pala.'],
+  ['steppe_poleaxe', 'Ay Baltası', 'steppe', 4, 'axe', { swing: 44, speed: 85, reach: 108 }, 'Hilal ağızlı uzun balta; obanın sancak bekçileri taşır.'],
+]);
+
+// ---------------------------------------------------------------- POLEARMS
+add('polearm', [
+  ['pitchfork', 'Yaba', null, 0, 'fork', { thrust: 16, swing: 8, speed: 84, reach: 150 }, 'Saman kaldırır, atlıyı da kaldırır.'],
+  ['spear', 'Mızrak', null, 1, 'spear', { thrust: 24, swing: 12, speed: 88, reach: 170 }, 'Her ordunun omurgası bir sap ve bir uçtur.'],
+  ['pike', 'Uzun Mızrak', null, 3, 'pike', { thrust: 30, speed: 75, reach: 250 }, 'Dört adam boyu; süvarinin kâbusu.'],
+  ['steppe_kargi', 'Kargı', 'steppe', 2, 'lance', { thrust: 27, swing: 10, speed: 86, reach: 190 }, 'Hafif bambu saplı, at koşarken kolayca savrulur.'],
+  ['steppe_lance', 'Tuğlu Kargı', 'steppe', 4, 'lance', { thrust: 35, swing: 12, speed: 84, reach: 215 }, 'Ucunda at kılından bir tuğ dalgalanır.'],
+  ['north_spear', 'Yarık Uçlu Mızrak', 'north', 2, 'spear', { thrust: 27, swing: 14, speed: 89, reach: 175 }, 'Ağzı geniş, sapı dişbudak.'],
+  ['west_spear', 'Kanatlı Mızrak', 'west', 2, 'spear', { thrust: 28, swing: 10, speed: 88, reach: 180 }, 'Kanatları ucun fazla derine gitmesine izin vermez.'],
+  ['halberd', 'Teber', 'west', 4, 'halberd', { thrust: 31, swing: 40, speed: 80, reach: 200 }, 'Balta, kanca ve sivri uç tek sapta.'],
+  ['knight_lance', 'Şövalye Mızrağı', 'west', 4, 'lance', { thrust: 40, speed: 78, reach: 260 }, 'Koltuk altına sıkıştırılır, atın hızıyla vurur.'],
+  ['heavy_lance', 'Ağır Cenk Mızrağı', 'west', 6, 'lance', { thrust: 48, speed: 76, reach: 275 }, 'Turnuvalarda kırılır, savaşta kırar.'],
+  ['bedouin_spear', 'Bedevi Mızrağı', 'desert', 2, 'lance', { thrust: 27, swing: 10, speed: 90, reach: 200 }, 'Uzun ince sap, devenin sırtından eğilip vurmak için.'],
+  ['emir_lance', 'Emir Kargısı', 'desert', 5, 'lance', { thrust: 41, swing: 12, speed: 86, reach: 225 }, 'Sapı kırmızı ipekle sarılmış.'],
+  ['legion_spear', 'Lejyon Mızrağı', 'empire', 2, 'spear', { thrust: 28, speed: 88, reach: 180 }, 'Saf hâlinde, omuz omuza tutulur.'],
+  ['phalanx_spear', 'Falanks Mızrağı', 'empire', 4, 'pike', { thrust: 34, speed: 80, reach: 235 }, 'Eski imparatorluğun duvarı bu mızraklardan örülürdü.'],
+  ['cataphract_lance', 'Katafrakt Kargısı', 'empire', 5, 'lance', { thrust: 46, speed: 80, reach: 265 }, 'İki elle tutulan ağır kargı; atı ve adamı birlikte deler.'],
+  ['boar_spear', 'Av Mızrağı', 'forest', 2, 'spear', { thrust: 29, swing: 12, speed: 90, reach: 165 }, 'Çapraz demiri yaban domuzunu durdurur.'],
+  ['druzhina_lance', 'Bölük Kargısı', 'forest', 4, 'lance', { thrust: 37, swing: 12, speed: 84, reach: 220 }, 'Kayın saplı, kanatlı uçlu; knez atlılarının hücum kargısı.'],
+  ['bear_spear', 'Ayı Mızrağı', 'forest', 4, 'spear', { thrust: 36, swing: 15, speed: 87, reach: 175 }, 'Kalın sap, geniş yaprak; ayının bile yolunu keser.'],
+  ['highland_spear', 'Yayla Mızrağı', 'highland', 2, 'spear', { thrust: 26, swing: 12, speed: 91, reach: 160 }, 'Kısa ve çevik; yamaçta savaşmaya uygun.'],
+  ['glaive', 'Kesici Mızrak', 'empire', 3, 'halberd', { thrust: 28, swing: 36, speed: 84, reach: 190 }, 'Kılıç ağzı bir sapın ucuna oturtulmuş.'],
+]);
+
+// ---------------------------------------------------------------- BOWS
+// {dmg, speed (draw), reach (effective range)}
+add('bow', [
+  ['hunting_bow', 'Av Yayı', null, 1, 'bow', { dmg: 22, speed: 92, reach: 80 }, 'Tavşan ve keklik için; insan için de yeter.'],
+  ['steppe_bow', 'Bozkır Yayı', 'steppe', 2, 'composite', { dmg: 30, speed: 95, reach: 95 }, 'Boynuz, sinir ve ağaç; at üstünden çekilir.'],
+  ['horn_bow', 'Boynuz Yay', 'steppe', 3, 'composite', { dmg: 35, speed: 94, reach: 105 }, 'Yaban keçisi boynuzundan, kirişi ipek.'],
+  ['khan_bow', 'Han Yayı', 'steppe', 5, 'composite', { dmg: 44, speed: 96, reach: 120 }, 'Kabzasında altın yaldız; bir menzil taşı kadar uzağa atar.'],
+  ['north_bow', 'Dişbudak Yay', 'north', 2, 'bow', { dmg: 27, speed: 88, reach: 88 }, 'Basit, sağlam, nemden korkmaz.'],
+  ['longbow', 'Uzun Yay', 'highland', 3, 'longbow', { dmg: 38, speed: 82, reach: 115 }, 'Adam boyunda porsuk ağacı; çekmek için omuz ister.'],
+  ['war_longbow', 'Dağ Uzun Yayı', 'highland', 5, 'longbow', { dmg: 48, speed: 83, reach: 130 }, 'Ok yağmurunu bulut gibi indirir.'],
+  ['forest_bow', 'Orman Yayı', 'forest', 2, 'bow', { dmg: 28, speed: 91, reach: 90 }, 'Karaağaçtan; sık dallar arasında sessizce çekilir.'],
+  ['hunter_bow', 'Usta Avcı Yayı', 'forest', 4, 'bow', { dmg: 37, speed: 93, reach: 108 }, 'Avcı loncasının mührünü taşır.'],
+  ['desert_bow', 'Çöl Yayı', 'desert', 3, 'composite', { dmg: 33, speed: 93, reach: 100 }, 'Kum ve sıcağa dayanıklı tutkalla birleştirilmiş.'],
+  ['empire_bow', 'Bileşik Lejyon Yayı', 'empire', 4, 'composite', { dmg: 39, speed: 92, reach: 112 }, 'İmparatorluk atölyelerinde kalıpla yapılır.'],
+]);
+
+// ---------------------------------------------------------------- CROSSBOWS
+add('xbow', [
+  ['light_xbow', 'Hafif Arbalet', 'west', 2, 'xbow', { dmg: 50, speed: 62, reach: 95 }, 'Kemer kancasıyla kurulur.'],
+  ['crossbow', 'Arbalet', 'west', 3, 'xbow', { dmg: 60, speed: 55, reach: 110 }, 'Ayaklığa basılıp kirişi gerilir.'],
+  ['heavy_xbow', 'Ağır Arbalet', 'west', 4, 'xbow', { dmg: 72, speed: 46, reach: 125 }, 'Krikoyla kurulur; kalkanı geçer.'],
+  ['siege_xbow', 'Sur Arbaleti', 'west', 5, 'xbow', { dmg: 84, speed: 40, reach: 140 }, 'Mazgal ardından atmak için dövülmüş çelik yay.'],
+  ['empire_xbow', 'Tetik Yayı', 'empire', 3, 'xbow', { dmg: 58, speed: 58, reach: 105 }, 'Eski imparatorluk ustalarının tetikli yayı.'],
+]);
+
+// ---------------------------------------------------------------- THROWING
+// {dmg, speed, reach (range), count}
+add('throw', [
+  ['stones', 'Taş Torbası', null, 0, 'stone', { dmg: 12, speed: 98, reach: 25, count: 10 }, 'Dere yatağından toplanmış yumruk büyüklüğünde taşlar.'],
+  ['javelins', 'Cirit', 'desert', 2, 'javelin', { dmg: 32, speed: 92, reach: 32, count: 4 }, 'Oyun meydanında öğrenilir, savaşta kullanılır.'],
+  ['heavy_javelins', 'Ağır Cirit', 'desert', 3, 'javelin', { dmg: 40, speed: 88, reach: 28, count: 3 }, 'Demir boğumlu uç kalkana saplanıp kalır.'],
+  ['throwing_axes', 'Atma Baltası', 'north', 3, 'axe', { dmg: 38, speed: 90, reach: 20, count: 3 }, 'Dönerek uçar, döndüğü yerde kalır.'],
+  ['throwing_knives', 'Atma Bıçakları', null, 2, 'knife', { dmg: 20, speed: 104, reach: 22, count: 6 }, 'Kayışa dizilmiş altı ince bıçak.'],
+  ['pila', 'Lejyon Ciriti', 'empire', 2, 'javelin', { dmg: 35, speed: 89, reach: 26, count: 2 }, 'İnce uzun demiri bükülür, düşman geri atamaz.'],
+  ['highland_darts', 'Yayla Ciriti', 'highland', 2, 'javelin', { dmg: 30, speed: 95, reach: 30, count: 4 }, 'Kayalıklardan aşağı yağdırılır.'],
+  ['forest_darts', 'Avcı Ciriti', 'forest', 3, 'javelin', { dmg: 34, speed: 93, reach: 30, count: 4 }, 'Geyik avının sessiz silahı.'],
+]);
+
+// ---------------------------------------------------------------- AMMO
+// {dmg (bonus), count}
+add('ammo', [
+  ['arrows', 'Ok Demeti', null, 1, 'arrows', { dmg: 1, count: 30 }, 'Kaz tüyü yelekli sade oklar.'],
+  ['hunting_arrows', 'Avcı Okları', null, 2, 'arrows', { dmg: 2, count: 28 }, 'Geniş uçlu, kanatırken bırakmaz.'],
+  ['barbed_arrows', 'Çengel Uçlu Oklar', null, 3, 'arrows', { dmg: 3, count: 26 }, 'Saplandığı yerden çıkmak bilmez.'],
+  ['steppe_arrows', 'Bozkır Okları', 'steppe', 3, 'arrows', { dmg: 3, count: 34 }, 'Islıklı oklarla karışık bir sadak.'],
+  ['bodkin_arrows', 'Zırh Delen Oklar', null, 4, 'arrows', { dmg: 5, count: 24 }, 'İğne uçlu; zincir halkaları arasından geçer.'],
+  ['bolts', 'Arbalet Okları', null, 2, 'bolts', { dmg: 2, count: 22 }, 'Kısa, kalın, dört köşe uçlu.'],
+  ['heavy_bolts', 'Ağır Arbalet Okları', null, 4, 'bolts', { dmg: 5, count: 18 }, 'Çelik uç, meşe gövde.'],
+]);
+
+// ---------------------------------------------------------------- SHIELDS
+// {hp, block (cover 0..100), armor, speed}
+add('shield', [
+  ['wood_shield', 'Tahta Kalkan', null, 1, 'round', { hp: 260, block: 50, armor: 4, speed: 88 }, 'Çam tahtası, deri kenar. Birkaç darbe kaldırır.'],
+  ['north_round', 'Yuvarlak Kalkan', 'north', 2, 'round', { hp: 380, block: 62, armor: 7, speed: 85 }, 'Ortasında demir göbek, yüzünde boyalı kuzgun.'],
+  ['north_banded', 'Demir Kenarlı Kalkan', 'north', 4, 'round', { hp: 520, block: 64, armor: 12, speed: 83 }, 'Kenar çemberi baltayı geri çevirir.'],
+  ['kite_shield', 'Damla Kalkan', 'west', 3, 'kite', { hp: 430, block: 72, armor: 9, speed: 82 }, 'Atlının bacağını da korur.'],
+  ['knight_shield', 'Armalı Kalkan', 'west', 4, 'heater', { hp: 480, block: 60, armor: 13, speed: 86 }, 'Hanedanın renkleriyle boyanmış ütü biçimli kalkan.'],
+  ['pavise', 'Siper Kalkanı', 'west', 3, 'pavise', { hp: 650, block: 95, armor: 10, speed: 70 }, 'Yere dikilir; arbaletçinin taşınabilir suru.'],
+  ['steppe_shield', 'Söğüt Kalkan', 'steppe', 2, 'round', { hp: 300, block: 45, armor: 6, speed: 92 }, 'Söğüt dalı örülüp deriyle kaplanmış; hafif ve çevik.'],
+  ['steppe_cav_shield', 'Atlı Kalkanı', 'steppe', 3, 'round', { hp: 360, block: 48, armor: 10, speed: 91 }, 'Ortası çelik, yüzü lake.'],
+  ['desert_adarga', 'Kalp Kalkan', 'desert', 3, 'heart', { hp: 340, block: 55, armor: 9, speed: 92 }, 'İki kalkan birleşmiş gibi, kalın deriden.'],
+  ['desert_round', 'Hasır Kalkan', 'desert', 1, 'round', { hp: 220, block: 50, armor: 3, speed: 93 }, 'Hurma lifinden örülmüş, ip gibi sağlam.'],
+  ['legion_scutum', 'Lejyon Kalkanı', 'empire', 3, 'tower', { hp: 520, block: 85, armor: 10, speed: 78 }, 'Bükük oval; yan yana konunca duvar olur.'],
+  ['empire_cav_shield', 'Süvari Kalkanı', 'empire', 4, 'round', { hp: 400, block: 52, armor: 12, speed: 90 }, 'Yuvarlak, tunç göbekli; at üstünde sol kolu saklar.'],
+  ['heavy_scutum', 'Kartal Kalkanı', 'empire', 5, 'tower', { hp: 680, block: 88, armor: 16, speed: 77 }, 'Ortasında tunç kartal kabartması.'],
+  ['forest_shield', 'Orman Kalkanı', 'forest', 2, 'round', { hp: 360, block: 60, armor: 7, speed: 86 }, 'Ihlamur tahtası, kırmızı boyalı.'],
+  ['forest_kite', 'Kurt Kalkanı', 'forest', 4, 'kite', { hp: 500, block: 70, armor: 12, speed: 83 }, 'Yüzünde dişlerini gösteren bir kurt.'],
+  ['highland_targe', 'Yayla Kalkanı', 'highland', 2, 'round', { hp: 320, block: 42, armor: 9, speed: 95 }, 'Küçük, çivili, yumruk gibi kullanılır.'],
+]);
+
+// ---------------------------------------------------------------- HEAD
+add('head', [
+  ['hood', 'Yün Başlık', null, 0, 'hood', { armor: 3 }, 'Yağmuru tutar, kılıcı tutmaz.'],
+  ['leather_cap', 'Deri Takke', null, 1, 'cap', { armor: 8 }, 'Kaynatılıp sertleştirilmiş deri.'],
+  ['nasal_helm', 'Burunluklu Miğfer', null, 3, 'helm', { armor: 22 }, 'Basit demir külah, yüzü ortadan böler.'],
+  ['steppe_cap', 'Kürklü Börk', 'steppe', 1, 'cap', { armor: 9 }, 'Tilki kürkü kenarlı keçe börk.'],
+  ['steppe_helm', 'Sivri Tolga', 'steppe', 3, 'helm', { armor: 25 }, 'Tepesinde tüy yuvası olan sivri miğfer.'],
+  ['khan_helm', 'Han Tolgası', 'steppe', 5, 'helm', { armor: 40 }, 'Zincir yüz örtülü, altın kakmalı tolga.'],
+  ['north_cap', 'Demir Külah', 'north', 2, 'helm', { armor: 18 }, 'Tek parça dövülmüş, sade.'],
+  ['north_helm', 'Gözlüklü Miğfer', 'north', 4, 'helm', { armor: 33 }, 'Gözlerin etrafını saran demir maske.'],
+  ['hassa_helm', 'Hassa Miğferi', 'north', 6, 'helm', { armor: 48 }, 'Kral hassalarının kuzgun kanatlı miğferi.'],
+  ['west_coif', 'Zincir Başlık', 'west', 2, 'coif', { armor: 19 }, 'Başı ve boynu saran halka örgü.'],
+  ['great_helm', 'Kova Miğfer', 'west', 4, 'helm', { armor: 38 }, 'Yüzü tamamen kapatır; nefes delikleri haç biçimli.'],
+  ['crest_helm', 'Sorguçlu Şövalye Miğferi', 'west', 6, 'helm', { armor: 52 }, 'Tepesinde hanedan sorgucu; uzaktan tanınır.'],
+  ['desert_turban', 'Sarık', 'desert', 1, 'cap', { armor: 7 }, 'Güneşi keser, kum fırtınasında yüzü örter.'],
+  ['desert_helm', 'Sarıklı Miğfer', 'desert', 3, 'helm', { armor: 26 }, 'Sivri miğferin etrafına ince sarık sarılmış.'],
+  ['emir_helm', 'Emir Miğferi', 'desert', 5, 'helm', { armor: 42 }, 'Gümüş yazılı, zincir perdeli.'],
+  ['legion_helm', 'Lejyon Miğferi', 'empire', 2, 'helm', { armor: 21 }, 'Yanakları korumalı, ense siperli.'],
+  ['centurion_helm', 'Sorguçlu Lejyon Miğferi', 'empire', 4, 'helm', { armor: 34 }, 'Enine kırmızı sorguç rütbeyi gösterir.'],
+  ['cataphract_helm', 'Yüz Maskeli Miğfer', 'empire', 6, 'helm', { armor: 50 }, 'Tunç maskesi ölü bir imparatorun yüzünü taşır.'],
+  ['gok_tug_helm', 'Gök Tuğ Tolgası', 'steppe', 6, 'helm', { armor: 50 }, 'Tepesinde mavi at kılından tuğ; altın yüz siperi.'],
+  ['sultan_helm', 'Sultan Muhafız Miğferi', 'desert', 6, 'helm', { armor: 49 }, 'Hilal tepelikli, gümüş harfli, zincir perdeli.'],
+  ['forest_cap', 'Kürk Kalpak', 'forest', 1, 'cap', { armor: 10 }, 'Sansar kürkünden, kışın can kurtarır.'],
+  ['forest_helm', 'Soğan Kubbeli Miğfer', 'forest', 3, 'helm', { armor: 27 }, 'Tepesi ince bir sivriye uzanır.'],
+  ['knez_helm', 'Knez Miğferi', 'forest', 5, 'helm', { armor: 43 }, 'Kaşları gümüş kaplı, zincir boyunluklu.'],
+  ['grand_knez_helm', 'Ulu Knez Miğferi', 'forest', 6, 'helm', { armor: 49 }, 'Kaşlarında yaldızlı kartallar, yüzünde demir maske.'],
+  ['highland_bonnet', 'Yün Bere', 'highland', 1, 'cap', { armor: 6 }, 'Klan renklerinde örülmüş yassı bere.'],
+  ['highland_helm', 'Kaya Miğferi', 'highland', 3, 'helm', { armor: 24 }, 'Kenarı geniş, yağmuru ve taşı savuşturur.'],
+  ['chief_helm', 'Boynuzlu Reis Miğferi', 'highland', 5, 'helm', { armor: 41 }, 'Koçboynuzu süslemeli; korku salar.'],
+  ['high_chief_helm', 'Yüce Reis Miğferi', 'highland', 6, 'helm', { armor: 48 }, 'Dağ kartalı kanatlı; bütün klanların arması işli.'],
+]);
+
+// ---------------------------------------------------------------- BODY
+add('body', [
+  ['rags', 'Yamalı Giysi', null, 0, 'cloth', { armor: 2 }, 'Yamaların yamaları var.'],
+  ['tunic', 'Keten Gömlek', null, 0, 'cloth', { armor: 4 }, 'Temiz, sade, işe yaramaz.'],
+  ['gambeson', 'Kapitone Yelek', null, 1, 'padded', { armor: 12 }, 'Kat kat bez; okları şaşırtır.'],
+  ['leather_jerkin', 'Deri Yelek', null, 2, 'leather', { armor: 17 }, 'Kalın sığır derisi, perçinli omuzlar.'],
+  ['mail_shirt', 'Zincir Gömlek', null, 3, 'mail', { armor: 28 }, 'Bin halka, bin gece emeği.'],
+  ['steppe_robe', 'Kapitone Kaftan', 'steppe', 2, 'padded', { armor: 16 }, 'Bozkır rüzgârına karşı yün dolgulu kaftan.'],
+  ['steppe_lamellar', 'Pullu Zırh', 'steppe', 4, 'lamellar', { armor: 36 }, 'Deri kayışlarla bağlanmış yüzlerce küçük levha.'],
+  ['khan_armor', 'Han Cebesi', 'steppe', 6, 'lamellar', { armor: 52 }, 'Altın varaklı levhalar, ipek astar.'],
+  ['north_furcoat', 'Kürklü Ceket', 'north', 2, 'leather', { armor: 18 }, 'İçi kuzu postu, dışı fok derisi.'],
+  ['north_mail', 'Kuzey Zinciri', 'north', 4, 'mail', { armor: 37 }, 'Diz boyu zincir, üstüne yağlı deri.'],
+  ['hassa_mail', 'Hassa Zırhı', 'north', 6, 'mail', { armor: 53 }, 'Çift örgü zincir, göğüste levha.'],
+  ['west_padded', 'Armalı Kapitone', 'west', 2, 'padded', { armor: 17 }, 'Üstüne efendisinin arması dikilmiş.'],
+  ['west_hauberk', 'Uzun Zincir Zırh', 'west', 4, 'mail', { armor: 40 }, 'Bilekten dize kadar örülü.'],
+  ['plate_harness', 'Levha Zırh', 'west', 6, 'plate', { armor: 58 }, 'Ustaların ömrünü alan, giyenin ömrünü uzatan zırh.'],
+  ['desert_robe', 'Çöl Cübbesi', 'desert', 2, 'cloth', { armor: 13 }, 'Güneşi geri çevirir, içi serin kalır.'],
+  ['desert_mail', 'Cübbeli Zincir', 'desert', 4, 'mail', { armor: 35 }, 'Zincirin üstüne ince keten cübbe.'],
+  ['emir_armor', 'Emir Zırhı', 'desert', 6, 'lamellar', { armor: 51 }, 'Gümüş levhalar, sırmalı kenarlar.'],
+  ['legion_vest', 'Lejyon Yeleği', 'empire', 2, 'leather', { armor: 19 }, 'Deri üstüne tunç pullar.'],
+  ['legion_segmented', 'Şeritli Lejyon Zırhı', 'empire', 4, 'plate', { armor: 39 }, 'Bükük şeritler omuzdan bele iner.'],
+  ['cataphract_armor', 'Katafrakt Zırhı', 'empire', 6, 'lamellar', { armor: 56 }, 'Pul, zincir ve keçe; at üstünde bir kale.'],
+  ['forest_coat', 'Kalın Yün Kaftan', 'forest', 2, 'padded', { armor: 16 }, 'Kenarları kırmızı işlemeli.'],
+  ['forest_scale', 'Pullu Gömlek', 'forest', 4, 'scale', { armor: 36 }, 'Balık pulu gibi dizilmiş demir.'],
+  ['knez_armor', 'Knez Zırhı', 'forest', 6, 'scale', { armor: 51 }, 'Yaldızlı pullar, samur yaka.'],
+  ['highland_plaid', 'Kareli Kuşanma', 'highland', 1, 'cloth', { armor: 9 }, 'Bele dolanan uzun yün kumaş; gece battaniye olur.'],
+  ['highland_leather', 'Yayla Deri Zırhı', 'highland', 3, 'leather', { armor: 26 }, 'Sertleştirilmiş deri, demir halkalı omuzlar.'],
+  ['highland_mail', 'Klan Zinciri', 'highland', 5, 'mail', { armor: 44 }, 'Reislerin dizlerine kadar inen ağır zincir.'],
+  ['high_chief_armor', 'Yüce Reis Zırhı', 'highland', 6, 'mail', { armor: 53 }, 'Çift örgü zincirin üstüne çivili deri; gayda sesi kadar ağır.'],
+]);
+
+// ---------------------------------------------------------------- HANDS
+add('hands', [
+  ['leather_gloves', 'Deri Eldiven', null, 1, 'gloves', { armor: 4 }, 'Kabza kaymaz, el nasır tutmaz.'],
+  ['mail_mittens', 'Zincir Eldiven', null, 3, 'gauntlet', { armor: 9 }, 'Parmak yerine halka örgü torba.'],
+  ['steppe_bracers', 'Okçu Kolçağı', 'steppe', 2, 'bracer', { armor: 6 }, 'Kirişin kolu yakmasını önler.'],
+  ['north_mitts', 'Kürklü Eldiven', 'north', 2, 'gloves', { armor: 6 }, 'Fiyort ayazına karşı.'],
+  ['desert_bracers', 'İşlemeli Kolçak', 'desert', 3, 'bracer', { armor: 9 }, 'Bakır üzerine ayet gibi süslemeler.'],
+  ['empire_bracers', 'Pullu Kolçak', 'empire', 4, 'bracer', { armor: 12 }, 'Tunç pullar dirseğe kadar uzanır.'],
+  ['plate_gauntlets', 'Levha Eldiven', 'west', 5, 'gauntlet', { armor: 16 }, 'Her boğum ayrı dövülmüş.'],
+  ['highland_wraps', 'Sargılı Bilek', 'highland', 1, 'wraps', { armor: 3 }, 'Deri şeritler bileğe dolanır.'],
+]);
+
+// ---------------------------------------------------------------- LEGS
+add('legs', [
+  ['sandals', 'Çarık', null, 0, 'shoes', { armor: 2 }, 'Ham deri, iple bağlanır.'],
+  ['leather_boots', 'Deri Çizme', null, 1, 'boots', { armor: 6 }, 'Yolun çamurunu da, atın terini de çeker.'],
+  ['mail_chausses', 'Zincir Tozluk', null, 3, 'mail', { armor: 14 }, 'Bacağa geçirilen halka çorap.'],
+  ['plate_greaves', 'Levha Dizlik', 'west', 5, 'plate', { armor: 22 }, 'Diz kapağını kabuk gibi sarar.'],
+  ['steppe_boots', 'Bozkır Çizmesi', 'steppe', 2, 'boots', { armor: 8 }, 'Topuksuz, yumuşak; üzengiye oturur.'],
+  ['desert_sandals', 'Çöl Sandaleti', 'desert', 1, 'shoes', { armor: 4 }, 'Kalın tabanlı; sıcak kuma dayanır.'],
+  ['legion_boots', 'Lejyon Çizmesi', 'empire', 2, 'boots', { armor: 9 }, 'Çivili taban, uzun yürüyüş için.'],
+  ['north_wraps', 'Kürk Sargılı Çizme', 'north', 2, 'boots', { armor: 8 }, 'Kar suyu sızmaz.'],
+  ['forest_wraps', 'Yün Dolama', 'forest', 1, 'wraps', { armor: 5 }, 'Baldıra çapraz sarılan yün şerit.'],
+  ['highland_boots', 'Yayla Çizmesi', 'highland', 2, 'boots', { armor: 8 }, 'Kaya tutan kaba taban.'],
+]);
+
+// ---------------------------------------------------------------- CAPES
+add('cape', [
+  ['travel_cloak', 'Yolcu Pelerini', null, 1, 'cloak', { armor: 2 }, 'Toz rengi, kukuletalı.'],
+  ['noble_cloak', 'Soylu Pelerini', null, 5, 'cloak', { armor: 4 }, 'Kenarı samurlu, gümüş tokalı.'],
+  ['steppe_felt', 'Keçe Yapıncak', 'steppe', 2, 'cloak', { armor: 5 }, 'Yağmurda da, okta da işe yarar.'],
+  ['bear_pelt', 'Ayı Postu', 'north', 3, 'pelt', { armor: 6 }, 'Sahibi ayıyı kendi eliyle yenmiş olmalı.'],
+  ['west_tabard', 'Armalı Cüppe', 'west', 3, 'tabard', { armor: 3 }, 'Zırhın üstünde efendisinin renkleri.'],
+  ['desert_aba', 'Aba', 'desert', 2, 'cloak', { armor: 3 }, 'Deve yününden, güneşe karşı.'],
+  ['purple_cloak', 'Mor Pelerin', 'empire', 5, 'cloak', { armor: 4 }, 'Eski imparatorluğun mor boyası; ancak soylular giyer.'],
+  ['wolf_pelt', 'Kurt Postu', 'forest', 3, 'pelt', { armor: 6 }, 'Başı omuzda, pençeleri göğüste düğüm.'],
+  ['highland_shawl', 'Kareli Yün Pelerin', 'highland', 2, 'cloak', { armor: 4 }, 'Klanın renkleri dört köşe dokunmuş.'],
+]);
+
+// ---------------------------------------------------------------- HORSES
+// {hp, horseSpeed, charge, speed (maneuver), armor}
+add('horse', [
+  ['sumpter', 'Yük Atı', null, 0, 'horse', { hp: 110, horseSpeed: 34, charge: 6, speed: 34, armor: 0 }, 'Yük taşır, söz dinlemez.'],
+  ['village_horse', 'Köy Atı', null, 1, 'horse', { hp: 120, horseSpeed: 38, charge: 8, speed: 38, armor: 0 }, 'Saban da çeker, sefere de gider.'],
+  ['hunter_horse', 'Av Atı', null, 2, 'horse', { hp: 130, horseSpeed: 43, charge: 10, speed: 44, armor: 0 }, 'Çevik ve meraklı.'],
+  ['war_horse', 'Savaş Atı', null, 4, 'horse', { hp: 170, horseSpeed: 44, charge: 22, speed: 42, armor: 6 }, 'Ok sesine, kılıç şakırtısına alışkın.'],
+  ['steppe_horse', 'Bozkır Atı', 'steppe', 2, 'horse', { hp: 140, horseSpeed: 46, charge: 9, speed: 48, armor: 0 }, 'Kısa boylu, dayanıklı; karla kaplı otu bile bulur.'],
+  ['steppe_racer', 'Bozkır Yarış Atı', 'steppe', 3, 'horse', { hp: 140, horseSpeed: 51, charge: 10, speed: 52, armor: 0 }, 'Rüzgârla yarışır, rüzgâr yorulur.'],
+  ['tulpar', 'Tulpar Soyu', 'steppe', 5, 'horse', { hp: 175, horseSpeed: 55, charge: 16, speed: 56, armor: 4 }, 'Kanatlı atların soyundan geldiğine inanılır.'],
+  ['north_pony', 'Fiyort Midillisi', 'north', 1, 'horse', { hp: 130, horseSpeed: 36, charge: 9, speed: 40, armor: 0 }, 'Kısa bacaklı, kalın yeleli, yılmaz.'],
+  ['destrier', 'Zırh Atı', 'west', 5, 'horse', { hp: 210, horseSpeed: 42, charge: 32, speed: 38, armor: 10 }, 'Omuzları duvar gibi; şövalyenin yarısı odur.'],
+  ['great_destrier', 'Ağır Cenk Atı', 'west', 6, 'horse', { hp: 230, horseSpeed: 43, charge: 36, speed: 38, armor: 14 }, 'Soyu yüz yıldır kayıt altında tutulur.'],
+  ['camel', 'Deve', 'desert', 2, 'camel', { hp: 160, horseSpeed: 37, charge: 14, speed: 34, armor: 2 }, 'Kokusu atları ürkütür, sabrı insanı.'],
+  ['war_camel', 'Hecin Devesi', 'desert', 4, 'camel', { hp: 190, horseSpeed: 41, charge: 18, speed: 36, armor: 4 }, 'Tek hörgüçlü, savaş için yetiştirilmiş.'],
+  ['desert_horse', 'Çöl Atı', 'desert', 3, 'horse', { hp: 135, horseSpeed: 50, charge: 11, speed: 54, armor: 0 }, 'İnce bilekli, ateşli; kumda süzülür.'],
+  ['noble_desert_horse', 'Asil Kum Atı', 'desert', 5, 'horse', { hp: 160, horseSpeed: 54, charge: 15, speed: 57, armor: 2 }, 'Soyu bir emirin hazinesinden daha değerli.'],
+  ['cataphract_horse', 'Katafrakt Atı', 'empire', 5, 'horse', { hp: 220, horseSpeed: 40, charge: 30, speed: 37, armor: 12 }, 'İri, sakin, ağır zırha göğüs gerer.'],
+  ['forest_horse', 'Orman Atı', 'forest', 2, 'horse', { hp: 145, horseSpeed: 41, charge: 12, speed: 43, armor: 0 }, 'Kök ve çamurda tökezlemez.'],
+  ['highland_pony', 'Yayla Midillisi', 'highland', 1, 'horse', { hp: 125, horseSpeed: 37, charge: 8, speed: 45, armor: 0 }, 'Keçi gibi tırmanır.'],
+]);
+
+// ---------------------------------------------------------------- HARNESS
+add('harness', [
+  ['saddle', 'Eğer Takımı', null, 1, 'saddle', { armor: 4 }, 'Sağlam bir eğer, binicinin yarı ustalığıdır.'],
+  ['leather_barding', 'Deri Çul', null, 2, 'barding', { armor: 12 }, 'Atın göğsünü ve sağrısını örter.'],
+  ['mail_barding', 'Zincir Çul', null, 4, 'barding', { armor: 26 }, 'Ağırdır; atı da binicisini de yavaşlatır.'],
+  ['steppe_felt_barding', 'Keçe Çul', 'steppe', 2, 'barding', { armor: 10 }, 'Hafif, renkli, okları tutar.'],
+  ['camel_harness', 'İşlemeli Deve Takımı', 'desert', 3, 'camel_saddle', { armor: 14 }, 'Püsküllü, boncuklu, gösterişli.'],
+  ['forest_barding', 'Savaş Çulu', 'forest', 3, 'barding', { armor: 18 }, 'Kalın yün üzerine dikilmiş deri levhalar.'],
+  ['scale_barding', 'Pullu At Zırhı', 'empire', 5, 'barding', { armor: 36 }, 'Atı baştan kuyruğa pullarla sarar.'],
+  ['plate_barding', 'Levha At Zırhı', 'west', 6, 'barding', { armor: 44 }, 'Alın levhasında tek bir sivri boynuz.'],
+]);
+
+export const ITEM_IDS = Object.keys(ITEMS);
+
+export function itemsOfType(type, culture) {
+  return ITEM_IDS.map(id => ITEMS[id]).filter(it => it.type === type && (culture === undefined || it.culture === culture));
+}
+
+// ---------------------------------------------------------------- POWER
+const ARMOR_SLOT_MUL = { head: 0.85, body: 1, hands: 0.45, legs: 0.6, cape: 0.35 };
+// A single number (roughly 0..100) of how much the item adds to a fighter's strength.
+export function itemPower(item) {
+  if (typeof item === 'string') item = ITEMS[item];
+  if (!item) return 0;
+  const s = item.stats || {};
+  switch (item.type) {
+    case '1h': case '2h': case 'polearm': {
+      const dmg = Math.max(s.swing || 0, s.thrust || 0, s.dmg || 0);
+      const p = dmg * ((s.speed || 90) / 90) * (1 + ((s.reach || 80) - 80) / 500);
+      return +(p * (item.type === '2h' ? 1.05 : 1)).toFixed(1);
+    }
+    case 'bow': case 'xbow': {
+      const p = (s.dmg || 0) * ((s.speed || 80) / 85) * (1 + (s.reach || 80) / 500);
+      return +p.toFixed(1);
+    }
+    case 'throw': return +((s.dmg || 0) * ((s.speed || 90) / 95) * (0.6 + Math.min(s.count || 1, 6) * 0.1)).toFixed(1);
+    case 'ammo': return +((s.dmg || 0) * 3 + (s.count || 0) / 6).toFixed(1);
+    case 'shield': return +((s.hp || 0) / 22 + (s.block || 0) * 0.25 + (s.armor || 0)).toFixed(1);
+    case 'head': case 'body': case 'hands': case 'legs': case 'cape':
+      return +((s.armor || 0) * ARMOR_SLOT_MUL[item.type]).toFixed(1);
+    case 'horse': return +((s.hp || 0) / 8 + (s.horseSpeed || 0) * 0.6 + (s.charge || 0) * 0.8 + (s.speed || 0) * 0.2 + (s.armor || 0) * 0.5).toFixed(1);
+    case 'harness': return +((s.armor || 0) * 0.8).toFixed(1);
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- SHOPS
+const SMITH_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield', 'head', 'body', 'hands', 'legs', 'cape'];
+const STABLE_TYPES = ['horse', 'harness'];
+
+function asRng(rng) { return rng instanceof RNG ? rng : new RNG(typeof rng === 'number' ? rng : hashStr(String(rng))); }
+
+// Town smith stock. prosperity ~ 0..10000 (towns are typically 1500..8000).
+// opts: {types?: string[], count?: number, maxTier?: number}
+export function shopStock(rng, culture, prosperity = 3000, opts = {}) {
+  rng = asRng(rng);
+  const types = opts.types || SMITH_TYPES;
+  const p = clamp(prosperity || 0, 0, 12000);
+  const maxTier = opts.maxTier ?? clamp(1 + Math.floor(p / 1600), 2, 6);
+  const count = opts.count ?? clamp(Math.round(14 + p / 320), 14, 46);
+  const pool = ITEM_IDS.map(id => ITEMS[id]).filter(it => types.includes(it.type) && it.tier <= maxTier);
+  const w = it => {
+    const cw = it.culture === culture ? 3.2 : it.culture === null ? 1.8 : 0.35;
+    const tierW = it.tier === maxTier ? 0.6 : 1 + (maxTier - it.tier) * 0.15;
+    return cw * tierW;
+  };
+  const chosen = new Set();
+  // guarantee basics: some ammo, a shield, a body armor
+  for (const t of ['ammo', 'shield', 'body']) {
+    if (!types.includes(t)) continue;
+    const cand = pool.filter(it => it.type === t);
+    if (cand.length) chosen.add(rng.weighted(cand, w).id);
+  }
+  let guard = 0;
+  while (chosen.size < Math.min(count, pool.length) && guard++ < count * 20) chosen.add(rng.weighted(pool, w).id);
+  return [...chosen].sort((a, b) => ITEM_TYPES.indexOf(ITEMS[a].type) - ITEM_TYPES.indexOf(ITEMS[b].type) || ITEMS[a].tier - ITEMS[b].tier || (a < b ? -1 : 1));
+}
+
+// Horse market stock.
+export function horseStock(rng, culture, prosperity = 3000) {
+  return shopStock(rng, culture, prosperity, { types: STABLE_TYPES, count: clamp(Math.round(4 + prosperity / 1200), 4, 12) });
+}
+
+// ---------------------------------------------------------------- MATERIALS & SMITHING
+export const MATERIALS = {
+  iron_ore: { id: 'iron_ore', name: 'Demir Cevheri', tier: 0, price: 18, weight: 2, desc: 'Paslı kızıl taş; ocakta can bulur.' },
+  crude_iron: { id: 'crude_iron', name: 'Ham Demir', tier: 1, price: 25, weight: 1, desc: 'Cüruflu, kırılgan; dövülmeyi bekler.' },
+  wrought_iron: { id: 'wrought_iron', name: 'Dövme Demir', tier: 2, price: 45, weight: 1, desc: 'Çekiçle temizlenmiş, eğilir ama kırılmaz.' },
+  steel: { id: 'steel', name: 'Çelik', tier: 3, price: 90, weight: 1, desc: 'Kömürle evlenmiş demir; sert ve esnek.' },
+  fine_steel: { id: 'fine_steel', name: 'İnce Çelik', tier: 4, price: 180, weight: 1, desc: 'Defalarca katlanmış, ağzı kıl yarar.' },
+  hare_steel: { id: 'hare_steel', name: 'Hareli Çelik', tier: 6, price: 420, weight: 1, desc: 'Yüzünde su hareleri dolaşan efsanevi çelik.' },
+  charcoal: { id: 'charcoal', name: 'Mangal Kömürü', tier: 0, price: 12, weight: 0.5, desc: 'Ocağın ekmeği.' },
+  hardwood: { id: 'hardwood', name: 'Sert Ağaç', tier: 0, price: 14, weight: 2, desc: 'Meşe, dişbudak, kızılcık; sap ve kabza için.' },
+};
+// Smelting / refining. stamina = smith stamina cost; skill = min smithing to attempt.
+export const MATERIAL_RECIPES = [
+  { id: 'make_charcoal', kind: 'charcoal', name: 'Kömür Yak', inputs: [{ mat: 'hardwood', n: 2 }], outputs: [{ mat: 'charcoal', n: 1 }], stamina: 5, skill: 0 },
+  { id: 'smelt_ore', kind: 'smelt', name: 'Cevher Erit', inputs: [{ mat: 'iron_ore', n: 1 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'crude_iron', n: 2 }], stamina: 8, skill: 0 },
+  { id: 'refine_wrought', kind: 'refine', name: 'Demir Döv', inputs: [{ mat: 'crude_iron', n: 2 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'wrought_iron', n: 1 }], stamina: 10, skill: 0 },
+  { id: 'refine_steel', kind: 'refine', name: 'Çelik Su Ver', inputs: [{ mat: 'wrought_iron', n: 2 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'steel', n: 1 }, { mat: 'crude_iron', n: 1 }], stamina: 12, skill: 25 },
+  { id: 'refine_fine', kind: 'refine', name: 'Çeliği Katla', inputs: [{ mat: 'steel', n: 2 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'fine_steel', n: 1 }, { mat: 'crude_iron', n: 1 }], stamina: 15, skill: 75 },
+  { id: 'refine_hare', kind: 'refine', name: 'Hareli Çelik Dök', inputs: [{ mat: 'fine_steel', n: 2 }, { mat: 'charcoal', n: 2 }], outputs: [{ mat: 'hare_steel', n: 1 }, { mat: 'crude_iron', n: 1 }], stamina: 20, skill: 175 },
+];
+for (const r of MATERIAL_RECIPES) for (const o of r.outputs) (MATERIALS[o.mat].from ||= []).push(r.id);
+
+// Materials back from melting down an item.
+export function smeltYield(item) {
+  if (typeof item === 'string') item = ITEMS[item];
+  if (!item || !['1h', '2h', 'polearm', 'throw'].includes(item.type)) return [];
+  if (item.crafted && item.cost) return Object.entries(item.cost).map(([mat, n]) => ({ mat, n: Math.max(1, Math.floor(n / 2)) })).filter(x => x.mat !== 'hardwood');
+  const metal = item.tier >= 5 ? 'fine_steel' : item.tier >= 3 ? 'steel' : item.tier >= 1 ? 'wrought_iron' : 'crude_iron';
+  const out = [{ mat: metal, n: item.weight > 2.5 ? 2 : 1 }, { mat: 'charcoal', n: 1 }];
+  if (item.type === 'polearm' || item.type === '2h') out.push({ mat: 'hardwood', n: 1 });
+  return out;
+}
+
+// Metal grades for craft parts
+const METALS = [
+  { mat: 'wrought_iron', adj: 'Demir', tier: 2, mul: 1.0, spd: 0, wmul: 1.08 },
+  { mat: 'steel', adj: 'Çelik', tier: 3, mul: 1.12, spd: 1, wmul: 1.0 },
+  { mat: 'fine_steel', adj: 'İnce Çelik', tier: 4, mul: 1.25, spd: 2, wmul: 0.95 },
+  { mat: 'hare_steel', adj: 'Hareli Çelik', tier: 6, mul: 1.42, spd: 3, wmul: 0.9 },
+];
+// Base shapes. weight in kg, swing/thrust base dmg, reach cm, n = metal units.
+const BLADE_SHAPES = [
+  { key: 'straight', name: 'Düz Kılıç Ağzı', kind: 'sword', swing: 26, thrust: 22, reach: 78, weight: 0.9, n: 2 },
+  { key: 'curved', name: 'Eğri Kılıç Ağzı', kind: 'saber', swing: 30, thrust: 11, reach: 80, weight: 0.85, n: 2 },
+  { key: 'broad', name: 'Geniş Kılıç Ağzı', kind: 'sword', swing: 32, thrust: 15, reach: 76, weight: 1.15, n: 3 },
+  { key: 'long', name: 'Uzun Kılıç Ağzı', kind: 'sword', swing: 34, thrust: 27, reach: 100, weight: 1.3, n: 3 },
+  { key: 'short', name: 'Kısa Kama Ağzı', kind: 'dagger', swing: 16, thrust: 25, reach: 40, weight: 0.4, n: 1 },
+  { key: 'sickle', name: 'Oraklı Ağız', kind: 'sickle', swing: 37, thrust: 6, reach: 88, weight: 1.4, n: 3 },
+];
+const HEAD_SHAPES = [
+  { key: 'bearded', name: 'Sakallı Balta Başı', kind: 'axe', swing: 31, thrust: 0, reach: 12, weight: 0.9, n: 2 },
+  { key: 'broad_axe', name: 'Geniş Balta Başı', kind: 'axe', swing: 36, thrust: 0, reach: 14, weight: 1.3, n: 3 },
+  { key: 'flanged', name: 'Dilimli Topuz Başı', kind: 'mace', swing: 30, thrust: 0, reach: 8, weight: 1.1, n: 2 },
+  { key: 'star', name: 'Yıldız Gürz Başı', kind: 'mace', swing: 33, thrust: 0, reach: 8, weight: 1.3, n: 3 },
+  { key: 'leaf', name: 'Yaprak Mızrak Ucu', kind: 'spear', swing: 10, thrust: 28, reach: 26, weight: 0.4, n: 1 },
+  { key: 'bodkin', name: 'Zırh Delen Uç', kind: 'spear', swing: 4, thrust: 33, reach: 30, weight: 0.45, n: 1 },
+  { key: 'glaive', name: 'Kesici Mızrak Başı', kind: 'halberd', swing: 30, thrust: 20, reach: 40, weight: 1.0, n: 2 },
+];
+const GUARD_SHAPES = [
+  { key: 'bar', name: 'Düz Balçak', speed: 0, weight: 0.15, n: 1, block: 2 },
+  { key: 'curl', name: 'Kıvrık Balçak', speed: 1, weight: 0.12, n: 1, block: 3 },
+  { key: 'disc', name: 'Disk Balçak', speed: -1, weight: 0.2, n: 1, block: 4 },
+  { key: 'basket', name: 'Sepet Balçak', speed: -2, weight: 0.3, n: 2, block: 6 },
+];
+const POMMEL_SHAPES = [
+  { key: 'round', name: 'Yuvarlak Topuz', speed: 1, weight: 0.15, n: 1 },
+  { key: 'wheel', name: 'Çark Topuz', speed: 2, weight: 0.22, n: 1 },
+  { key: 'faceted', name: 'Elmas Kesim Topuz', speed: 0, weight: 0.12, n: 1 },
+];
+
+export const CRAFT_PARTS = { blade: [], head: [], guard: [], grip: [], pommel: [] };
+for (const m of METALS) {
+  for (const b of BLADE_SHAPES) CRAFT_PARTS.blade.push({ id: `blade_${b.key}_${m.mat}`, slot: 'blade', name: `${m.adj} ${b.name}`, kind: b.kind, material: m.mat, tier: m.tier, stats: { swing: Math.round(b.swing * m.mul), thrust: Math.round(b.thrust * m.mul), reach: b.reach, speed: m.spd, weight: +(b.weight * m.wmul).toFixed(2) }, cost: { [m.mat]: b.n } });
+  for (const h of HEAD_SHAPES) CRAFT_PARTS.head.push({ id: `head_${h.key}_${m.mat}`, slot: 'head', name: `${m.adj} ${h.name}`, kind: h.kind, material: m.mat, tier: m.tier, stats: { swing: Math.round(h.swing * m.mul), thrust: Math.round(h.thrust * m.mul), reach: h.reach, speed: m.spd, weight: +(h.weight * m.wmul).toFixed(2) }, cost: { [m.mat]: h.n } });
+  if (m.mat !== 'hare_steel') {
+    for (const g of GUARD_SHAPES) CRAFT_PARTS.guard.push({ id: `guard_${g.key}_${m.mat}`, slot: 'guard', name: `${m.adj} ${g.name}`, material: m.mat, tier: m.tier, stats: { speed: g.speed + Math.floor(m.spd / 2), weight: g.weight, block: g.block }, cost: { [m.mat]: g.n } });
+    for (const p of POMMEL_SHAPES) CRAFT_PARTS.pommel.push({ id: `pommel_${p.key}_${m.mat}`, slot: 'pommel', name: `${m.adj} ${p.name}`, material: m.mat, tier: m.tier, stats: { speed: p.speed, weight: p.weight }, cost: { [m.mat]: p.n } });
+  }
+}
+CRAFT_PARTS.grip.push(
+  { id: 'grip_short', slot: 'grip', name: 'Deri Sargılı Kabza', hands: 1, haft: false, material: 'hardwood', tier: 1, stats: { reach: 12, speed: 3, weight: 0.15 }, cost: { hardwood: 1 } },
+  { id: 'grip_hand_half', slot: 'grip', name: 'Bir Buçuk El Kabzası', hands: 2, haft: false, material: 'hardwood', tier: 2, stats: { reach: 20, speed: -1, weight: 0.25 }, cost: { hardwood: 1 } },
+  { id: 'grip_long', slot: 'grip', name: 'İki El Kabzası', hands: 2, haft: false, material: 'hardwood', tier: 2, stats: { reach: 26, speed: -3, weight: 0.35 }, cost: { hardwood: 1 } },
+  { id: 'haft_short', slot: 'grip', name: 'Kısa Sap', hands: 1, haft: true, material: 'hardwood', tier: 1, stats: { reach: 52, speed: 1, weight: 0.5 }, cost: { hardwood: 1 } },
+  { id: 'haft_long', slot: 'grip', name: 'Uzun Sap', hands: 2, haft: true, material: 'hardwood', tier: 2, stats: { reach: 90, speed: -4, weight: 1.0 }, cost: { hardwood: 2 } },
+  { id: 'pole', slot: 'grip', name: 'Mızrak Sapı', hands: 2, haft: true, pole: true, material: 'hardwood', tier: 2, stats: { reach: 150, speed: -2, weight: 1.6 }, cost: { hardwood: 2 } },
+  { id: 'pole_long', slot: 'grip', name: 'Uzun Mızrak Sapı', hands: 2, haft: true, pole: true, material: 'hardwood', tier: 3, stats: { reach: 210, speed: -8, weight: 2.4 }, cost: { hardwood: 3 } },
+);
+export const CRAFT_PART_INDEX = {};
+for (const slot in CRAFT_PARTS) for (const p of CRAFT_PARTS[slot]) CRAFT_PART_INDEX[p.id] = p;
+
+const KIND_NAME = { sword: 'Kılıç', saber: 'Eğri Kılıç', dagger: 'Kama', sickle: 'Oraklı Kılıç', axe: 'Balta', mace: 'Topuz', spear: 'Mızrak', halberd: 'Teber' };
+const QUALITY = { crude: { mul: 0.9, name: 'Kaba' }, normal: { mul: 1, name: '' }, fine: { mul: 1.06, name: 'Özenli' }, masterwork: { mul: 1.12, name: 'Usta İşi' }, legendary: { mul: 1.2, name: 'Destansı' } };
+
+function resolveParts(parts) {
+  const list = Array.isArray(parts) ? parts : Object.values(parts || {});
+  const out = {};
+  for (const p of list) {
+    const part = typeof p === 'string' ? CRAFT_PART_INDEX[p] : p;
+    if (!part) return { error: 'Bilinmeyen parça: ' + p };
+    if (out[part.slot]) return { error: 'Aynı yuvaya iki parça: ' + part.slot };
+    out[part.slot] = part;
+  }
+  return out;
+}
+
+// Returns null if valid, else a Turkish error string.
+export function validateCraft(parts) {
+  const P = resolveParts(parts);
+  if (P.error) return P.error;
+  const main = P.blade || P.head;
+  if (!main) return 'Bir ağız ya da baş seçmelisin.';
+  if (P.blade && P.head) return 'Bir silahın hem ağzı hem başı olamaz.';
+  if (!P.grip) return 'Kabza ya da sap seçmelisin.';
+  if (P.blade && P.grip.haft) return 'Kılıç ağzı bir sapa takılmaz.';
+  if (P.head && !P.grip.haft) return 'Balta, topuz ve mızrak başları bir sap ister.';
+  if (P.head && (P.head.kind === 'spear' || P.head.kind === 'halberd') && !P.grip.pole) return 'Mızrak ucu ancak mızrak sapına oturur.';
+  if (P.head && (P.head.kind === 'axe' || P.head.kind === 'mace') && P.grip.pole) return 'Bu baş mızrak sapı için fazla ağır.';
+  if (P.blade && !P.guard && P.blade.kind !== 'dagger') return 'Kılıçlar balçak ister.';
+  return null;
+}
+
+export function craftCost(parts) {
+  const P = resolveParts(parts);
+  if (P.error) return null;
+  const cost = {};
+  let tierSum = 0, n = 0;
+  for (const slot in P) {
+    for (const [m, k] of Object.entries(P[slot].cost)) cost[m] = (cost[m] || 0) + k;
+    tierSum += P[slot].tier * (slot === 'blade' || slot === 'head' ? 3 : 1); n += slot === 'blade' || slot === 'head' ? 3 : 1;
+  }
+  const difficulty = Math.round((tierSum / Math.max(1, n)) * 45);
+  return { materials: cost, stamina: 10 + Object.values(cost).reduce((a, b) => a + b, 0) * 3, difficulty };
+}
+
+// Build a crafted weapon item. parts = {blade|head, guard?, grip, pommel?} of ids or objects (or an array).
+// opts: {quality:'crude'|'normal'|'fine'|'masterwork'|'legendary', name?:string}
+export function craftWeapon(parts, opts = {}) {
+  if (validateCraft(parts)) return null;
+  const P = resolveParts(parts);
+  const main = P.blade || P.head;
+  const q = QUALITY[opts.quality] || QUALITY.normal;
+  let swing = main.stats.swing, thrust = main.stats.thrust, reach = main.stats.reach + (P.grip.stats.reach || 0);
+  let weight = 0, speedMod = 0, block = 0;
+  for (const slot in P) { weight += P[slot].stats.weight || 0; speedMod += P[slot].stats.speed || 0; block += P[slot].stats.block || 0; }
+  const hands = P.grip.hands;
+  let type = P.grip.pole ? 'polearm' : hands === 2 ? '2h' : '1h';
+  if (hands === 2 && !P.grip.pole) { swing *= 1.25; thrust *= 1.12; }
+  if (P.grip.pole) { thrust *= 1.1; swing *= main.kind === 'halberd' ? 1.15 : 0.6; }
+  // Heavy heads hit harder on a long haft (leverage), but slow the weapon.
+  const lever = P.head ? 1 + (P.grip.stats.reach || 0) / 400 : 1;
+  swing *= lever;
+  // Balance: pommel counterweight helps swords.
+  const balance = P.blade && P.pommel ? 1 + Math.min(0.06, (P.pommel.stats.weight || 0) / 4) : 1;
+  let speed = 100 - weight * 7 + speedMod * 1.5;
+  speed = clamp(Math.round(speed * balance), 60, 110);
+  swing = Math.round(swing * q.mul); thrust = Math.round(thrust * q.mul);
+  const stats = { swing, thrust, dmg: Math.max(swing, thrust), speed, reach: Math.round(reach) };
+  if (block) stats.block = block;
+  const cc = craftCost(P);
+  const tier = clamp(Math.round(main.tier + (opts.quality === 'masterwork' ? 0.5 : opts.quality === 'legendary' ? 1 : 0)), 1, 6);
+  const metal = METALS.find(m => m.mat === main.material);
+  const baseName = `${metal ? metal.adj + ' ' : ''}${hands === 2 && main.kind === 'sword' && !P.grip.pole ? 'Uzun Kılıç' : KIND_NAME[main.kind] || 'Silah'}`;
+  const name = opts.name || (q.name ? q.name + ' ' : '') + baseName;
+  const keyStr = Object.keys(P).sort().map(k => P[k].id).join('|') + '|' + (opts.quality || 'normal');
+  const item = {
+    id: 'cr_' + hashStr(keyStr).toString(36),
+    name, type, kind: main.kind, culture: null, tier, crafted: true,
+    parts: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.id])),
+    cost: cc.materials,
+    weight: +weight.toFixed(2), stats,
+    desc: `${Object.values(P).map(p => p.name).join(', ')}. Ocakta senin ellerinle dövüldü.`,
+  };
+  const matValue = Object.entries(cc.materials).reduce((a, [m, k]) => a + (MATERIALS[m] ? MATERIALS[m].price * k : 0), 0);
+  item.price = Math.max(10, Math.round(matValue * 1.4 + itemPower(item) ** 1.5 * 0.9));
+  return item;
+}
