@@ -1,0 +1,32 @@
+/* Sancak — inventory sheet (.skinv-*): goods, saddlebag and gear side by side. */
+.skinv .sk-panel__body { display: flex; flex-direction: column; gap: .9rem; overflow: hidden; }
+.skinv-head { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; align-items: center; padding: .55rem .9rem; background: rgba(0,0,0,.24); box-shadow: inset 0 0 0 1px rgba(184,144,62,.18); }
+.skinv-stat { display: flex; align-items: center; gap: .5rem; }
+.skinv-stat > span { font-family: var(--display); color: var(--vellum-dim); letter-spacing: .06em; font-size: .85rem; }
+.skinv-stat b { font-weight: 500; }
+.skinv-stat.load { flex: 1 1 260px; }
+.skinv-bar { flex: 1; min-width: 90px; }
+.skinv-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.2fr) minmax(260px, .95fr); gap: 1.1rem; }
+.skinv-col { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: .3rem; }
+.skinv-cat { font-family: var(--display); color: var(--vellum-faint); font-size: .78rem; letter-spacing: .1em; margin: .5rem 0 .1rem; text-transform: uppercase; }
+.skinv-grow { display: grid; grid-template-columns: 28px 1fr auto 64px 20px; align-items: center; gap: .55rem; padding: .3rem .45rem; background: rgba(0,0,0,.24); box-shadow: inset 2px 0 0 rgba(184,144,62,.22); }
+.skinv-grow:hover { background: rgba(224,189,106,.06); }
+.skinv-grow__n b { display: block; font-weight: 500; line-height: 1.1; }
+.skinv-grow__n span { font-size: .78rem; color: var(--vellum-faint); }
+.skinv-grow__c { font-family: var(--display); color: var(--gold-hi); }
+.skinv-grow__v { text-align: right; font-size: .85rem; color: var(--vellum-dim); }
+.skinv-drop { border: 0; background: none; color: var(--vellum-faint); cursor: pointer; font-size: 1rem; opacity: 0; transition: opacity .12s; }
+.skinv-grow:hover .skinv-drop { opacity: 1; }
+.skinv-drop:hover { color: var(--oxblood-hi); }
+.skinv-ic { width: 30px; height: 30px; display: grid; place-items: center; }
+.skinv-empty { padding: .8rem .4rem; font-style: italic; }
+.skinv-who { margin-bottom: .3rem; flex-wrap: wrap; }
+.skinv-stats { display: flex; gap: 1rem; font-size: .85rem; color: var(--vellum-dim); margin: 0 0 .35rem; }
+.skinv-slotk { display: grid; place-items: center; width: 30px; height: 30px; font-family: var(--display); color: var(--vellum-faint); box-shadow: inset 0 0 0 1px rgba(184,144,62,.2); }
+.skinv .skch-slot__ic img { display: block; }
+.skinv-foot { font-size: .8rem; margin-top: .4rem; }
+.sk-menu.inv .sk-key { background: var(--oxblood); color: var(--vellum); }
+@media (max-width: 900px) {
+  .skinv-grid { grid-template-columns: 1fr; overflow-y: auto; }
+  .skinv-col { overflow: visible; }
+}

@@ -29,6 +29,7 @@ const lazy = {
   character: () => import('./ui/character.js').then(m => m.openCharacter),
   trade: () => import('./ui/trade.js').then(m => m.openTrade),
   party: () => import('./ui/party.js').then(m => m.openParty),
+  inventory: () => import('./ui/inventory.js').then(m => m.openInventory),
   recruit: () => import('./ui/party.js').then(m => m.openRecruit),
   codex: () => import('./ui/encyclopedia.js').then(m => m.openEncyclopedia),
   clan: () => import('./ui/realm.js').then(m => m.openClan),
@@ -40,6 +41,7 @@ ctx.openCharacter = async (id) => (await lazy.character())(ctx, id);
 ctx.openEncyclopedia = async (ref) => (await lazy.codex())(ctx, ref);
 ctx.openTrade = async (s) => (await lazy.trade())(ctx, s);
 ctx.openParty = async () => (await lazy.party())(ctx);
+ctx.openInventory = async () => (await lazy.inventory())(ctx);
 ctx.openRecruit = async (s) => (await lazy.recruit())(ctx, s);
 ctx.openClan = async () => (await lazy.clan())(ctx);
 ctx.openKingdom = async () => (await lazy.kingdom())(ctx);
@@ -175,7 +177,7 @@ function initMap(g) {
 // Screens load lazily; warm them up in idle time after the game starts, so the first click on
 // Recruit, Trade, the codex or a battle never waits on module downloads.
 function preloadScreens() {
-  const mods = [() => import('./ui/party.js'), () => import('./ui/trade.js'), () => import('./ui/character.js'), () => import('./ui/army.js'),
+  const mods = [() => import('./ui/party.js'), () => import('./ui/inventory.js'), () => import('./ui/trade.js'), () => import('./ui/character.js'), () => import('./ui/army.js'),
     () => import('./ui/encyclopedia.js'), () => import('./ui/realm.js'), () => import('./ui/smithy.js'), () => import('./ui/commerce.js'),
     () => import('./ui/fief.js'), () => import('./ui/talk.js'), () => import('./scenes/battleScene.js')];
   const idle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, { timeout: 4000 }) : fn => setTimeout(fn, 300);
@@ -477,7 +479,7 @@ const hud = {
         this.portrait = el('div.sk-hud__portrait'),
         el('div', {}, this.meName = el('div.sk-hud__name'), this.meSub = el('div.sk-hud__sub'), this.hpBar = el('div.sk-hud__hp'))),
       el('nav.sk-hud__menu', {},
-        menuBtn('C', 'Karakter', () => ctx.openCharacter()), menuBtn('P', 'Bölük', () => ctx.openParty()),
+        menuBtn('I', 'Envanter', () => ctx.openInventory(), 'inv'), menuBtn('C', 'Karakter', () => ctx.openCharacter()), menuBtn('P', 'Bölük', () => ctx.openParty()),
         menuBtn('Q', 'Görevler', () => ctx.openQuests()), menuBtn('L', 'Hanedan', () => ctx.openClan()),
         menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('O', 'Ordu', () => ctx.openArmy()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
         menuBtn('J', 'Vakayiname', () => ctx.openChronicle()), menuBtn('Esc', 'Ayarlar', () => openSettings())),
@@ -488,7 +490,7 @@ const hud = {
       const v = el('b'); const e = el('div.sk-stat.' + key, {}, el('i.sk-ico.' + key), el('div', {}, el('span', {}, label), v));
       e._v = v; return e;
     }
-    function menuBtn(key, label, fn) { return el('button.sk-menu', { onclick: fn, title: `${label} (${key})` }, el('span.sk-key', {}, key), el('span', {}, label)); }
+    function menuBtn(key, label, fn, cls = '') { return el('button.sk-menu' + (cls ? '.' + cls : ''), { onclick: fn, title: `${label} (${key})` }, el('span.sk-key', {}, key), el('span', {}, label)); }
     document.body.append(this.root);
     tip(this.sGold, () => { const w = wageBreakdown(g), i = incomeBreakdown(g, ctx.sim); return el('div', {}, breakdown('Günlük gelir', i, i.reduce((a, r) => a + r[1], 0)), el('div', { style: { height: '.5rem' } }), breakdown('Günlük gider', w, w.reduce((a, r) => a + r[1], 0))); });
     tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
@@ -615,6 +617,13 @@ addEventListener('keydown', e => {
       for (const s of Object.values(g.settlements)) { const k = g.kingdoms[g.clans[s.owner]?.kingdom]; if (!k || s.owner === g.player.clan) continue; const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = k; } }
       if (best) { if (!g.clans[g.player.clan].kingdom) joinKingdom(g, best, false); g.clans[g.player.clan].influence = (g.clans[g.player.clan].influence || 0) + 300; toast(`Sınama: ${best.name} sancağı altındasın, +300 nüfuz.`, 'good'); hud.refresh(); }
     });
+    return;
+  }
+  // I toggles the inventory anywhere outside battle, even over the town screen or another sheet
+  if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const top = document.querySelector('.sk-panel.skinv');
+    if (top) { top.querySelector('.sk-x')?.click(); return; }
+    if (!document.querySelector('.sk-choice')) { e.preventDefault(); ctx.openInventory(); }
     return;
   }
   if (anyPanel() || ctx.inTown) return;
