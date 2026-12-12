@@ -4,6 +4,7 @@ import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITI
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
 import { autoResolve } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
+import { fiefDay, taxIncome } from './fief.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -607,9 +608,18 @@ export class Sim {
     const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;
     return priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000);
   }
+  marketTownFor(v) {
+    const g = this.g;
+    if (v._mt && g.settlements[v._mt]) return g.settlements[v._mt];
+    let b = g.settlements[v.boundTo];
+    if (!b || b.kind !== 'town') { let bd = Infinity; b = null; for (const o of Object.values(g.settlements)) if (o.kind === 'town') { const d = Math.hypot(o.x - v.x, o.y - v.y); if (d < bd) { bd = d; b = o; } } }
+    if (b) Object.defineProperty(v, '_mt', { value: b.id, writable: true, enumerable: false, configurable: true });
+    return b;
+  }
   economy() {
     const g = this.g;
     const season = g.season;
+    const pp = g.parties[g.player?.partyId];
     for (const s of Object.values(g.settlements)) {
       if (s.kind === 'village') {
         if (g.day < s.raidedUntil) continue;
@@ -621,14 +631,21 @@ export class Sim {
         }
         s.hearth = Math.min(900, s.hearth + 0.4);
         s.security = clamp((s.security || 50) + 0.3, 0, 100);
+        // Far from the player no villager parties are simulated: their trips to market happen off-screen.
+        if (!pp || Math.abs(s.x - pp.x) >= 1300 || Math.abs(s.y - pp.y) >= 1300) {
+          const t = this.marketTownFor(s);
+          if (t) { for (const [gid, n] of Object.entries(s.store)) if (n > 0) t.market[gid] = (t.market[gid] || 0) + n * 0.85; s.store = {}; }
+        }
       } else if (s.kind === 'town') {
-        let foodShort = 0;
+        // Food is fungible: people eat whatever the market has, in proportion to what is there.
+        let foodShort = 0, foodNeed = 0, foodHave = 0;
         for (const gid of GOOD_IDS) {
           const c = (TOWN_CONSUMPTION[gid] || 0) * s.prosperity / 1000;
-          const have = s.market[gid] || 0;
-          if (have < c && GOODS[gid].category === 'food') foodShort += c - have;
-          s.market[gid] = Math.max(0, have - c);
+          if (GOODS[gid].category === 'food') { foodNeed += c; foodHave += s.market[gid] || 0; continue; }
+          s.market[gid] = Math.max(0, (s.market[gid] || 0) - c);
         }
+        if (foodHave > 0) { const eat = Math.min(1, foodNeed / foodHave); for (const gid of GOOD_IDS) if (GOODS[gid].category === 'food' && s.market[gid]) s.market[gid] *= 1 - eat; }
+        foodShort = Math.max(0, foodNeed - foodHave);
         // workshops
         ensureWorkshops(g, s);
         for (const w of s.workshops) {
@@ -640,14 +657,12 @@ export class Sim {
             if (g.day % 7 === 0 && w.history.length >= 7 && w.history.slice(-7).reduce((a, b) => a + b, 0) < 0) g.notify(`${s.name} şehrindeki ${WORKSHOP_INDEX[w.type]?.name || 'atölyen'} bu hafta zarar etti. Başka bir zanaata dönüştürmeyi düşünebilirsin.`, 'war', { type: 'settlement', id: s.id });
           } else if (g.day % 7 === (hashStr(s.id) % 7) && w.history.length >= 10 && w.history.reduce((a, b) => a + b, 0) < 0) aiRetoolWorkshop(this, s, w);
         }
-        s.prosperity = clamp(s.prosperity + (foodShort > 2 ? -6 : 2) + (s.siege ? -5 : 0), 500, 14000);
-        s.security = clamp((s.security || 50) + ((s.garrison.reduce((a, t) => a + t.count, 0) / 100) - 0.5), 0, 100);
-        s.militia = Math.min(s.prosperity / 40, (s.militia || 0) + s.prosperity / 3000);
-        s.loyalty = clamp(s.loyalty + (s.loyalty < 55 ? 0.3 : -0.1), 0, 100);
-        const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.prosperity * 0.04 * (0.5 + s.loyalty / 100));
+        s.foodShortFrac = foodNeed > 0 ? foodShort / foodNeed : 0;
+        fiefDay(this, s, { foodShort: Math.max(0, s.foodShortFrac - 0.35) * 12 });
+        const c = g.clans[s.owner]; if (c && c.id !== g.player?.clan) c.gold += taxIncome(g, s).total;
       } else if (s.kind === 'castle') {
-        const c = g.clans[s.owner]; if (c) { c.gold += 40; c.influence += 0.5; }
-        s.militia = Math.min(s.prosperity / 20, (s.militia || 0) + 0.5);
+        fiefDay(this, s, { foodShort: 0 });
+        const c = g.clans[s.owner]; if (c) { if (c.id !== g.player?.clan) c.gold += taxIncome(g, s).total; c.influence += 0.5; }
       }
       if (s.kind === 'village') { const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.hearth * 0.05); }
     }

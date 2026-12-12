@@ -6,6 +6,7 @@ import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
 } from './encyclopedia.js';
+import { taxIncome, BUILDINGS as FIEF_B } from '../sim/fief.js';
 import { TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { TROOPS } from '../data/troops.js';
@@ -51,8 +52,9 @@ const TIER_UNLOCKS = [
 ];
 const ROLE_NAMES = { quartermaster: 'Levazımcı', scout: 'İzci', surgeon: 'Cerrah', engineer: 'Mühendis' };
 
-export function fiefIncome(s) {
+export function fiefIncome(s, g = globalThis.window?.__sancak?.g) {
   if (!s) return 0;
+  if ((s.kind === 'town' || s.kind === 'castle') && g) return taxIncome(g, s).total;
   if (s.kind === 'town') return s.prosperity * 0.04 * (0.5 + (s.loyalty || 0) / 100);
   if (s.kind === 'castle') return 40;
   if (s.kind === 'village') return (s.hearth || 0) * 0.05;
@@ -150,7 +152,7 @@ function clanFiefs(ctx, c, fiefs) {
       E('td.r', {}, s.kind === 'village' ? '—' : fmt(gar)),
       E('td.r.pos', {}, sgn(inc)),
       E('td.r.neg', {}, up ? sgn(-up) : '—'),
-      E('td.r', {}, mapBtn(ctx, s.x, s.y, 'Göster')));
+      E('td.r', {}, s.kind !== 'village' ? E('button.sk-btn.small', { onclick: async () => { const m = await import('./fief.js'); m.openFief(ctx, s); }, tip: s.build?.queue?.length ? `İnşaatta: ${(s.build.queue.map(id => FIEF_B[id]?.name)).join(', ')}` : 'Binalar, garnizon, vali, vergi' }, '♜ Divan') : null, ' ', mapBtn(ctx, s.x, s.y, 'Göster')));
   });
   return E('div.rl-pane', {},
     E('div.rl-stats', {}, stat('Günlük vergi', sgn(tin) + ' d', 'pos'), stat('Garnizon gideri', sgn(-tup) + ' d', 'neg'), stat('Net', sgn(tin - tup) + ' d', tin - tup >= 0 ? 'pos' : 'neg'), stat('Toprak', fmt(fiefs.length))),

@@ -548,3 +548,45 @@
 .rl-reqs{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
 .rl-reqs li{padding:5px 8px;border-radius:4px;background:rgba(0,0,0,.18)}
 .rl-reqs li.pos{color:#bfe0a8}.rl-reqs li.neg{color:#e8a898}
+
+/* ---------- Tımar Divanı ---------- */
+.sk-panel.fv .sk-panel__body { padding-top: 0; }
+.fv-sky { display: block; width: 100%; height: 150px; margin: 0 0 .8rem; box-shadow: inset 0 0 0 1px rgba(184,144,62,.3); background: #2a2318; }
+.fv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .55rem; margin-bottom: .8rem; }
+.fv-stat { background: rgba(0,0,0,.25); box-shadow: inset 0 0 0 1px rgba(184,144,62,.2); padding: .5rem .7rem .6rem; display: flex; flex-direction: column; gap: .15rem; cursor: help; transition: box-shadow .15s; }
+.fv-stat:hover { box-shadow: inset 0 0 0 1px rgba(224,189,106,.55); }
+.fv-stat__n { font-family: var(--display); letter-spacing: .06em; color: var(--vellum-dim); font-size: .82rem; }
+.fv-stat b { font-size: 1.35rem; font-weight: 500; color: var(--vellum); }
+.fv-stat__d { font-size: .8rem; color: var(--vellum-dim); }
+.fv-stat__d.pos, .pos { color: #9fd0a0; } .fv-stat__d.neg, .neg { color: #e7a08c; }
+.fv-stat .sk-bar { margin-top: .3rem; }
+.small { font-size: .82rem; }
+.fv-yard { display: flex; align-items: center; gap: .9rem; }
+.fv-yard__ico { font-size: 2rem; width: 2.6rem; text-align: center; color: var(--gold-hi); }
+.fv-yard__main { flex: 1; display: flex; flex-direction: column; gap: .3rem; }
+.fv-yard__main .sk-bar { height: 9px; }
+.fv-queue { display: flex; flex-direction: column; gap: .3rem; }
+.fv-q { display: flex; align-items: center; gap: .5rem; } .fv-q > span { flex: 1; }
+.fv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: .55rem; }
+.fv-b { background: rgba(0,0,0,.22); box-shadow: inset 0 0 0 1px rgba(184,144,62,.18); padding: .6rem .7rem; display: flex; flex-direction: column; gap: .3rem; }
+.fv-b.max { box-shadow: inset 0 0 0 1px rgba(224,189,106,.45); background: linear-gradient(180deg, rgba(184,144,62,.1), rgba(0,0,0,.2)); }
+.fv-b__head { display: flex; align-items: center; gap: .45rem; } .fv-b__head b { flex: 1; font-weight: 500; }
+.fv-b__ico { font-size: 1.25rem; color: var(--gold-hi); width: 1.4rem; text-align: center; }
+.fv-b__eff { color: var(--vellum-2); font-size: .9rem; }
+.fv-b .sk-btn { align-self: flex-start; margin-top: auto; }
+.fv-pips { display: inline-flex; gap: 3px; } .fv-pips i { width: 9px; height: 9px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px rgba(184,144,62,.6); }
+.fv-pips i.on { background: var(--gold-hi); } .fv-pips i.q { background: repeating-linear-gradient(45deg, rgba(224,189,106,.6) 0 2px, transparent 2px 4px); }
+.fv-daily { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .5rem; }
+.fv-d { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: .2rem; padding: .6rem .75rem; background: rgba(0,0,0,.22); box-shadow: inset 0 0 0 1px rgba(184,144,62,.18); }
+.fv-d:hover { box-shadow: inset 0 0 0 1px rgba(224,189,106,.5); }
+.fv-d.on { background: linear-gradient(180deg, rgba(122,31,31,.55), rgba(60,18,14,.5)); box-shadow: inset 0 0 0 1px rgba(224,189,106,.7); }
+.fv-d b { font-family: var(--display); font-weight: 400; letter-spacing: .05em; }
+.fv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; } @media (max-width: 760px) { .fv-cols { grid-template-columns: 1fr; } }
+.fv-tr { display: flex; align-items: center; gap: .45rem; padding: .22rem 0; border-bottom: 1px solid rgba(184,144,62,.1); }
+.fv-tr__t { color: var(--gold); font-size: .7rem; width: 3.2rem; } .fv-tr__n { flex: 1; } .fv-tr__b { display: inline-flex; gap: .25rem; margin-left: .4rem; }
+.fv-govnow, .fv-cand { display: flex; align-items: center; gap: .8rem; }
+.fv-govnow > div, .fv-cand > div { flex: 1; }
+.fv-cand { padding: .45rem .5rem; border-bottom: 1px solid rgba(184,144,62,.12); }
+.fv-cand canvas, .fv-govnow canvas { box-shadow: inset 0 0 0 1px rgba(184,144,62,.4); }
+.fv-score { font-family: var(--display); font-size: 1.2rem; color: var(--gold-hi); min-width: 2.5rem; text-align: right; }
+.fv-skl { margin: .2rem 0; }

@@ -552,6 +552,14 @@ addEventListener('keydown', e => {
   if (document.querySelector('.battle-root, .sk-creator')) return;
   const k = e.key.toLowerCase();
   if (e.key === 'F5') { e.preventDefault(); autosave().then(() => toast('Oyun kaydedildi.', 'good')); return; }
+  // Tester's shortcut, only with ?dev=1 in the address: F9 grants the nearest town and some gold.
+  if (e.key === 'F9' && /[?&]dev=1/.test(location.search)) {
+    e.preventDefault();
+    const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
+    for (const s of Object.values(g.settlements)) if (s.kind === 'town' && s.owner !== g.player.clan) { const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = s; } }
+    if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(`Sınama: ${best.name} artık senin.`, 'good'); hud.refresh(); }
+    return;
+  }
   if (anyPanel()) return;
   if (e.key === ' ') { e.preventDefault(); if (ctx.paused) setSpeed(ctx.speed || 1); else { ctx.paused = true; hud.refresh(); } }
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
