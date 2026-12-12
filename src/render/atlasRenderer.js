@@ -434,7 +434,17 @@ export class AtlasRenderer {
       if (!(isH || isP || s > 0.9)) continue;
       const q = this.worldToScreen(p.x, p.y); if (!q.visible) continue;
       let cls = 'map-label--party'; if (p.hostile) cls += ' is-hostile'; if (isP) cls += ' is-player'; if (isH) cls += ' is-hover';
-      items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: q.x, sy: q.y - 26, visible: true, z: isP ? 60 : 40 });
+      items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: q.x, sy: q.y - 26, visible: true, z: isP ? 60 : isH ? 50 : p.hostile ? 45 : 25 });
+    }
+    // declutter: higher-priority labels win, the rest step aside (player and hover always show)
+    const placed = [];
+    for (const it of items.slice().sort((a, b) => b.z - a.z)) {
+      const w = (it.text.length * 7 + (it.size != null ? 26 : 12)), h = 18;
+      const r = { x0: it.sx - w / 2, x1: it.sx + w / 2, y0: it.sy - h, y1: it.sy };
+      const must = it.cls.includes('is-player') || it.cls.includes('is-hover');
+      const hit = placed.some(o => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
+      if (hit && !must) { it.visible = false; continue; }
+      placed.push(r);
     }
     this.labels.sync(items);
   }

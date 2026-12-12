@@ -16,7 +16,7 @@ const BIOME_RGB = {};
 for (const [k, v] of Object.entries(BIOMES)) BIOME_RGB[k] = mix(v.color.map(c => c * 255), PAPER, 0.42);
 BIOME_RGB.forest = mix([92, 112, 62], PAPER, 0.25);
 BIOME_RGB.taiga = mix([78, 96, 70], PAPER, 0.25);
-BIOME_RGB.snow = [236, 232, 222];
+BIOME_RGB.snow = [214, 222, 226];
 BIOME_RGB.mountain = mix([150, 132, 108], PAPER, 0.3);
 BIOME_RGB.desert = mix([222, 186, 120], PAPER, 0.35);
 BIOME_RGB.steppe = mix([196, 180, 112], PAPER, 0.35);
