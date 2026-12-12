@@ -542,3 +542,9 @@
   .rl-power { grid-template-columns: 2rem 22px 9rem minmax(0, 1fr) 4rem; }
   .rl-power__w { display: none; }
 }
+
+/* sovereignty */
+.rl-found{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.rl-reqs{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+.rl-reqs li{padding:5px 8px;border-radius:4px;background:rgba(0,0,0,.18)}
+.rl-reqs li.pos{color:#bfe0a8}.rl-reqs li.neg{color:#e8a898}

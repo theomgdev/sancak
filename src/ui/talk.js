@@ -4,6 +4,7 @@ import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSki
 import { troopCount, partyPower } from '../sim/game.js';
 import { RNG, hash } from '../core/rng.js';
 import { lordGreeting, relationBand } from '../data/flavor.js';
+import { defectionOffer, acceptDefection, playerRulesKingdom } from '../sim/sovereign.js';
 
 const tierOf = c => c.tier || 0;
 function topTrait(h) { return Object.entries(h.traits || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]?.[0] || 'honor'; }
@@ -61,6 +62,8 @@ export async function openLordTalk(ctx, h, opt = {}) {
     if (canCourt(g, me, h)) opts.push({ label: courtLabel(g, h), value: 'court' });
     if (h.prisonerOf === 'player') opts.push({ label: 'Seni serbest bırakıyorum.', value: 'free' });
     if (opt.party && !g.hostile(playerParty(g), opt.party) && opt.party.kind === 'lord') opts.push({ label: 'Bana katıl, birlikte sefere çıkalım.', value: 'follow', tip: 'İlişki 20 ve üzeri gerekir.' });
+    const defo = defectionOffer(g, ctx.sim, h);
+    if (defo) opts.push({ label: `${playerRulesKingdom(g).short} sancağı altına gel.`, value: 'defect', tip: defo.landed ? 'Topraklarıyla gelir; eski krallığı sana savaş açar.' : 'Topraksız hanedanlar altın ve dostlukla kazanılır.' });
     opts.push({ label: 'Hoşça kal.', value: 'bye' });
     const v = await choice(title, lines.join(''), opts, { portrait: ctx.heroPortrait(h, 140), cls: 'sk-talk' });
     if (v === 'bye' || v == null) return;
@@ -88,6 +91,14 @@ export async function openLordTalk(ctx, h, opt = {}) {
       const cand = (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'castle')[0] || (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'village')[0];
       if (!cand) { await choice(title, '<p><i>“Şu an verebileceğim boş bir toprak yok.”</i></p>', [{ label: 'Tamam.', primary: true }]); continue; }
       clan.influence -= 80; g.setOwner(cand, clan); toast(`${cand.name} artık senin tımarın!`, 'good'); g.chronicle(`${h.name}, ${cand.name} tımarını ${clan.name} hanedanına bağışladı.`);
+    } else if (v === 'defect') {
+      const o = defectionOffer(g, ctx.sim, h); const pk = playerRulesKingdom(g);
+      if (!o) continue;
+      if (o.atWarWithUs) { await choice(title, `<p><i>“Krallığımız seninle savaştayken mi? Kılıcımı arkadaşlarımın sırtına saplamam.”</i></p>`, [{ label: 'Anlaşıldı.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      if (!o.ok) { await choice(title, `<p><i>“${pk.name}? Seni daha yeterince tanımıyorum.”</i></p><p class="muted">İlişki ${o.rel}, en az ${o.need} gerekir.</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const r = await choice(title, `<p><i>“${o.old ? o.old.name + ' bana hak ettiğimi vermedi. ' : ''}Sancağının altına gelirim; ama hanedanımın geleceği güvence ister: <b>${fmt(o.price)}</b> altın.”</i></p>${o.landed ? `<p class="muted">${o.clan.fiefs.length} toprağıyla birlikte gelir. ${o.old ? o.old.name + ' sana savaş açacaktır.' : ''}</p>` : ''}`,
+        [{ label: `Anlaştık (${fmt(o.price)} altın)`, value: 'y', primary: true, disabled: g.player.gold < o.price }, { label: 'Şimdi değil', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r === 'y' && acceptDefection(g, ctx.sim, h)) { giveSkillXp(g, 'charm', 80); toast(`${o.clan.name} sancağına katıldı.`, 'good'); return; }
     } else if (v === 'quest') {
       const q = ctx.offerQuest ? await ctx.offerQuest({ type: 'hero', hero: h }) : null;
       if (!q) await choice(title, '<p><i>“Şu an sana verebileceğim bir iş yok.”</i></p>', [{ label: 'Tamam.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });

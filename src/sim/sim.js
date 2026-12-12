@@ -583,6 +583,11 @@ export class Sim {
       g.notify(`${k.name} yıkıldı!`, 'war');
       // clans join a neighbour
       const others = Object.values(g.kingdoms).filter(o => o.alive && o !== k).sort((a, b) => dist(a.x, a.y, k.x, k.y) - dist(b.x, b.y, k.x, k.y));
+      if (k.clans.includes(g.player?.clan)) {
+        const pc = g.clans[g.player.clan]; pc.kingdom = null; pc.mercenary = false; g.player.mercenaryOf = null;
+        const pp = g.parties[g.player.partyId]; if (pp) pp.kingdom = null;
+        g.notify('Tacın düştü; hanedanın yeniden bağımsız.', 'war', { type: 'clan' });
+      }
       if (others[0]) for (const cid of k.clans) { const c = g.clans[cid]; if (!c || c.id === g.player.clan) continue; c.kingdom = others[0].id; others[0].clans.push(cid); for (const q of Object.values(g.parties)) if (q.clan === cid) q.kingdom = others[0].id; }
     }
   }
@@ -746,13 +751,15 @@ export class Sim {
     const ks = Object.values(g.kingdoms).filter(k => k.alive);
     for (const k of ks) {
       for (const [oid, v] of Object.entries(k.exhaustion)) k.exhaustion[oid] = Math.max(0, v - 0.15 + (k.wars.includes(oid) ? 0.45 : 0));
+      const playerRuled = k.id === g.playerKingdomId() && k.ruler === g.player?.clan;
       // peace
       for (const oid of k.wars.slice()) {
+        if (playerRuled) break;
         const o = g.kingdoms[oid]; if (!o) continue;
         if ((k.exhaustion[oid] || 0) > 30 && this.rng.chance(0.06)) this.makePeace(k, o);
       }
       // war
-      if (k.wars.length < 2 && this.rng.chance(0.03)) {
+      if (!playerRuled && k.wars.length < 2 && this.rng.chance(0.03)) {
         const neigh = ks.filter(o => o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && o.id !== g.playerKingdomId() || (o.id === g.playerKingdomId() && o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && this.rng.chance(0.3)));
         if (neigh.length) {
           const myP = this.kingdomPower(k);

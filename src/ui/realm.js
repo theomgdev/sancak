@@ -12,6 +12,7 @@ import { TROOPS } from '../data/troops.js';
 import { CULTURES } from '../data/cultures.js';
 import { troopCount } from '../sim/game.js';
 import { renderShield, renderPennant } from '../gfx/heraldry.js';
+import { playerRulesKingdom, foundRequirements, canFound, suggestKingdomName, foundKingdom, neighbours, warCheck, playerDeclareWar, peaceTerms, playerMakePeace, defectionOffer, WAR_INFLUENCE, PEACE_INFLUENCE } from '../sim/sovereign.js';
 
 let UI = null;
 const E = (...a) => UI.el(...a);
@@ -78,7 +79,8 @@ function clanNow(ctx) {
     E('div.rl-top__mid', {},
       E('div.rl-tier', {}, stars(tier), E('b', {}, `${tier}. katman`), k ? E('span.muted', {}, ' · ', link(ctx, { type: 'kingdom', id: k.id }), g.player.mercenaryOf ? ' paralı askeri' : ' vasalı') : E('span.muted', {}, ' · bağımsız')),
       E('div.rl-renown', { tip: next ? `Ün: <b>${fmt(c.renown)}</b> · ${tier + 1}. katman için <b>${fmt(next)}</b>` : `Ün: <b>${fmt(c.renown)}</b>` }, UI.bar((c.renown || 0) - prev, next ? next - prev : 1), E('div.rl-renown__l', {}, E('span', {}, `Ün ${fmt(c.renown)}`), E('span', {}, next ? `${fmt(next - c.renown)} ün sonra ${tier + 1}. katman` : 'En yüksek katmana ulaştın'))),
-      next ? E('div.rl-unlock', {}, E('span.rl-unlock__k', {}, `${tier + 1}. katmanda`), E('span', {}, E('b', {}, 'Bölük sınırı +15 asker'), ' · ', TIER_UNLOCKS[tier + 1] || '')) : E('div.rl-unlock', {}, E('span', {}, TIER_UNLOCKS[6]))),
+      next ? E('div.rl-unlock', {}, E('span.rl-unlock__k', {}, `${tier + 1}. katmanda`), E('span', {}, E('b', {}, 'Bölük sınırı +15 asker'), ' · ', TIER_UNLOCKS[tier + 1] || '')) : E('div.rl-unlock', {}, E('span', {}, TIER_UNLOCKS[6])),
+      !k ? E('div.rl-found', {}, E('button.sk-btn' + (canFound(g) ? '.primary' : ''), { onclick: () => openFoundKingdom(ctx, p) }, '♛ Kendi tacını ilan et'), E('span.muted', {}, canFound(g) ? ' Bütün şartlar hazır.' : ` ${foundRequirements(g).filter(r => r.ok).length}/4 şart hazır.`)) : null),
     E('div.rl-top__stats', {},
       stat('Hazine', fmt(g.player.gold) + ' d', 'gold'),
       stat('Nüfuz', fmt(c.influence || 0)),
@@ -288,13 +290,16 @@ function kingdomNow(ctx) {
   if (k) {
     const C = CULTURES[k.culture] || CULTURES.west;
     const p = UI.panel(k.name, { wide: true, cls: 'rl rl-king', sub: `${realmNoun(C.realmWord)} meclisi · ${g.dateText ? g.dateText() : ''}` });
+    const rules = playerRulesKingdom(g) === k;
     const t = UI.tabs([
       { label: 'Genel', render: () => kingdomOverview(ctx, k) },
+      rules ? { label: '♛ Taht', render: () => throneTab(ctx, k, p) } : null,
       { label: `Hanedanlar (${k.clans.length})`, render: () => kingdomClans(ctx, k) },
       { label: `Savaşlar (${k.wars.length})`, render: () => kingdomWars(ctx, k) },
       { label: 'Topraklar', render: () => kingdomFiefs(ctx, k) },
       { label: 'Diplomasi', render: () => E('div.rl-pane', {}, sec('Savaş ve Barış Çizelgesi', relationMatrix(ctx, k.id)), sec('Güç Dengesi', powerBars(ctx, k.id))) },
-    ]);
+    ].filter(Boolean), rules && ctx._throneFirst ? 1 : 0);
+    ctx._throneFirst = false;
     p.body.append(t.el);
     return p;
   }
@@ -587,4 +592,82 @@ function noticesTab(ctx) {
       E('i.rl-notice__m'), E('span.rl-notice__h', {}, n.hour != null ? `${String(n.hour).padStart(2, '0')}:00` : ''), E('span.rl-notice__t', {}, linkify(ctx, n.text)), open ? E('span.rl-notice__go', {}, '›') : null));
   }
   return E('div.rl-pane', {}, list);
+}
+
+
+// ---------------------------------------------------------------- sovereignty
+async function openFoundKingdom(ctx, clanPanel) {
+  const g = ctx.g;
+  const reqs = foundRequirements(g);
+  const sug = suggestKingdomName(g);
+  const C = CULTURES[g.heroes[g.player.heroId].culture] || CULTURES.west;
+  const list = reqs.map(r => `<li class="${r.ok ? 'pos' : 'neg'}">${r.ok ? '✔' : '✘'} ${r.text} <span class="muted">(${r.have})</span></li>`).join('');
+  if (!canFound(g)) {
+    await UI.choice('Kendi tacın', `<p>Bir taç, yalnızca kılıçla değil; toprakla, adla ve arkanda duran adamlarla taşınır.</p><ul class="rl-reqs">${list}</ul>`, [{ label: 'Anladım', primary: true }]);
+    return;
+  }
+  const input = E('input.sk-input', { value: sug.name, maxlength: 40, style: { width: '100%' } });
+  const body = E('div', {},
+    E('p', {}, 'Bütün şartlar hazır. Sancağını dikip kendi tacını ilan edebilirsin. Topraklarını elinde tuttuğun eski krallıklar bunu bir savaş sebebi sayacaktır.'),
+    E('ul.rl-reqs', { html: list }),
+    E('label.muted', {}, 'Krallığının adı'), input,
+    E('p.muted', {}, `Hükümdar unvanın: ${C.rulerTitle}. Hanedan arman, krallığın sancağı olacak.`));
+  const v = await UI.choice('Kendi tacın', body, [{ label: '♛ Tacı ilan et', primary: true, value: 'y' }, { label: 'Henüz değil', value: 'n' }]);
+  if (v !== 'y') return;
+  const name = (input.value || sug.name).trim().slice(0, 40);
+  foundKingdom(g, ctx.sim, name, name.split(' ')[0]);
+  ctx.audio?.sfx?.('horn');
+  clanPanel?.close?.();
+  ctx.refresh?.();
+  ctx._throneFirst = true;
+  openKingdom(ctx);
+}
+
+function throneTab(ctx, k, panelApi) {
+  const g = ctx.g, sim = ctx.sim, c = g.clans[g.player.clan];
+  const reopen = () => { panelApi.close(); ctx._throneFirst = true; openKingdom(ctx); };
+  const ns = neighbours(g, k);
+  const rows = ns.map(o => {
+    const atWar = k.wars.includes(o.id);
+    const truce = (k.truces[o.id] || -1) > g.day ? Math.ceil(k.truces[o.id] - g.day) : 0;
+    const pw = sim.kingdomPower(k), po = sim.kingdomPower(o);
+    let act;
+    if (atWar) {
+      const t = peaceTerms(g, sim, k, o);
+      const can = t.accept && (c.influence || 0) >= PEACE_INFLUENCE && g.player.gold >= t.tribute;
+      act = E('button.sk-btn.small', { disabled: can ? null : true, tip: t.accept ? (t.tribute ? `Barış için <b>${fmt(t.tribute)}</b> altın haraç istiyorlar.` : 'Yorgunlar; karşılıksız barışa razılar.') + ` ${PEACE_INFLUENCE} nüfuz harcanır.` : 'Onlar kazandıklarını düşünüyor; şimdilik barış konuşmazlar.',
+        onclick: async () => {
+          const r = await UI.choice('Barış', `<p>${o.name} elçisi ${t.tribute ? `<b>${fmt(t.tribute)}</b> altın haraç karşılığında` : 'karşılıksız'} barışa razı. 30 günlük ateşkes başlar.</p>`, [{ label: 'Barışı imzala', primary: true, value: 'y' }, { label: 'Savaşa devam', value: 'n' }]);
+          if (r === 'y') { playerMakePeace(g, sim, k, o, t.tribute); reopen(); }
+        } }, t.accept ? (t.tribute ? `Barış (${fmt(t.tribute)} d)` : 'Barış öner') : 'Barış yok');
+    } else {
+      const w = warCheck(g, k, o);
+      act = E('button.sk-btn.small.danger', { disabled: w.ok ? null : true, tip: w.ok ? `${WAR_INFLUENCE} nüfuz harcanır. ${o.short || o.name} hükümdarıyla ilişkin bozulur.` : w.why,
+        onclick: async () => {
+          const r = await UI.choice('Savaş ilanı', `<p>${o.name} üzerine savaş ilan edilecek. Lordların sefere hazırlanacak, sınır köyleri yanacak.</p>`, [{ label: 'Savaş ilan et', danger: true, value: 'y' }, { label: 'Vazgeç', value: 'n' }]);
+          if (r === 'y') { playerDeclareWar(g, sim, k, o); reopen(); }
+        } }, 'Savaş ilan et');
+    }
+    return E('tr', {},
+      E('td', {}, E('span.rl-fief', {}, shieldIcon(o.banner, 20), codexLink(ctx, { type: 'kingdom', id: o.id }))),
+      E('td', {}, atWar ? E('span.sk-chip.red', {}, 'savaşta') : truce ? E('span.sk-chip', {}, `ateşkes ${truce} g`) : E('span.sk-chip', {}, 'barış')),
+      E('td.r', {}, fmt(po), E('small.muted', {}, ` (${po > pw ? '▲' : '▼'} ${fmt(Math.abs(po - pw))})`)),
+      E('td', {}, act));
+  });
+  // clans that could be won over
+  const lords = vals(g.clans).filter(x => !x.isPlayer && x.kingdom !== k.id && g.heroes[x.leader]?.alive)
+    .map(x => [x, defectionOffer(g, sim, g.heroes[x.leader])]).filter(([, o]) => o)
+    .sort((a, b) => (b[1].rel - b[1].need) - (a[1].rel - a[1].need)).slice(0, 10);
+  return E('div.rl-pane', {},
+    E('p.rl-note', {}, `Hazine ${fmt(g.player.gold)} altın · Nüfuz ${fmt(c.influence || 0)}. Savaş ilanı ${WAR_INFLUENCE}, barış ${PEACE_INFLUENCE} nüfuz ister; nüfuz tımarlarından ve zaferlerinden gelir.`),
+    sec('Komşu taçlar', rows.length ? E('table.sk-table.rl-table', {}, E('thead', {}, E('tr', {}, ['Krallık', 'Durum', 'Güç', ''].map(x => E('th', {}, x)))), E('tbody', {}, rows)) : empty('Yakınlarda başka taç yok.')),
+    sec('Sancağına çekilebilecek hanedanlar', lords.length ? E('table.sk-table.rl-table', {},
+      E('thead', {}, E('tr', {}, ['Hanedan', 'Reis', 'İlişki', 'Bedel', ''].map(x => E('th', {}, x)))),
+      E('tbody', {}, lords.map(([x, o]) => E('tr', {},
+        E('td', {}, E('span.rl-fief', {}, shieldIcon(x.banner, 20), codexLink(ctx, { type: 'clan', id: x.id })), o.landed ? E('span.sk-chip', { tip: 'Topraklarıyla gelir; eski krallığı sana savaş açar.' }, `${x.fiefs.length} toprak`) : null),
+        E('td', {}, codexLink(ctx, { type: 'hero', id: x.leader })),
+        E('td', {}, relChip(o.rel), E('small.muted', {}, ` / ${o.need}`)),
+        E('td.r', {}, fmt(o.price) + ' d'),
+        E('td', {}, E('small.muted', {}, o.atWarWithUs ? 'savaştayız' : o.ok ? 'reisiyle konuş' : 'ilişki yetmez')))))) : empty('Şu an kimse kulak vermiyor.'),
+      E('p.muted', {}, 'Bir hanedanı kazanmak için reisini haritada bul ve onunla konuş. Topraklı hanedanlar daha pahalıdır ve eski krallıklarını sana düşman eder.')));
 }
