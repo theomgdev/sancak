@@ -4,6 +4,7 @@ import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
 import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN } from './sim/player.js';
 import { MapRenderer } from './render/mapRenderer.js';
+import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
 import { audio } from './audio/audio.js';
 import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
 import { renderPortrait } from './gfx/portrait.js';
@@ -148,14 +149,18 @@ function showLoading(text) { hideLoading(); document.body.append(el('div.sk-load
 function hideLoading() { $('#sk-loading')?.remove(); }
 
 // ---------------------------------------------------------------------------------------------
+const HAS_GL = webglAvailable();
+function mapMode() { return HAS_GL ? (localStorage.getItem('sancak.mapMode') || '3d') : 'atlas'; }
 function initMap(g) {
-  if (ctx.map) { ctx.map.dispose(); ctx.map = null; }
-  const m = new MapRenderer(canvas, g.world, {});
+  let keep = null;
+  if (ctx.map) { keep = ctx.map.getCameraTarget(); ctx.map.dispose(); ctx.map = null; }
+  const m = mapMode() === 'atlas' ? new AtlasRenderer(canvas, g.world, {}) : new MapRenderer(canvas, g.world, {});
+  if (keep) { m.focus(keep.x, keep.y, true); m.setZoom(keep.zoom); }
   ctx.map = m;
   m.onClick = (pick, ev) => onMapClick(pick, ev);
   m.onRightClick = (pick, ev) => onMapClick(pick, ev, true);
   m.onHover = (pick, ev) => onMapHover(pick, ev);
-  addEventListener('resize', () => m.resize());
+  if (!initMap._rs) { initMap._rs = true; addEventListener('resize', () => ctx.map && ctx.map.resize()); }
   m.resize();
 }
 function startGame(g) {
@@ -232,7 +237,10 @@ function onMapClick(pick, ev, right = false) {
 }
 const hoverTip = el('div.sk-tip.sk-maptip');
 document.body.append(hoverTip);
+let lastPtr = { clientX: 0, clientY: 0 };
+addEventListener('pointermove', e => { lastPtr = e; }, { passive: true });
 function onMapHover(pick, ev) {
+  ev = ev || lastPtr;
   const g = ctx.g;
   if (!g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
   const s = g.settlements[pick.id], q = g.parties[pick.id];
@@ -505,6 +513,14 @@ function toggleWait() {
   hud.refresh();
 }
 ctx.toggleWait = toggleWait;
+function toggleMapMode() {
+  if (!HAS_GL) { toast('Bu tarayıcıda 3B harita açılamıyor; atlas görünümündesin.', 'info'); return; }
+  localStorage.setItem('sancak.mapMode', mapMode() === 'atlas' ? '3d' : 'atlas');
+  initMap(ctx.g); settDirty = true;
+  const p = ctx.g.player && playerParty(ctx.g); if (p) ctx.map.follow(p.id);
+  toast(mapMode() === 'atlas' ? 'Atlas görünümü: mürekkep ve parşömen.' : '3B harita görünümü.', 'info');
+}
+ctx.toggleMapMode = toggleMapMode;
 function openSettings() {
   const p = panel('Ayarlar');
   const v = audio.getVolume();
@@ -512,6 +528,10 @@ function openSettings() {
   p.body.append(
     el('div.sk-section', {}, 'Ses'),
     ...Object.keys(v).filter(k => k !== 'muted').map(k => slider({ master: 'Genel', music: 'Müzik', sfx: 'Efektler', ambience: 'Ortam', amb: 'Ortam', ui: 'Arayüz' }[k] || k, k)),
+    el('div.sk-section', {}, 'Harita'),
+    el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+      el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close && p.close(); } }, mapMode() === 'atlas' ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)'),
+      HAS_GL ? null : el('span.sk-muted', {}, 'Tarayıcın WebGL sunmadığı için atlas görünümü kullanılıyor.')),
     el('div.sk-section', {}, 'Oyun'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       el('button.sk-btn', { onclick: async () => { await autosave(); toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
@@ -535,6 +555,7 @@ addEventListener('keydown', e => {
   else if (k === 'q') ctx.openQuests(); else if (k === 't') toggleWait();
   else if (e.key === 'Escape') openSettings();
   else if (k === 'f') { const p = playerParty(g); ctx.map.focus(p.x, p.y); ctx.map.follow(p.id); }
+  else if (k === 'm') toggleMapMode();
 });
 addEventListener('pointerdown', () => audio.init(), { once: true });
 
