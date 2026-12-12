@@ -30,8 +30,8 @@ export function openArmy(ctx) {
     const col = el('div.ar-col', {},
       standard(g, g.player.clan, me.name, `${fmt(healthyCount(p))} kişi`, true),
       ...ms.map(q => { const h = g.heroes[q.leader]; return standard(g, q.clan, h?.name || '—', `${fmt(healthyCount(q))} kişi`); }));
-    if (!ms.length) col.append(el('div.ar-col__empty', {}, kid ? 'Henüz kimse sancağına katılmadı.' : 'Bağımsız bir hanedanın ordusu kendi bölüğünden ibarettir.'));
-    P.body.append(el('div.ar-hero', {}, el('div.ar-hero__sky'), col, el('div.ar-hero__ground')));
+    const empty = ms.length ? null : el('div.ar-col__empty', {}, kid ? 'Henüz kimse sancağına katılmadı. Aşağıdan beyleri çağırabilirsin.' : 'Bağımsız bir hanedanın ordusu kendi bölüğünden ibarettir. Bir krallığa bağlan ya da kendi tahtını kur.');
+    P.body.append(el('div.ar-hero', {}, el('div.ar-hero__sky'), empty, col, el('div.ar-hero__ground')));
 
     // numbers
     const rows = A.cohesionRows(g); const dd = rows.reduce((a, r) => a + r[1], 0);
