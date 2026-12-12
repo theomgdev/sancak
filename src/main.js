@@ -274,6 +274,8 @@ function settlementTip(s) {
   if (g.day < s.raidedUntil) rows.push(el('div.neg', {}, 'Yağmalanmış'));
   const pk = g.playerKingdomId(); if (k && pk && g.atWar(pk, k.id)) rows.push(el('div.neg', {}, 'Düşman toprağı'));
   const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, `Fiyatlar ${g.day - mem.day} gün önce görüldü`));
+  const pp = playerParty(g);
+  if (pp && !pp.inSettlement) { const d = Math.hypot(s.x - pp.x, s.y - pp.y) * 1.2, v = ctx.sim.partySpeed(pp) * 0.85; const hrs = d / Math.max(0.5, v); rows.push(el('div', {}, `Yol: ≈ ${hrs < 1 ? 'bir saatten az' : hrs < 30 ? Math.round(hrs) + ' saat' : (hrs / 24).toFixed(1).replace('.', ',') + ' gün'}`)); }
   rows.push(el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, 'Tıkla: git · Sağ tık: ansiklopedi'));
   return el('div', {}, rows);
 }
@@ -285,6 +287,9 @@ function partyTip(q) {
   const rows = [el('h4', {}, partyName(g, q)), el('div.muted', {}, k ? k.name : q.kind === 'bandit' ? 'Kanun kaçakları' : '')];
   rows.push(el('div', {}, `${fmt(healthyCount(q))} sağlam / ${fmt(troopCount(q))} kişi`));
   rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0])));
+  const vq = ctx.sim.partySpeed(q), vp = ctx.sim.partySpeed(pp);
+  const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
+  rows.push(el('div', {}, `Hız ${vq.toFixed(1).replace('.', ',')} · `, el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
   const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor' }[q.mode];
   if (mode) rows.push(el('div.muted', {}, mode));
@@ -335,16 +340,8 @@ function playerDied() {
 // loop
 function setSpeed(s) { ctx.speed = s; ctx.paused = s === 0; hud.refresh(); audio.setTimeScale && audio.setTimeScale(s || 1); }
 ctx.setSpeed = setSpeed;
-function weatherNow(g) {
-  const p = playerParty(g) || { x: 0, y: 0 };
-  const r = (Math.sin(g.day * 0.37 + p.x * 0.003) + Math.sin(g.day * 1.13 + 2 + p.y * 0.002)) * 0.5;
-  const b = g.world.biome(p.x, p.y);
-  if (g.season === 'winter' && (b === 'snow' || b === 'taiga' || b === 'mountain' || r > 0.3)) return r > 0.55 ? 'snow' : 'cloudy';
-  if (b === 'desert') return 'clear';
-  if (r > 0.75) return 'storm'; if (r > 0.5) return 'rain'; if (r > 0.3) return 'cloudy';
-  if (r < -0.85 && (g.hour < 9 || g.hour > 19)) return 'fog';
-  return 'clear';
-}
+const WEATHER_TR = { clear: 'açık', cloudy: 'bulutlu', rain: 'yağmurlu', storm: 'fırtınalı', snow: 'karlı', fog: 'sisli' };
+function weatherNow(g) { const p = playerParty(g) || { x: 0, y: 0 }; return g.weatherAt(p.x, p.y); }
 function loop(t) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
@@ -451,7 +448,7 @@ const hud = {
         ),
         el('div.sk-hud__stats', {},
           this.sGold = stat('Altın', 'gold'), this.sTroops = stat('Asker', 'troops'), this.sFood = stat('Erzak', 'food'),
-          this.sMorale = stat('Moral', 'morale'), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
+          this.sMorale = stat('Moral', 'morale'), this.sSpeed = stat('Hız', 'speed'), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
         ),
       ),
       el('div.sk-hud__me', { onclick: () => ctx.openCharacter() },
@@ -476,6 +473,7 @@ const hud = {
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
     tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => ['grain', 'fish', 'meat', 'cheese', 'butter', 'olives', 'dates', 'grapes', 'honey'].includes(k)).map(([k, n]) => el('div', {}, `${k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.')); });
     tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, `Hanedan katmanı ${c.tier}`), el('div', {}, `Ün: ${fmt(c.renown)}${next ? ' / ' + fmt(next) : ''}`), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
+    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda daha yavaş yürürsün.`)); });
     tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
     this.refresh();
   },
@@ -491,6 +489,7 @@ const hud = {
     const fd = foodDays(g); this.sFood._v.textContent = fd > 99 ? '99+ gün' : `${Math.floor(fd)} gün`;
     this.sFood.classList.toggle('warn', fd < 3);
     this.sMorale._v.textContent = Math.round(p.morale); this.sMorale.classList.toggle('warn', p.morale < 30);
+    this.sSpeed._v.textContent = ctx.sim ? ctx.sim.partySpeed(p).toFixed(1).replace('.', ',') : '';
     this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
     this.meName.textContent = h.name;
     const k = g.kingdoms[c.kingdom];

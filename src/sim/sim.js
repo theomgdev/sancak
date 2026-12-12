@@ -2,7 +2,7 @@
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
-import { autoResolve } from './combat.js';
+import { autoResolve, battleWeather } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
@@ -41,21 +41,31 @@ export class Sim {
   }
 
   // ---------------- movement ----------------
-  partySpeed(p) {
-    const g = this.g;
+  partySpeed(p) { return this.speedRows(p).total; }
+  // Travel speed with its reasons, each step as an added amount so the rows sum to the total.
+  speedRows(p, withTerrain = false) {
+    const g = this.g, rows = [];
     const n = Math.max(1, troopCount(p));
     let mounted = 0; for (const t of p.troops) if (TROOPS[t.id]?.mounted) mounted += t.count;
-    let s = 6 + 1.6 * (mounted / n);
-    s *= 1 - 0.1 * Math.log10(n + 0.5 * p.prisoners.reduce((a, t) => a + t.count, 0));
-    if (g.isNight) s *= 0.75;
-    if (p.morale > 70) s *= 1.05; else if (p.morale < 30) s *= 0.9;
-    const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); s *= 1 - 0.1 * wounded / n;
-    if (p.kind === 'caravan' || p.kind === 'villager') s *= 0.85;
-    if (p.disorganized > 0) s *= 0.6;
-    if (p.kind === 'player') s *= 1 + (g.player.speedBonus || 0);
-    if (p.army && this.g.parties[p.army]) s = Math.min(s, ARMY_SPEED_CAP);
-    if (p.kind === 'player' && (g.player.army || []).length) s = Math.min(s, ARMY_SPEED_CAP);
-    return clamp(s, 1, 12);
+    let s = 6; rows.push(['Temel', 6]);
+    const add = (label, v) => { if (Math.abs(v) > 0.005) rows.push([label, v]); s += v; };
+    const mul = (label, f) => add(label, s * (f - 1));
+    add('Atlılar', 1.6 * (mounted / n));
+    mul('Kalabalık', 1 - 0.1 * Math.log10(n + 0.5 * p.prisoners.reduce((a, t) => a + t.count, 0)));
+    if (g.isNight) mul('Gece', 0.75);
+    const w = g.weatherAt ? g.weatherAt(p.x, p.y) : 'clear';
+    const wf = { rain: 0.92, storm: 0.84, snow: 0.8, fog: 0.94 }[w];
+    if (wf) mul({ rain: 'Yağmur', storm: 'Fırtına', snow: 'Kar', fog: 'Sis' }[w], wf);
+    if (p.morale > 70) mul('Yüksek moral', 1.05); else if (p.morale < 30) mul('Düşük moral', 0.9);
+    const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); if (wounded) mul('Yaralılar', 1 - 0.1 * wounded / n);
+    if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
+    if (p.disorganized > 0) mul('Dağınıklık', 0.6);
+    if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
+    const capped = (p.army && this.g.parties[p.army]) || (p.kind === 'player' && (g.player.army || []).length);
+    if (capped && s > ARMY_SPEED_CAP) add('Ordu düzeni', ARMY_SPEED_CAP - s);
+    if (s < 1) add('En düşük', 1 - s); else if (s > 12) add('En yüksek', 12 - s);
+    if (withTerrain) { const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add('Arazi', s * (f - 1)); }
+    return { rows, total: s, weather: w };
   }
   setDestination(p, x, y, target = null) {
     p.target = target; p.tx = x; p.ty = y;
@@ -424,7 +434,7 @@ export class Sim {
   }
   aiBattle(att, def) {
     const g = this.g;
-    const setup = { attacker: this.sideFromParty(att), defender: this.sideFromParty(def), terrain: terrainFor(g.world.biome(att.x, att.y)), timeOfDay: g.hour, weather: 'clear', seed: hash(g.day, g.hour | 0, att.id.length * 31 + def.id.length) };
+    const setup = { attacker: this.sideFromParty(att), defender: this.sideFromParty(def), terrain: terrainFor(g.world.biome(att.x, att.y)), timeOfDay: g.hour, weather: battleWeather(g.weatherAt(att.x, att.y)), seed: hash(g.day, g.hour | 0, att.id.length * 31 + def.id.length) };
     let res;
     try { res = autoResolve(setup); } catch (e) { console.warn('autoResolve', e); return; }
     this.applyResult(att, res, 'attacker');

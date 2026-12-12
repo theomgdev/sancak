@@ -80,8 +80,11 @@ export function makeName(rng, culture, female = false) {
 export function makePlaceName(rng, culture) {
   const c = CULTURES[culture];
   const suffix = { steppe: ['kent', 'balık', 'yurt', 'ordu', ''], north: ['heim', 'vik', 'stad', 'fjord', ''], west: ['mont', 'burg', 'val', 'court', ''], desert: ['abad', 'iye', 'qasr', 'ra', ''], empire: ['polis', 'ion', 'eia', 'kastro', ''], forest: ['grad', 'sk', 'ov', 'mir', ''], highland: ['dun', 'ach', 'more', 'glen', ''] }[culture];
-  let s = rng.pick(c.syll) + rng.pick(c.syll);
-  const extra = rng.chance(0.5) ? rng.pick(c.syll) : '';
+  // never the same syllable twice in a row ("Kaka", "Ultektek")
+  const a = rng.pick(c.syll); let b = rng.pick(c.syll); for (let i = 0; i < 6 && b === a; i++) b = rng.pick(c.syll);
+  let s = a + b;
+  let extra = rng.chance(0.5) ? rng.pick(c.syll) : '';
+  if (extra === b || extra === a) extra = '';
   const suf = rng.pick(suffix);
   if ((s + extra + suf).length <= 12) s += extra;
   return cap(polish(s + suf));

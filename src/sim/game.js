@@ -38,6 +38,16 @@ export class Game {
   get season() { return SEASONS[Math.floor((this.day % DAYS_PER_YEAR) / DAYS_PER_SEASON)]; }
   get year() { return START_YEAR + Math.floor(this.day / DAYS_PER_YEAR); }
   get dayOfSeason() { return (this.day % DAYS_PER_SEASON) + 1; }
+  // Weather is a pure function of place and day, so the map, the sim and the battles agree.
+  weatherAt(x, y) {
+    const r = (Math.sin(this.day * 0.37 + x * 0.003) + Math.sin(this.day * 1.13 + 2 + y * 0.002)) * 0.5;
+    const b = this.world?.biome ? this.world.biome(x, y) : 'grass';
+    if (this.season === 'winter' && (b === 'snow' || b === 'taiga' || b === 'mountain' || r > 0.3)) return r > 0.55 ? 'snow' : 'cloudy';
+    if (b === 'desert') return 'clear';
+    if (r > 0.75) return 'storm'; if (r > 0.5) return 'rain'; if (r > 0.3) return 'cloudy';
+    if (r < -0.85 && (this.hour < 9 || this.hour > 19)) return 'fog';
+    return 'clear';
+  }
   get isNight() { return this.hour < 5 || this.hour >= 20; }
   dateText() { return `${SEASON_TR[this.season]}, ${this.dayOfSeason}. gün, ${this.year}`; }
   age(h) { return (this.day - h.birthDay) / DAYS_PER_YEAR; }

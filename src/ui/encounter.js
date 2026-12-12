@@ -5,6 +5,7 @@ import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, 
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
+import { battleWeather } from '../sim/combat.js';
 import { ITEMS } from '../data/items.js';
 import { GOODS } from '../data/goods.js';
 import { renderShield } from '../gfx/heraldry.js';
@@ -127,7 +128,7 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
   }
   const setup = {
     attacker: attacker === 'player' ? me : them, defender: attacker === 'player' ? them : me,
-    terrain: terrainFor(g.world.biome(p.x, p.y)), timeOfDay: g.hour, weather: extra.weather || 'clear',
+    terrain: terrainFor(g.world.biome(p.x, p.y)), timeOfDay: g.hour, weather: extra.weather || battleWeather(g.weatherAt(p.x, p.y)),
     seed: hash(g.day, g.hour * 100 | 0, q.id.length), siege: extra.siege || null,
   };
   return new Promise(res => {

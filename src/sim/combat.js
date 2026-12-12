@@ -64,6 +64,8 @@ export const WEATHER = {
   snow:  { name: 'Kar',    bow: 0.80, xbow: 0.85, tempo: 0.85, mounted: 0.90, vis: 0.8 },
   fog:   { name: 'Sis',    bow: 0.65, xbow: 0.70, tempo: 0.95, mounted: 0.95, vis: 0.55 },
 };
+// map weather → battle weather (storms fight like rain, clouds like a clear day)
+export function battleWeather(w) { return w === 'storm' ? 'rain' : WEATHER[w] ? w : 'clear'; }
 export function nightLevel(h) {
   h = ((num(h, 12) % 24) + 24) % 24;
   if (h < 5 || h >= 21) return 1;
