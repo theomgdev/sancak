@@ -392,3 +392,51 @@ export function foodDays(g) {
   const prisoners = p.prisoners.reduce((a, t) => a + t.count, 0);
   return food / Math.max(0.05, (troopCount(p) + 1 + prisoners * 0.5) * 0.05);
 }
+
+// ---------------- succession -----------------
+// When the player's hero dies the clan lives on: a grown child, the spouse, a sibling or any adult
+// of the blood may take up the banner. Heirs are listed in the order custom would choose them.
+export function heirsOf(g, dead = playerHero(g)) {
+  const c = playerClan(g); if (!c || !dead) return [];
+  const kin = x => x.father === dead.id || x.mother === dead.id ? 0 : x.id === dead.spouse ? 1
+    : ((dead.father && x.father === dead.father) || (dead.mother && x.mother === dead.mother)) ? 2 : 3;
+  const word = x => {
+    const k = kin(x);
+    if (k === 0) return x.female ? 'Kızın' : 'Oğlun';
+    if (k === 1) return x.female ? 'Karın' : 'Kocan';
+    if (k === 2) return x.female ? 'Kız kardeşin' : 'Erkek kardeşin';
+    return 'Hanedanından';
+  };
+  return c.members.map(id => g.heroes[id])
+    .filter(x => x && x.alive && x.id !== dead.id && !x.prisonerOf && g.age(x) >= 16 && (kin(x) < 3 || !x.companionOf || x.spouse))
+    .map(x => ({ h: x, kin: kin(x), word: word(x), age: Math.floor(g.age(x)) }))
+    .sort((a, b) => a.kin - b.kin || b.age - a.age);
+}
+
+export function succeed(g, sim, heir) {
+  const dead = playerHero(g), c = playerClan(g), p = playerParty(g);
+  if (!heir || !c || !p) return false;
+  // the heir steps out of whatever role they held
+  g.player.companions = g.player.companions.filter(id => id !== heir.id);
+  for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === heir.id || g.player.roles[r] === dead?.id) g.player.roles[r] = null;
+  if (heir.governorOf) { const s = g.settlements[heir.governorOf]; if (s && s.governor === heir.id) s.governor = null; heir.governorOf = null; }
+  if (heir.party && heir.party !== p.id) { const hp = g.parties[heir.party]; if (hp && hp.leader === heir.id) sim?.disband?.(hp); }
+  heir.companionOf = null; heir.party = p.id;
+  // make them a full player character: everything they know becomes trainable
+  heir.isPlayer = true; if (dead) dead.isPlayer = false;
+  heir.skills = Object.fromEntries(SKILL_IDS.map(s => [s, Math.max(5, Math.min(250, Math.round(heir.skills?.[s] || 5)))]));
+  heir.skillXp = Object.fromEntries(SKILL_IDS.map(s => [s, xpForLevel(heir.skills[s])]));
+  heir.focus ||= Object.fromEntries(SKILL_IDS.map(s => [s, 0]));
+  heir.attrs = Object.fromEntries(['might', 'aim', 'grit', 'cunning', 'heart', 'mind'].map(a => [a, clamp(Math.round(heir.attrs?.[a] || 2), 1, 10)]));
+  heir.xp ||= 0; heir.level = Math.max(1, characterLevelFromXp(heir.xp) || heir.level || 1);
+  heir.unspentAttr = (heir.unspentAttr || 0) + 1; heir.unspentFocus = (heir.unspentFocus || 0) + 3;
+  heir.perks ||= []; heir.equip ||= {}; heir.hp = Math.max(heir.hp || 0, 60);
+  heir.traits = { honor: 0, mercy: 0, valor: 0, generosity: 0, calculating: 0, ...(heir.traits || {}) };
+  // the dead leader's arms go to the heir's saddlebags
+  if (dead?.equip) { for (const id of Object.values(dead.equip)) if (id) addItem(g, id, 1); dead.equip = {}; }
+  g.player.heroId = heir.id; c.leader = heir.id; p.leader = heir.id;
+  g.player.army = []; // the host was sworn to the dead
+  g.player.heirs = (g.player.heirs || 0) + 1;
+  g.chronicle(`${dead?.name || 'Hanedan reisi'} öldü. ${c.name} sancağını ${heir.name} devraldı.`);
+  return true;
+}

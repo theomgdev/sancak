@@ -6,6 +6,7 @@ import { autoResolve } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
+import { armyDay, ARMY_SPEED_CAP } from './army.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -52,7 +53,8 @@ export class Sim {
     if (p.kind === 'caravan' || p.kind === 'villager') s *= 0.85;
     if (p.disorganized > 0) s *= 0.6;
     if (p.kind === 'player') s *= 1 + (g.player.speedBonus || 0);
-    if (p.army && this.g.parties[p.army]) s = Math.min(s, 5.5);
+    if (p.army && this.g.parties[p.army]) s = Math.min(s, ARMY_SPEED_CAP);
+    if (p.kind === 'player' && (g.player.army || []).length) s = Math.min(s, ARMY_SPEED_CAP);
     return clamp(s, 1, 12);
   }
   setDestination(p, x, y, target = null) {
@@ -603,6 +605,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
+    if (g.player) armyDay(g);
     this.recruitRefresh();
     g.emit('day');
   }

@@ -1,4 +1,5 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
+import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
@@ -16,10 +17,12 @@ export function shieldOf(g, clanId, size = 96) {
   try { return canvasCopy(renderShield(c.banner, size), size, size); } catch (e) { return null; }
 }
 function strengthLine(g, p, q) {
-  const a = partyPower(p, g), b = partyPower(q, g);
+  const army = armyMembers(g).length ? armyTotals(g) : null;
+  const a = army ? army.power : partyPower(p, g), b = partyPower(q, g);
   const r = b / Math.max(1, a);
   const word = r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf';
-  return `<p class="sk-enc__str">Karşındaki birlik <em>${fmt(healthyCount(q))}</em> sağlam savaşçıdan oluşuyor ve ${word} görünüyor. Senin yanında <em>${fmt(healthyCount(p))}</em> kişi var.</p>`;
+  const mine = army ? `Ordunda ${army.parties} sancak altında <em>${fmt(army.men)}</em> kişi var.` : `Senin yanında <em>${fmt(healthyCount(p))}</em> kişi var.`;
+  return `<p class="sk-enc__str">Karşındaki birlik <em>${fmt(healthyCount(q))}</em> sağlam savaşçıdan oluşuyor ve ${word} görünüyor. ${mine}</p>`;
 }
 
 const GOODS_NAME = id => GOODS[id]?.name || id;
@@ -109,9 +112,16 @@ export function playerSide(ctx) {
 export function fight(ctx, q, attacker = 'player', extra = {}) {
   const g = ctx.g, p = playerParty(g);
   const me = playerSide(ctx), them = ctx.sim.sideFromParty(q);
+  // the player's own army marches into battle with them
+  const joined = new Set();
+  for (const a of armyMembers(g)) {
+    if (a === q || Math.hypot(a.x - p.x, a.y - p.y) > 40) continue;
+    me.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.allies ||= []).push(a.id); joined.add(a.id);
+    const ah = g.heroes[a.leader]; if (ah) me.heroes.push({ id: ah.id, name: ah.name, power: ah.power, hp: ah.hp });
+  }
   // allies nearby join (friendly lords within 6 units)
   for (const a of ctx.sim.nearbyParties(p, 6)) {
-    if (a === q || a.kind !== 'lord' || a.inSettlement) continue;
+    if (a === q || a.kind !== 'lord' || a.inSettlement || joined.has(a.id)) continue;
     if (g.hostile(a, q) && !g.hostile(a, p)) { me.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.allies ||= []).push(a.id); }
     else if (g.hostile(a, p) && !g.hostile(a, q) && a !== q) { them.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.enemyAllies ||= []).push(a.id); }
   }
@@ -157,7 +167,8 @@ async function aftermath(ctx, q, result, side, extra) {
   const enemySide = side === 'attacker' ? 'defender' : 'attacker';
   const won = result.winner === side;
   const lost = applyToParty(p, result, side);
-  for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); }
+  for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) changeRelation(g, g.heroes[a.leader], 2); }
+  if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
   const enemyTotals = result.totals?.[enemySide] || {};
   ctx.sim.applyResult(q, { casualties: result.casualties, xp: result.xp, heroWounds: {} }, enemySide);
   for (const id of extra.enemyAllies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, enemySide); }

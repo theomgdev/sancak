@@ -2,7 +2,8 @@
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
-import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN } from './sim/player.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
+import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
 import { audio } from './audio/audio.js';
@@ -33,6 +34,7 @@ const lazy = {
   clan: () => import('./ui/realm.js').then(m => m.openClan),
   kingdom: () => import('./ui/realm.js').then(m => m.openKingdom),
   chronicle: () => import('./ui/realm.js').then(m => m.openChronicle),
+  army: () => import('./ui/army.js').then(m => m.openArmy),
 };
 ctx.openCharacter = async (id) => (await lazy.character())(ctx, id);
 ctx.openEncyclopedia = async (ref) => (await lazy.codex())(ctx, ref);
@@ -42,6 +44,7 @@ ctx.openRecruit = async (s) => (await lazy.recruit())(ctx, s);
 ctx.openClan = async () => (await lazy.clan())(ctx);
 ctx.openKingdom = async () => (await lazy.kingdom())(ctx);
 ctx.openChronicle = async () => (await lazy.chronicle())(ctx);
+ctx.openArmy = async () => (await lazy.army())(ctx);
 ctx.openQuests = () => openQuests(ctx);
 ctx.offerQuest = (giver) => offerQuest(ctx, giver);
 ctx.questsOnVictory = (party) => questsOnVictory(ctx, party);
@@ -192,6 +195,7 @@ function openRef(ref) {
   } else if (ref.type === 'character') ctx.openCharacter();
   else if (ref.type === 'clan') ctx.openClan();
   else if (ref.type === 'quest') ctx.openQuests();
+  else if (ref.type === 'army') ctx.openArmy();
   else if (ref.type === 'council') { ctx._councilFirst = true; ctx.openKingdom && ctx.openKingdom(); }
 }
 
@@ -304,7 +308,27 @@ function arrive(s) {
 }
 ctx.arrive = arrive;
 function playerDied() {
-  choice('Son', `<p>${playerHero(ctx.g).name} hayatını kaybetti. Hanedanın hikâyesi burada bitiyor… şimdilik.</p>`, [{ label: 'Yeni sefer', primary: true }]).then(() => { deleteSave(); location.reload(); });
+  const g = ctx.g, dead = playerHero(g), c = playerClan(g);
+  const heirs = heirsOf(g, dead);
+  const yrs = Math.floor(g.age(dead));
+  const st = g.player.stats || {};
+  ctx.paused = true; hud.refresh();
+  if (!heirs.length) {
+    choice('Son', `<p>${dead.name} ${yrs} yaşında hayatını kaybetti. ${c.name} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">${st.days || 0} gün · ${st.won || 0} zafer · ${fmt(c.renown)} ün</p>`, [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(() => { deleteSave(); location.reload(); });
+    return;
+  }
+  const P = panel(`${dead.name} öldü`, { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
+  const skillsOf = h => Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => el('span.sk-heir__sk', {}, `${SKILL_INDEX[k]?.name || k} ${Math.round(v)}`));
+  P.body.append(
+    el('div.sk-heir__dead', {}, el('div.sk-heir__pt', {}, heroPortrait(dead, 120)),
+      el('div', {}, el('p.sk-heir__epi', {}, `${dead.name}, ${c.name} reisi, ${yrs} yaşında toprağa verildi.`),
+        el('p.muted', {}, `${st.days || 0} gün süren bir yol · ${st.battles || 0} savaş, ${st.won || 0} zafer · ${fmt(c.renown)} ün · ${c.fiefs?.length || 0} toprak`),
+        el('p', {}, 'Ama bir hanedan tek bir canla ölmez. Sancağı kim devralacak?'))),
+    el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
+      if (!succeed(g, ctx.sim, h)) return;
+      P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
+      toast(`${h.name} artık ${c.name} reisi.`, 'family'); hud.refresh(); autosave();
+    } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, `${word} · ${age} yaşında`), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -436,7 +460,7 @@ const hud = {
       el('nav.sk-hud__menu', {},
         menuBtn('C', 'Karakter', () => ctx.openCharacter()), menuBtn('P', 'Bölük', () => ctx.openParty()),
         menuBtn('Q', 'Görevler', () => ctx.openQuests()), menuBtn('L', 'Hanedan', () => ctx.openClan()),
-        menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
+        menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('O', 'Ordu', () => ctx.openArmy()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
         menuBtn('J', 'Vakayiname', () => ctx.openChronicle()), menuBtn('Esc', 'Ayarlar', () => openSettings())),
       this.saveMark = el('div.sk-hud__save', {}, 'Kaydedildi'),
       this.region = el('div.sk-hud__region'),
@@ -461,7 +485,8 @@ const hud = {
     if (!p || !h) return;
     this.sGold._v.textContent = fmt(g.player.gold);
     const lim = partyLimit(g, ctx.sim).total;
-    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}`;
+    const am = (g.player.army || []).map(id => g.parties[id]).filter(q => q && q.army === p.id);
+    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}` + (am.length ? ` · ordu ${fmt(am.reduce((a, q) => a + healthyCount(q), healthyCount(p)))}` : '');
     this.sTroops.classList.toggle('warn', troopCount(p) > lim);
     const fd = foodDays(g); this.sFood._v.textContent = fd > 99 ? '99+ gün' : `${Math.floor(fd)} gün`;
     this.sFood.classList.toggle('warn', fd < 3);
@@ -565,7 +590,7 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); if (ctx.paused) setSpeed(ctx.speed || 1); else { ctx.paused = true; hud.refresh(); } }
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
   else if (k === 'c') ctx.openCharacter(); else if (k === 'p') ctx.openParty(); else if (k === 'n') ctx.openEncyclopedia();
-  else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'j') ctx.openChronicle();
+  else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'o') ctx.openArmy(); else if (k === 'j') ctx.openChronicle();
   else if (k === 'q') ctx.openQuests(); else if (k === 't') toggleWait();
   else if (e.key === 'Escape') openSettings();
   else if (k === 'f') { const p = playerParty(g); ctx.map.focus(p.x, p.y); ctx.map.follow(p.id); }

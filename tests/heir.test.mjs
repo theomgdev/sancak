@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { Game } from '../src/sim/game.js';
+import { Sim } from '../src/sim/sim.js';
+import { createPlayer, heirsOf, succeed, playerHero, giveSkillXp } from '../src/sim/player.js';
+import { marry } from '../src/ui/talk.js';
+
+test('when the player dies an adult heir takes the banner', () => {
+  const g = new Game(99);
+  g.ensureRealmsAround(0, 0);
+  const town = Object.values(g.settlements).find(s => s.kind === 'town');
+  createPlayer(g, { name: 'Baba', culture: town.culture, x: town.x, y: town.y, gold: 1000 });
+  const sim = new Sim(g);
+  const me = playerHero(g);
+  const bride = Object.values(g.heroes).find(h => h.alive && h.female !== me.female && !h.spouse && g.age(h) > 18 && g.age(h) < 40 && h.clan !== g.player.clan);
+  marry(g, me, bride);
+  const kid = g.makeHero(sim.rng.fork('k'), { culture: me.culture, female: false, age: 17, clan: g.player.clan, father: me.id, mother: bride.id });
+  me.children.push(kid.id); bride.children.push(kid.id); g.clans[g.player.clan].members.push(kid.id);
+  const hs = heirsOf(g);
+  console.log(hs.map(x => `${x.h.name} ${x.word} ${x.age}`));
+  assert.strictEqual(hs[0].h.id, kid.id);
+  assert.ok(hs.some(x => x.h.id === bride.id));
+  sim.killHero(me, 'test');
+  assert.ok(succeed(g, sim, kid));
+  assert.strictEqual(playerHero(g).id, kid.id);
+  assert.strictEqual(g.clans[g.player.clan].leader, kid.id);
+  assert.strictEqual(g.parties[g.player.partyId].leader, kid.id);
+  giveSkillXp(g, 'trade', 500);
+  assert.ok(kid.skillXp.trade > 0);
+  for (let i = 0; i < 3; i++) sim.advance(24);
+  assert.ok(playerHero(g).alive);
+});
