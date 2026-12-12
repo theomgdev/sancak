@@ -11,6 +11,7 @@ import * as CN from '../sim/council.js';
 const { LAWS, lawsOf } = CN;
 import { TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
 import { SKILL_INDEX } from '../data/skills.js';
+import { lineageTree } from './lineage.js';
 import { TROOPS } from '../data/troops.js';
 import { CULTURES } from '../data/cultures.js';
 import { troopCount } from '../sim/game.js';
@@ -95,6 +96,7 @@ function clanNow(ctx) {
     { label: 'Üyeler', render: () => clanMembers(ctx, c, members) },
     { label: `Topraklar (${fiefs.length})`, render: () => clanFiefs(ctx, c, fiefs) },
     { label: 'Hazine', render: () => clanFinance(ctx, c) },
+    { label: 'Soyağacı', render: () => E('div.rl-pane', {}, lineageTree(ctx, c, UI)) },
     { label: 'Hanedan arması', render: () => clanArms(ctx, c, h) },
   ]);
   p.body.append(top, t.el);

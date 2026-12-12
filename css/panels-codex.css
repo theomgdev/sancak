@@ -654,3 +654,29 @@
 .sk-heir__card > span { font-size: .8rem; color: var(--vellum-faint); }
 .sk-heir__sks { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; margin-top: .2rem; }
 .sk-heir__sk { font-size: .7rem; padding: .05rem .35rem; background: rgba(184,144,62,.12); color: var(--vellum-dim, #cbbf9f); }
+
+/* ---------- dynasty tree ---------- */
+.ln-head { display: flex; gap: 1.2rem; align-items: baseline; flex-wrap: wrap; margin: .2rem 0 .6rem; font-size: .9rem; }
+.ln-head > span:first-child { font-family: var(--display); color: var(--gold-hi); font-size: 1.05rem; }
+.ln-scroll { position: relative; max-height: 62vh; overflow: auto; cursor: grab; background:
+  radial-gradient(ellipse at 50% 0%, rgba(224,189,106,.07), transparent 60%), var(--fibre), rgba(0,0,0,.28);
+  box-shadow: inset 0 0 0 1px rgba(184,144,62,.22), inset 0 0 60px rgba(0,0,0,.55); }
+.ln-scroll.grab { cursor: grabbing; }
+.ln-sheet { position: relative; margin: 0 auto; min-width: 100%; }
+.ln-lines { position: absolute; inset: 0; pointer-events: none; }
+.ln-lines path { fill: none; stroke: rgba(184,144,62,.55); stroke-width: 1.5; }
+.ln-lines path.ln-wed { stroke: rgba(163,58,42,.8); stroke-width: 2; }
+.ln-gen { position: absolute; left: 6px; font-family: var(--display); font-size: .8rem; color: rgba(184,144,62,.45); letter-spacing: .1em; writing-mode: vertical-rl; transform: rotate(180deg); }
+.ln-ring { position: absolute; width: 14px; height: 14px; line-height: 14px; text-align: center; font-size: 10px; color: var(--oxblood-hi); background: var(--ink-2); border-radius: 50%; box-shadow: 0 0 0 1px rgba(163,58,42,.7); }
+.ln-card { position: absolute; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .45rem .3rem .4rem; height: 124px; box-sizing: border-box; text-align: center;
+  background: linear-gradient(180deg, rgba(47,42,34,.96), rgba(28,25,20,.96)); box-shadow: inset 0 0 0 1px rgba(184,144,62,.3), 0 4px 12px rgba(0,0,0,.45); cursor: pointer; transition: transform .15s, box-shadow .15s; animation: ln-in .5s ease both; }
+.ln-card:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--gold-hi), 0 8px 20px rgba(0,0,0,.55); z-index: 2; }
+.ln-card b { font-family: var(--display); font-weight: 400; font-size: .86rem; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-card > span { font-size: .7rem; color: var(--vellum-dim); }
+.ln-pt canvas { display: block; box-shadow: 0 0 0 1px rgba(184,144,62,.35); }
+.ln-card.me { box-shadow: inset 0 0 0 2px var(--gold-hi), 0 0 18px rgba(224,189,106,.35); }
+.ln-card.in-law { background: linear-gradient(180deg, rgba(35,40,44,.95), rgba(24,26,28,.95)); }
+.ln-card.dead { filter: grayscale(.9) brightness(.75); }
+.ln-card.dead b::after { content: ' †'; }
+.ln-crown { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); color: var(--gold-hi); font-size: 1rem; text-shadow: 0 1px 3px #000; }
+@keyframes ln-in { from { opacity: 0; transform: translateY(6px); } }
