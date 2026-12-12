@@ -332,6 +332,7 @@ export class MapRenderer {
     };
     const party = test(this.parties.pickables());
     const sett = test(this.settlements.pickables());
+    if (party && sett && !party.hostile && Math.hypot(party.x - sett.x, party.z - sett.z) < sett.r * 1.6) return sett;
     if (party && (!sett || party.t < sett.t + sett.r * 1.2)) return party;
     return sett;
   }

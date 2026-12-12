@@ -120,20 +120,23 @@ export class AtlasRenderer {
   screenToWorld(px, py) { const s = this.ppu; return { x: (px - this.width / 2) / s + this.cx, y: (py - this.height / 2) / s + this.cy }; }
   pick(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect(); const px = clientX - r.left, py = clientY - r.top;
-    let best = null, bd = 1e9;
+    let best = null, bd = 1e9, bp = null;
     for (const p of this._parties) {
       if (!p || p.hidden) continue;
       const s = this.worldToScreen(p.x, p.y); const d = Math.hypot(s.x - px, s.y - py);
-      if (d < 14 && d < bd) { bd = d; best = { type: 'entity', id: p.id, kind: p.kind }; }
+      if (d < 14 && d < bd) { bd = d; bp = p; best = { type: 'entity', id: p.id, kind: p.kind }; }
     }
-    if (best) return best;
+    let sb = null, sd = 1e9;
     for (const st of this._sett) {
       if (st.hidden) continue;
       const s = this.worldToScreen(st.x, st.y); const d = Math.hypot(s.x - px, s.y - py);
       const rr = this._settR(st) + 6;
-      if (d < rr && d < bd) { bd = d; best = { type: 'entity', id: st.id, kind: st.kind }; }
+      if (d < rr && d < sd) { sd = d; sb = { type: 'entity', id: st.id, kind: st.kind }; }
     }
+    // a friendly party idling on a town should not hide the town itself
+    if (best && sb && !bp.hostile) return sb;
     if (best) return best;
+    if (sb) return sb;
     const w = this.screenToWorld(px, py);
     return { type: 'ground', x: w.x, y: w.y };
   }

@@ -66,11 +66,14 @@ export function paintTile(world, tx, ty, L) {
         // hillshade (light from north-west)
         const dx = at(i + 1, j) - at(i - 1, j), dy = at(i, j + 1) - at(i, j - 1);
         const slope = (-dx * 0.7 - dy * 0.7) / (2 * ps);
-        const sh = clamp(1 + slope * 0.9, 0.62, 1.22);
+        const sh = 1 + Math.tanh(slope * 0.7) * 0.24;
         c = [c[0] * sh, c[1] * sh, c[2] * sh];
         // contour lines
-        const k = Math.floor(h / contourStep);
-        if (h > 2 && (Math.floor(at(i + 1, j) / contourStep) !== k || Math.floor(at(i, j + 1) / contourStep) !== k)) c = mix(c, INK, 0.22);
+        // contour lines, dropped where they would crowd closer than ~3px (steep slopes read by shading instead)
+        const cs = h > 40 ? contourStep * 2 : contourStep;
+        const grad = Math.hypot(dx, dy) / 2;
+        const k = Math.floor(h / cs);
+        if (h > 2 && grad < cs / 3 && (Math.floor(at(i + 1, j) / cs) !== k || Math.floor(at(i, j + 1) / cs) !== k)) c = mix(c, INK, 0.2);
       }
       // paper fibre
       const n = hash01(Math.floor(wx / Math.max(1, ps)), Math.floor(wy / Math.max(1, ps)), seed, 3) - 0.5;

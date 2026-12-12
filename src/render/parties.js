@@ -276,7 +276,7 @@ export class PartyLayer {
     for (const e of this.entries.values()) {
       if (e.data.hidden) continue;
       const r = Math.max(0.9, (e.radius || 0.8) * this.scale * 1.15);
-      out.push({ id: e.data.id, kind: e.data.kind, x: e.x, y: e.group.position.y + 0.35 * this.scale, z: e.y, r, type: 'party' });
+      out.push({ id: e.data.id, kind: e.data.kind, x: e.x, y: e.group.position.y + 0.35 * this.scale, z: e.y, r, type: 'party', hostile: !!e.data.hostile });
     }
     return out;
   }
