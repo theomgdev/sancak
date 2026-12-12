@@ -1,0 +1,389 @@
+// Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
+import { RNG, hash, clamp, dist } from '../core/rng.js';
+import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
+import { ITEMS, shopStock, horseStock } from '../data/items.js';
+import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
+import { SKILL_INDEX, SKILL_IDS, xpForLevel, levelForXp, learningLimit, learningRate, characterLevelFromXp, sumPerkEffects } from '../data/skills.js';
+import { WANDERERS, fill } from '../data/flavor.js';
+import { makeGenes } from '../gfx/portrait.js';
+import { makeName } from '../data/cultures.js';
+import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName, DAYS_PER_YEAR } from './game.js';
+import { recruitCost } from './sim.js';
+
+export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
+export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
+export const SLOT_NAMES = { w0: 'Silah I', w1: 'Silah II', w2: 'Silah III', w3: 'Silah IV', head: 'Baş', body: 'Gövde', hands: 'Eller', legs: 'Bacaklar', cape: 'Omuz', horse: 'At', harness: 'Koşum' };
+const WEAPON_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield'];
+export function slotAccepts(slot, item) {
+  if (!item) return false;
+  if (slot.startsWith('w')) return WEAPON_TYPES.includes(item.type);
+  return item.type === slot;
+}
+
+export function createPlayer(g, o) {
+  const rng = new RNG(hash(g.seed, 77));
+  const clanId = g.uid('c');
+  const clan = { id: clanId, name: o.clanName || clanName(rng, o.culture), culture: o.culture, kingdom: null, banner: o.banner, color: o.bannerColor || '#7a1f1f',
+    tier: 0, renown: 0, influence: 0, gold: 0, members: [], leader: null, fiefs: [], isPlayer: true };
+  g.clans[clanId] = clan;
+  const h = g.makeHero(rng, { culture: o.culture, female: o.female, age: o.age || 22, clan: clanId, isLord: true });
+  h.name = o.name; h.genes = o.genes; h.isPlayer = true; h.traits = { honor: 0, mercy: 0, valor: 0, generosity: 0, calculating: 0 };
+  h.skills = Object.fromEntries(SKILL_IDS.map(s => [s, 5]));
+  h.skillXp = Object.fromEntries(SKILL_IDS.map(s => [s, xpForLevel(5)]));
+  h.focus = Object.fromEntries(SKILL_IDS.map(s => [s, 0]));
+  h.attrs = { might: 2, aim: 2, grit: 2, cunning: 2, heart: 2, mind: 2 };
+  h.xp = 0; h.level = 1; h.unspentAttr = 0; h.unspentFocus = 0; h.perks = []; h.power = 50; h.hp = 100;
+  for (const b of o.background || []) {
+    for (const [a, v] of Object.entries(b.attrs || {})) h.attrs[a] = (h.attrs[a] || 0) + v;
+    for (const [s, v] of Object.entries(b.skills || {})) { h.skills[s] = (h.skills[s] || 0) + v; h.focus[s] = Math.min(5, (h.focus[s] || 0) + 1); }
+  }
+  for (const s of SKILL_IDS) h.skillXp[s] = xpForLevel(h.skills[s]);
+  h.equip = {};
+  clan.leader = h.id; clan.members.push(h.id);
+  const p = g.makeParty('player', o.x, o.y, { leader: h.id, clan: clanId });
+  p.morale = 65; h.party = p.id;
+  g.player = {
+    heroId: h.id, partyId: p.id, clan: clanId, gold: o.gold ?? 1000, inventory: { goods: { grain: 12, meat: 3 }, items: [] },
+    companions: [], prisonerHeroes: [], hostileTo: [], quests: [], doneQuests: 0, safeUntil: 0, waiting: false,
+    priceMemory: {}, known: {}, roles: { quartermaster: null, scout: null, surgeon: null, engineer: null },
+    mercenaryOf: null, stats: { battles: 0, won: 0, killed: 0, days: 0, traded: 0 }, foodSave: 0,
+    shops: {}, wanderers: {}, ledger: [], startDay: g.day, workshops: [], caravans: [],
+  };
+  // starting kit
+  const kit = o.kit || [];
+  for (const id of kit) if (ITEMS[id]) { const slot = SLOTS.find(s => !h.equip[s] && slotAccepts(s, ITEMS[id])); if (slot) h.equip[slot] = id; }
+  const tree = troopTree(o.culture);
+  addTroops(p, tree.root, o.startTroops ?? 6);
+  return h;
+}
+
+export const playerHero = g => g.heroes[g.player.heroId];
+export const playerParty = g => g.parties[g.player.partyId];
+export const playerClan = g => g.clans[g.player.clan];
+
+// ---------------- skills -----------------
+export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
+  const h = g.heroes[heroId]; if (!h || !h.skillXp) return;
+  const sk = SKILL_INDEX[skill]; if (!sk) return;
+  const attr = h.attrs[sk.attr] || 1, focus = h.focus?.[skill] || 0;
+  const rate = learningRate(attr, focus, h.skills[skill]);
+  h.skillXp[skill] = (h.skillXp[skill] || 0) + amount * rate;
+  const nl = Math.min(levelForXp(h.skillXp[skill]), 300);
+  if (nl > h.skills[skill]) {
+    const old = h.skills[skill]; h.skills[skill] = nl;
+    h.xp = (h.xp || 0) + (nl - old) * 40;
+    if (h.isPlayer) {
+      if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(`${sk.name} becerin ${nl} oldu. Yeni bir yetenek seçebilirsin.`, 'good', { type: 'character' });
+      const lv = characterLevelFromXp(h.xp);
+      if (lv > h.level) { const gained = lv - h.level; h.level = lv; h.unspentFocus += gained; if (lv % 3 === 0) h.unspentAttr++; g.notify(`Seviye atladın: ${lv}. Odak puanı kazandın.`, 'good', { type: 'character' }); }
+    }
+  }
+}
+export function perkEffects(g, heroId = g.player.heroId) {
+  const h = g.heroes[heroId]; return h?.perks?.length ? sumPerkEffects(h.perks) : {};
+}
+
+// ---------------- economy -----------------
+export function marketPrice(g, sim, s, gid, buying) {
+  const base = sim.price(s, gid);
+  const trade = playerHero(g)?.skills.trade || 0;
+  const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
+  return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread)));
+}
+export function buyGood(g, sim, s, gid, n) {
+  let spent = 0, got = 0;
+  for (let i = 0; i < n; i++) {
+    if ((s.market[gid] || 0) < 1) break;
+    const pr = marketPrice(g, sim, s, gid, true); if (g.player.gold < pr) break;
+    g.player.gold -= pr; spent += pr; s.market[gid] -= 1; got++;
+    g.player.inventory.goods[gid] = (g.player.inventory.goods[gid] || 0) + 1;
+  }
+  if (got) { (g.player.buyLog ||= {})[gid] = { price: spent / got, town: s.id, day: g.day }; giveSkillXp(g, 'trade', spent * 0.02); }
+  return { got, spent };
+}
+export function sellGood(g, sim, s, gid, n) {
+  let earned = 0, sold = 0;
+  for (let i = 0; i < n; i++) {
+    if ((g.player.inventory.goods[gid] || 0) < 1) break;
+    const pr = marketPrice(g, sim, s, gid, false);
+    g.player.gold += pr; earned += pr; s.market[gid] = (s.market[gid] || 0) + 1; sold++;
+    if (!--g.player.inventory.goods[gid]) delete g.player.inventory.goods[gid];
+  }
+  if (sold) {
+    const bl = g.player.buyLog?.[gid];
+    const profit = bl ? earned - bl.price * sold : earned * 0.3;
+    if (profit > 0) giveSkillXp(g, 'trade', profit * 0.5);
+    g.player.stats.traded += earned;
+  }
+  return { sold, earned };
+}
+export function rememberPrices(g, sim, s) {
+  if (!s.market) return;
+  const pr = {}; for (const gid of GOOD_IDS) pr[gid] = sim.price(s, gid);
+  g.player.priceMemory[s.id] = { day: g.day, prices: pr, name: s.name };
+}
+export function cargoWeight(g) {
+  let w = 0;
+  for (const [gid, n] of Object.entries(g.player.inventory.goods)) w += (GOODS[gid]?.weight || 1) * n;
+  for (const it of g.player.inventory.items) w += (ITEMS[it.id]?.weight || 1) * it.count;
+  return w;
+}
+export function carryCapacity(g) {
+  const p = playerParty(g); let c = 30;
+  for (const t of p.troops) c += t.count * (TROOPS[t.id]?.mounted ? 40 : 10);
+  for (const it of g.player.inventory.items) if (ITEMS[it.id]?.type === 'horse') c += 60 * it.count;
+  c += (g.player.inventory.goods.horses || 0) * 50;
+  return c;
+}
+export function shopFor(g, s) {
+  const week = Math.floor(g.day / 7);
+  const cached = g.player.shops[s.id];
+  if (cached && cached.week === week) return cached;
+  const stock = shopStock(hash(s.seed, week), s.culture, s.prosperity || 3000, {}).map(id => ({ id, count: 1 + (hash(s.seed, week, id.length) % 3) }));
+  const horses = horseStock ? horseStock(hash(s.seed, week, 9), s.culture, s.prosperity || 3000) : [];
+  for (const id of horses || []) if (ITEMS[id]) stock.push({ id, count: 1 });
+  return (g.player.shops[s.id] = { week, stock });
+}
+export function itemPrice(g, s, id, buying) {
+  const it = ITEMS[id]; if (!it) return 0;
+  const trade = playerHero(g)?.skills.trade || 0;
+  const pros = clamp((s.prosperity || 3000) / 5000, 0.6, 1.5);
+  const k = buying ? (1.1 + 0.1 * pros) * (1 - Math.min(0.15, trade / 1500)) : 0.55 + Math.min(0.15, trade / 1500);
+  return Math.max(1, Math.round(it.price * k));
+}
+export function addItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (e) e.count += n; else inv.push({ id, count: n }); }
+export function removeItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (!e) return false; e.count -= n; if (e.count <= 0) inv.splice(inv.indexOf(e), 1); return true; }
+export function buyItem(g, s, id) {
+  const shop = shopFor(g, s); const e = shop.stock.find(x => x.id === id); if (!e || e.count < 1) return false;
+  const pr = itemPrice(g, s, id, true); if (g.player.gold < pr) return false;
+  g.player.gold -= pr; e.count--; addItem(g, id); giveSkillXp(g, 'trade', pr * 0.01); return true;
+}
+export function sellItem(g, s, id) {
+  if (!removeItem(g, id)) return false;
+  const pr = itemPrice(g, s, id, false); g.player.gold += pr;
+  const shop = shopFor(g, s); const e = shop.stock.find(x => x.id === id); if (e) e.count++; else shop.stock.push({ id, count: 1 });
+  return true;
+}
+export function equipItem(g, heroId, slot, id) {
+  const h = g.heroes[heroId]; const it = ITEMS[id]; if (!h || !slotAccepts(slot, it)) return false;
+  if (!removeItem(g, id)) return false;
+  if (h.equip[slot]) addItem(g, h.equip[slot]);
+  h.equip[slot] = id; recomputePower(g, h); return true;
+}
+export function unequip(g, heroId, slot) {
+  const h = g.heroes[heroId]; if (!h?.equip?.[slot]) return false;
+  addItem(g, h.equip[slot]); delete h.equip[slot]; recomputePower(g, h); return true;
+}
+export function heroArmor(h) {
+  let a = 0; for (const s of ['head', 'body', 'hands', 'legs', 'cape']) a += ITEMS[h.equip?.[s]]?.stats?.armor || 0; return a;
+}
+export function recomputePower(g, h) {
+  let atk = 0; for (const s of ['w0', 'w1', 'w2', 'w3']) { const it = ITEMS[h.equip?.[s]]; if (it?.stats) atk = Math.max(atk, it.stats.dmg || it.stats.swing || it.stats.thrust || 0); }
+  const sk = Math.max(h.skills.oneHanded, h.skills.twoHanded, h.skills.polearm, h.skills.bow) || 0;
+  h.power = Math.round(30 + sk * 0.45 + atk * 1.2 + heroArmor(h) * 0.6 + (h.equip?.horse ? 25 : 0) + h.level * 2);
+}
+
+// ---------------- recruiting -----------------
+export function openSlots(g, notable) {
+  const rel = notable.relation || 0;
+  const s = g.settlements[notable.settlement];
+  const sameRealm = g.playerKingdomId() && s && g.kingdomOfSettlement(s)?.id === g.playerKingdomId() ? 1 : 0;
+  const lead = Math.floor((playerHero(g)?.skills.leadership || 0) / 75);
+  return clamp(1 + Math.floor(rel / 20) + sameRealm + lead + (notable.power > 200 ? 1 : 0) + (g.player.mercenaryOf ? 1 : 0), 0, 6);
+}
+export function playerRecruitCost(g, id) {
+  const lv = playerHero(g)?.skills.leadership || 0;
+  return Math.max(5, Math.round(recruitCost(id) * (1 - Math.min(0.25, lv / 800))));
+}
+export function partyLimit(g, sim) {
+  const p = playerParty(g), h = playerHero(g), c = playerClan(g);
+  const rows = [['Taban', 20], [`Hanedan katmanı ${c.tier}`, 15 * c.tier], ['Liderlik', Math.floor(h.skills.leadership * 0.25)], ['Kâhyalık', Math.floor(h.skills.steward * 0.1 * 2.5)]];
+  if (c.kingdom && g.kingdoms[c.kingdom]?.ruler === c.id) rows.push(['Hükümdar', 60]);
+  if (c.kingdom && !g.player.mercenaryOf) rows.push(['Vasallık', 10]);
+  return { total: rows.reduce((a, r) => a + r[1], 0), rows };
+}
+export function recruit(g, notable, i) {
+  const id = notable.slots[i]; if (!id) return false;
+  if (i >= openSlots(g, notable)) return false;
+  const cost = playerRecruitCost(g, id); if (g.player.gold < cost) return false;
+  g.player.gold -= cost; addTroops(playerParty(g), id, 1); notable.slots[i] = null;
+  giveSkillXp(g, 'leadership', 6);
+  return true;
+}
+export function upgradeTroops(g, fromId, toId, n) {
+  const p = playerParty(g); const st = p.troops.find(t => t.id === fromId); const tr = TROOPS[fromId];
+  if (!st || !tr || !tr.upgrades.includes(toId)) return 0;
+  const ready = Math.min(n, st.count - st.wounded, Math.floor(st.xp / tr.xpToUpgrade));
+  const cost = TROOPS[toId].upgradeCost ?? tr.upgradeCost ?? 10;
+  let k = 0;
+  for (; k < ready; k++) { if (g.player.gold < cost) break; g.player.gold -= cost; }
+  if (!k) return 0;
+  removeTroops(p, fromId, k); st.xp = Math.max(0, st.xp - k * tr.xpToUpgrade);
+  const keep = p.troops.find(t => t.id === fromId); if (keep) keep.xp = st.xp;
+  addTroops(p, toId, k); giveSkillXp(g, 'leadership', k * 4);
+  return k;
+}
+export function upgradeable(p, st) {
+  const tr = TROOPS[st.id]; if (!tr?.upgrades?.length) return 0;
+  return Math.min(st.count - st.wounded, Math.floor(st.xp / tr.xpToUpgrade));
+}
+export function dismiss(g, id, n, prisoner = false) {
+  const p = playerParty(g);
+  if (prisoner) { const st = p.prisoners.find(t => t.id === id); if (!st) return; st.count -= n; if (st.count <= 0) p.prisoners.splice(p.prisoners.indexOf(st), 1); }
+  else removeTroops(p, id, n);
+}
+export function ransomValue(id) { const t = TROOPS[id]; return t ? Math.round(12 * Math.pow(t.tier, 1.7)) : 10; }
+export function sellPrisoners(g) {
+  const p = playerParty(g); let total = 0, n = 0;
+  for (const st of p.prisoners) { total += ransomValue(st.id) * st.count; n += st.count; }
+  p.prisoners = []; g.player.gold += total; giveSkillXp(g, 'roguery', total * 0.05);
+  return { total, n };
+}
+
+// ---------------- wanderers (companions in taverns) -----------------
+export function wanderersIn(g, s) {
+  if (s.kind !== 'town') return [];
+  const period = Math.floor(g.day / 21);
+  const key = s.id + ':' + period;
+  if (g.player.wanderers[key]) return g.player.wanderers[key].map(id => g.heroes[id]).filter(h => h && !h.companionOf && h.alive);
+  const rng = new RNG(hash(s.seed, period, 31));
+  const out = [];
+  if (rng.chance(0.55)) {
+    const pool = WANDERERS.filter(w => !w.cultures || w.cultures.includes(s.culture) || rng.chance(0.25));
+    const w = rng.pick(pool.length ? pool : WANDERERS);
+    const female = w.female ?? rng.chance(0.35);
+    const culture = w.cultures?.includes(s.culture) ? s.culture : (w.cultures?.[0] || s.culture);
+    const h = g.makeHero(rng.fork('w'), { culture, female, age: rng.int(22, 44), clan: null, isLord: false });
+    h.wanderer = w.id; h.title = w.title;
+    for (const [k, v] of Object.entries(w.skills || {})) h.skills[k] = v + rng.int(-10, 15);
+    h.skillXp = Object.fromEntries(SKILL_IDS.map(k => [k, xpForLevel(h.skills[k])]));
+    h.focus = Object.fromEntries(SKILL_IDS.map(k => [k, (w.skills || {})[k] ? 3 : 0]));
+    h.attrs = { might: 3, aim: 3, grit: 3, cunning: 3, heart: 3, mind: 3 };
+    h.equip = {}; h.level = 8; h.xp = 0; h.perks = [];
+    h.story = fill(w.text, { name: h.name, hometown: makeName(rng, culture, false) + (culture === 'steppe' ? 'kent' : 'burg') });
+    h.hireLine = w.hire; h.hireCost = 300 + Object.values(w.skills || {}).reduce((a, b) => a + b, 0) * 4;
+    h.location = s.id;
+    recomputePower(g, h);
+    out.push(h);
+  }
+  g.player.wanderers[key] = out.map(h => h.id);
+  return out;
+}
+export function hireCompanion(g, h) {
+  if (g.player.gold < h.hireCost) return false;
+  g.player.gold -= h.hireCost; h.companionOf = g.player.clan; h.clan = g.player.clan; h.isLord = true;
+  g.player.companions.push(h.id); playerClan(g).members.push(h.id); h.relation = 10; h.party = g.player.partyId;
+  return true;
+}
+
+// ---------------- clan progression -----------------
+export function addRenown(g, n, why) {
+  const c = playerClan(g); c.renown += n;
+  while (c.tier < 6 && c.renown >= TIER_RENOWN[c.tier + 1]) {
+    c.tier++;
+    g.notify(`Hanedanın ${c.tier}. katmana yükseldi! Bölük sınırın arttı, yeni kapılar açılıyor.`, 'good', { type: 'clan' });
+    g.chronicle(`${c.name} hanedanı ün kazanarak ${c.tier}. katmana yükseldi.`);
+  }
+}
+export function changeRelation(g, heroOrNotable, d) {
+  heroOrNotable.relation = clamp((heroOrNotable.relation || 0) + d, -100, 100);
+}
+export function addTrait(g, trait, d, why) {
+  const h = playerHero(g);
+  h.traitXp ||= {};
+  h.traitXp[trait] = (h.traitXp[trait] || 0) + d;
+  const lvl = clamp(Math.trunc(h.traitXp[trait] / 40), -2, 2);
+  if (lvl !== h.traits[trait]) {
+    h.traits[trait] = lvl;
+    const N = { honor: ['Hilekâr', 'Sözüne Sadık'], mercy: ['Acımasız', 'Merhametli'], valor: ['Temkinli', 'Yiğit'], generosity: ['Cimri', 'Cömert'], calculating: ['Fevri', 'Hesapçı'] }[trait];
+    g.notify(lvl === 0 ? `Halk artık seni ${N[1].toLowerCase()} ya da ${N[0].toLowerCase()} biri olarak anmıyor.` : `Adın yayılıyor: ${lvl > 0 ? N[1] : N[0]}.`, 'info', { type: 'character' });
+  }
+}
+
+// ---------------- daily -----------------
+export function wageBreakdown(g) {
+  const p = playerParty(g);
+  const rows = [];
+  let troops = 0; for (const t of p.troops) troops += t.count * (TROOPS[t.id]?.wage || 1);
+  const steward = playerHero(g).skills.steward || 0;
+  const disc = Math.round(troops * Math.min(0.2, steward / 1000));
+  rows.push(['Askerler', -troops]);
+  if (disc) rows.push(['Kâhya indirimi', disc]);
+  let comp = 0; for (const id of g.player.companions) { const h = g.heroes[id]; if (h?.alive) comp += 5 + Math.round((h.level || 1) * 1.5); }
+  if (comp) rows.push(['Yoldaşlar', -comp]);
+  let gar = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (s?.garrison) for (const t of s.garrison) gar += t.count * (TROOPS[t.id]?.wage || 1) * 0.5; }
+  if (gar) rows.push(['Garnizonlar', -Math.round(gar)]);
+  return rows;
+}
+export function incomeBreakdown(g, sim) {
+  const rows = [];
+  let tax = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (!s) continue; if (s.kind === 'town') tax += s.prosperity * 0.04 * (0.5 + s.loyalty / 100); else if (s.kind === 'castle') tax += 40; else tax += s.hearth * 0.05; }
+  if (tax) rows.push(['Vergiler', Math.round(tax)]);
+  if (g.player.mercenaryOf) rows.push(['Paralı askerlik', Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
+  return rows;
+}
+export function moraleBreakdown(g, sim) {
+  const p = playerParty(g), inv = g.player.inventory.goods;
+  const rows = [['Taban', 50]];
+  const kinds = FOOD_IDS.filter(f => (inv[f] || 0) > 0).length;
+  rows.push(['Yiyecek çeşidi', kinds ? kinds * 2 - 2 : -10]);
+  if (p.starving) rows.push(['Açlık', -30]);
+  if (g.player.unpaid) rows.push(['Ödenmeyen ücret', -20]);
+  const lim = partyLimit(g, sim).total, n = troopCount(p);
+  if (n > lim) rows.push(['Kalabalık', -Math.ceil((n - lim) / 2)]);
+  const lead = playerHero(g).skills.leadership || 0; rows.push(['Liderlik', Math.floor(lead / 12)]);
+  if (g.player.recentWins) rows.push(['Son zaferler', Math.min(20, g.player.recentWins * 4)]);
+  if (g.player.recentLosses) rows.push(['Son yenilgiler', -Math.min(25, g.player.recentLosses * 8)]);
+  const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
+  return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
+}
+export function playerDaily(g, sim) {
+  const pl = g.player, p = playerParty(g), h = playerHero(g);
+  if (!p || !h) return;
+  pl.stats.days++;
+  const wages = -wageBreakdown(g).reduce((a, r) => a + r[1], 0);
+  const income = incomeBreakdown(g, sim).reduce((a, r) => a + r[1], 0);
+  pl.gold += income;
+  if (pl.gold >= wages) { pl.gold -= wages; pl.unpaid = false; }
+  else { pl.unpaid = true; pl.gold = 0; g.notify('Askerlerine ücret ödeyemedin. Huzursuzlanıyorlar.', 'war'); }
+  pl.ledger.push({ day: g.day, wages, income, gold: pl.gold }); if (pl.ledger.length > 60) pl.ledger.shift();
+  // morale toward target
+  const mt = moraleBreakdown(g, sim).total;
+  p.morale += Math.sign(mt - p.morale) * Math.min(Math.abs(mt - p.morale), 6);
+  pl.recentWins = Math.max(0, (pl.recentWins || 0) - 0.15); pl.recentLosses = Math.max(0, (pl.recentLosses || 0) - 0.15);
+  if (p.morale < 20 && troopCount(p) > 5) {
+    const n = Math.ceil(troopCount(p) * 0.04); for (let i = 0; i < n; i++) { const t = p.troops[Math.floor(Math.random() * p.troops.length)]; if (t) removeTroops(p, t.id, 1); }
+    g.notify(`Moral çöktü: ${n} asker gece karanlığında firar etti.`, 'war');
+  }
+  // healing (surgeon = player or role)
+  const surgeon = g.heroes[pl.roles.surgeon] || h;
+  const med = surgeon.skills.medicine || 0;
+  let healed = 0;
+  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
+  if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
+  h.hp = Math.min(100, h.hp + 6 + med / 25 + (p.inSettlement ? 6 : 0));
+  for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) c.hp = Math.min(100, c.hp + 7); }
+  // training xp for troops (leadership & perks)
+  const lead = h.skills.leadership || 0;
+  for (const t of p.troops) t.xp += Math.round(1 + lead / 60);
+  giveSkillXp(g, 'steward', troopCount(p) * 0.4);
+  giveSkillXp(g, 'leadership', troopCount(p) * 0.25);
+  // food warnings
+  const food = FOOD_IDS.reduce((a, f) => a + (pl.inventory.goods[f] || 0), 0);
+  const perDay = (troopCount(p) + 1) * 0.05;
+  if (food / perDay < 2 && food > 0) g.notify(`Erzak azalıyor: yaklaşık ${Math.floor(food / perDay)} günlük yiyecek kaldı.`, 'war');
+  if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
+  // quests expiring
+  for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; g.notify(`Görev başarısız: ${q.title}`, 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
+  // companions' xp
+  for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) giveSkillXp(g, 'athletics', 4, cid); }
+}
+export function findNotable(g, nid) {
+  for (const s of Object.values(g.settlements)) for (const n of s.notables) if (n.id === nid) return n;
+  return null;
+}
+export function foodDays(g) {
+  const p = playerParty(g); const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0), 0);
+  const prisoners = p.prisoners.reduce((a, t) => a + t.count, 0);
+  return food / Math.max(0.05, (troopCount(p) + 1 + prisoners * 0.5) * 0.05);
+}

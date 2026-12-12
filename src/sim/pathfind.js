@@ -1,0 +1,74 @@
+// Coarse-grid A* over the infinite terrain, with a cached speed field.
+const CELL = 8;
+export class PathFinder {
+  constructor(world) { this.world = world; this.cache = new Map(); }
+  cellSpeed(ci, cj) {
+    const k = ci * 1000003 + cj;
+    let v = this.cache.get(k);
+    if (v === undefined) {
+      const x = (ci + 0.5) * CELL, y = (cj + 0.5) * CELL;
+      v = this.world.speedAt(x, y);
+      if (this.cache.size > 400000) this.cache.clear();
+      this.cache.set(k, v);
+    }
+    return v;
+  }
+  speedAt(x, y) { return this.cellSpeed(Math.floor(x / CELL), Math.floor(y / CELL)); }
+  // Straight segment clear of water?
+  clearLine(x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / (CELL * 0.6));
+    for (let i = 1; i <= n; i++) { const t = i / n; if (this.speedAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) <= 0) return false; }
+    return true;
+  }
+  find(x0, y0, x1, y1, maxNodes = 9000) {
+    if (this.clearLine(x0, y0, x1, y1)) return [[x1, y1]];
+    const sx = Math.floor(x0 / CELL), sy = Math.floor(y0 / CELL);
+    let gx = Math.floor(x1 / CELL), gy = Math.floor(y1 / CELL);
+    if (this.cellSpeed(gx, gy) <= 0) { // goal in water: find nearest land cell
+      let found = false;
+      for (let r = 1; r < 6 && !found; r++) for (let i = -r; i <= r && !found; i++) for (let j = -r; j <= r; j++)
+        if (this.cellSpeed(gx + i, gy + j) > 0) { gx += i; gy += j; found = true; break; }
+    }
+    const key = (i, j) => i * 1000003 + j;
+    const open = new Heap();
+    const g = new Map(), came = new Map();
+    const h = (i, j) => Math.hypot(i - gx, j - gy) * 0.9;
+    g.set(key(sx, sy), 0); open.push([h(sx, sy), sx, sy]);
+    let n = 0, bestK = key(sx, sy), bestH = h(sx, sy);
+    const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (open.size && n++ < maxNodes) {
+      const [, ci, cj] = open.pop();
+      const ck = key(ci, cj);
+      if (ci === gx && cj === gy) { bestK = ck; break; }
+      const gc = g.get(ck);
+      const hh = h(ci, cj); if (hh < bestH) { bestH = hh; bestK = ck; }
+      for (const [di, dj, c] of NB) {
+        const ni = ci + di, nj = cj + dj;
+        const sp = this.cellSpeed(ni, nj); if (sp <= 0) continue;
+        const nk = key(ni, nj); const ng = gc + c / sp;
+        if (ng < (g.get(nk) ?? Infinity)) { g.set(nk, ng); came.set(nk, ck); open.push([ng + h(ni, nj), ni, nj]); }
+      }
+    }
+    // reconstruct
+    const cells = [];
+    let k = bestK;
+    while (k !== undefined && k !== key(sx, sy)) { cells.push(k); k = came.get(k); }
+    cells.reverse();
+    let pts = cells.map(k => { const i = Math.round(k / 1000003); const j = k - i * 1000003; return [(i + 0.5) * CELL, (j + 0.5) * CELL]; });
+    if (bestK === key(gx, gy)) pts.push([x1, y1]);
+    // string pulling
+    const out = []; let cx = x0, cy = y0, i = 0;
+    while (i < pts.length) {
+      let j = pts.length - 1;
+      while (j > i && !(j - i < 24 && this.clearLine(cx, cy, pts[j][0], pts[j][1]))) j--;
+      out.push(pts[j]); cx = pts[j][0]; cy = pts[j][1]; i = j + 1;
+    }
+    return out.length ? out : [[x1, y1]];
+  }
+}
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(v) { const a = this.a; a.push(v); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a; const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
+}

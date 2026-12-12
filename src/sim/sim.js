@@ -1,0 +1,863 @@
+// World simulation: movement, AI, encounters, economy, politics, life.
+import { RNG, hash, clamp, dist } from '../core/rng.js';
+import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
+import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
+import { autoResolve } from './combat.js';
+import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
+import { PathFinder } from './pathfind.js';
+import { makeName } from '../data/cultures.js';
+import { inheritGenes } from '../gfx/portrait.js';
+
+export class Sim {
+  constructor(game) {
+    this.g = game; this.pf = new PathFinder(game.world);
+    this.rng = new RNG(hash(game.seed, 999));
+    this.hourAcc = 0; this.aiCursor = 0;
+    this.paused = false;
+  }
+
+  // ---------------- time ----------------
+  advance(dtHours) {
+    const g = this.g;
+    let remaining = dtHours;
+    while (remaining > 0) {
+      const step = Math.min(remaining, 0.25);
+      remaining -= step;
+      this.moveAll(step);
+      const before = Math.floor(g.hour);
+      g.hour += step;
+      if (Math.floor(g.hour) !== before) {
+        if (g.hour >= 24) { g.hour -= 24; g.day++; this.daily(); }
+        this.hourly();
+        if (this.interrupt) { const i = this.interrupt; this.interrupt = null; return i; }
+      }
+    }
+    return null;
+  }
+
+  // ---------------- movement ----------------
+  partySpeed(p) {
+    const g = this.g;
+    const n = Math.max(1, troopCount(p));
+    let mounted = 0; for (const t of p.troops) if (TROOPS[t.id]?.mounted) mounted += t.count;
+    let s = 6 + 1.6 * (mounted / n);
+    s *= 1 - 0.1 * Math.log10(n + 0.5 * p.prisoners.reduce((a, t) => a + t.count, 0));
+    if (g.isNight) s *= 0.75;
+    if (p.morale > 70) s *= 1.05; else if (p.morale < 30) s *= 0.9;
+    const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); s *= 1 - 0.1 * wounded / n;
+    if (p.kind === 'caravan' || p.kind === 'villager') s *= 0.85;
+    if (p.disorganized > 0) s *= 0.6;
+    if (p.kind === 'player') s *= 1 + (g.player.speedBonus || 0);
+    if (p.army && this.g.parties[p.army]) s = Math.min(s, 5.5);
+    return clamp(s, 1, 12);
+  }
+  setDestination(p, x, y, target = null) {
+    p.target = target; p.tx = x; p.ty = y;
+    p.path = this.pf.find(p.x, p.y, x, y, p.kind === 'player' ? 20000 : 5000);
+    p.inSettlement = null;
+  }
+  moveAll(dt) {
+    const g = this.g;
+    for (const p of Object.values(g.parties)) {
+      if (p.inSettlement || p.besieging || p.prisonerHold) { p.moving = false; continue; }
+      if (p.kind === 'player' && g.player.waiting) { p.moving = false; continue; }
+      // follow moving targets
+      if (p.target && p.target.type === 'party') {
+        const q = g.parties[p.target.id];
+        if (!q) { p.target = null; p.path = null; }
+        else if (dist(q.x, q.y, p.tx, p.ty) > 3) { p.tx = q.x; p.ty = q.y; p.path = [[q.x, q.y]]; if (!this.pf.clearLine(p.x, p.y, q.x, q.y)) p.path = this.pf.find(p.x, p.y, q.x, q.y, 3000); }
+      }
+      if (!p.path || !p.path.length) { p.moving = false; continue; }
+      let budget = this.partySpeed(p) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y));
+      while (budget > 0 && p.path.length) {
+        const [wx, wy] = p.path[0];
+        const d = dist(p.x, p.y, wx, wy);
+        if (d < 0.001) { p.path.shift(); continue; }
+        const m = Math.min(budget, d);
+        p.heading = Math.atan2(wy - p.y, wx - p.x);
+        p.x += (wx - p.x) / d * m; p.y += (wy - p.y) / d * m; budget -= m;
+        if (m >= d - 1e-6) p.path.shift();
+      }
+      p.moving = true;
+      if (!p.path.length) { p.moving = false; this.arrived(p); }
+    }
+  }
+  arrived(p) {
+    const g = this.g;
+    const t = p.target;
+    if (!t) return;
+    if (t.type === 'settlement') {
+      const s = g.settlements[t.id];
+      if (!s) return;
+      if (p.kind === 'player') { this.interrupt = { type: 'arrive', settlement: s.id }; return; }
+      this.aiArriveSettlement(p, s);
+    }
+    if (t.type === 'point' && p.kind === 'player') { p.target = null; }
+  }
+
+  // ---------------- hourly ----------------
+  hourly() {
+    const g = this.g;
+    const parties = Object.values(g.parties);
+    this.buildGrid();
+    // AI decisions (staggered: each AI party thinks every ~3 hours)
+    for (const p of parties) {
+      if (p.kind === 'player') continue;
+      if (!this.isActive(p)) continue;
+      if ((hash(p.id.length, g.hour | 0, g.day) + p.id.charCodeAt(p.id.length - 1)) % 3 === 0 || !p.mode || p.mode === 'idle') this.think(p);
+      if (p.disorganized > 0) p.disorganized--;
+    }
+    this.encounters(parties);
+    this.sieges();
+    this.raids();
+    // food
+    for (const p of parties) if (p.kind === 'lord' || p.kind === 'player') this.eat(p, 1 / 24);
+    g.emit('hour');
+  }
+  isActive(p) {
+    const pp = this.g.parties[this.g.player.partyId];
+    if (!pp) return true;
+    return Math.abs(p.x - pp.x) < 1800 && Math.abs(p.y - pp.y) < 1800;
+  }
+
+  eat(p, days) {
+    const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5;
+    const need = n * 0.05 * days * (p.kind === 'player' ? (1 - (this.g.player.foodSave || 0)) : 1);
+    if (p.kind === 'player') {
+      const inv = this.g.player.inventory;
+      let left = need;
+      const foods = FOOD_IDS.filter(f => (inv.goods[f] || 0) > 0);
+      if (!foods.length) { p.starving = true; return; }
+      p.starving = false;
+      p.foodAcc = (p.foodAcc || 0) + left;
+      while (p.foodAcc >= 1) {
+        const f = foods.filter(f => (inv.goods[f] || 0) > 0);
+        if (!f.length) { p.starving = true; break; }
+        const pick = f[Math.floor(this.rng.next() * f.length)];
+        inv.goods[pick]--; if (!inv.goods[pick]) delete inv.goods[pick];
+        p.foodAcc -= GOODS[pick].foodValue || 1;
+      }
+    } else {
+      p.food -= need;
+      if (p.food < 0) { p.food = 0; p.starving = true; } else p.starving = false;
+    }
+  }
+
+  // ---------------- AI ----------------
+  think(p) {
+    const g = this.g;
+    if (p.kind === 'bandit' || p.kind === 'deserter') return this.thinkBandit(p);
+    if (p.kind === 'caravan') return this.thinkCaravan(p);
+    if (p.kind === 'villager') return this.thinkVillager(p);
+    if (p.kind === 'lord') return this.thinkLord(p);
+  }
+  buildGrid() {
+    const G = new Map(), C = 16;
+    for (const q of Object.values(this.g.parties)) { const k = (Math.floor(q.x / C) * 73856093) ^ (Math.floor(q.y / C) * 19349663); let a = G.get(k); if (!a) G.set(k, a = []); a.push(q); }
+    this.grid = G; this.gridC = C;
+  }
+  nearbyParties(p, r) {
+    const out = [];
+    if (!this.grid) this.buildGrid();
+    const C = this.gridC, i0 = Math.floor((p.x - r) / C), i1 = Math.floor((p.x + r) / C), j0 = Math.floor((p.y - r) / C), j1 = Math.floor((p.y + r) / C);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = this.grid.get((i * 73856093) ^ (j * 19349663)); if (!a) continue;
+      for (const q of a) if (q !== p && this.g.parties[q.id] && Math.abs(q.x - p.x) < r && Math.abs(q.y - p.y) < r) out.push(q);
+    }
+    return out;
+  }
+  sight(p) { return (this.g.isNight ? 7 : 12) * (p.kind === 'player' ? 1 + (this.g.player.sightBonus || 0) : 1); }
+
+  // returns true if fleeing
+  dangerCheck(p) {
+    const my = partyPower(p, this.g);
+    let threat = null, tp = 0;
+    for (const q of this.nearbyParties(p, this.sight(p))) {
+      if (!this.g.hostile(p, q) || q.inSettlement) continue;
+      const qp = partyPower(q, this.g) + (q.army ? 0 : 0);
+      if (qp > my * 1.25 && qp > tp) { tp = qp; threat = q; }
+    }
+    if (threat) {
+      const ang = Math.atan2(p.y - threat.y, p.x - threat.x);
+      const fx = p.x + Math.cos(ang) * 25, fy = p.y + Math.sin(ang) * 25;
+      if (this.pf.speedAt(fx, fy) > 0) { p.path = [[fx, fy]]; p.target = null; p.mode = 'flee'; return true; }
+    }
+    return false;
+  }
+  chaseCheck(p, filter) {
+    const my = partyPower(p, this.g);
+    let best = null, bs = 0;
+    for (const q of this.nearbyParties(p, this.sight(p))) {
+      if (!this.g.hostile(p, q) || q.inSettlement || (filter && !filter(q))) continue;
+      const qp = partyPower(q, this.g);
+      if (qp < my * 0.9) { const sc = (qp + 20) / (1 + dist(p.x, p.y, q.x, q.y)); if (sc > bs) { bs = sc; best = q; } }
+    }
+    if (best) { p.target = { type: 'party', id: best.id }; p.tx = best.x; p.ty = best.y; p.path = [[best.x, best.y]]; p.mode = 'chase'; return true; }
+    return false;
+  }
+
+  thinkBandit(p) {
+    if (this.dangerCheck(p)) return;
+    if (this.chaseCheck(p, q => q.kind !== 'lord' || troopCount(q) < troopCount(p))) return;
+    if (!p.path || !p.path.length || this.rng.chance(0.15)) {
+      const home = this.g.settlements[p.home];
+      const cx = home ? home.x : p.x, cy = home ? home.y : p.y;
+      for (let t = 0; t < 5; t++) {
+        const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(8, 70);
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (this.pf.speedAt(x, y) > 0) { this.setDestination(p, x, y, null); p.mode = 'roam'; break; }
+      }
+    }
+  }
+  thinkCaravan(p) {
+    if (this.dangerCheck(p)) return;
+    if (p.target && p.target.type === 'settlement' && p.path && p.path.length) return;
+    // pick a trade destination town (2..5 nearest towns, not at war with home)
+    const home = this.g.settlements[p.home];
+    const towns = this.g.settlementsNear(p.x, p.y, 520, ['town']).filter(s => s.id !== p.lastTown && !this.g.atWar(this.g.kingdomOfSettlement(s)?.id, this.g.partyKingdomId(p)));
+    if (!towns.length) return;
+    const dest = this.rng.pick(towns.sort((a, b) => dist(a.x, a.y, p.x, p.y) - dist(b.x, b.y, p.x, p.y)).slice(0, 5));
+    this.setDestination(p, dest.x, dest.y, { type: 'settlement', id: dest.id }); p.mode = 'trade';
+  }
+  thinkVillager(p) {
+    if (this.dangerCheck(p)) return;
+    if (p.target && p.path && p.path.length) return;
+    const v = this.g.settlements[p.home];
+    if (!v) { this.g.removeParty(p); return; }
+    if (p.mode === 'return') { this.setDestination(p, v.x, v.y, { type: 'settlement', id: v.id }); return; }
+    const t = this.g.settlements[v.boundTo];
+    if (t) { this.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); p.mode = 'deliver'; }
+  }
+  thinkLord(p) {
+    const g = this.g;
+    const h = g.heroes[p.leader];
+    if (!h || !h.alive) { this.disband(p); return; }
+    const k = g.kingdoms[p.kingdom];
+    if (p.army && g.parties[p.army]) { // follow army leader
+      const a = g.parties[p.army];
+      if (a.besieging) { p.besieging = a.besieging; p.x = a.x + this.rng.float(-3, 3); p.y = a.y + this.rng.float(-3, 3); p.path = null; return; }
+      p.besieging = null;
+      if (dist(p.x, p.y, a.x, a.y) > 4) { p.target = { type: 'party', id: a.id }; p.path = [[a.x, a.y]]; }
+      return;
+    } else p.army = null;
+    if (p.besieging) return; // siege logic handles
+    if (p.mode === 'flee' && p.path && p.path.length) return;
+    if (this.dangerCheck(p)) return;
+    const n = healthyCount(p);
+    const limit = this.partyLimit(p);
+    // replenish
+    if ((n < limit * 0.45 || p.food < 3) && p.mode !== 'replenish') {
+      const s = this.friendlyTownNear(p);
+      if (s) { this.setDestination(p, s.x, s.y, { type: 'settlement', id: s.id }); p.mode = 'replenish'; return; }
+    }
+    if (p.mode === 'replenish' && p.path && p.path.length) return;
+    // war: marshal leads army
+    const wars = k ? k.wars : [];
+    if (wars.length && k.marshal === p.leader && n > 60) { if (this.marshalThink(p, k)) return; }
+    // raid enemy villages occasionally
+    if (wars.length && this.rng.chance(0.08) && (h.traits.mercy || 0) <= 0) {
+      const vs = g.settlementsNear(p.x, p.y, 160, ['village']).filter(v => g.atWar(p.kingdom, g.kingdomOfSettlement(v)?.id) && g.day > v.raidedUntil);
+      if (vs.length) { const v = vs[0]; this.setDestination(p, v.x, v.y, { type: 'raid', id: v.id }); p.mode = 'raid'; return; }
+    }
+    if (this.chaseCheck(p)) return;
+    // patrol around own fiefs
+    if (!p.path || !p.path.length || this.rng.chance(0.08)) {
+      const clan = g.clans[p.clan];
+      const fiefs = (clan?.fiefs || []).map(id => g.settlements[id]).filter(Boolean);
+      const target = fiefs.length ? this.rng.pick(fiefs) : this.friendlyTownNear(p);
+      if (target) {
+        const a = this.rng.float(0, 6.28), r = this.rng.float(5, 30);
+        const x = target.x + Math.cos(a) * r, y = target.y + Math.sin(a) * r;
+        if (this.pf.speedAt(x, y) > 0) { this.setDestination(p, x, y, null); p.mode = 'patrol'; }
+      }
+    }
+  }
+  partyLimit(p) {
+    const c = this.g.clans[p.clan];
+    const h = this.g.heroes[p.leader];
+    let l = 20 + 15 * (c ? c.tier : 1) + Math.floor((h?.skills?.leadership || 0) * 0.1);
+    if (c && this.g.kingdoms[c.kingdom]?.ruler === c.id && c.leader === p.leader) l += 60;
+    if (p.kind === 'player') l += this.g.player.partySizeBonus || 0;
+    return l;
+  }
+  friendlyTownNear(p) {
+    let best = null, bd = Infinity;
+    for (const s of this.g.settlementsNear(p.x, p.y, 400, ['town', 'castle'])) {
+      const k = this.g.kingdomOfSettlement(s); if (!k || k.id !== p.kingdom || s.siege) continue;
+      const d = dist(s.x, s.y, p.x, p.y); if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+  marshalThink(p, k) {
+    const g = this.g;
+    // gather army: nearby friendly lords
+    const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20);
+    for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; }
+    if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(`${g.heroes[p.leader].name}, ${k.name} için ordu topluyor.`); }
+    // pick target: nearest enemy castle/town
+    let best = null, bs = -Infinity;
+    for (const s of g.settlementsNear(p.x, p.y, 420, ['castle', 'town'])) {
+      const sk = g.kingdomOfSettlement(s); if (!sk || !k.wars.includes(sk.id)) continue;
+      const def = this.garrisonPower(s);
+      const army = this.armyPower(p);
+      const score = army / (def + 1) * 50 - dist(s.x, s.y, p.x, p.y) * 0.2 + (s.kind === 'town' ? 15 : 0);
+      if (army > def * 1.2 && score > bs) { bs = score; best = s; }
+    }
+    if (best) {
+      if (dist(p.x, p.y, best.x, best.y) < 3) { this.startSiege(p, best); return true; }
+      this.setDestination(p, best.x, best.y, { type: 'siege', id: best.id }); p.mode = 'siege'; return true;
+    }
+    return false;
+  }
+  armyPower(p) { let v = partyPower(p, this.g); for (const q of Object.values(this.g.parties)) if (q.army === p.id) v += partyPower(q, this.g); return v; }
+  garrisonPower(s) {
+    let v = 0; for (const t of s.garrison) { const tr = TROOPS[t.id]; if (tr) v += (t.count - t.wounded) * Math.pow(2 + tr.tier, 1.5); }
+    v += (s.militia || 0) * 6; v *= 1 + 0.5 * (s.wallLevel || 1);
+    for (const q of Object.values(this.g.parties)) if (q.inSettlement === s.id && q.kind === 'lord') v += partyPower(q, this.g) * 1.5;
+    return v;
+  }
+  aiArriveSettlement(p, s) {
+    const g = this.g;
+    if (p.kind === 'caravan') {
+      // trade: sell cargo, buy cheap goods
+      let earn = 0;
+      for (const [gid, n] of Object.entries(p.cargo)) { const pr = this.price(s, gid); earn += pr * n * 0.9; s.market[gid] = (s.market[gid] || 0) + n; }
+      p.cargo = {};
+      const cheap = GOOD_IDS.map(gid => [gid, this.price(s, gid) / GOODS[gid].basePrice]).sort((a, b) => a[1] - b[1]).slice(0, 3);
+      for (const [gid] of cheap) { const n = Math.min(Math.floor((s.market[gid] || 0) * 0.3), 25); if (n > 0) { s.market[gid] -= n; p.cargo[gid] = (p.cargo[gid] || 0) + n; } }
+      p.lastTown = s.id; p.target = null; p.path = null;
+      if (p.owner === 'player') { const profit = Math.round(earn * 0.12 + 20); g.player.gold += profit; g.player.caravanIncome = (g.player.caravanIncome || 0) + profit; }
+      else { const c = g.clans[g.settlements[p.home] ? g.settlements[p.home].owner : null]; if (c) c.gold += Math.round(earn * 0.05); }
+      s.prosperity = (s.prosperity || 0) + 2;
+      return;
+    }
+    if (p.kind === 'villager') {
+      if (p.mode === 'deliver') {
+        for (const [gid, n] of Object.entries(p.cargo)) s.market && (s.market[gid] = (s.market[gid] || 0) + n);
+        p.cargo = {}; p.mode = 'return'; p.target = null; p.path = null;
+      } else { g.removeParty(p); }
+      return;
+    }
+    if (p.kind === 'lord') {
+      if (p.target?.type === 'raid' || p.target?.type === 'siege') return;
+      // replenish: recruit + buy food, stay a few hours
+      p.inSettlement = s.id; p.leaveAt = g.day * 24 + g.hour + this.rng.int(6, 20);
+      this.lordRecruit(p, s);
+      p.food = Math.max(p.food, troopCount(p) * 0.05 * 12);
+      p.mode = 'resting'; p.target = null; p.path = null;
+    }
+  }
+  lordRecruit(p, s) {
+    const g = this.g;
+    const limit = this.partyLimit(p);
+    const clan = g.clans[p.clan];
+    const places = [s, ...(s.villages || []).map(v => g.settlements[v])].filter(Boolean);
+    for (const pl of places) for (const n of pl.notables) for (let i = 0; i < n.slots.length; i++) {
+      if (troopCount(p) >= limit) return;
+      const id = n.slots[i]; if (!id) continue;
+      const cost = recruitCost(id);
+      if (clan && clan.gold < cost) return;
+      addTroops(p, id, 1); n.slots[i] = null; if (clan) clan.gold -= cost;
+    }
+    // garrison top-up: if party still small, draw some from wealthy clan gold as mercenaries-lite
+    if (troopCount(p) < limit * 0.5 && clan && clan.gold > 2000) {
+      const tree = troopTree(s.culture);
+      g.addRandomTroops(p, tree, Math.round(limit * 0.25), this.rng, 1.6); clan.gold -= 800;
+    }
+  }
+
+  // ---------------- encounters ----------------
+  encounters(parties) {
+    const g = this.g;
+    const grid = new Map(); const C = 6;
+    for (const p of parties) { if (p.inSettlement || p.prisonerHold) continue; const k = Math.floor(p.x / C) + ',' + Math.floor(p.y / C); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+    const done = new Set();
+    for (const p of parties) {
+      if (done.has(p.id) || p.inSettlement || p.prisonerHold || !g.parties[p.id]) continue;
+      const ci = Math.floor(p.x / C), cj = Math.floor(p.y / C);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        for (const q of grid.get((ci + i) + ',' + (cj + j)) || []) {
+          if (q === p || done.has(q.id) || !g.parties[q.id] || !g.parties[p.id]) continue;
+          if (dist(p.x, p.y, q.x, q.y) > 1.6) continue;
+          if (!g.hostile(p, q)) continue;
+          // someone must want the fight
+          const aggressor = this.wantsAttack(p, q) ? p : this.wantsAttack(q, p) ? q : null;
+          if (!aggressor) continue;
+          const defender = aggressor === p ? q : p;
+          if (p.kind === 'player' || q.kind === 'player') {
+            if (aggressor.kind === 'player') continue; // player initiates via UI
+            if (g.player.safeUntil > g.day * 24 + g.hour) continue;
+            this.interrupt = { type: 'encounter', party: aggressor.id, forced: true };
+            done.add(p.id); done.add(q.id);
+            return;
+          }
+          this.aiBattle(aggressor, defender);
+          done.add(p.id); done.add(q.id);
+        }
+      }
+    }
+  }
+  wantsAttack(a, b) {
+    if (a.kind === 'villager' || a.kind === 'caravan') return false;
+    if (a.target?.type === 'party' && a.target.id === b.id) return true;
+    const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
+    return pa > pb * 1.05;
+  }
+  sideFromParty(p, isPlayer = false) {
+    const g = this.g;
+    const h = p.leader ? g.heroes[p.leader] : null;
+    const k = g.kingdoms[g.partyKingdomId(p)];
+    const name = p.kind === 'player' ? (g.clans[g.player.clan]?.name || 'Bölüğün') : partyName(g, p);
+    return {
+      name, color: (p.kind === 'bandit' ? '#5a4a3a' : (g.clans[p.clan]?.color || k?.color || '#777')), isPlayer,
+      leader: { name: h ? h.name : (p.kind === 'bandit' ? 'Haydut Başı' : 'Kervanbaşı'), tactics: h?.skills?.tactics || 30, leadership: h?.skills?.leadership || 30 },
+      heroes: h ? [{ id: h.id, name: h.name, power: h.power, hp: h.hp }] : [],
+      troops: p.troops.map(t => stackFor(t)).filter(Boolean),
+      morale: p.morale,
+    };
+  }
+  aiBattle(att, def) {
+    const g = this.g;
+    const setup = { attacker: this.sideFromParty(att), defender: this.sideFromParty(def), terrain: terrainFor(g.world.biome(att.x, att.y)), timeOfDay: g.hour, weather: 'clear', seed: hash(g.day, g.hour | 0, att.id.length * 31 + def.id.length) };
+    let res;
+    try { res = autoResolve(setup); } catch (e) { console.warn('autoResolve', e); return; }
+    this.applyResult(att, res, 'attacker');
+    this.applyResult(def, res, 'defender');
+    const w = res.winner === 'attacker' ? att : res.winner === 'defender' ? def : null;
+    const l = w === att ? def : w === def ? att : null;
+    if (w && l) this.afterVictory(w, l);
+    g.emit('battle', { a: att.id, d: def.id, winner: w?.id, x: att.x, y: att.y });
+  }
+  applyResult(p, res, side) {
+    const cas = res.casualties?.[side] || {};
+    for (const [sid, c] of Object.entries(cas)) {
+      const st = p.troops.find(t => t.id === sid); if (!st) continue;
+      const killed = Math.min(st.count, c.killed || 0); st.count -= killed;
+      st.wounded = clamp(st.wounded + (c.wounded || 0) - 0, 0, st.count);
+      if (c.captured) st.count = Math.max(0, st.count - c.captured);
+    }
+    const xp = res.xp?.[side] || {};
+    for (const [sid, v] of Object.entries(xp)) { const st = p.troops.find(t => t.id === sid); if (st) st.xp += v; }
+    p.troops = p.troops.filter(t => t.count > 0);
+    if (p.leader && res.heroWounds?.[p.leader]) { const h = this.g.heroes[p.leader]; if (h) h.hp = Math.max(5, h.hp - res.heroWounds[p.leader]); }
+    p.disorganized = 6; p.lastBattle = this.g.day;
+  }
+  afterVictory(w, l) {
+    const g = this.g;
+    // loot, prisoners, lord capture
+    w.gold += Math.round(l.gold * 0.5); l.gold = Math.round(l.gold * 0.5);
+    if (l.kind === 'caravan' || l.kind === 'villager') for (const [gid, n] of Object.entries(l.cargo)) { if (w.kind !== 'bandit') w.cargo[gid] = (w.cargo[gid] || 0) + n; }
+    const healthy = healthyCount(l);
+    if (l.leader) {
+      const h = g.heroes[l.leader];
+      if (h && w.kind !== 'bandit') {
+        if (w.kind === 'player') { g.player.prisonerHeroes.push(h.id); h.prisonerOf = 'player'; h.party = null; }
+        else { h.prisonerOf = w.id; h.party = null; (w.heroPrisoners ||= []).push(h.id); }
+        g.chronicle(`${h.name}, ${partyName(g, w)} tarafından esir alındı.`);
+        if (l.kind !== 'player') { if (h.relation >= 10 || this.g.playerKingdomId() === l.kingdom) g.notify(`${h.name} esir düştü.`, 'war'); l.leader = null; }
+      } else if (h) { h.party = null; h.hp = 20; }
+    }
+    // prisoners: wounded of loser become prisoners for winner
+    if (w.kind !== 'bandit' || this.rng.chance(0.3)) for (const t of l.troops) { const pr = Math.round(t.wounded * 0.8); if (pr > 0) addTroops({ troops: w.prisoners }, t.id, pr); }
+    if (l.kind !== 'player') {
+      if (healthy <= 3 || l.troops.length === 0 || (l.kind === 'lord' && !l.leader)) { if (l.kind === 'lord' && l.troops.length) this.disband(l); else g.removeParty(l); }
+      else { l.troops.forEach(t => t.wounded = t.count - Math.ceil((t.count - t.wounded) * 0.7)); this.fleeFrom(l, w); }
+    }
+    // renown
+    if (w.clan) { const c = g.clans[w.clan]; if (c) c.renown += Math.min(30, Math.round(Math.pow(partyPower(l, g) + 10, 0.5))); }
+    if (w.kind === 'bandit' && l.kind === 'villager') { const v = g.settlements[l.home]; if (v) v.security = clamp((v.security || 50) - 5, 0, 100); }
+  }
+  fleeFrom(p, q) {
+    const ang = Math.atan2(p.y - q.y, p.x - q.x);
+    const fx = p.x + Math.cos(ang) * 20, fy = p.y + Math.sin(ang) * 20;
+    p.path = this.pf.speedAt(fx, fy) > 0 ? [[fx, fy]] : null; p.target = null; p.mode = 'flee';
+  }
+  disband(p) {
+    const g = this.g;
+    const home = g.settlements[p.home];
+    if (home && home.garrison) for (const t of p.troops) { const st = home.garrison.find(x => x.id === t.id); if (st) st.count += t.count; else home.garrison.push({ ...t }); }
+    g.removeParty(p);
+  }
+
+  // ---------------- sieges & raids ----------------
+  startSiege(p, s) {
+    const g = this.g;
+    s.siege = { by: p.id, kingdom: p.kingdom, start: g.day * 24 + g.hour, progress: 0, assaultAt: g.day * 24 + g.hour + this.rng.int(36, 90) };
+    p.besieging = s.id; p.path = null; p.target = null;
+    for (const q of Object.values(g.parties)) if (q.army === p.id) q.besieging = s.id;
+    const k = g.kingdoms[p.kingdom];
+    g.chronicle(`${k?.name || ''} ordusu ${s.name} kuşatmasına başladı.`);
+    const pk = g.playerKingdomId();
+    if (pk && g.kingdomOfSettlement(s)?.id === pk) g.notify(`${s.name} kuşatma altında!`, 'war', { type: 'settlement', id: s.id });
+    else g.notify(`${s.name} kuşatıldı.`, 'war', { type: 'settlement', id: s.id });
+  }
+  sieges() {
+    const g = this.g;
+    const now = g.day * 24 + g.hour;
+    for (const s of Object.values(g.settlements)) {
+      if (!s.siege) continue;
+      const p = g.parties[s.siege.by];
+      if (!p) { this.endSiege(s); continue; }
+      if (s.siege.byPlayer) continue; // handled via UI
+      s.siege.progress = clamp((now - s.siege.start) / (s.siege.assaultAt - s.siege.start), 0, 1);
+      if (now >= s.siege.assaultAt) this.assault(p, s);
+    }
+  }
+  assault(p, s) {
+    const g = this.g;
+    const followers = Object.values(g.parties).filter(q => q.army === p.id);
+    const att = this.sideFromParty(p);
+    for (const q of followers) att.troops.push(...q.troops.map(stackFor).filter(Boolean));
+    const def = {
+      name: s.name, color: g.clans[s.owner]?.color || '#888', isPlayer: false, leader: { name: 'Muhafız Komutanı', tactics: 60, leadership: 60 }, heroes: [],
+      troops: [...s.garrison.map(stackFor).filter(Boolean), ...(s.militia > 0 ? [{ ...stackFor({ id: MILITIA.spear, count: Math.round(s.militia), wounded: 0 }), id: 'militia' }] : [])], morale: 70,
+    };
+    const res = autoResolve({ attacker: att, defender: def, terrain: terrainFor(s.biome), timeOfDay: g.hour, weather: 'clear', seed: hash(g.day, s.seed), siege: { wallLevel: s.wallLevel || 1, wallHp: 0.6, engines: { ladders: 6, ram: true, towers: 1, trebuchets: 1 }, defenderAdvantage: 0.2 } });
+    // apply to attacker parties (approx proportional)
+    this.applyResult(p, res, 'attacker');
+    const cs = res.casualties?.defender || {};
+    for (const st of s.garrison) { const c = cs[st.id]; if (c) { st.count = Math.max(0, st.count - (c.killed || 0)); st.wounded = clamp(st.wounded + (c.wounded || 0), 0, st.count); } }
+    s.garrison = s.garrison.filter(t => t.count > 0);
+    if (cs.militia) s.militia = Math.max(0, s.militia - (cs.militia.killed || 0) - (cs.militia.wounded || 0));
+    if (res.winner === 'attacker') this.captureSettlement(p, s);
+    else { g.chronicle(`${s.name} surları saldırıya dayandı.`); this.endSiege(s); }
+  }
+  captureSettlement(p, s, byPlayer = false) {
+    const g = this.g;
+    const oldK = g.kingdomOfSettlement(s);
+    let newClan = g.clans[p.clan];
+    if (!byPlayer) {
+      // fief decision: lord in army with fewest fiefs
+      const cands = [p, ...Object.values(g.parties).filter(q => q.army === p.id)].map(q => g.clans[q.clan]).filter(Boolean);
+      cands.sort((a, b) => a.fiefs.length - b.fiefs.length);
+      newClan = cands[0] || newClan;
+    }
+    if (!newClan) return;
+    g.setOwner(s, newClan);
+    s.loyalty = 30; s.garrison = []; s.militia = Math.round((s.militia || 0) * 0.3);
+    // leave some troops as garrison
+    const n = Math.min(40, Math.floor(troopCount(p) * 0.2));
+    let left = n; for (const t of p.troops) { if (left <= 0) break; const m = Math.min(left, t.count - t.wounded); if (m > 0) { removeTroops(p, t.id, m); s.garrison.push({ id: t.id, count: m, wounded: 0, xp: 0 }); left -= m; } }
+    const nk = g.kingdomOfClan(newClan.id);
+    g.chronicle(`${s.name}, ${nk ? nk.name : newClan.name} eline geçti.`);
+    g.notify(`${s.name} ${nk ? nk.short || nk.name : newClan.name} tarafından ele geçirildi.`, 'war', { type: 'settlement', id: s.id });
+    if (oldK) oldK.exhaustion[nk?.id] = (oldK.exhaustion[nk?.id] || 0) + 8;
+    this.endSiege(s);
+    // lords inside become prisoners or flee
+    for (const q of Object.values(g.parties)) if (q.inSettlement === s.id && q.kingdom === oldK?.id) { q.inSettlement = null; this.fleeFrom(q, p); }
+    this.checkKingdomDeath(oldK);
+  }
+  endSiege(s) {
+    const g = this.g;
+    if (s.siege) { const p = g.parties[s.siege.by]; if (p) { p.besieging = null; p.mode = 'idle'; p.armyFormed = null; for (const q of Object.values(g.parties)) if (q.army === p.id) { q.besieging = null; q.army = null; q.mode = 'idle'; } } }
+    s.siege = null;
+  }
+  raids() {
+    const g = this.g;
+    for (const p of Object.values(g.parties)) {
+      if (p.kind !== 'lord' || p.target?.type !== 'raid') continue;
+      const v = g.settlements[p.target.id];
+      if (!v) { p.target = null; continue; }
+      if (dist(p.x, p.y, v.x, v.y) < 2.5) {
+        p.raidHours = (p.raidHours || 0) + 1; p.path = null;
+        if (p.raidHours >= 8) {
+          v.raidedUntil = g.day + 14; v.hearth = Math.max(50, Math.round(v.hearth * 0.85));
+          p.gold += Math.round(v.hearth * 1.5); p.food += 20;
+          p.target = null; p.raidHours = 0; p.mode = 'idle';
+          g.chronicle(`${v.name} köyü yağmalandı.`);
+          const pk = g.playerKingdomId(); if (pk && g.kingdomOfSettlement(v)?.id === pk) g.notify(`${v.name} yağmalandı!`, 'war', { type: 'settlement', id: v.id });
+          const vk = g.kingdomOfSettlement(v); if (vk) vk.exhaustion[p.kingdom] = (vk.exhaustion[p.kingdom] || 0) + 1.5;
+        }
+      }
+    }
+  }
+  checkKingdomDeath(k) {
+    if (!k) return;
+    const g = this.g;
+    const has = Object.values(g.settlements).some(s => (s.kind === 'town' || s.kind === 'castle') && g.kingdomOfSettlement(s) === k);
+    if (!has && k.alive) {
+      k.alive = false; k.wars = [];
+      for (const ok of Object.values(g.kingdoms)) ok.wars = ok.wars.filter(w => w !== k.id);
+      g.chronicle(`${k.name} yıkıldı. Hanedanlar dağıldı.`);
+      g.notify(`${k.name} yıkıldı!`, 'war');
+      // clans join a neighbour
+      const others = Object.values(g.kingdoms).filter(o => o.alive && o !== k).sort((a, b) => dist(a.x, a.y, k.x, k.y) - dist(b.x, b.y, k.x, k.y));
+      if (others[0]) for (const cid of k.clans) { const c = g.clans[cid]; if (!c || c.id === g.player.clan) continue; c.kingdom = others[0].id; others[0].clans.push(cid); for (const q of Object.values(g.parties)) if (q.clan === cid) q.kingdom = others[0].id; }
+    }
+  }
+
+  // ---------------- daily ----------------
+  daily() {
+    const g = this.g;
+    this.economy();
+    this.spawnTraffic();
+    this.lordsDaily();
+    this.politics();
+    this.life();
+    this.recruitRefresh();
+    g.emit('day');
+  }
+  price(s, gid) {
+    const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;
+    return priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000);
+  }
+  economy() {
+    const g = this.g;
+    const season = g.season;
+    for (const s of Object.values(g.settlements)) {
+      if (s.kind === 'village') {
+        if (g.day < s.raidedUntil) continue;
+        const sf = { spring: 0.9, summer: 1.2, autumn: 1.3, winter: 0.55 }[season];
+        for (const pr of s.produces || []) {
+          const cat = GOODS[pr.good]?.category;
+          const amt = pr.rate * Math.pow(s.hearth / 300, 0.85) * (cat === 'food' ? sf : 1);
+          s.store[pr.good] = (s.store[pr.good] || 0) + amt;
+        }
+        s.hearth = Math.min(900, s.hearth + 0.4);
+        s.security = clamp((s.security || 50) + 0.3, 0, 100);
+      } else if (s.kind === 'town') {
+        let foodShort = 0;
+        for (const gid of GOOD_IDS) {
+          const c = (TOWN_CONSUMPTION[gid] || 0) * s.prosperity / 1000;
+          const have = s.market[gid] || 0;
+          if (have < c && GOODS[gid].category === 'food') foodShort += c - have;
+          s.market[gid] = Math.max(0, have - c);
+        }
+        // workshops
+        for (const w of s.workshops) {
+          const def = WORKSHOP_INDEX[w.type]; if (!def) continue;
+          const lv = w.level || 1;
+          let ok = true; for (const inp of def.inputs) if ((s.market[inp.good] || 0) < inp.n * lv * 2) ok = false;
+          let profit = 0;
+          if (ok) {
+            for (const inp of def.inputs) { s.market[inp.good] -= inp.n * lv * 2; profit -= this.price(s, inp.good) * inp.n * lv * 2; }
+            for (const out of def.outputs) { s.market[out.good] = (s.market[out.good] || 0) + out.n * lv * 2; profit += this.price(s, out.good) * out.n * lv * 2; }
+          }
+          profit = Math.round(profit * 0.8 + (ok ? 30 * lv : -15));
+          w.lastProfit = profit;
+          if (w.owner === 'player') { g.player.gold += profit; g.player.workshopIncome = (g.player.workshopIncome || 0) + profit; }
+        }
+        s.prosperity = clamp(s.prosperity + (foodShort > 2 ? -6 : 2) + (s.siege ? -5 : 0), 500, 14000);
+        s.security = clamp((s.security || 50) + ((s.garrison.reduce((a, t) => a + t.count, 0) / 100) - 0.5), 0, 100);
+        s.militia = Math.min(s.prosperity / 40, (s.militia || 0) + s.prosperity / 3000);
+        s.loyalty = clamp(s.loyalty + (s.loyalty < 55 ? 0.3 : -0.1), 0, 100);
+        const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.prosperity * 0.04 * (0.5 + s.loyalty / 100));
+      } else if (s.kind === 'castle') {
+        const c = g.clans[s.owner]; if (c) { c.gold += 40; c.influence += 0.5; }
+        s.militia = Math.min(s.prosperity / 20, (s.militia || 0) + 0.5);
+      }
+      if (s.kind === 'village') { const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.hearth * 0.05); }
+    }
+  }
+  spawnTraffic() {
+    const g = this.g;
+    const pp = g.parties[g.player.partyId];
+    const active = Object.values(g.settlements).filter(s => !pp || (Math.abs(s.x - pp.x) < 1300 && Math.abs(s.y - pp.y) < 1300));
+    let caravans = 0, villagers = 0, bandits = 0;
+    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit') bandits++; }
+    for (const s of active) {
+      if (s.kind === 'village' && g.day >= s.raidedUntil) {
+        const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
+        if (val > 400 && s.boundTo && villagers < 140 && this.rng.chance(0.5)) {
+          const p = g.makeParty('villager', s.x + 1, s.y + 1, { home: s.id, name: `${s.name} Köylüleri` });
+          addTroops(p, PEASANTS[2] || PEASANTS[0], this.rng.int(6, 16));
+          for (const [gid, n] of Object.entries(s.store)) { const m = Math.floor(n); if (m > 0) p.cargo[gid] = m; }
+          s.store = {}; villagers++;
+          this.thinkVillager(p);
+        }
+      } else if (s.kind === 'town' && caravans < 60 && this.rng.chance(0.06)) {
+        const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name: `${s.name} Kervanı` });
+        addTroops(p, CARAVAN.master, 1); addTroops(p, CARAVAN.guard, this.rng.int(10, 24)); if (this.rng.chance(0.4)) addTroops(p, CARAVAN.veteran, this.rng.int(2, 8));
+        p.gold = 800; caravans++;
+        const cheap = GOOD_IDS.slice().sort(() => this.rng.next() - 0.5).slice(0, 3);
+        for (const gid of cheap) { const n = Math.min(Math.floor((s.market[gid] || 0) * 0.3), 20); if (n > 0) { s.market[gid] -= n; p.cargo[gid] = n; } }
+        this.thinkCaravan(p);
+      } else if (s.kind === 'hideout' && !s.cleared) {
+        s.spawnTimer = (s.spawnTimer || 0) - 1;
+        const mine = Object.values(g.parties).filter(p => p.home === s.id).length;
+        if (s.spawnTimer <= 0 && mine < 3 && bandits < 90) {
+          s.spawnTimer = this.rng.int(3, 8);
+          this.spawnBandits(s);
+        }
+      }
+    }
+  }
+  spawnBandits(s, size = null) {
+    const g = this.g;
+    const bt = BANDIT_TYPES.find(b => b.id === s.banditType) || BANDIT_TYPES[0];
+    const p = g.makeParty('bandit', s.x + this.rng.float(-2, 2), s.y + this.rng.float(-2, 2), { home: s.id, name: bt.name, banditType: bt.id });
+    const n = size || this.rng.int(bt.size[0], bt.size[1]);
+    for (let i = 0; i < n; i++) addTroops(p, this.rng.pick(bt.troops), 1);
+    if (this.rng.chance(0.15)) addTroops(p, bt.boss, 1);
+    p.gold = this.rng.int(50, 400); p.morale = 50;
+    return p;
+  }
+  lordsDaily() {
+    const g = this.g;
+    const now = g.day * 24 + g.hour;
+    for (const p of Object.values(g.parties)) {
+      if (p.kind !== 'lord') continue;
+      if (p.inSettlement && now >= (p.leaveAt || 0)) { p.inSettlement = null; p.mode = 'idle'; }
+      // wages from clan
+      const c = g.clans[p.clan];
+      const wage = p.troops.reduce((a, t) => a + t.count * (TROOPS[t.id]?.wage || 1), 0);
+      if (c) { c.gold -= wage; if (c.gold < 0) { c.gold = 0; p.morale -= 3; } else p.morale = clamp(p.morale + 1, 0, 90); }
+      // heal & train
+      for (const t of p.troops) { t.wounded = Math.max(0, t.wounded - Math.ceil(t.wounded * 0.1)); t.xp += 1; this.upgradeStack(p, t); }
+      if (p.leader) { const h = g.heroes[p.leader]; if (h) h.hp = Math.min(100, h.hp + 8); }
+      if (p.morale < 15 && this.rng.chance(0.3)) { const lose = Math.ceil(troopCount(p) * 0.05); for (let i = 0; i < lose; i++) { const t = this.rng.pick(p.troops); if (t) removeTroops(p, t.id, 1); } }
+    }
+    // respawn lord parties for free lords
+    for (const h of Object.values(g.heroes)) {
+      if (!h.alive || h.party || h.prisonerOf || !h.isLord || !h.clan || h.clan === g.player.clan) continue;
+      const age = g.age(h); if (age < 18 || age > 64) continue;
+      const c = g.clans[h.clan]; if (!c || c.leader !== h.id && !(this.rng.chance(0.02))) continue;
+      if (this.rng.chance(0.2) && c.fiefs.length) {
+        const p = g.spawnLordParty(h, this.rng); if (p) { p.troops = p.troops.slice(0, 3); p.troops.forEach(t => t.count = Math.ceil(t.count * 0.4)); }
+      }
+    }
+    // prisoners held by AI parties: escape over time
+    for (const h of Object.values(g.heroes)) {
+      if (!h.prisonerOf || h.prisonerOf === 'player') continue;
+      if (!g.parties[h.prisonerOf] || this.rng.chance(0.04)) { h.prisonerOf = null; }
+    }
+  }
+  upgradeStack(p, t) {
+    const tr = TROOPS[t.id]; if (!tr || !tr.upgrades?.length || p.kind === 'player') return;
+    const ready = t.count - t.wounded;
+    if (ready <= 0 || t.xp < tr.xpToUpgrade) return;
+    const n = Math.min(ready, Math.floor(t.xp / tr.xpToUpgrade));
+    const to = this.rng.pick(tr.upgrades);
+    removeTroops(p, t.id, n); addTroops(p, to, n); t.xp = 0;
+  }
+  recruitRefresh() {
+    const g = this.g;
+    for (const s of Object.values(g.settlements)) {
+      if (s.kind === 'hideout') continue;
+      for (const n of s.notables) {
+        const pool = recruitsFor(n.culture, n.type === 'landowner');
+        for (let i = 0; i < n.slots.length; i++) {
+          if (!n.slots[i] && this.rng.chance(0.12 * (0.5 + n.power / 400))) n.slots[i] = pool[0];
+          else if (n.slots[i] && this.rng.chance(0.02)) { const tr = TROOPS[n.slots[i]]; if (tr && tr.tier < 3 && tr.upgrades?.length) n.slots[i] = this.rng.pick(tr.upgrades); }
+        }
+      }
+    }
+  }
+  politics() {
+    const g = this.g;
+    const ks = Object.values(g.kingdoms).filter(k => k.alive);
+    for (const k of ks) {
+      for (const [oid, v] of Object.entries(k.exhaustion)) k.exhaustion[oid] = Math.max(0, v - 0.15 + (k.wars.includes(oid) ? 0.45 : 0));
+      // peace
+      for (const oid of k.wars.slice()) {
+        const o = g.kingdoms[oid]; if (!o) continue;
+        if ((k.exhaustion[oid] || 0) > 30 && this.rng.chance(0.06)) this.makePeace(k, o);
+      }
+      // war
+      if (k.wars.length < 2 && this.rng.chance(0.03)) {
+        const neigh = ks.filter(o => o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && o.id !== g.playerKingdomId() || (o.id === g.playerKingdomId() && o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && this.rng.chance(0.3)));
+        if (neigh.length) {
+          const myP = this.kingdomPower(k);
+          const target = neigh.map(o => [o, this.kingdomPower(o)]).sort((a, b) => a[1] - b[1])[0];
+          if (target && myP > target[1] * 0.9) this.declareWar(k, target[0]);
+        }
+      }
+      // marshal: strongest party leader
+      if (!g.heroes[k.marshal]?.alive || !g.heroes[k.marshal]?.party) {
+        const cands = Object.values(g.parties).filter(p => p.kind === 'lord' && p.kingdom === k.id).sort((a, b) => troopCount(b) - troopCount(a));
+        k.marshal = cands[0]?.leader || null;
+      }
+    }
+  }
+  kingdomPower(k) {
+    let v = 0;
+    for (const p of Object.values(this.g.parties)) if (p.kingdom === k.id && p.kind === 'lord') v += partyPower(p, this.g);
+    if (k.id === this.g.playerKingdomId()) { const pp = this.g.parties[this.g.player.partyId]; if (pp) v += partyPower(pp, this.g); }
+    return v + 200;
+  }
+  declareWar(k, o) {
+    const g = this.g;
+    if (k.wars.includes(o.id)) return;
+    k.wars.push(o.id); o.wars.push(k.id);
+    g.chronicle(`${k.name}, ${o.name} üzerine savaş ilan etti.`);
+    g.notify(`${k.short || k.name} ile ${o.short || o.name} arasında savaş başladı!`, 'war', { type: 'kingdom', id: k.id });
+    g.emit('war', { a: k.id, b: o.id });
+  }
+  makePeace(k, o) {
+    const g = this.g;
+    k.wars = k.wars.filter(x => x !== o.id); o.wars = o.wars.filter(x => x !== k.id);
+    k.truces[o.id] = g.day + 30; o.truces[k.id] = g.day + 30;
+    k.exhaustion[o.id] = 0; o.exhaustion[k.id] = 0;
+    for (const s of Object.values(g.settlements)) if (s.siege) { const p = g.parties[s.siege.by]; if (p && ((p.kingdom === k.id && g.kingdomOfSettlement(s) === o) || (p.kingdom === o.id && g.kingdomOfSettlement(s) === k))) this.endSiege(s); }
+    g.chronicle(`${k.name} ile ${o.name} barış yaptı.`);
+    g.notify(`${k.short || k.name} ile ${o.short || o.name} barış imzaladı.`, 'peace', { type: 'kingdom', id: k.id });
+    g.emit('peace', { a: k.id, b: o.id });
+  }
+  life() {
+    const g = this.g;
+    for (const h of Object.values(g.heroes)) {
+      if (!h.alive) continue;
+      const age = g.age(h);
+      // death by old age (yearly probability spread over days)
+      const pYear = age < 50 ? 0.002 : 0.01 * Math.pow(1.12, age - 50);
+      if (this.rng.chance(pYear / DAYS_PER_YEAR)) { this.killHero(h, 'yaşlılık'); continue; }
+      // births
+      if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
+        const sp = g.heroes[h.spouse];
+        if (sp && sp.alive && this.rng.chance(0.08 / 28)) h.pregnantUntil = g.day + 40;
+      }
+      if (h.pregnantUntil >= 0 && g.day >= h.pregnantUntil) {
+        h.pregnantUntil = -1;
+        const father = g.heroes[h.spouse];
+        const female = this.rng.chance(0.5);
+        const kid = g.makeHero(this.rng.fork(h.id + g.day), { culture: father?.culture || h.culture, female, age: 0, clan: father?.clan || h.clan, father: father?.id, mother: h.id });
+        kid.genes = inheritGenes(this.rng, h.genes, father?.genes || h.genes, female);
+        kid.skills = Object.fromEntries(Object.keys(kid.skills).map(s => [s, 0]));
+        h.children.push(kid.id); if (father) father.children.push(kid.id);
+        const c = g.clans[kid.clan]; if (c) c.members.push(kid.id);
+        if (kid.clan === g.player.clan) g.notify(`${kid.name} dünyaya geldi! Hanedanın büyüyor.`, 'family', { type: 'hero', id: kid.id });
+        else if (h.relation > 10 || father?.relation > 10) g.notify(`${h.name} bir ${female ? 'kız' : 'oğul'} doğurdu: ${kid.name}.`, 'family', { type: 'hero', id: kid.id });
+      }
+      // AI marriages
+      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player.clan && h.id !== g.player.heroId && this.rng.chance(0.004)) {
+        const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player.clan && o.id !== g.player.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
+        if (cand) {
+          h.spouse = cand.id; cand.spouse = h.id;
+          const wife = h.female ? h : cand, husband = h.female ? cand : h;
+          // wife joins husband's clan
+          const oc = g.clans[wife.clan]; if (oc) oc.members = oc.members.filter(m => m !== wife.id);
+          wife.clan = husband.clan; g.clans[husband.clan]?.members.push(wife.id);
+          g.chronicle(`${husband.name} ile ${wife.name} evlendi.`);
+        }
+      }
+    }
+  }
+  killHero(h, cause) {
+    const g = this.g;
+    h.alive = false; h.deathDay = g.day; h.deathCause = cause;
+    if (h.party) { const p = g.parties[h.party]; if (p && p.kind === 'lord') this.disband(p); }
+    if (h.spouse) { const s = g.heroes[h.spouse]; if (s) s.spouse = null; }
+    const c = g.clans[h.clan];
+    if (c && c.leader === h.id) {
+      const heirs = c.members.map(id => g.heroes[id]).filter(x => x && x.alive && g.age(x) >= 16).sort((a, b) => g.age(b) - g.age(a));
+      const heir = heirs.find(x => x.father === h.id || x.mother === h.id) || heirs[0];
+      if (heir) { c.leader = heir.id; g.chronicle(`${h.name} ${cause} sebebiyle öldü. ${c.name} başına ${heir.name} geçti.`); }
+    } else g.chronicle(`${h.name} öldü (${cause}).`);
+    if (h.id === g.player.heroId) g.emit('playerDeath', h);
+    else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(`${h.name} hayatını kaybetti (${cause}).`, 'family', { type: 'hero', id: h.id });
+  }
+}
+
+export function recruitCost(id) { const t = TROOPS[id]; return t ? Math.round(10 * Math.pow(t.tier, 1.6) * (t.mounted ? 1.5 : 1)) + 10 : 20; }
+export function stackFor(t) {
+  const tr = TROOPS[t.id]; if (!tr) return null;
+  return { id: t.id, name: tr.name, tier: tr.tier, cls: tr.cls, mounted: tr.mounted, hp: tr.hp, atk: tr.atk, def: tr.def, rng: tr.rng, spd: tr.spd, count: t.count, wounded: t.wounded || 0, culture: tr.culture };
+}
+export function terrainFor(b) {
+  return { plains: 'plains', steppe: 'steppe', desert: 'desert', oasis: 'desert', forest: 'forest', taiga: 'taiga', snow: 'snow', marsh: 'marsh', hills: 'hills', mountain: 'hills', beach: 'plains', river: 'plains', sea: 'plains' }[b] || 'plains';
+}
+export function partyName(g, p) {
+  if (p.kind === 'player') return g.heroes[g.player.heroId]?.name || 'Sen';
+  if (p.kind === 'lord') { const h = g.heroes[p.leader]; return h ? `${h.name} birliği` : 'Soylu birliği'; }
+  return p.name || { caravan: 'Kervan', villager: 'Köylüler', bandit: 'Haydutlar', deserter: 'Asker kaçakları' }[p.kind] || 'Bölük';
+}

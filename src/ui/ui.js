@@ -1,0 +1,136 @@
+// Tiny DOM toolkit shared by every Sancak panel. No framework: elements, panels, tooltips, toasts.
+export function el(tag, attrs = {}, ...kids) {
+  const [t, ...cls] = tag.split('.');
+  const e = document.createElement(t || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className += (e.className ? ' ' : '') + v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'tip') tip(e, v);
+    else if (k === 'dataset') Object.assign(e.dataset, v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const clear = e => { while (e.firstChild) e.firstChild.remove(); return e; };
+export const fmt = n => Math.round(n).toLocaleString('tr-TR');
+export const sign = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
+
+// ----- tooltips: value may be string | Node | () => string|Node -----------------------------
+let tipEl = null, tipFor = null;
+export function tip(target, content) {
+  target._tip = content;
+  target.addEventListener('pointerenter', showTip);
+  target.addEventListener('pointerleave', hideTip);
+  target.addEventListener('pointermove', moveTip);
+}
+function showTip(ev) {
+  const c = ev.currentTarget._tip; if (!c) return;
+  if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
+  tipFor = ev.currentTarget;
+  const v = typeof c === 'function' ? c() : c;
+  clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = v;
+  tipEl.classList.add('on'); moveTip(ev);
+}
+function moveTip(ev) {
+  if (!tipEl || tipFor !== ev.currentTarget) return;
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let x = ev.clientX + 16, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 12;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 10;
+  tipEl.style.transform = `translate(${x}px,${y}px)`;
+}
+export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; }
+// breakdown tooltip: title + [[label, value]] rows + total
+export function breakdown(title, rows, total, unit = '') {
+  return el('div.sk-bd', {}, el('div.sk-bd__t', {}, title),
+    ...rows.filter(r => r && r[1] !== 0).map(([l, v]) => el('div.sk-bd__r', {}, el('span', {}, l), el('b', { class: v < 0 ? 'neg' : 'pos' }, (typeof v === 'number' ? sign(v) : v) + unit))),
+    total != null ? el('div.sk-bd__r.tot', {}, el('span', {}, 'Toplam'), el('b', {}, (typeof total === 'number' ? fmt(total) : total) + unit)) : null);
+}
+
+// ----- panels (full-screen sheets over the map) -------------------------------------------------
+const stack = [];
+export function panel(title, { wide = false, onClose = null, cls = '', sub = '' } = {}) {
+  hideTip();
+  const body = el('div.sk-panel__body');
+  const closeBtn = el('button.sk-x', { title: 'Kapat (Esc)', 'aria-label': 'Kapat' }, '×');
+  const root = el('div.sk-panel' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''), { role: 'dialog' },
+    el('div.sk-panel__sheet', {},
+      el('header.sk-panel__head', {}, el('h2', {}, title), sub ? el('span.sk-panel__sub', {}, sub) : null, closeBtn),
+      body));
+  const api = {
+    root, body,
+    close() { if (!root.isConnected) return; root.classList.add('closing'); setTimeout(() => root.remove(), 160); const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); hideTip(); onClose && onClose(); },
+    setTitle(t) { root.querySelector('h2').textContent = t; },
+  };
+  closeBtn.onclick = () => api.close();
+  root.addEventListener('pointerdown', e => { if (e.target === root) api.close(); });
+  document.body.append(root); stack.push(api);
+  return api;
+}
+export function topPanel() { return stack[stack.length - 1]; }
+export function closeAllPanels() { for (const p of stack.slice()) p.close(); }
+export function anyPanel() { return stack.length > 0; }
+addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) { e.stopPropagation(); stack[stack.length - 1].close(); } }, true);
+
+// ----- tabs ---------------------------------------------------------------------------------
+export function tabs(defs, initial = 0, onChange = null) {
+  const bar = el('div.sk-tabs'), host = el('div.sk-tabhost');
+  const btns = defs.map((d, i) => el('button.sk-tab', { onclick: () => show(i) }, d.label));
+  bar.append(...btns);
+  let cur = -1;
+  function show(i) { cur = i; btns.forEach((b, j) => b.classList.toggle('on', j === i)); clear(host); host.append(defs[i].render()); onChange && onChange(i); }
+  show(initial);
+  return { el: el('div.sk-tabwrap', {}, bar, host), show, get current() { return cur; } };
+}
+
+// ----- toasts -------------------------------------------------------------------------------
+let toastHost = null;
+export function toast(text, kind = 'info', onClick = null) {
+  if (!toastHost) { toastHost = el('div.sk-toasts'); document.body.append(toastHost); }
+  const t = el('div.sk-toast.' + kind, { onclick: () => { onClick && onClick(); t.remove(); } }, el('i.sk-toast__mark'), el('span', {}, text));
+  toastHost.prepend(t);
+  while (toastHost.children.length > 6) toastHost.lastChild.remove();
+  setTimeout(() => t.classList.add('fade'), 6500); setTimeout(() => t.remove(), 7300);
+}
+
+// ----- dialog (choice) ----------------------------------------------------------------------
+export function choice(title, text, options, { portrait = null, banner = null, cls = '' } = {}) {
+  return new Promise(res => {
+    const p = panel(title, { cls: 'sk-choice ' + cls, onClose: () => res(null) });
+    const left = el('div.sk-choice__art');
+    if (portrait) left.append(portrait);
+    if (banner) left.append(banner);
+    const opts = el('div.sk-choice__opts', {}, options.map((o, i) => el('button.sk-btn' + (o.primary ? '.primary' : '') + (o.danger ? '.danger' : ''), {
+      disabled: o.disabled ? true : null, tip: o.tip || null,
+      onclick: () => { res(o.value ?? i); p.close(); },
+    }, el('span.sk-key', {}, String(i + 1)), o.label)));
+    p.body.append(el('div.sk-choice__wrap', {}, portrait || banner ? left : null, el('div.sk-choice__main', {}, typeof text === 'string' ? el('div.sk-choice__text', { html: text }) : text, opts)));
+    const key = e => { const n = +e.key; if (n >= 1 && n <= options.length && !options[n - 1].disabled && p.root.isConnected && topPanel() === p) { e.preventDefault(); opts.children[n - 1].click(); } };
+    addEventListener('keydown', key); const oc = p.close; p.close = () => { removeEventListener('keydown', key); oc(); };
+  });
+}
+
+// ----- small widgets ------------------------------------------------------------------------
+export function bar(value, max, cls = '') {
+  const pct = Math.max(0, Math.min(100, max ? value / max * 100 : 0));
+  return el('div.sk-bar' + (cls ? '.' + cls : ''), {}, el('i', { style: { width: pct + '%' } }));
+}
+export function canvasCopy(src, w = src.width, h = src.height, cls = '') {
+  const c = el('canvas' + (cls ? '.' + cls : ''), { width: w, height: h });
+  c.getContext('2d').drawImage(src, 0, 0, w, h);
+  return c;
+}
+export function num(input, min, max, val, onChange) {
+  const e = el('input.sk-num', { type: 'number', min, max, value: val });
+  e.oninput = () => onChange(Math.max(min, Math.min(max, +e.value || 0)));
+  return e;
+}
+export function stars(n, max = 5) { return el('span.sk-stars', {}, '◆'.repeat(n) + '◇'.repeat(Math.max(0, max - n))); }
