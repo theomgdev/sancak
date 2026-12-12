@@ -104,7 +104,7 @@ function inside(ctx, s) {
   const g = ctx.g, p = playerParty(g), me = playerHero(g);
   return new Promise(resolve => {
     p.inSettlement = s.id;
-    rememberPrices(g, s);
+    rememberPrices(g, ctx.sim, s);
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
     const rail = el('nav.sk-town__rail');
