@@ -132,8 +132,8 @@ async function newGame() {
 }
 function intro(town) {
   const g = ctx.g, h = playerHero(g);
-  choice('İlk sancak', `<p>Cebinde ${fmt(g.player.gold)} altın, arkanda bir avuç köylü delikanlı var. ${town.name} kalesinin bayrakları rüzgârda dalgalanıyor.</p>
-  <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek.</p>
+  choice('İlk sancak', `<p>Cebinde ${fmt(g.player.gold)} altın, arkanda bir avuç köylü delikanlı var. ${town.name} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
+  <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek. Zenginleşince atölye satın al, kendi kervanını yola çıkar, demirhanede kendi kılıcını döv.</p>
   <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, [{ label: `${town.name} şehrine gir`, primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
     .then(v => { if (v === 'enter') arrive(town); });
 }

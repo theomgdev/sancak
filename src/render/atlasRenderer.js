@@ -4,7 +4,9 @@
 import { LabelLayer } from './overlays.js';
 import { paintTile, TILE_PX } from './atlasTiles.js';
 
-const MIN_DIST = 25, MAX_DIST = 3000;
+// The 3D map's zoom is a camera distance; the atlas reads the same number through ZF so that the
+// same game zoom shows a similar span of land.
+const MIN_DIST = 40, MAX_DIST = 6000, ZF = 2.4;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const now = () => performance.now();
 
@@ -19,7 +21,7 @@ export class AtlasRenderer {
     this.srcCanvas = srcCanvas; srcCanvas.style.visibility = 'hidden';
     this.canvas = c; this.g = c.getContext('2d');
     this.labels = new LabelLayer(c);
-    this.cx = opts.x ?? 0; this.cy = opts.y ?? 0; this.dist = opts.zoom ?? 160; this.goalDist = this.dist;
+    this.cx = opts.x ?? 0; this.cy = opts.y ?? 0; this.dist = (opts.zoom ?? 160) * ZF; this.goalDist = this.dist;
     this.goal = null; this.followId = null;
     this.tiles = new Map(); this.queue = []; this.pending = new Set();
     this._sett = []; this._parties = []; this._path = null; this._hover = null;
@@ -108,8 +110,8 @@ export class AtlasRenderer {
   setRealmTint() {}
   focus(x, y, instant = false) { if (instant) { this.cx = +x; this.cy = +y; this.goal = null; } else this.goal = { x: +x, y: +y }; }
   follow(id) { this.followId = id == null ? null : id; }
-  getCameraTarget() { return { x: this.cx, y: this.cy, zoom: this.dist }; }
-  setZoom(d) { this.goalDist = clamp(+d || 160, MIN_DIST, MAX_DIST); }
+  getCameraTarget() { return { x: this.cx, y: this.cy, zoom: this.dist / ZF }; }
+  setZoom(d) { this.goalDist = clamp((+d || 160) * ZF, MIN_DIST, MAX_DIST); }
   worldToScreen(x, y) {
     const s = this.ppu;
     const sx = (x - this.cx) * s + this.width / 2, sy = (y - this.cy) * s + this.height / 2;
@@ -234,7 +236,7 @@ export class AtlasRenderer {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.fillStyle = '#cdb98e'; g.fillRect(0, 0, W, Hh);
     // pick tile level: one tile pixel ≈ 1.6 screen px
-    const L = clamp(Math.round(Math.log2(1.6 / s)), 0, 7);
+    const L = clamp(Math.round(Math.log2(1.6 / s)), -2, 7);
     const tw = TILE_PX * 2 ** L;
     const w0 = this.screenToWorld(0, 0), w1 = this.screenToWorld(W, Hh);
     const tx0 = Math.floor(w0.x / tw), ty0 = Math.floor(w0.y / tw), tx1 = Math.floor(w1.x / tw), ty1 = Math.floor(w1.y / tw);
@@ -273,7 +275,7 @@ export class AtlasRenderer {
   }
 
   _glyphs(list, s) {
-    const g = this.g; const k = clamp(s * 5, 4, 22);
+    const g = this.g; const k = clamp(s * 4.2, 4, 16);
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [type, x, y, sc] of list) {
       const p = this.worldToScreen(x, y); if (!p.visible) continue;
