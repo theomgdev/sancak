@@ -1,4 +1,5 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
+import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
@@ -450,6 +451,7 @@ export class Sim {
     const g = this.g;
     if (p.kind === 'refugee') { columnArrives(g, p, s); return; }
     if (p.kind === 'caravan') {
+      if (plagued(s) && s.plague.quarantine) { p.target = null; p.path = null; p.mode = 'idle'; return; } // turned away at a shut gate
       // trade: sell cargo, buy cheap goods
       let earn = 0;
       for (const [gid, n] of Object.entries(p.cargo)) { const pr = this.price(s, gid); earn += pr * n * 0.9; s.market[gid] = (s.market[gid] || 0) + n; }
@@ -741,9 +743,19 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
+    this.plagueDaily();
     if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); g.deliverNews(); }
     this.recruitRefresh();
     g.emit('day');
+  }
+  plagueDaily() {
+    const g = this.g, pc = g.player?.clan;
+    const out = plagueDay(g, this.rng, s => s.owner === pc);
+    const pp = g.player && g.parties[g.player.partyId];
+    const own = s => s.owner === pc || (pp && Math.hypot(s.x - pp.x, s.y - pp.y) < 300);
+    for (const s of out.started) { g.chronicle(`${s.name} şehrinde salgın başladı.`); g.notifyFrom(s.x, s.y, `${s.name} şehrinde salgın başladı${s.plague.quarantine ? '; kapılar kapandı' : ''}.`, 'war', { type: 'settlement', id: s.id }, own(s)); }
+    for (const [a, s] of out.spread) { g.chronicle(`Salgın ${a.name} şehrinden ${s.name} şehrine sıçradı.`); g.notifyFrom(s.x, s.y, `Salgın yollardan ${s.name} şehrine taşındı${s.plague.quarantine ? '; kapılar kapandı' : ''}.`, 'war', { type: 'settlement', id: s.id }, own(s)); }
+    for (const s of out.ended) g.notifyFrom(s.x, s.y, `${s.name} şehrinde salgın dindi.`, 'good', { type: 'settlement', id: s.id }, own(s));
   }
   price(s, gid) {
     const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;

@@ -1,4 +1,5 @@
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
+import { catchSickness, healMul, SICK_DAYS } from './plague.js';
 import { veteranMorale } from './veterans.js';
 import { attirePriceMul } from './attire.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
@@ -389,7 +390,9 @@ export function playerDaily(g, sim) {
   const surgeon = g.heroes[pl.roles.surgeon] || h;
   const med = surgeon.skills.medicine || 0;
   let healed = 0;
-  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
+  const sick = catchSickness(g, p, med, new RNG(hash(g.day, 4711)));
+  if (sick) g.notify(`${sick.town.name} yakınında salgın bölüğüne bulaştı: ${sick.hit} adam yatağa düştü. ${SICK_DAYS} gün boyunca yaralar yavaş iyileşir.${med < 60 ? ' İyi bir cerrah riski yarıya indirir.' : ''}`, 'war', { type: 'settlement', id: sick.town.id });
+  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) * healMul(g) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
   if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
   h.hp = Math.min(100, h.hp + 6 + med / 25 + (p.inSettlement ? 6 : 0));
   for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) c.hp = Math.min(100, c.hp + 7); }

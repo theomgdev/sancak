@@ -1,4 +1,5 @@
 // Sancak — boot, main loop, map wiring and HUD.
+import { plagued, setQuarantine } from './sim/plague.js';
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
@@ -258,6 +259,17 @@ function startGame(g) {
   audio.music('map', playerHero(g).culture);
   audio.ambience('map');
 }
+// plague in your own town: shut the gates or keep the market open
+function plagueAsk() {
+  const g = ctx.g, s = Object.values(g.settlements).find(t => t.plague?.ask && t.owner === g.player.clan);
+  if (!s) return false;
+  s.plague.ask = false; ctx.paused = true;
+  choice(`${s.name}: salgın`, `<p>Kâhyanın mektubu titrek bir elle yazılmış: ${s.name} sokaklarında salgın başladı. Hekimler kapıları kapatmanı istiyor; tüccarlar açık tutmanı.</p><p class="muted">Kapatırsan pazar durur ve refah daha hızlı düşer, ama salgın komşu şehirlere sıçramaz ve daha çabuk söner. Açık tutarsan ticaret sürer, salgın yollara karışabilir.</p>`, [
+    { label: 'Kapıları kapat', value: 'shut', primary: true },
+    { label: 'Pazar açık kalsın', value: 'open' },
+  ], { cls: 'sk-enc', locked: true }).then(v => { if (v === 'shut') { setQuarantine(g, s, true); toast(`${s.name} kapılarını kapattı.`, 'info'); } ctx.paused = false; });
+  return true;
+}
 function openRef(ref) {
   if (!ref) return;
   if (ref.type === 'settlement' || ref.type === 'kingdom' || ref.type === 'hero' || ref.type === 'clan') {
@@ -344,6 +356,7 @@ function settlementTip(s) {
   if (s.kind === 'castle') rows.push(el('div', {}, `Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Sur ${s.wallLevel}. derece`));
   if (s.kind === 'village') rows.push(el('div', {}, `${fmt(s.hearth)} hane · ${(s.produces || []).map(p => p.good).join(', ')}`));
   if (s.siege) rows.push(el('div.neg', {}, 'Kuşatma altında!'));
+  if (plagued(s)) rows.push(el('div.neg', {}, s.plague.quarantine ? 'Salgın var · kapılar kapalı' : 'Salgın var'));
   if (g.day < s.raidedUntil) rows.push(el('div.neg', {}, 'Yağmalanmış'));
   const pk = g.playerKingdomId(); if (k && pk && g.atWar(pk, k.id)) rows.push(el('div.neg', {}, 'Düşman toprağı'));
   const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, `Fiyatlar ${g.day - mem.day} gün önce görüldü`));
@@ -434,6 +447,7 @@ function loop(t) {
         if (p.path && p.path.length) giveSkillXp(g, 'riding', hours * 0.6);
         if (g.day !== before && g.player.waitUntil && g.day * 24 + g.hour >= g.player.waitUntil) { g.player.waiting = false; g.player.waitUntil = 0; ctx.paused = true; }
         if (intr) handleInterrupt(intr);
+        else if (plagueAsk()) { /* the gates of your own sick town wait on you */ }
         else if (ctx.campPending) { ctx.campPending = false; ctx.paused = true; runCampEvent(ctx).finally(() => { ctx.paused = false; }); }
         else {
           // reached a chased party?

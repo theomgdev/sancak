@@ -1,5 +1,6 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
+import { plagued } from '../sim/plague.js';
 import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
@@ -72,6 +73,10 @@ async function gate(ctx, s) {
   const ownMine = s.owner === g.player.clan;
   const war = k && pk && g.atWar(pk, k.id);
   const crime = (g.player.crimes || {})[k?.id] || 0;
+  if (plagued(s) && s.plague.quarantine && !ownMine) {
+    await choice(s.name, `<p>Kapılar zincirli. Surların üstünden bir nöbetçi sesleniyor: <i>“Salgın var! Kimse girmez, kimse çıkmaz. Bey buyruğu.”</i></p><p class="muted">Kapıların önünde yakılmış eşyaların dumanı tütüyor. Pazar kapalı; kervanlar geri dönüyor.</p>`, [{ label: 'Uzaklaş', primary: true }], { cls: 'sk-enc' });
+    return false;
+  }
   if (s.siege && !ownMine) {
     const by = g.parties[s.siege.by];
     if (by && by.kind !== 'player') {
@@ -127,6 +132,7 @@ function inside(ctx, s) {
     p.inSettlement = s.id;
     rememberPrices(g, ctx.sim, s);
     if (s.kind === 'town') g.deliverNews(n => n.at <= g.day || Math.hypot(n.x - s.x, n.y - s.y) < 700); // inns carry fresher word than the road
+    if (plagued(s)) toast(`${s.name} sokaklarında salgın var. Burada oyalanan bölüğe bulaşabilir; iyi bir cerrah riski azaltır.`, 'war');
     { const gl = s.kind !== 'village' ? gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next()) : null; const gr = gl ? null : greetingHere(g, s); if (gl || gr) toast(gl || gr); }
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
