@@ -17,6 +17,7 @@ export const ACTIVATE_R = REALM_CELL * 1.7, START_YEAR = 1084;
 
 const TRAITS = ['honor', 'mercy', 'valor', 'generosity', 'calculating'];
 
+export const NEWS_PER_DAY = 180, NEWS_MAX_DAYS = 6;
 export class Game {
   constructor(seed = 1337) {
     this.seed = seed >>> 0;
@@ -56,6 +57,22 @@ export class Game {
     const n = { text, kind, ref, day: this.day, hour: Math.floor(this.hour) };
     this.notices.push(n); if (this.notices.length > 200) this.notices.shift();
     this.emit('notice', n);
+  }
+  // News travels at a rider's pace: what happens far away reaches you days later, unless it touches your
+  // realm or your house. A town's inns carry fresher word than the road (see deliverNews).
+  notifyFrom(x, y, text, kind = 'info', ref = null, own = false) {
+    const pp = this.parties[this.player?.partyId];
+    const days = own || !pp ? 0 : Math.min(NEWS_MAX_DAYS, Math.floor(Math.hypot(x - pp.x, y - pp.y) / NEWS_PER_DAY));
+    if (!days) return this.notify(text, kind, ref);
+    (this.player.news ||= []).push({ text, kind, ref, x, y, at: this.day + days, day: this.day });
+  }
+  deliverNews(pred = n => n.at <= this.day) {
+    const q = this.player?.news; if (!q?.length) return 0;
+    const keep = [], out = [];
+    for (const n of q) (pred(n) ? out : keep).push(n);
+    this.player.news = keep;
+    for (const n of out) { const ago = this.day - n.day; this.notify(ago > 0 ? `${n.text} (${ago} gün önceki haber)` : n.text, n.kind, n.ref); }
+    return out.length;
   }
   chronicle(text) { this.log.push({ day: this.day, text }); if (this.log.length > 400) this.log.shift(); }
 

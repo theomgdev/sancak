@@ -125,6 +125,7 @@ function inside(ctx, s) {
   return new Promise(resolve => {
     p.inSettlement = s.id;
     rememberPrices(g, ctx.sim, s);
+    if (s.kind === 'town') g.deliverNews(n => n.at <= g.day || Math.hypot(n.x - s.x, n.y - s.y) < 700); // inns carry fresher word than the road
     { const gl = s.kind !== 'village' ? gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next()) : null; const gr = gl ? null : greetingHere(g, s); if (gl || gr) toast(gl || gr); }
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
