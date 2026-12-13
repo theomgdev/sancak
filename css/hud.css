@@ -6,7 +6,7 @@
 /* ---------- HUD ---------- */
 .sk-hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--text); }
 .sk-hud > * { pointer-events: auto; }
-.sk-hud__top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; }
+.sk-hud__top { position: absolute; left: 50%; top: 10px; transform: translateX(max(-50%, calc(268px - 50vw))); display: flex; gap: 10px; align-items: stretch; }
 .sk-hud__clock, .sk-hud__stats, .sk-hud__me, .sk-hud__menu {
   background: linear-gradient(180deg, rgba(34,30,24,.94), rgba(21,19,15,.94)), var(--grain); box-shadow: 0 6px 22px rgba(0,0,0,.45), inset 0 0 0 1px rgba(224,189,106,.25);
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
