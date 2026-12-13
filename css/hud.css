@@ -75,9 +75,12 @@
 .sk-fatal { position: fixed; inset: 2rem; z-index: 2000; background: #200; color: #fcc; padding: 1rem; overflow: auto; white-space: pre-wrap; font: 12px/1.4 monospace; user-select: text; }
 .sk-battlehost { position: fixed; inset: 0; z-index: 1000; }
 
-@media (max-width: 1100px) {
+/* the stat captions go first when the top bar would not fit beside the character card */
+@media (max-width: 1500px) {
   .sk-hud__stats .sk-stat span { display: none; }
   .sk-stat { min-width: 0; padding: 2px 5px; }
+}
+@media (max-width: 1100px) {
   .sk-menu span:not(.sk-key) { display: none; }
 }
 @media (max-width: 760px) {
