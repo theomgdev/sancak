@@ -2,7 +2,7 @@
 // a cloak: trade goods and provisions with weight and worth, the bag of gear, and what each hero wears.
 import { ITEMS, itemPower } from '../data/items.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, playerHero, playerParty, biomeHere, foodDaysText } from '../sim/player.js';
-import { inventorySummary, dropGood, CAT_NAME } from '../sim/inventory.js';
+import { inventorySummary, dropGood, CAT_NAME, canButcher, butcher, BUTCHER } from '../sim/inventory.js';
 import { overloadFactor } from '../sim/load.js';
 import { foodRows } from '../sim/realism.js';
 import { goodIcon, itemIcon, ensureTradeCss } from './trade.js';
@@ -71,6 +71,16 @@ export function openInventory(ctx) {
         el('div.skinv-grow__n', {}, el('b', {}, r.name), el('span', {}, `${fmt(r.weight)} kg`)),
         el('div.skinv-grow__c', {}, `×${fmt(r.count)}`),
         el('div.skinv-grow__v', {}, `≈ ${fmt(r.value)}`),
+        canButcher(r.id) ? el('button.skinv-cut', { title: 'Kes, etini ayır', onclick: async e => {
+          e.stopPropagation();
+          const b = BUTCHER[r.id], gives = [`${b.meat} et`, b.hides ? `${b.hides} deri` : null, b.wool ? `${b.wool} yün` : null].filter(Boolean).join(', ');
+          const warn = b.morale && playerHero(g)?.culture !== 'steppe' ? '<p class="neg">Adamların at etine burun kıvırır; moral düşer.</p>' : '';
+          const v = await choice(`${r.name} kesilsin mi?`, `<p>Her biri ${gives} eder. Et tuzlanmazsa sıcakta çabuk bozulur.</p>${warn}`,
+            [{ label: 'Birini kes', value: 1, primary: true }, ...(r.count > 1 ? [{ label: r.count > 5 ? 'Beşini kes' : `Hepsini kes (${r.count})`, value: Math.min(5, r.count) }] : []), { label: 'Vazgeç', value: 0 }]);
+          if (!v) return;
+          const res = butcher(g, r.id, v, playerParty(g));
+          if (res) { ctx.audio?.sfx?.('click'); toast(`${res.word}: ${fmt(res.got.meat || 0)} et${res.got.hides ? `, ${fmt(res.got.hides)} deri` : ''}${res.got.wool ? `, ${fmt(res.got.wool)} yün` : ''}.${res.morale ? ' Adamlar söylendi.' : ''}`, res.morale ? 'war' : 'good'); ctx.refresh && ctx.refresh(); changed(); }
+        } }, 'Kes') : el('span'),
         el('button.skinv-drop', { title: 'Yere bırak', onclick: async e => {
           e.stopPropagation();
           const v = await choice(`${r.name} bırakılsın mı?`, `<p>Elinde ${fmt(r.count)} birim var (${fmt(r.weight)} kg). Bıraktığın mal geri gelmez.</p>`,

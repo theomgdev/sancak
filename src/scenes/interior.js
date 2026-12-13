@@ -2407,10 +2407,11 @@ function armTargets(P, t, Sy, br) {
   const sw = Math.sin(t * 0.7 + ph) * 2;
   switch (P.action) {
     case 'wait': return { n: [-6, Sy + 80], f: [-12, Sy + 78], behind: true };
-    case 'gesture': { const act = Math.sin(t * 0.31 * sp + ph) > -0.2; return act ? { n: [26 + g * 10, Sy + 40 + g2 * 14], f: [-10, Sy + 84] } : { n: [16, Sy + 84 + br], f: [-12, Sy + 84] }; }
+    case 'gesture': { const a = smooth(-0.4, 0, Math.sin(t * 0.31 * sp + ph)); return { n: [lerp(16, 26 + g * 10, a), lerp(Sy + 84 + br, Sy + 40 + g2 * 14, a)], f: [lerp(-12, -10, a), Sy + 84] }; }
     case 'drink': {
       const u = frac(t * 0.11 * sp + P.phase), rr = u < 0.16 ? Math.sin(u / 0.16 * Math.PI) : 0;
-      return { n: [lerp(30, 16, rr), lerp(Sy + 60, Sy - 14, rr)], f: [26, Sy + 66], item: 'tankard', tilt: rr };
+      // the cup swings out and up in an arc: a straight line would pass under the shoulder and spin the elbow round
+      return { n: [lerp(30, 16, rr) + Math.sin(rr * Math.PI) * 26, lerp(Sy + 60, Sy - 14, rr)], f: [26, Sy + 66], item: 'tankard', tilt: rr };
     }
     case 'wipe': return { n: [30 + 10 * Math.sin(t * 3.1 + ph), Sy + 88], f: [22 + 8 * Math.sin(t * 3.1 + ph + 1.6), Sy + 90], item: 'rag' };
     case 'lean': return { n: [30, Sy + 84], f: [22, Sy + 86], item: 'tankard', tilt: 0 };
@@ -2419,8 +2420,9 @@ function armTargets(P, t, Sy, br) {
     case 'hammer': {
       const v = hammerPhase(P, t), top = [6, Sy - 36], sp2 = [52, Sy + 78];
       let n;
-      if (v < 0.62) { const q = smooth(0, 1, v / 0.62); n = [lerp(sp2[0], top[0], q), lerp(sp2[1], top[1], q)]; }
-      else if (v < 0.72) { const q = (v - 0.62) / 0.1; n = [lerp(top[0], sp2[0], q * q), lerp(top[1], sp2[1], q * q)]; }
+      // lift and strike both bow outward so the hand never passes through the shoulder
+      if (v < 0.62) { const q = smooth(0, 1, v / 0.62); n = [lerp(sp2[0], top[0], q) + Math.sin(q * Math.PI) * 30, lerp(sp2[1], top[1], q)]; }
+      else if (v < 0.72) { const q = (v - 0.62) / 0.1, e = q * q; n = [lerp(top[0], sp2[0], e) + Math.sin(e * Math.PI) * 30, lerp(top[1], sp2[1], e)]; }
       else n = sp2;
       return { n, f: [44, Sy + 82], item: 'hammer' };
     }

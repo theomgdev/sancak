@@ -52,3 +52,23 @@ export function dropGood(g, gid, n) {
   inv[gid] = have - k; if (!inv[gid]) delete inv[gid];
   return k;
 }
+
+// Butchering a beast from the herd: meat now, hides and wool for the market. Horses are eaten only
+// where the steppe custom allows it without grumbling; elsewhere the men take it as a bad sign.
+export const BUTCHER = {
+  cattle: { meat: 8, hides: 1, word: 'Sığır kestin' },
+  sheep: { meat: 3, wool: 1, hides: 0, word: 'Koyun kestin' },
+  horses: { meat: 6, hides: 1, word: 'At kestin', morale: -4, steppeOk: true },
+};
+export function canButcher(gid) { return !!BUTCHER[gid]; }
+export function butcher(g, gid, n, party) {
+  const b = BUTCHER[gid]; if (!b) return null;
+  const inv = g.player.inventory.goods; const k = Math.min(inv[gid] || 0, Math.max(0, n | 0)); if (!k) return null;
+  inv[gid] -= k; if (!inv[gid]) delete inv[gid];
+  const got = {};
+  for (const out of ['meat', 'hides', 'wool']) if (b[out]) { got[out] = b[out] * k; inv[out] = (inv[out] || 0) + b[out] * k; }
+  const hero = g.heroes[g.player.heroId];
+  let morale = 0;
+  if (b.morale && !(b.steppeOk && hero?.culture === 'steppe')) { morale = b.morale * Math.min(3, k); if (party) party.morale = Math.max(0, party.morale + morale); }
+  return { got, morale, word: b.word };
+}

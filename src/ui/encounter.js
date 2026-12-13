@@ -13,6 +13,7 @@ import { lordGreeting, relationBand } from '../data/flavor.js';
 import { RNG, hash } from '../core/rng.js';
 import { openLordTalk } from './talk.js';
 import { demandOutcome } from '../sim/demand.js';
+import { difficultyOf } from '../sim/difficulty.js';
 
 export function shieldOf(g, clanId, size = 96) {
   const c = g.clans[clanId]; if (!c?.banner) return null;
@@ -214,7 +215,7 @@ export function playerSide(ctx) {
   return {
     name: playerClan(g).name, color: playerClan(g).color || '#7a1f1f', isPlayer: true,
     leader: { name: h.name, tactics: h.skills.tactics, leadership: h.skills.leadership },
-    heroes, troops: p.troops.map(stackFor).filter(Boolean), morale: p.morale,
+    heroes, troops: p.troops.map(stackFor).filter(Boolean), morale: p.morale, taken: difficultyOf(g).taken,
   };
 }
 export function fight(ctx, q, attacker = 'player', extra = {}) {

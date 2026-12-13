@@ -11,6 +11,7 @@ import { makeName } from '../data/cultures.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName, DAYS_PER_YEAR } from './game.js';
 import { recruitCost } from './sim.js';
 import { foodFactor } from './realism.js';
+import { difficultyOf } from './difficulty.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -300,6 +301,7 @@ export function wageBreakdown(g) {
   const disc = Math.round(troops * Math.min(0.2, steward / 1000));
   rows.push(['Askerler', -troops]);
   if (disc) rows.push(['Kâhya indirimi', disc]);
+  const dw = difficultyOf(g).wages; if (dw !== 1) rows.push([dw < 1 ? 'Destan yolu: hafif ücret' : 'Demir yolu: pahalı asker', -Math.round(troops * (dw - 1))]);
   let comp = 0; for (const id of g.player.companions) { const h = g.heroes[id]; if (h?.alive) comp += 5 + Math.round((h.level || 1) * 1.5); }
   if (comp) rows.push(['Yoldaşlar', -comp]);
   let gar = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (s?.garrison) for (const t of s.garrison) gar += t.count * (TROOPS[t.id]?.wage || 1) * 0.5; }

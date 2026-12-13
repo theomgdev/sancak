@@ -9,6 +9,7 @@ import { councilDay, propose as councilPropose } from './council.js';
 import { armyDay, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
+import { difficultyOf } from './difficulty.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -465,7 +466,7 @@ export class Sim {
     if (a.kind === 'villager' || a.kind === 'caravan') return false;
     if (a.target?.type === 'party' && a.target.id === b.id) return true;
     const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
-    return pa > pb * 1.05;
+    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness : 1.05);
   }
   sideFromParty(p, isPlayer = false) {
     const g = this.g;

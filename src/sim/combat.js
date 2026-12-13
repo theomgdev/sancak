@@ -203,6 +203,7 @@ function normSide(s, key) {
     key, name: String(s.name ?? (key === 'attacker' ? 'Saldıranlar' : 'Savunanlar')),
     color: typeof s.color === 'string' ? s.color : (key === 'attacker' ? '#7a1f1f' : '#2e4a6b'),
     isPlayer: !!s.isPlayer,
+    taken: clamp(num(s.taken, 1), 0.3, 3),
     leader: { name: String(L.name ?? 'Kumandan'), tactics: clamp(num(L.tactics, 0), 0, 300), leadership: clamp(num(L.leadership, 0), 0, 300) },
     heroes: (Array.isArray(s.heroes) ? s.heroes : []).filter(Boolean).map((h, i) => ({
       id: String(h.id ?? `${key}_hero_${i}`), name: String(h.name ?? 'Yiğit'), power: Math.max(0, num(h.power, 20)),
@@ -493,6 +494,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       let dmg = power * (ws[j] / tw) * matchFn(s);
       // receiving-side modifiers
       dmg *= modOf(TACTICS[tac[toKey]].mods.taken, s.cls);
+      dmg *= Tgt.taken ?? 1; // difficulty: how hard the blows land on the player's men
       if (sg && toKey === 'defender') {
         const cover = kind === 'ranged' ? (1 + 0.6 * W * wallCover) : (1 + 0.45 * W * wallCover * (1 - access * 0.5));
         dmg /= cover * (1 + sg.defenderAdvantage * wallCover);

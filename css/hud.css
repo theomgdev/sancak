@@ -87,3 +87,11 @@
 .sk-stat__tag { display: inline; margin-left: .35rem; font-style: normal; letter-spacing: .04em; text-transform: none; color: #d9a55a; }
 .sk-stat__tag:empty { display: none; }
 .sk-stat.slow b { color: #d9a55a; }
+.sk-title__age { max-width: 34rem; margin: 1.6rem auto 0; padding: .55rem .9rem; color: var(--vellum); font-size: .86rem; line-height: 1.45;
+  border: 1px solid rgba(184,144,62,.45); border-radius: 4px; background: rgba(21,19,15,.62); text-shadow: 0 1px 3px #000; }
+.sk-title__age::before { content: '18+'; display: inline-block; margin-right: .5rem; padding: 0 .35rem; border: 1px solid var(--gold); border-radius: 3px; color: var(--gold-hi); font-weight: 700; font-size: .78rem; }
+.sk-camp { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem .2rem; border-bottom: 1px solid rgba(184,144,62,.2); }
+.sk-camp__who { display: flex; flex-direction: column; gap: .15rem; }
+.sk-camp__who b { color: var(--vellum); font-size: 1.05rem; }
+.sk-camp__acts { display: flex; gap: .4rem; }
+.sk-center { font-size: 1.15rem; line-height: 1; padding: .2rem .5rem; }

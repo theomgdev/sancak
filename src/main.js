@@ -15,7 +15,8 @@ import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
 import { REALM_CELL } from './world/worldgen.js';
 import { CULTURES } from './data/cultures.js';
-import { saveGame, loadGame, hasSave, deleteSave } from './sim/save.js';
+import { saveGame, loadGame, deleteSave, listCampaigns, newCampaignId } from './sim/save.js';
+import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory } from './ui/quests.js';
@@ -81,22 +82,51 @@ async function boot() {
   showTitle();
 }
 
-function showTitle() {
-  const saved = hasSave();
+async function showTitle() {
+  const camps = await listCampaigns();
+  const last = camps[0];
   const t = el('div.sk-title', {},
     el('div.sk-title__inner', {},
       el('div.sk-title__orn', {}, '✠'),
       el('h1', {}, 'Sancak'),
       el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
       el('div.sk-title__menu', {},
-        saved ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(); } }, 'Kaldığın yerden devam et') : null,
-        el('button.sk-btn' + (saved ? '' : '.primary'), { onclick: () => { audio.init(); t.remove(); newGame(); } }, 'Yeni sefer'),
+        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, `Devam et: ${last.name}`) : null,
+        el('button.sk-btn' + (last ? '' : '.primary'), { onclick: async () => { audio.init(); const d = await pickDifficulty(); if (d == null) return; t.remove(); newGame(false, d); } }, 'Yeni sefer'),
+        camps.length ? el('button.sk-btn', { onclick: () => showCampaigns(t) }, camps.length > 1 ? `Bütün seferler (${camps.length})` : 'Seferler') : null,
         el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
       ),
+      el('p.sk-title__age', {}, '18 yaş ve üzeri içindir. Savaş, şiddet, esaret, entrika ve yetişkin temaları içerir; bunlar açık sahnelerle değil, anlatı ve sonuçlarla işlenir.'),
       el('p.sk-title__foot', {}, 'Her dünya bir tohumdan doğar; ufka yürüdükçe yeni krallıklar belirir.'),
     ));
   document.body.append(t);
   audio.music('title', 'steppe');
+}
+// the road's weight is chosen once, at the start, and stays with the character
+async function pickDifficulty() {
+  const v = await choice('Hangi yoldan?', '<p>Bu seçim sefer boyunca değişmez. Her karakterin tek bir kaydı vardır ve geri dönülmez anlarda kendiliğinden yazılır: kaybedilen savaş kaybedilmiş kalır.</p>',
+    DIFFICULTY.map(d => ({ label: `${d.name}: ${d.sub}`, value: d.id, primary: d.id === 1, tip: d.desc })));
+  return v == null ? null : v;
+}
+async function showCampaigns(titleEl) {
+  const p = panel('Seferler', { sub: 'Her karakterin tek bir kaydı, tek bir hikâyesi var' });
+  const draw = async () => {
+    clear(p.body);
+    const camps = await listCampaigns();
+    if (!camps.length) { p.body.append(el('p.muted', {}, 'Kayıtlı sefer kalmadı.')); return; }
+    for (const c of camps) {
+      const d = DIFFICULTY[c.difficulty ?? 1];
+      p.body.append(el('div.sk-camp', {},
+        el('div.sk-camp__who', {}, el('b', {}, c.name), el('span.muted', {}, [c.clan, `${c.day || 0}. gün`, d ? d.name : null, c.renown ? `${fmt(c.renown)} ün` : null].filter(Boolean).join(' · '))),
+        el('div.sk-camp__acts', {},
+          el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
+          el('button.sk-btn.danger.small', { onclick: async () => {
+            const ok = await choice('Seferi sil', `<p>${c.name} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>`, [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
+            if (ok) { await deleteSave(c.id); draw(); }
+          } }, 'Sil'))));
+    }
+  };
+  draw();
 }
 function showAbout() {
   const p = panel('Hakkında');
@@ -111,7 +141,7 @@ function showAbout() {
     <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
 }
 
-async function newGame(auto = false) {
+async function newGame(auto = false, difficulty = 1) {
   const { openCreator } = await import('./ui/creator.js');
   const seed = (Math.random() * 1e9) | 0;
   openCreator({
@@ -133,6 +163,7 @@ async function newGame(auto = false) {
       const towns = Object.values(g.settlements).filter(s => s.kind === 'town' && s.realmOrigin === k.id);
       const town = towns[0] || Object.values(g.settlements).find(s => s.kind === 'town');
       const h = createPlayer(g, { ...res, x: town.x + 3, y: town.y + 3 });
+      g.player.difficulty = difficulty; g.player.campaignId = newCampaignId();
       recomputePower(g, h);
       if (res.renown) addRenown(g, res.renown);
       g.player.known[town.id] = true;
@@ -151,9 +182,9 @@ function intro(town) {
   <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, [{ label: `${town.name} şehrine gir`, primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
     .then(v => { if (v === 'enter') arrive(town); });
 }
-async function continueGame() {
+async function continueGame(id) {
   showLoading('Kayıt yükleniyor…');
-  const g = await loadGame();
+  const g = await loadGame(id);
   hideLoading();
   if (!g) { toast('Kayıt okunamadı.', 'war'); newGame(); return; }
   startGame(g);
@@ -326,7 +357,9 @@ function partyTip(q) {
 // encounters & arrival
 function encounter(partyId, forced) {
   ctx.paused = true; hud.refresh();
-  openEncounter(ctx, partyId, forced).then(() => { ctx.map.setPath(null); hud.refresh(); });
+  // what happens on the road happens: the slot is written before and after, so a reload cannot undo it
+  autosave();
+  openEncounter(ctx, partyId, forced).then(() => { ctx.map.setPath(null); hud.refresh(); autosave(); });
 }
 function arrive(s) {
   const g = ctx.g, p = playerParty(g);
@@ -334,7 +367,7 @@ function arrive(s) {
   p.path = null; p.target = null; ctx.map.setPath(null);
   g.player.known[s.id] = true;
   if (s.kind === 'hideout' && s.cleared) { toast('Sığınak boş; yalnızca küllenmiş ocaklar kalmış.'); return; }
-  questsOnArrive(ctx, s).catch(e => console.error(e)).then(() => openSettlement(ctx, s)).then(() => { hud.refresh(); }).catch(e => reportError(e && e.stack || e));
+  questsOnArrive(ctx, s).catch(e => console.error(e)).then(() => openSettlement(ctx, s)).then(() => { hud.refresh(); autosave(); }).catch(e => reportError(e && e.stack || e));
 }
 ctx.arrive = arrive;
 function playerDied() {
@@ -344,7 +377,7 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', `<p>${dead.name} ${yrs} yaşında hayatını kaybetti. ${c.name} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">${st.days || 0} gün · ${st.won || 0} zafer · ${fmt(c.renown)} ün</p>`, [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(() => { deleteSave(); location.reload(); });
+    choice('Son', `<p>${dead.name} ${yrs} yaşında hayatını kaybetti. ${c.name} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">${st.days || 0} gün · ${st.won || 0} zafer · ${fmt(c.renown)} ün</p>`, [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
     return;
   }
   const P = panel(`${dead.name} öldü`, { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
@@ -473,6 +506,7 @@ const hud = {
           el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
           el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
           this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde bekle (T)' }, 'Bekle'),
+          el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, '⌖'),
         ),
         el('div.sk-hud__stats', {},
           this.sGold = stat('Altın', 'gold'), this.sTroops = stat('Asker', 'troops'), this.sFood = stat('Erzak', 'food'),
@@ -596,6 +630,7 @@ function toggleWait() {
   hud.refresh();
 }
 ctx.toggleWait = toggleWait;
+function centerOnParty() { const g = ctx.g, p = g?.player && playerParty(g); if (!p || !ctx.map) return; ctx.map.focus(p.x, p.y); ctx.map.follow(p.id); audio.sfx('click'); }
 function toggleMapMode() {
   if (!HAS_GL) { toast('Bu tarayıcıda 3B harita açılamıyor; atlas görünümündesin.', 'info'); return; }
   localStorage.setItem('sancak.mapMode', mapMode() === 'atlas' ? '3d' : 'atlas');
@@ -619,7 +654,8 @@ function openSettings() {
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       el('button.sk-btn', { onclick: async () => { await autosave(); toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
       el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında'),
-      el('button.sk-btn.danger', { onclick: async () => { if (await choice('Yeni sefer', 'Mevcut kayıt silinecek. Emin misin?', [{ label: 'Evet, sil ve baştan başla', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { await deleteSave(); location.reload(); } } }, 'Kaydı sil, baştan başla')),
+      el('button.sk-btn', { onclick: async () => { if (await choice('Ana menü', '<p>Sefer kaydedilip ana menüye dönülecek. Başka bir karakterle sürdürebilir ya da yeni bir sefere çıkabilirsin.</p>', [{ label: 'Kaydet ve ana menüye dön', primary: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { await autosave(); location.reload(); } } }, 'Ana menüye dön')),
+    el('p.muted', { style: { fontSize: '.85rem', marginTop: '.6rem' } }, `Yol: ${DIFFICULTY[ctx.g.player.difficulty ?? 1].name}. Bu karakterin tek kaydı var; savaşlardan, esaretten ve büyük kararlardan sonra kendiliğinden yazılır.`),
   );
 }
 
@@ -662,7 +698,7 @@ addEventListener('keydown', e => {
   else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'o') ctx.openArmy(); else if (k === 'j') ctx.openChronicle();
   else if (k === 'q') ctx.openQuests(); else if (k === 't') toggleWait();
   else if (e.key === 'Escape') openSettings();
-  else if (k === 'f') { const p = playerParty(g); ctx.map.focus(p.x, p.y); ctx.map.follow(p.id); }
+  else if (k === 'f') centerOnParty();
   else if (k === 'm') toggleMapMode();
 });
 addEventListener('pointerdown', () => audio.init(), { once: true });
