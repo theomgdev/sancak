@@ -5074,6 +5074,10 @@ export default {
   // Weather
   "Kar": "Snow",
   "Sis": "Fog",
+  // Encounter
+  "Yol kenarındaki çalılıklardan çıkan": "Out of the roadside bushes, the",
+  "Yaklaştığın": "Ahead, the",
+  "seninle denk": "evenly matched with you",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

@@ -32,7 +32,7 @@ function strengthLine(g, p, q) {
   const army = armyMembers(g).length ? armyTotals(g) : null;
   const a = army ? army.power : partyPower(p, g), b = partyPower(q, g);
   const r = b / Math.max(1, a);
-  const word = r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf';
+  const word = Tt(r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf');
   const mine = army ? Tt('Ordunda {p1} sancak altında <em>{p2}</em> kişi var.', { p1: army.parties, p2: fmt(army.men) }) : Tt('Senin yanında <em>{p1}</em> kişi var.', { p1: fmt(healthyCount(p)) });
   let ground = '';
   try { const t = terrainFor(g.world.biome(p.x, p.y)), fx = terrainEffects(t, battleWeather(g.weatherAt(p.x, p.y))); if (fx.length) ground = `<p class="muted">${terrainName(t)}: ${fx.join(', ')}.</p>`; } catch (e) { }
@@ -50,7 +50,7 @@ export async function openEncounter(ctx, partyId, forced) {
   const name = partyName(g, q);
   let text = '';
   const rng = new RNG(hash(g.day, g.hour | 0, partyId.length));
-  if (q.kind === 'bandit') text = Tt('<p>{p1} {p2}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>', { p1: forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın', p2: name });
+  if (q.kind === 'bandit') text = Tt('<p>{p1} {p2}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>', { p1: Tt(forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'), p2: name });
   const chief = chiefOfParty(g, q);
   if (chief) text = Tt('<p>{p1} kalabalığın önünde biri var: <b>{p2}</b>. {p3}; başına {p4} altın ödül konmuş.</p><p class="muted">{p5}</p>', { p1: forced ? 'Yolu kesen' : 'Yaklaştığın', p2: chief.name, p3: famed(chief), p4: fmt(bounty(chief)), p5: TEMPERS[chief.temper].hint });
   else if (q.kind === 'hunter') text = Tt('<p>Tozlu pelerinli atlılar yolu tutmuş. Öndeki bir kâğıt açıyor; üstünde senin eşkâlin var. <i>“{p1} başına {p2} altın koydu. İstersen o parayı sen öde, biz de işimize bakalım. İstemezsen, kolay ya da zor, bizimle geleceksin.”</i></p>', { p1: g.kingdoms[q.kingdom]?.name || 'Diyar', p2: fmt(bountyOf(g, q.kingdom)) });
