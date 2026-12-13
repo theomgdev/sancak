@@ -376,8 +376,9 @@ export class Game {
 
 export function clanName(rng, culture) {
   const base = makeName(rng, culture, false);
-  const fmt = { steppe: n => Tt('{p1} Oğulları', { p1: n }), north: n => `${n}ingler`, west: n => Tt('{p1} Hanedanı', { p1: n }), desert: n => `Benî ${n}`,
-    empire: n => `${n}os Evi`, forest: n => Tt('{p1}viçler', { p1: n }), highland: n => Tt('Mac{p1} Klanı', { p1: n.toLowerCase() }) }[culture] || (n => Tt('{p1} Hanedanı', { p1: n }));
+  // Stored in one form for every language; i18n PATTERNS turn these shapes into English when shown.
+  const fmt = { steppe: n => `${n} Oğulları`, north: n => `${n}ingler`, west: n => `${n} Hanedanı`, desert: n => `Benî ${n}`,
+    empire: n => `${n}os Evi`, forest: n => `${n}viçler`, highland: n => `Mac${n.toLowerCase()} Klanı` }[culture] || (n => `${n} Hanedanı`);
   return fmt(base);
 }
 

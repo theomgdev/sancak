@@ -59,7 +59,7 @@ export async function openEncounter(ctx, partyId, forced) {
   else if (q.kind === 'refugee') text = Tt('<p>Yolda ağır ağır ilerleyen bir kafile: {p1} kişi, birkaç öküz arabası, sırtlarda bohçalar. {p2} yandı; {p3} gidiyorlar. Çocuklar sana bakıyor, büyükler bakmamaya çalışıyor.</p>', { p1: fmt(troopCount(q)), p2: g.settlements[q.home]?.name || 'Köyleri', p3: g.settlements[q.dest]?.name || 'şehre' });
   else if (q.kind === 'villager') text = Tt('<p>{p1} öküz arabalarıyla pazara mal taşıyor. Seni görünce tedirginleşiyorlar.</p>', { p1: name });
   else if (h) {
-    text = `<p><b>${h.name}</b> (${g.clans[h.clan]?.name || ''}) ${forced ? 'birliğini üzerine sürdü' : 'atını yanına çekti'}.</p>`;
+    text = Tt(forced ? '<p><b>{p1}</b> ({p2}) birliğini üzerine sürdü.</p>' : '<p><b>{p1}</b> ({p2}) atını yanına çekti.</p>', { p1: h.name, p2: TXe(g.clans[h.clan]?.name || '') });
     try { text += `<p><i>“${lordGreeting(rng, h.relation || 0, Object.entries(h.traits).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]?.[0], { name: playerHero(g).name, lord: h.name })}”</i></p>`; } catch (e) { }
   }
   text += strengthLine(g, p, q);

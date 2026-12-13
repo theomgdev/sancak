@@ -1,6 +1,6 @@
 // "Ordu": the host that marches under the player's banner. A row of swaying standards, one per
 // lord, the cohesion that holds them together (itemised), and the lords within reach of a summons.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx as TXa } from '../i18n/index.js';
 import { el, panel, tip, breakdown, toast, fmt, clear, bar } from './ui.js';
 import * as A from '../sim/army.js';
 import { playerParty, playerHero } from '../sim/player.js';
@@ -66,7 +66,7 @@ export function openArmy(ctx) {
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         list.append(el('div.ar-row', {},
           h ? el('div.ar-row__pt', {}, ctx.heroPortrait(h, 52)) : null,
-          el('div.ar-row__main', {}, el('b', {}, h?.name || '—'), el('span', {}, Tt('{p1} · ilişki {p2}', { p1: c?.name || '', p2: h?.relation || 0 }))),
+          el('div.ar-row__main', {}, el('b', {}, h?.name || '—'), el('span', {}, Tt('{p1} · ilişki {p2}', { p1: TXa(c?.name || ''), p2: h?.relation || 0 }))),
           el('div.ar-row__num', {}, el('b', {}, fmt(healthyCount(q))), el('span', {}, 'asker')),
           el('div.ar-row__num', {}, el('b', {}, fmt(partyPower(q, g))), el('span', {}, 'güç')),
           el('div.ar-row__num', {}, el('b', {}, d < 8 ? 'yanında' : `${Math.round(d)}`), el('span', {}, d < 8 ? '' : 'fersah geride')),
@@ -86,7 +86,7 @@ export function openArmy(ctx) {
       if (info.ok) tip(btn, () => breakdown('Çağrının bedeli (nüfuz)', info.rows, info.cost));
       cl.append(el('div.ar-row' + (info.ok ? '' : '.off'), {},
         h ? el('div.ar-row__pt', {}, ctx.heroPortrait(h, 52)) : null,
-        el('div.ar-row__main', {}, el('b', {}, h?.name || '—'), el('span', {}, Tt('{p1} · ilişki {p2}', { p1: c?.name || '', p2: h?.relation || 0 }))),
+        el('div.ar-row__main', {}, el('b', {}, h?.name || '—'), el('span', {}, Tt('{p1} · ilişki {p2}', { p1: TXa(c?.name || ''), p2: h?.relation || 0 }))),
         el('div.ar-row__num', {}, el('b', {}, fmt(healthyCount(q))), el('span', {}, 'asker')),
         el('div.ar-row__num', {}, el('b', {}, fmt(partyPower(q, g))), el('span', {}, 'güç')),
         el('div.ar-row__num', {}, el('b', {}, `${Math.round(d)}`), el('span', {}, 'fersah')),

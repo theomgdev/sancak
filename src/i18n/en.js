@@ -5108,6 +5108,9 @@ export default {
   "Arkhontissa": "Archontissa",
   "{p1} birlik · {p2} asker": "{p1} parties · {p2} troops",
   "{p1} meclisi": "{p1} council",
+  // Encounter lords
+  "<p><b>{p1}</b> ({p2}) birliğini üzerine sürdü.</p>": "<p><b>{p1}</b> ({p2}) rides straight at you with their party.</p>",
+  "<p><b>{p1}</b> ({p2}) atını yanına çekti.</p>": "<p><b>{p1}</b> ({p2}) reins in beside you.</p>",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the
@@ -5121,6 +5124,13 @@ export const PATTERNS = [
   [/^1 gün$/, '1 day'],
   [/^([\d.,]+) hanedan$/, '$1 clans'],
   [/^(\S+) (Hanlığı|Yarlığı|Krallığı|Emirliği|Despotluğu|Knezliği|Birliği)$/, (m, n, r) => `${({ Hanlığı: 'Khanate', Yarlığı: 'Jarldom', Krallığı: 'Kingdom', Emirliği: 'Emirate', Despotluğu: 'Despotate', Knezliği: 'Principality', Birliği: 'Union' })[r]} of ${n}`],
+  // Clan names (sim/game.js clanName) are stored in Turkish shape and shown in English here.
+  [/^(\S+) Oğulları$/, 'Sons of $1'],
+  [/^(\S+) Hanedanı$/, 'House of $1'],
+  [/^(\S+)os Evi$/, 'House of $1os'],
+  [/^(\S+)viçler$/, '$1vichi'],
+  [/^(\S+)ingler$/, '$1ings'],
+  [/^(Mac\S+) Klanı$/, 'Clan $1'],
   [/^(\d+) yaşında$/, 'aged $1'],
   [/^(\d+)\. katmanda$/, 'at tier $1'],
   [/^(\d+)\. katman hanedan$/, 'tier $1 clan'],

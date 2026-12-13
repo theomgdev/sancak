@@ -695,7 +695,7 @@ PAGES.kingdom = (ctx, r, L, nav) => {
         ['Hükümdar hanedanı', ruler ? L({ type: 'clan', id: ruler.id }) : '—'],
         ['Mareşal', marshal ? L({ type: 'hero', id: marshal.id }) : 'Atanmamış'],
         ['Kültür', L({ type: 'culture', id: k.culture })],
-        ['Hanedan', fmt(clans.length)],
+        [PL('Hanedan', 'Clans'), fmt(clans.length)],
         ['Topraklar', Tt('{p1} şehir · {p2} kale · {p3} köy', { p1: towns.length, p2: castles.length, p3: vills.length })],
         ['Sahadaki ordu', Tt('{p1} birlik · {p2} asker', { p1: lords.length, p2: fmt(men) })],
         ['Garnizonlar', `${fmt(garrison)} asker`],

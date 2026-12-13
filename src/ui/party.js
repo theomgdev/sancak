@@ -299,7 +299,7 @@ export function openParty(ctx) {
     const here = p.inSettlement && g.settlements[p.inSettlement];
     prisBox.append(el('div.sk-section', {}, 'Tutsaklar'));
     const ph = (g.player.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
-    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('div.pt-ph', { tip: Tt('{p1}{p2}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.', { p1: h.name, p2: g.clans[h.clan] ? ' · ' + g.clans[h.clan].name : '' }) }, portraitOf(g, h, 36), el('span', {}, h.name)))));
+    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('div.pt-ph', { tip: Tt('{p1}{p2}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.', { p1: h.name, p2: g.clans[h.clan] ? ' · ' + TXp(g.clans[h.clan].name) : '' }) }, portraitOf(g, h, 36), el('span', {}, h.name)))));
     if (!p.prisoners.length) { prisBox.append(el('div.tr-empty', {}, 'Zincirde kimse yok.')); return; }
     prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, (Tt('{p1} tutsak · fidye değeri', { p1: fmt(p.prisoners.reduce((a, t) => a + t.count, 0)) }) + ' ')), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
       here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: Tt('{p1} fidyecilerine bütün tutsakları sat.', { p1: here.name }), onclick: () => {
