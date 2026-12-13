@@ -12,7 +12,7 @@ import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/v
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
-import { partyName, stackFor, terrainFor } from '../sim/sim.js';
+import { partyName, stackFor, terrainFor, shareCasualties } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
 import { battleWeather, terrainEffects, terrainName } from '../sim/combat.js';
 import { ITEMS } from '../data/items.js';
@@ -305,36 +305,23 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
     });
   });
 }
-function applyToParty(p, result, side, idsFilter = null) {
-  const cas = result.casualties?.[side] || {};
-  const lost = { killed: 0, wounded: 0 };
-  for (const st of p.troops) {
-    const c = cas[st.id]; if (!c) continue;
-    // stacks may be shared between several parties of the same side: scale by share
-    const k = Math.min(st.count, c.killed || 0), w = c.wounded || 0, cap = c.captured || 0;
-    st.count -= Math.min(st.count, k + cap); st.wounded = Math.min(st.count, st.wounded + w);
-    lost.killed += k; lost.wounded += w;
-    const xp = result.xp?.[side]?.[st.id]; if (xp) st.xp += xp;
-    c.killed = 0; c.wounded = 0; c.captured = 0; // consume
-  }
-  p.troops = p.troops.filter(t => t.count > 0);
-  return lost;
-}
 async function aftermath(ctx, q, result, side, extra) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
   const enemySide = side === 'attacker' ? 'defender' : 'attacker';
   const won = result.winner === side;
-  const pre = Object.fromEntries(p.troops.map(t => [t.id, t.count]));
-  const cas = JSON.parse(JSON.stringify(result.casualties?.[side] || {}));
-  const lost = applyToParty(p, result, side);
+  const pre = Object.fromEntries(p.troops.map(t => [t.id, t.count])), preHurt = Object.fromEntries(p.troops.map(t => [t.id, t.wounded || 0]));
+  const allies = (extra.allies || []).map(id => g.parties[id]).filter(Boolean);
+  const [lost] = shareCasualties([p, ...allies], result, side);
+  // the veterans' odds come from what our own stacks lost, not the whole side's
+  const cas = Object.fromEntries(Object.keys(pre).map(id => { const t = p.troops.find(x => x.id === id); return [id, { killed: pre[id] - (t?.count || 0), wounded: Math.max(0, (t?.wounded || 0) - preHurt[id]) }]; }));
   vetNews(ctx, veteransAfterBattle(g, new RNG(hash(g.day, g.hour | 0, 313)), { pre, cas, won, medicine: h.skills?.medicine || 0, battles: g.player.stats.battles || 0 }));
   { const d = dogAfterBattle(g, won, () => new RNG(hash(g.day, g.hour | 0, 919)).next()); if (d) g.notify(Tt('{p1} savaştan dönmedi. Ordugâhta ateşin yanındaki yeri boş.', { p1: d.name }), 'war'); }
   syncVeterans(g, p);
-  for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
+  for (const a of allies) { if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
   if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
   const enemyTotals = result.totals?.[enemySide] || {};
-  ctx.sim.applyResult(q, { casualties: result.casualties, xp: result.xp, heroWounds: {} }, enemySide);
-  for (const id of extra.enemyAllies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, enemySide); }
+  shareCasualties([q, ...(extra.enemyAllies || []).map(id => g.parties[id]).filter(Boolean)], result, enemySide);
+  q.disorganized = 6; q.lastBattle = g.day;
   // hero wounds
   for (const [id, w] of Object.entries(result.heroWounds || {})) { const x = g.heroes[id]; if (x && (x.isPlayer || x.companionOf)) x.hp = Math.max(1, x.hp - w); }
   g.player.stats.battles++;

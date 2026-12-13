@@ -102,7 +102,9 @@ export function perkEffects(g, heroId = g.player.heroId) {
 
 // ---------------- economy -----------------
 export function marketPrice(g, sim, s, gid, buying) {
-  const base = sim.price(s, gid);
+  // A sale is priced on the shelf as it stands once your unit is on it. Otherwise emptying a thin
+  // market and selling straight back to it would pay.
+  const base = sim.price(buying ? s : { ...s, market: { ...s.market, [gid]: (s.market?.[gid] || 0) + 1 } }, gid);
   const trade = playerHero(g)?.skills.trade || 0;
   const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
   return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread) * attirePriceMul(g, playerHero(g), buying)));

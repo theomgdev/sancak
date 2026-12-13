@@ -991,7 +991,9 @@ export function battleResult(battle) {
     for (const s of S.troops) {
       const c = { killed: s.killed, wounded: s.wounded };
       if (s.captured) c.captured = s.captured;
-      res.casualties[k][s.srcId] = c;
+      // allied parties can field the same troop type: one line per type, summed
+      const sum = res.casualties[k][s.srcId] ||= { killed: 0, wounded: 0 };
+      for (const key of Object.keys(c)) sum[key] = (sum[key] || 0) + c[key];
       const total = s.count0 - s.killed - s.captured;
       const tot = res.totals[k];
       tot.killed += s.killed; tot.wounded += s.wounded; tot.captured += s.captured; tot.men += s.count0;
@@ -1004,7 +1006,7 @@ export function battleResult(battle) {
       const share = dealtTot > 0 ? s.dealt / dealtTot : 0;
       const alive = s.fit + s.wounded;
       const xp = alive > 0 ? Math.round(eN * (eTierSum / Math.max(1, eN)) * 6 * share + s.phases * 2 + (res.winner === k ? 10 : 0)) : 0;
-      res.xp[k][s.srcId] = Math.max(0, xp);
+      res.xp[k][s.srcId] = Math.max(res.xp[k][s.srcId] || 0, xp); // per stack, not summed: every party fielding it earns this
     }
     for (const h of S.heroes) res.heroWounds[h.id] = Math.max(0, Math.round(h.hp0 - h.hp));
   }

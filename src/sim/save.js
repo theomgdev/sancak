@@ -59,14 +59,27 @@ async function migrate() {
   try { await idbDel(KEY); } catch (e) { }
 }
 export async function listCampaigns() { await migrate(); return readList().sort((a, b) => b.at - a.at); }
+// Run `job` one at a time; calls made while it runs are folded into one more run afterwards, so the
+// newest state is never left unwritten.
+export function coalesce(job) {
+  let running = null, again = false;
+  return () => {
+    again = true;
+    return running ||= (async () => {
+      try { while (again) { again = false; await job(); } }
+      finally { running = null; }
+    })();
+  };
+}
 export async function saveGame(g) {
   const pl = g.player; if (!pl) return;
   pl.campaignId ||= newCampaignId();
   const data = serialize(g);
   const h = g.heroes[pl.heroId], c = g.clans[pl.clan];
   const entry = { id: pl.campaignId, name: h?.name || 'Adsız', clan: c?.name || '', day: g.day, at: Date.now(), difficulty: pl.difficulty ?? 1, renown: Math.round(c?.renown || 0), female: !!h?.female };
-  try { await idbPut(slotKey(entry.id), data); }
-  catch (e) { localStorage.setItem('sancak.' + slotKey(entry.id), data); }
+  // keep only one copy: a stale one left in the other store would be loaded in place of this one
+  try { await idbPut(slotKey(entry.id), data); try { localStorage.removeItem('sancak.' + slotKey(entry.id)); } catch (e) { } }
+  catch (e) { localStorage.setItem('sancak.' + slotKey(entry.id), data); try { await idbDel(slotKey(entry.id)); } catch (e2) { } }
   writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
 }
 export async function loadGame(id) {

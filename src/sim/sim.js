@@ -674,7 +674,9 @@ export class Sim {
     };
     const res = autoResolve({ attacker: att, defender: def, terrain: terrainFor(s.biome), timeOfDay: g.hour, weather: 'clear', seed: hash(g.day, s.seed), siege: { wallLevel: s.wallLevel || 1, wallHp: 0.6, engines: { ladders: 6, ram: true, towers: 1, trebuchets: 1 }, defenderAdvantage: 0.2 } });
     // apply to attacker parties (approx proportional)
-    this.applyResult(p, res, 'attacker');
+    shareCasualties([p, ...followers], res, 'attacker');
+    for (const q of [p, ...followers]) { q.disorganized = 6; q.lastBattle = g.day; }
+    if (p.leader && res.heroWounds?.[p.leader]) { const h = g.heroes[p.leader]; if (h) h.hp = Math.max(5, h.hp - res.heroWounds[p.leader]); }
     const cs = res.casualties?.defender || {};
     for (const st of s.garrison) { const c = cs[st.id]; if (c) { st.count = Math.max(0, st.count - (c.killed || 0)); st.wounded = clamp(st.wounded + (c.wounded || 0), 0, st.count); } }
     s.garrison = s.garrison.filter(t => t.count > 0);
@@ -1096,6 +1098,24 @@ export function recruitCost(id) { const t = TROOPS[id]; return t ? Math.round(10
 export function stackFor(t) {
   const tr = TROOPS[t.id]; if (!tr) return null;
   return { id: t.id, name: tr.name, tier: tr.tier, cls: tr.cls, mounted: tr.mounted, hp: tr.hp, atk: tr.atk, def: tr.def, rng: tr.rng, spd: tr.spd, count: t.count, wounded: t.wounded || 0, culture: tr.culture };
+}
+// Parties that fought on one side share that side's casualty list, each losing in proportion to the men
+// of that type it brought. Returns {killed, wounded} per party, in the order given.
+export function shareCasualties(parties, result, side) {
+  const lost = parties.map(() => ({ killed: 0, wounded: 0 }));
+  for (const [id, c] of Object.entries(result.casualties?.[side] || {})) {
+    const held = parties.map((p, i) => ({ i, st: p.troops.find(t => t.id === id) })).filter(h => h.st);
+    const split = (n, room, take) => {
+      let pool = held.reduce((a, h) => a + room(h.st), 0), left = Math.min(n || 0, pool);
+      for (const h of held) { const r = room(h.st); if (!r) continue; const k = Math.round(left * r / pool); left -= k; pool -= r; take(h, k); }
+    };
+    split(c.killed, st => st.count, (h, k) => { h.st.count -= k; lost[h.i].killed += k; });
+    split(c.captured, st => st.count, (h, k) => { h.st.count -= k; });
+    split(c.wounded, st => st.count - Math.min(st.wounded, st.count), (h, k) => { h.st.wounded += k; lost[h.i].wounded += k; });
+    for (const h of held) { h.st.wounded = Math.min(h.st.wounded, h.st.count); h.st.xp += result.xp?.[side]?.[id] || 0; }
+  }
+  for (const p of parties) p.troops = p.troops.filter(t => t.count > 0);
+  return lost;
 }
 export function terrainFor(b) {
   return { plains: 'plains', steppe: 'steppe', desert: 'desert', oasis: 'desert', forest: 'forest', taiga: 'taiga', snow: 'snow', marsh: 'marsh', hills: 'hills', mountain: 'hills', beach: 'plains', river: 'plains', sea: 'plains' }[b] || 'plains';

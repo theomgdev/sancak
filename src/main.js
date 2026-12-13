@@ -20,7 +20,7 @@ import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
 import { REALM_CELL } from './world/worldgen.js';
 import { CULTURES } from './data/cultures.js';
-import { saveGame, loadGame, deleteSave, listCampaigns, newCampaignId } from './sim/save.js';
+import { coalesce, saveGame, loadGame, deleteSave, listCampaigns, newCampaignId } from './sim/save.js';
 import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
@@ -308,12 +308,9 @@ function openRef(ref) {
   else if (ref.type === 'council') { ctx._councilFirst = true; ctx.openKingdom && ctx.openKingdom(); }
 }
 
-let autosaveBusy = false;
-async function autosave() {
-  if (autosaveBusy) return; autosaveBusy = true;
+const autosave = coalesce(async () => {
   try { await saveGame(ctx.g); hud.flashSave(); } catch (e) { console.warn('save failed', e); }
-  autosaveBusy = false;
-}
+});
 ctx.save = autosave;
 
 // ---------------------------------------------------------------------------------------------
