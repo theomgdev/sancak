@@ -1,5 +1,5 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
@@ -561,10 +561,10 @@ export class Sim {
     const g = this.g;
     const h = p.leader ? g.heroes[p.leader] : null;
     const k = g.kingdoms[g.partyKingdomId(p)];
-    const name = p.kind === 'player' ? (g.clans[g.player.clan]?.name || 'Bölüğün') : partyName(g, p);
+    const name = p.kind === 'player' ? (g.clans[g.player.clan]?.name || TXs('Bölüğün')) : TXs(partyName(g, p));
     return {
       name, color: (p.kind === 'bandit' ? '#5a4a3a' : (g.clans[p.clan]?.color || k?.color || '#777')), isPlayer,
-      leader: { name: h ? h.name : (p.kind === 'bandit' ? 'Haydut Başı' : p.kind === 'hunter' ? 'Avcıbaşı' : 'Kervanbaşı'), tactics: h?.skills?.tactics || 30, leadership: h?.skills?.leadership || 30 },
+      leader: { name: h ? h.name : TXs(p.kind === 'bandit' ? 'Haydut Başı' : p.kind === 'hunter' ? 'Avcıbaşı' : 'Kervanbaşı'), tactics: h?.skills?.tactics || 30, leadership: h?.skills?.leadership || 30 },
       heroes: h ? [{ id: h.id, name: h.name, power: h.power, hp: h.hp }] : [],
       troops: p.troops.map(t => stackFor(t)).filter(Boolean),
       morale: p.morale,
