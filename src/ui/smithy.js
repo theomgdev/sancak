@@ -41,7 +41,7 @@ export function drawWeapon(canvas, parts) {
   x.clearRect(0, 0, W, H);
   // floor glow
   const gl = x.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, W * 0.6); gl.addColorStop(0, 'rgba(255,140,60,.16)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H);
-  const main = P.blade || P.head; if (!main && !P.grip) { x.fillStyle = 'rgba(233,223,198,.35)'; x.font = '16px "EB Garamond", serif'; x.textAlign = 'center'; x.fillText('Örs boş', W / 2, H / 2); return; }
+  const main = P.blade || P.head; if (!main && !P.grip) { x.fillStyle = 'rgba(233,223,198,.35)'; x.font = '16px "EB Garamond", serif'; x.textAlign = 'center'; x.fillText(Tt('Örs boş'), W / 2, H / 2); return; }
   // layout in cm → px. Whole weapon length:
   const gripLen = P.grip ? P.grip.stats.reach : 12;
   const bladeLen = P.blade ? P.blade.stats.reach : 0;

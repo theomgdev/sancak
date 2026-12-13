@@ -20,7 +20,7 @@ const goodsLine = list => list.map(x => `${x.n}× ${GOODS[x.good]?.name || x.goo
 function spark(hist = []) {
   const W = 110, H = 26, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; c.className = 'sk-ws__spark';
   const x = c.getContext('2d'); x.scale(2, 2);
-  if (!hist.length) { x.fillStyle = 'rgba(233,223,198,.25)'; x.font = '10px serif'; x.fillText('kayıt yok', 4, 16); return c; }
+  if (!hist.length) { x.fillStyle = 'rgba(233,223,198,.25)'; x.font = '10px serif'; x.fillText(Tt('kayıt yok'), 4, 16); return c; }
   const mx = Math.max(30, ...hist.map(Math.abs));
   x.strokeStyle = 'rgba(233,223,198,.18)'; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke();
   const bw = W / 14;

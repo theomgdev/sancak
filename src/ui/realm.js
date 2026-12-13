@@ -3,7 +3,7 @@
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
 // Each open* returns the panel api — or a Promise of it the very first time ui.js loads.
 import { t as Tt } from '../i18n/index.js';
-import { locale } from '../i18n/index.js';
+import { locale, tx as TXr } from '../i18n/index.js';
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
@@ -244,7 +244,7 @@ export function ledgerChart(ledger) {
     c2.strokeStyle = 'rgba(184,144,62,.12)'; c2.lineWidth = 1;
     for (let i = 0; i <= 4; i++) { const y = M.t + ph * i / 4; c2.beginPath(); c2.moveTo(M.l, Math.round(y) + .5); c2.lineTo(M.l + pw, Math.round(y) + .5); c2.stroke(); }
     // season boundaries
-    for (let i = 1; i < n; i++) { if (dateParts(ledger[i].day).season !== dateParts(ledger[i - 1].day).season) { const x = M.l + slot * i; c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]); c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]); c2.fillStyle = 'rgba(224,189,106,.6)'; c2.textAlign = 'left'; c2.fillText(SEASON_NAMES[dateParts(ledger[i].day).season], x + 4, M.t + 10); } }
+    for (let i = 1; i < n; i++) { if (dateParts(ledger[i].day).season !== dateParts(ledger[i - 1].day).season) { const x = M.l + slot * i; c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]); c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]); c2.fillStyle = 'rgba(224,189,106,.6)'; c2.textAlign = 'left'; c2.fillText(TXr(SEASON_NAMES[dateParts(ledger[i].day).season]), x + 4, M.t + 10); } }
     if (hover >= 0) { c2.fillStyle = 'rgba(224,189,106,.09)'; c2.fillRect(M.l + slot * hover, M.t, slot, ph); }
     // bars
     const bw = Math.max(2, slot * 0.56);

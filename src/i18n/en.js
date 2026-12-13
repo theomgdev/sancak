@@ -4193,6 +4193,8 @@ export default {
   "{p1} çeşit · stok her hafta yenilenir": "{p1} kinds · stock renews every week",
   "{p1} · olağan {p2} altın": "{p1} · usually {p2} gold",
   "Son alışın: {p1} · {p2}, {p3}": "Your last purchase: {p1} · {p2}, {p3}",
+  // Canvas
+  "kayıt yok": "no records",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the
