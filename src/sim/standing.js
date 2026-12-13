@@ -46,7 +46,11 @@ export function companionsReact(g, deed) {
     let d = 0; for (const [t, sign] of Object.entries(w)) d += (c.traits?.[t] || 0) * sign * 3;
     if (!d) continue;
     c.relation = clamp((c.relation || 0) + d, -100, 100);
-    out.push({ c, d, leaves: c.relation <= -40 });
+    if (c.relation > 0) c.warned = null;
+    // one clear warning first; only a companion already warned walks away
+    const leaves = c.warned != null && c.relation <= -40, warn = !leaves && c.warned == null && c.relation <= -25;
+    if (warn) c.warned = g.day;
+    out.push({ c, d, leaves, warn });
   }
   return out;
 }
@@ -113,4 +117,18 @@ export function petitionResult(g, lord, wins, want) {
     t.count -= k; left -= k; out.push([t.id, k]);
   }
   return { ok: true, troops: out };
+}
+
+// Two companions who see the world differently: the trait they clash over and who stands where.
+export const RIFTS = { // [what the one high in the trait says, what the one low in it answers]
+  mercy: ['Senin acımasızlığın bu bölüğe kara leke sürüyor.', 'Senin yumuşak kalbin askeri şımartıyor.'],
+  honor: ['Senin kurnazlığın bir gün hepimizi darağacına götürecek.', 'Sözüne bu kadar bağlı kalmak bölüğü aç bırakıyor.'],
+  valor: ['Senin temkinin korkaklıktan farksız.', 'Her kavgaya atılmak adam harcamaktır.'],
+  calculating: ['Düşünmeden davranmak aptallıktır.', 'Her şeyi hesaplamak yüreksizliktir.'],
+};
+export function rivalPair(comps) {
+  for (const t of Object.keys(RIFTS)) for (const a of comps) for (const b of comps) {
+    if (a !== b && (a.traits?.[t] || 0) >= 1 && (b.traits?.[t] || 0) <= -1) return { a, b, t };
+  }
+  return null;
 }

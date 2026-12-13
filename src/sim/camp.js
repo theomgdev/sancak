@@ -25,6 +25,11 @@ export const CAMP_EVENTS = [
       { label: 'Kalk ve söyle', fx: { morale: 4 }, after: 'Sesin pek güzel değil, ama nakaratta bütün bölük sana katılıyor.' },
       { label: 'Gülümse, onları dinle', fx: { morale: 2 }, after: 'Türkü gece yarısına kadar sürüyor.' },
       { label: 'Erken yatın, yarın yol var', fx: { morale: -1, valor: 1 }, after: 'Saz susuyor. Uyuyorlar, ama söylenerek.' }] },
+  { id: 'rivals', needsRivals: true, title: 'Atışma', text: '{a} ile {b} yine birbirine girmiş. {a} parmağını sallıyor: “{why}” {b} geri durmuyor: “{why2}” İkisi de sana dönüyor.',
+    choices: [
+      { label: '{a} haklı', fx: { morale: 0, sideA: 4 }, after: '{a} başıyla seni selamlıyor. {b} kalkıp çadırına gidiyor.' },
+      { label: '{b} haklı', fx: { morale: 0, sideB: 4 }, after: '{b} gülümsüyor. {a} bir şey demiyor ama yüzü asık.' },
+      { label: 'İkinize de yeter, bu bölük tek yürek', fx: { morale: 1, relComp: -1 }, after: 'İkisi de susuyor. Adamlar başlarını sallıyor; beyleri kimseyi kayırmadı.' }] },
   { id: 'brawl', title: 'Kavga', needsComps: 2, text: '{a} ile {b} ateşin başında birbirine girmiş. Biri ötekinin payından et aldığını söylüyor; adamlar halka olmuş, bahis tutuyor.',
     choices: [
       { label: 'Araya gir, ikisini de cezalandır', fx: { morale: -1, honor: 1, relComp: -2 }, after: 'İkisi de sana dargın, ama kavga bitti.' },
@@ -59,9 +64,9 @@ export function campEventDue(g, rng) {
   if (g.day - (g.player.lastCampEvent ?? -99) < 3) return false;
   return rng.next() < 0.35;
 }
-export function pickCampEvent(g, rng, { comps = 0, vets = 0 }) {
+export function pickCampEvent(g, rng, { comps = 0, vets = 0, rivals = false }) {
   const seen = g.player.campSeen || [];
-  const ok = CAMP_EVENTS.filter(e => (!e.needsComps || comps >= e.needsComps) && (!e.needsVet || vets > 0));
+  const ok = CAMP_EVENTS.filter(e => (!e.needsComps || comps >= e.needsComps) && (!e.needsVet || vets > 0) && (!e.needsRivals || rivals));
   const fresh = ok.filter(e => !seen.includes(e.id));
   return rng.pick(fresh.length ? fresh : ok);
 }

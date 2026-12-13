@@ -22,3 +22,19 @@ test('fireside events come at night, at most every third day, and do not repeat 
   assert.notEqual(e2.id, e.id);
   for (const ev of CAMP_EVENTS) assert.ok(ev.choices.length >= 2 && ev.choices.length <= 3);
 });
+
+import { rivalPair, companionsReact } from '../src/sim/standing.js';
+test('two companions who see the world differently are found, and the camp can stage their row', () => {
+  const a = { id: 'a', traits: { mercy: 2 } }, b = { id: 'b', traits: { mercy: -1 } }, c = { id: 'c', traits: {} };
+  const r = rivalPair([c, a, b]); assert.equal(r.a, a); assert.equal(r.b, b); assert.equal(r.t, 'mercy');
+  assert.equal(rivalPair([a, c]), null);
+  const g = { day: 9, hour: 21, player: { campSeen: [] } };
+  for (let i = 0; i < 30; i++) assert.notEqual(pickCampEvent(g, new RNG(i), { comps: 3 }).id, 'rivals');
+});
+test('a companion warns once before walking away', () => {
+  const c = { id: 'c1', alive: true, wanderer: true, traits: { honor: 2 }, relation: -20 };
+  const g = { day: 3, heroes: { c1: c }, player: { companions: ['c1'] } };
+  let o = companionsReact(g, 'theft')[0]; assert.ok(o.warn && !o.leaves);
+  o = companionsReact(g, 'theft')[0]; assert.ok(!o.warn && !o.leaves);
+  o = companionsReact(g, 'robbery')[0]; o = companionsReact(g, 'robbery')[0]; assert.ok(o.leaves);
+});

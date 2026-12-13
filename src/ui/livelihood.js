@@ -116,6 +116,9 @@ export async function companionsJudge(ctx, deed) {
   const sour = out.filter(o => o.d < 0), glad = out.filter(o => o.d > 0);
   for (const o of sour.filter(o => !o.leaves).slice(0, 2)) { const l = SAID[deed] || SAID.theft; toast(`${o.c.name} ${l[(o.c.id.length + g.day) % l.length]}`, 'info'); }
   if (glad.length) toast(`${glad.map(o => o.c.name).join(', ')} bundan hoşlandı.`, 'good');
+  for (const o of out.filter(o => o.warn)) {
+    await choice(o.c.name, `<p>${o.c.name} seni ateşten uzağa çekiyor. <i>“Bunu bir kez söyleyeceğim. Seninle yola bu işler için çıkmadım. Bir daha olursa yollarımız ayrılır.”</i></p><p class="muted">Bir daha böyle bir şey yaparsan ${o.c.name} bölükten ayrılabilir.</p>`, [{ label: 'Anlıyorum', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
+  }
   for (const o of out.filter(o => o.leaves)) {
     await choice(o.c.name, `<p><i>“Seninle yola düşerken başka biri sanmıştım seni. Bu son oldu.”</i></p><p class="muted">${o.c.name} eşyasını toplayıp bölükten ayrıldı.</p>`, [{ label: 'Yolun açık olsun', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
     companionLeaves(g, o.c);

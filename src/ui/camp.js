@@ -6,17 +6,20 @@ import { RNG, hash } from '../core/rng.js';
 import { pickCampEvent, markCampEvent } from '../sim/camp.js';
 import { veteransOf, veteranTitle } from '../sim/veterans.js';
 import { FOOD_IDS } from '../data/goods.js';
+import { rivalPair, RIFTS } from '../sim/standing.js';
 
 export async function runCampEvent(ctx) {
   const g = ctx.g, p = playerParty(g), me = playerHero(g);
   const rng = new RNG(hash(g.day, 77, troopCount(p)));
   const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive !== false && c?.party !== 'away');
   const vets = veteransOf(g);
-  const e = pickCampEvent(g, rng, { comps: comps.length, vets: vets.length });
+  const rival = rivalPair(comps.filter(c => c.wanderer));
+  const e = pickCampEvent(g, rng, { comps: comps.length, vets: vets.length, rivals: !!rival });
   markCampEvent(g, e);
-  const pair = rng.shuffle(comps.slice()).slice(0, 2);
-  const fill = t => t.replace('{a}', pair[0]?.name || '').replace('{b}', pair[1]?.name || '').replace('{v}', vets[0] ? veteranTitle(rng.pick(vets)) : '');
-  const opts = e.choices.map((c, i) => ({ label: c.label, value: i, disabled: (typeof c.fx.gold === 'number' && g.player.gold < -c.fx.gold) || (c.fx.troop && troopCount(p) < 3) }));
+  const pair = e.needsRivals ? [rival.a, rival.b] : rng.shuffle(comps.slice()).slice(0, 2);
+  const [why, why2] = e.needsRivals ? RIFTS[rival.t] : ['', ''];
+  const fill = t => t.replaceAll('{a}', pair[0]?.name || '').replaceAll('{b}', pair[1]?.name || '').replace('{why}', why).replace('{why2}', why2).replace('{v}', vets[0] ? veteranTitle(rng.pick(vets)) : '');
+  const opts = e.choices.map((c, i) => ({ label: fill(c.label), value: i, disabled: (typeof c.fx.gold === 'number' && g.player.gold < -c.fx.gold) || (c.fx.troop && troopCount(p) < 3) }));
   opts.push({ label: 'Çadırına çekil', value: -1, tip: 'Bu gece karışma.' });
   const v = await choice(`Ateş başı · ${e.title}`, `<p>${fill(e.text)}</p>`, opts, { cls: 'sk-enc' });
   if (v == null || v < 0) return;
@@ -32,6 +35,8 @@ export async function runCampEvent(ctx) {
   }
   if (fx.troop) { const t = rng.pick(p.troops.filter(x => x.count > x.wounded)); if (t) removeTroops(p, t.id, 1); }
   if (fx.relComp) for (const x of pair) changeRelation(g, x, fx.relComp);
+  if (fx.sideA) { changeRelation(g, pair[0], fx.sideA); changeRelation(g, pair[1], -fx.sideA); }
+  if (fx.sideB) { changeRelation(g, pair[1], fx.sideB); changeRelation(g, pair[0], -fx.sideB); }
   if (fx.xp) for (const t of p.troops) t.xp = (t.xp || 0) + fx.xp;
   if (fx.food) { const f = FOOD_IDS.find(id => (g.player.inventory.goods[id] || 0) > 0); if (f) g.player.inventory.goods[f]--; }
   if (fx.rumor) {

@@ -41,7 +41,7 @@ test('companions judge deeds by their own traits and walk away when pushed too f
   g.player.companions.push(w.id); g.clans[g.player.clan].members.push(w.id);
   const r = companionsReact(g, 'robbery');
   assert.strictEqual(r.length, 1); assert.ok(r[0].d < 0);
-  w.relation = -38; const r2 = companionsReact(g, 'raid'); assert.ok(r2[0].leaves);
+  w.relation = -38; w.warned = 1; const r2 = companionsReact(g, 'raid'); assert.ok(r2[0].leaves); // warned already: this time they go
   companionLeaves(g, w); assert.ok(!g.player.companions.includes(w.id));
 });
 
