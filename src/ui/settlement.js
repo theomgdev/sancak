@@ -1,5 +1,6 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
+import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
 import { remember } from '../sim/memory.js';
@@ -527,6 +528,7 @@ async function raidVillage(ctx, s) {
   s.raided = g.day; s.raidedUntil = g.day + 14; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
   addTrait(g, 'mercy', -5); await companionsJudge(ctx, 'raid');
   g.chronicle(`${playerHero(g).name}, ${s.name} köyünü yağmaladı.`);
+  if (spawnColumn(g, s)) toast(`Yanmış evlerden kalanlar bohçalarını sırtlanıp yola düşüyor.`, 'info');
   const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) { changeRelation(g, r, -10); remember(g, r, 'raided', s.name + ' köyümü'); } }
   await choice(`${s.name} yağmalandı`, `<p>Ambarlar boşaltıldı, ahırlar yandı. ${fmt(gold)} altın ve ${Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || 'birkaç parça eşya'} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>`, [{ label: 'Devam', primary: true }]);
   ctx.refresh();

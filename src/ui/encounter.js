@@ -4,6 +4,7 @@ import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dogAfterBattle } from '../sim/hunt.js';
 import { bountyOf, payBounty } from '../sim/bounty.js';
+import { feedNeed, foodCarried, giveFood, settleTargets, settleColumn, volunteers, takeVolunteers, robColumn } from '../sim/refugees.js';
 import { strainsOf, strainSeen, strainLine, lureOffer, lureOdds, lure } from '../sim/strain.js';
 import { companionsJudge } from './livelihood.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
@@ -14,7 +15,7 @@ import { partyName, stackFor, terrainFor } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
 import { battleWeather, terrainEffects, terrainName } from '../sim/combat.js';
 import { ITEMS } from '../data/items.js';
-import { GOODS } from '../data/goods.js';
+import { GOODS, FOOD_IDS } from '../data/goods.js';
 import { renderShield } from '../gfx/heraldry.js';
 import { lordGreeting, relationBand } from '../data/flavor.js';
 import { RNG, hash } from '../core/rng.js';
@@ -54,6 +55,7 @@ export async function openEncounter(ctx, partyId, forced) {
   else if (q.kind === 'hunter') text = `<p>Tozlu pelerinli atlılar yolu tutmuş. Öndeki bir kâğıt açıyor; üstünde senin eşkâlin var. <i>“${g.kingdoms[q.kingdom]?.name || 'Diyar'} başına ${fmt(bountyOf(g, q.kingdom))} altın koydu. İstersen o parayı sen öde, biz de işimize bakalım. İstemezsen, kolay ya da zor, bizimle geleceksin.”</i></p>`;
   else if (q.kind === 'deserter') text = `<p>Yırtık pırtık sancaksız bir bölük. Zırhlar paslı, gözler aç. Birinin göğsünde sökülmüş bir arma izi var. <i>“Biz kimsenin askeri değiliz artık,”</i> diyor öndeki. <i>“Ama karnımız hâlâ doyacak.”</i></p>`;
   else if (q.kind === 'caravan') text = `<p>${name} yolda ilerliyor. Kervanbaşı seni görünce muhafızlarına işaret ediyor.</p>`;
+  else if (q.kind === 'refugee') text = `<p>Yolda ağır ağır ilerleyen bir kafile: ${fmt(troopCount(q))} kişi, birkaç öküz arabası, sırtlarda bohçalar. ${g.settlements[q.home]?.name || 'Köyleri'} yandı; ${g.settlements[q.dest]?.name || 'şehre'} gidiyorlar. Çocuklar sana bakıyor, büyükler bakmamaya çalışıyor.</p>`;
   else if (q.kind === 'villager') text = `<p>${name} öküz arabalarıyla pazara mal taşıyor. Seni görünce tedirginleşiyorlar.</p>`;
   else if (h) {
     text = `<p><b>${h.name}</b> (${g.clans[h.clan]?.name || ''}) ${forced ? 'birliğini üzerine sürdü' : 'atını yanına çekti'}.</p>`;
@@ -75,6 +77,15 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'deserter') { const n = healthyCount(q), cost = n * 12, room = partyLimit(g, ctx.sim).total - troopCount(p);
     opts.push({ label: `Onları bölüğüne al (${fmt(cost)} altın)`, value: 'hire', disabled: g.player.gold < cost || room < n, tip: room < n ? 'Bölüğünde bu kadar adama yer yok.' : 'Kaçak askerler eğitimli ve ucuzdur. Kaçtıkları diyarda bunu duyan beyler hoşlanmaz.' }); }
   if (offer) opts.push({ label: `Maaşsız askerlerine el altından teklif götür (${fmt(offer.cost)} altın)`, value: 'lure', disabled: g.player.gold < offer.cost, tip: `${offer.men} kadar adam bir aylık parayı peşin görürse sancağını değiştirir. Tutma şansı aşağı yukarı %${Math.round(lureOdds(g) * 100)}. Duyulursa ${h.name} bunu unutmaz; şerefin de lekelenir.` });
+  if (q.kind === 'refugee' && !hostile) {
+    const need = feedNeed(q), have = foodCarried(g, FOOD_IDS, GOODS);
+    opts.push({ label: `Ekmeğini paylaş (${need} birim erzak)`, value: 'rf_feed', disabled: have < need, tip: have < need ? 'Heybende bu kadar erzak yok.' : 'İki günlük açlıklarını giderir. Merhametin ve adın büyür; yandığı köyün halkı unutmaz.' });
+    const fiefs = settleTargets(g, p);
+    if (fiefs.length) opts.push({ label: `Tımarına yerleştir: ${fiefs[0].name}`, value: 'rf_settle', tip: fiefs[0].kind === 'village' ? 'Köyüne yeni haneler katılır.' : 'Şehrinin refahı artar.' });
+    const vol = volunteers(g, q), room = partyLimit(g, ctx.sim).total - troopCount(p);
+    if (vol.n > 0) opts.push({ label: `Gençlerinden gönüllü al (${Math.min(vol.n, Math.max(0, room))} kişi)`, value: 'rf_recruit', disabled: room <= 0, tip: room <= 0 ? 'Bölüğünde yer yok.' : 'Acemi ama öfkeli adamlar. Ailelerinden ayrılırlar.' });
+    opts.push({ label: 'Üstlerinde ne varsa al', value: 'rf_rob', danger: true, tip: 'Şerefin ve merhametin düşer, diyarda suç kaydın kabarır, yoldaşların bunu görür.' });
+  }
   if (q.kind === 'hunter' && bountyOf(g, q.kingdom)) { const b = bountyOf(g, q.kingdom); opts.push({ label: `Ödülü öde (${fmt(b)} altın)`, value: 'paybounty', disabled: g.player.gold < b, tip: 'Diyardaki suç kaydın silinir, avcılar çekip gider.' }); }
   if (chief?.temper === 'proud' && hostile) opts.push({ label: `${chief.name} ile teke tek dövüş`, value: 'single', tip: `Kazanırsan reis düşer, çetesi dağılır. Kaybedersen yaralanır, kesenin üçte birini bırakırsın. Şansın aşağı yukarı %${Math.round(chiefDuelOdds(playerHero(g).power || 80, chief) * 100)}.` });
   const caught = forced && hostile;
@@ -92,6 +103,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(`${fmt(paid)} altın ödedin. Avcılar atlarını çevirip gidiyor; ${g.kingdoms[q.kingdom]?.name || 'diyar'} artık seni aramıyor.`, 'good'); ctx.refresh(); } return; }
   if (v === 'single') return singleCombat(ctx, q, chief);
   if (v === 'lure') return lureMen(ctx, q, h, lureRoom, name, art);
+  if (v && String(v).startsWith('rf_')) return refugeeDeed(ctx, q, v, name, art);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
     return fight(ctx, q, 'player');
@@ -500,5 +512,32 @@ async function lureMen(ctx, q, h, room, name, art) {
   const tail = r.caught ? `<p class="neg">${h.name} ne yaptığını öğrendi.</p>` : '<p class="muted">Kimse görmedi, kimse duymadı. Şimdilik.</p>';
   await choice(name, say + tail, [{ label: 'Devam', primary: true }], { portrait: art, cls: 'sk-enc' });
   await companionsJudge(ctx, 'lure');
+  ctx.refresh();
+}
+
+// what you do for, or to, people walking away from their ashes
+async function refugeeDeed(ctx, q, v, name, art) {
+  const g = ctx.g, p = playerParty(g), home = g.settlements[q.home];
+  let say = '';
+  if (v === 'rf_feed') {
+    if (!giveFood(g, feedNeed(q), FOOD_IDS, GOODS)) return;
+    addTrait(g, 'mercy', 1); addRenown(g, 2);
+    for (const n of home?.notables || []) changeRelation(g, n, 4);
+    say = `<p>Çuvallar açılıyor, ekmek elden ele dolaşıyor. Bir kadın elini öpmeye uzanıyor; çekiyorsun. Kafile bu gece aç yatmayacak.</p><p class="pos">Merhamet · ün +2 · ${home?.name || 'köy'} ileri gelenleri seni hayırla anacak</p>`;
+    await companionsJudge(ctx, 'mercy');
+  } else if (v === 'rf_settle') {
+    const s = settleTargets(g, p)[0]; if (!s) return;
+    const n = settleColumn(g, q, s); addTrait(g, 'mercy', 1);
+    say = `<p>Kafileyi ${s.name} yoluna çeviriyorsun. Kâhyana mektup yazıyorsun: ${fmt(n)} kişiye toprak, tohum ve bir kış ekmeği.</p><p class="pos">${s.kind === 'village' ? `${s.name}: +${fmt(n * 3)} hane` : `${s.name}: refah artar`}</p>`;
+  } else if (v === 'rf_recruit') {
+    const room = partyLimit(g, ctx.sim).total - troopCount(p);
+    const k = takeVolunteers(g, q, p, room); if (!k) return;
+    say = `<p>${fmt(k)} genç anasına babasına sarılıp sancağının altına geçiyor. <i>“Köyümüzü yakanları bir gün biz de bulacağız.”</i></p><p class="pos">+${fmt(k)} acemi</p>`;
+  } else if (v === 'rf_rob') {
+    const gold = robColumn(g, q); addTrait(g, 'honor', -2); addTrait(g, 'mercy', -2);
+    say = `<p>Bohçalar yere dökülüyor. Birkaç bakır, bir gümüş küpe, bir kaşık. Kimse karşı koymuyor; yalnızca bakıyorlar.</p><p class="neg">+${fmt(gold)} altın · şeref ve merhamet düştü · suç kaydın kabardı</p>`;
+    await companionsJudge(ctx, 'robbery');
+  }
+  await choice(name, say, [{ label: 'Devam', primary: true }], { portrait: art, cls: 'sk-enc' });
   ctx.refresh();
 }

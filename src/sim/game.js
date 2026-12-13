@@ -338,6 +338,7 @@ export class Game {
     if (pa.kind === 'hunter' || pb.kind === 'hunter') { const o = pa.kind === 'hunter' ? pb : pa; return o.kind === 'player'; } // they want one man only
     const bandit = p => p.kind === 'bandit' || p.kind === 'deserter';
     if (bandit(pa) && bandit(pb)) return false;
+    if (pa.kind === 'refugee' || pb.kind === 'refugee') { const r = pa.kind === 'refugee' ? pa : pb, o = r === pa ? pb : pa; return bandit(o) || (o.kind === 'player' && !!this.player.hostileTo?.includes(r.id)); } // nobody's war but the wolves'
     if (bandit(pa) || bandit(pb)) return true;
     const ka = this.partyKingdomId(pa), kb = this.partyKingdomId(pb);
     if ((pa.owner === 'player' && pb.kind === 'player') || (pb.owner === 'player' && pa.kind === 'player')) return false;
@@ -351,7 +352,7 @@ export class Game {
   partyKingdomId(p) {
     if (p.kind === 'player') return this.playerKingdomId();
     if (p.owner === 'player') return this.playerKingdomId();
-    if (p.kind === 'caravan' || p.kind === 'villager') { const s = this.settlements[p.home]; const k = s && this.kingdomOfSettlement(s); return k && k.id; }
+    if (p.kind === 'caravan' || p.kind === 'villager' || p.kind === 'refugee') { const s = this.settlements[p.home]; const k = s && this.kingdomOfSettlement(s); return k && k.id; }
     return p.kingdom;
   }
   playerKingdomId() { const c = this.clans[this.player?.clan]; return c ? c.kingdom : null; }

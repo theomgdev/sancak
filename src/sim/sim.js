@@ -18,6 +18,7 @@ import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzo
 import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
+import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -76,6 +77,7 @@ export class Sim {
     if (p.morale > 70) mul('Yüksek moral', 1.05); else if (p.morale < 30) mul('Düşük moral', 0.9);
     const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); if (wounded) mul('Yaralılar', 1 - 0.1 * wounded / n);
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
+    if (p.kind === 'refugee') mul('Göç: çoluk çocuk, yaşlı', COLUMN_SPEED);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
     if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
     if (p.kind === 'hunter') mul('Ödül avcıları', HUNTER_SPEED);
@@ -223,6 +225,7 @@ export class Sim {
     if (p.kind === 'villager') return this.thinkVillager(p);
     if (p.kind === 'lord') return this.thinkLord(p);
     if (p.kind === 'hunter') return this.thinkHunter(p);
+    if (p.kind === 'refugee') return this.thinkRefugee(p);
   }
   buildGrid() {
     const G = new Map(), C = 16;
@@ -333,6 +336,14 @@ export class Sim {
     const dest = this.rng.pick(towns.sort((a, b) => dist(a.x, a.y, p.x, p.y) - dist(b.x, b.y, p.x, p.y)).slice(0, 5));
     this.setDestination(p, dest.x, dest.y, { type: 'settlement', id: dest.id }); p.mode = 'trade';
   }
+  thinkRefugee(p) {
+    const g = this.g;
+    if (g.day - (p.left || 0) > COLUMN_DAYS) { g.removeParty(p); return; } // scattered along the way
+    if (this.dangerCheck(p)) return;
+    if (p.path && p.path.length) return;
+    const s = g.settlements[p.dest]; if (!s) { g.removeParty(p); return; }
+    this.setDestination(p, s.x, s.y, { type: 'settlement', id: s.id }); p.mode = 'refugee';
+  }
   thinkVillager(p) {
     if (this.dangerCheck(p)) return;
     if (p.target && p.path && p.path.length) return;
@@ -437,6 +448,7 @@ export class Sim {
   }
   aiArriveSettlement(p, s) {
     const g = this.g;
+    if (p.kind === 'refugee') { columnArrives(g, p, s); return; }
     if (p.kind === 'caravan') {
       // trade: sell cargo, buy cheap goods
       let earn = 0;
@@ -520,7 +532,7 @@ export class Sim {
     }
   }
   wantsAttack(a, b) {
-    if (a.kind === 'villager' || a.kind === 'caravan') return false;
+    if (a.kind === 'villager' || a.kind === 'caravan' || a.kind === 'refugee') return false;
     if (a.target?.type === 'party' && a.target.id === b.id) return true;
     const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
     const bait = b.kind === 'player' && a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1; // a caravan's bales draw the wolves
@@ -694,6 +706,7 @@ export class Sim {
           p.gold += Math.round(v.hearth * 1.5); p.food += 20;
           p.target = null; p.raidHours = 0; p.mode = 'idle';
           g.chronicle(`${v.name} köyü yağmalandı.`);
+          if (this.rng.chance(0.6)) spawnColumn(g, v); // some families take the road
           const pk = g.playerKingdomId(); if (pk && g.kingdomOfSettlement(v)?.id === pk) g.notify(`${v.name} yağmalandı!`, 'war', { type: 'settlement', id: v.id });
           const vk = g.kingdomOfSettlement(v); if (vk) vk.exhaustion[p.kingdom] = (vk.exhaustion[p.kingdom] || 0) + 1.5;
         }
@@ -1061,5 +1074,5 @@ export function terrainFor(b) {
 export function partyName(g, p) {
   if (p.kind === 'player') return g.heroes[g.player.heroId]?.name || 'Sen';
   if (p.kind === 'lord') { const h = g.heroes[p.leader]; return h ? `${h.name} birliği` : 'Soylu birliği'; }
-  return p.name || { caravan: 'Kervan', villager: 'Köylüler', bandit: 'Haydutlar', deserter: 'Asker kaçakları' }[p.kind] || 'Bölük';
+  return p.name || { caravan: 'Kervan', villager: 'Köylüler', bandit: 'Haydutlar', deserter: 'Asker kaçakları', refugee: 'Göçmenler' }[p.kind] || 'Bölük';
 }

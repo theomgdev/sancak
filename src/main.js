@@ -364,7 +364,7 @@ function partyTip(q) {
   const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
   rows.push(el('div', {}, `Hız ${vq.toFixed(1).replace('.', ',')} · `, el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
-  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor' }[q.mode];
+  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: `Yurdundan göçüyor${g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : ''}` }[q.mode];
   if (mode) rows.push(el('div.muted', {}, mode));
   if (q.besieging) rows.push(el('div.neg', {}, `${g.settlements[q.besieging]?.name} kuşatmasında`));
   if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, `İzcilerin: ${strainLine(st).toLocaleLowerCase('tr')}`)); }
@@ -498,7 +498,7 @@ function syncMap(g) {
     if (Math.abs(q.x - cam.x) > R || Math.abs(q.y - cam.y) > R) continue;
     if (pp && q !== pp && q.owner !== 'player') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
     const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
-    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: troopCount(q),
+    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: troopCount(q),
       color: q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
       label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
   }
