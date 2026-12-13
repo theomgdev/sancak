@@ -803,10 +803,10 @@ export function openBattleScene(container, setup, opts = {}) {
       b.type = 'button';
       b.className = 'bt-card' + (t.available ? '' : ' is-off') + (t.id === selected ? ' is-sel' : '') + (t.id === rec ? ' is-rec' : '');
       b.disabled = !t.available;
-      const hint = [t.beats.length ? Tt('Üstün: {p1}', { p1: t.beats.map(name).join(', ') }) : '', t.losesTo.length ? Tt('Zayıf: {p1}', { p1: t.losesTo.map(name).join(', ') }) : ''].filter(Boolean).join(' · ');
-      b.innerHTML = `<span class="bt-key">${i + 1}</span><span class="bt-icon">${svgIcon(t.icon)}</span><span class="bt-cname"></span><span class="bt-cdesc"></span><span class="bt-chint"></span>${t.id === rec ? '<span class="bt-rec">Kumandanın tavsiyesi</span>' : ''}`;
-      b.querySelector('.bt-cname').textContent = t.name;
-      b.querySelector('.bt-cdesc').textContent = t.available ? t.desc : t.reason;
+      const hint = [t.beats.length ? Tt('Üstün: {p1}', { p1: t.beats.map(x => TXb(name(x))).join(', ') }) : '', t.losesTo.length ? Tt('Zayıf: {p1}', { p1: t.losesTo.map(x => TXb(name(x))).join(', ') }) : ''].filter(Boolean).join(' · ');
+      b.innerHTML = `<span class="bt-key">${i + 1}</span><span class="bt-icon">${svgIcon(t.icon)}</span><span class="bt-cname"></span><span class="bt-cdesc"></span><span class="bt-chint"></span>${t.id === rec ? ('<span class="bt-rec">' + TXb('Kumandanın tavsiyesi') + '</span>') : ''}`;
+      b.querySelector('.bt-cname').textContent = TXb(t.name);
+      b.querySelector('.bt-cdesc').textContent = TXb(t.available ? t.desc : t.reason);
       b.querySelector('.bt-chint').textContent = hint;
       b.addEventListener('click', () => selectTactic(t.id));
       b.addEventListener('dblclick', () => { selectTactic(t.id); startPhase(); });
