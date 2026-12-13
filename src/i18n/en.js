@@ -5161,6 +5161,8 @@ export default {
   "Direk": "Pale",
   "Bant": "Bend",
   "Ters bant": "Bend sinister",
+  // Map tooltip owner
+  "Sahibi: {p1}": "Owner: {p1}",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

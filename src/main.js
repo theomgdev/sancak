@@ -372,7 +372,7 @@ const KIND_TR = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Hay
 function settlementTip(s) {
   const g = ctx.g, k = g.kingdomOfSettlement(s), c = g.clans[s.owner];
   const rows = [el('h4', {}, s.name), el('div.muted', {}, `${KIND_TR[s.kind]}${k ? ' · ' + k.name : ''}`)];
-  if (c) rows.push(el('div', {}, `Sahibi: ${c.name}`));
+  if (c) rows.push(el('div', {}, Tt('Sahibi: {p1}', { p1: T(c.name) })));
   if (s.kind === 'town') rows.push(el('div', {}, `Refah ${fmt(s.prosperity)} · Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Milis ${fmt(s.militia)}`));
   if (s.kind === 'castle') rows.push(el('div', {}, `Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Sur ${s.wallLevel}. derece`));
   if (s.kind === 'village') rows.push(el('div', {}, `${fmt(s.hearth)} hane · ${(s.produces || []).map(p => p.good).join(', ')}`));
@@ -429,20 +429,20 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: dead.name, p2: yrs, p3: c.name, p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
+    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: dead.name, p2: yrs, p3: T(c.name), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
     return;
   }
   const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
   const skillsOf = h => Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => el('span.sk-heir__sk', {}, `${SKILL_INDEX[k]?.name || k} ${Math.round(v)}`));
   P.body.append(
     el('div.sk-heir__dead', {}, el('div.sk-heir__pt', {}, heroPortrait(dead, 120)),
-      el('div', {}, el('p.sk-heir__epi', {}, Tt('{p1}, {p2} reisi, {p3} yaşında toprağa verildi.', { p1: dead.name, p2: c.name, p3: yrs })),
+      el('div', {}, el('p.sk-heir__epi', {}, Tt('{p1}, {p2} reisi, {p3} yaşında toprağa verildi.', { p1: dead.name, p2: T(c.name), p3: yrs })),
         el('p.muted', {}, Tt('{p1} gün süren bir yol · {p2} savaş, {p3} zafer · {p4} ün · {p5} toprak', { p1: st.days || 0, p2: st.battles || 0, p3: st.won || 0, p4: fmt(c.renown), p5: c.fiefs?.length || 0 })),
         el('p', {}, 'Ama bir hanedan tek bir canla ölmez. Sancağı kim devralacak?'))),
     el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
       if (!succeed(g, ctx.sim, h)) return;
       P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
-      toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: c.name }), 'family'); hud.refresh(); autosave();
+      toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: T(c.name) }), 'family'); hud.refresh(); autosave();
     } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
@@ -609,7 +609,7 @@ const hud = {
     this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
     this.meName.textContent = h.name;
     const k = g.kingdoms[c.kingdom];
-    this.meSub.textContent = `${c.name} · ${k ? T(g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : T('Bağımsız')}`;
+    this.meSub.textContent = `${T(c.name)} · ${k ? T(g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : T('Bağımsız')}`;
     clear(this.hpBar).append(bar(h.hp, 100, h.hp < 40 ? 'red' : 'green'));
     if (!this.portrait.firstChild || this._pAge !== Math.floor(g.age(h))) { this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
     for (const b of this.root.querySelectorAll('.sk-speed')) b.classList.toggle('on', (ctx.paused ? 0 : ctx.speed) === +b.dataset.s);
