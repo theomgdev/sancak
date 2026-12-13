@@ -5087,6 +5087,10 @@ export default {
   "Yenilgi": "Defeat",
   "{p1} safha": "{p1} phase(s)",
   "Otomatik": "Auto-resolved",
+  // chronicle screen
+  "Bildirimler ({p1})": "Notices ({p1})",
+  "Kâtiplerin kaleminden, yeniden eskiye": "From the scribes' pens, newest to oldest",
+  "Vakayiname ({p1})": "Chronicle ({p1})",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

@@ -556,7 +556,7 @@ function chronicleNow(ctx) {
   const p = UI.panel('Vakayiname', { wide: true, cls: 'rl rl-chron', sub: g.dateText ? g.dateText() : '' });
   const t = UI.tabs([
     { label: `Vakayiname (${g.log.length})`, render: () => chronicleTab(ctx) },
-    { label: `Bildirimler (${g.notices.length})`, render: () => noticesTab(ctx) },
+    { label: Tt('Bildirimler ({p1})', { p1: g.notices.length }), render: () => noticesTab(ctx) },
   ]);
   p.body.append(t.el);
   return p;
@@ -598,7 +598,7 @@ function chronicleTab(ctx) {
   let tm = 0;
   search.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { state.q = search.value.trim(); renderBook(); }, 100); });
   renderChips(); renderBook();
-  return E('div.rl-pane.rl-chronpane', {}, E('div.rl-tools', {}, search, chips), E('div.rl-vellum', {}, E('div.rl-vellum__head', {}, E('span.cx-dc', {}, 'V'), E('span', {}, 'akayiname'), E('small', {}, 'Kâtiplerin kaleminden, yeniden eskiye')), book));
+  return E('div.rl-pane.rl-chronpane', {}, E('div.rl-tools', {}, search, chips), E('div.rl-vellum', {}, E('div.rl-vellum__head', {}, E('span.cx-dc', {}, TXr('Vakayiname').slice(0, 1)), E('span', {}, TXr('Vakayiname').slice(1)), E('small', {}, TXr('Kâtiplerin kaleminden, yeniden eskiye'))), book));
 }
 function noticesTab(ctx) {
   const g = ctx.g;
