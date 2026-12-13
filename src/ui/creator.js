@@ -1,7 +1,7 @@
 // Sancak — character creation. A full-viewport, cinematic sequence of five chapters:
 // Kültür → Köken → Yüz → Arma → İsim & Özet. Pure helpers are exported for tests;
 // everything touching the DOM runs only inside openCreator().
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx as TXk, cultTx as CXk, LANG as LANGk } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp, lerp } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES, CULTURE_IDS, makeName } from '../data/cultures.js';
@@ -548,18 +548,18 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
         el('div.skc-ccard__band', {}, C.colors.map(c => el('i', { style: { background: c } }))),
         el('div.skc-ccard__art', {}, face, sh),
         el('div.skc-ccard__name', {}, C.name),
-        el('div.skc-ccard__people', {}, C.people),
+        el('div.skc-ccard__people', {}, CXk(C.people)),
         el('div.skc-ccard__tag', {}, L.tagline || ''));
       grid.append(card);
     }
     const C = CULTURES[st.culture], L = CULTURE_LORE[st.culture] || {}, O = BACKGROUNDS.origin[st.culture] || {};
     const detail = el('div.skc-cdetail', { style: { '--c0': C.colors[0], '--c1': C.colors[1] } },
       el('div.skc-cdetail__main', {},
-        el('h3', {}, `${C.people}`, el('small', {}, ` — ${C.name} ${C.realmWord.toLocaleLowerCase('tr')}`)),
+        el('h3', {}, CXk(C.people), el('small', {}, LANGk === 'en' ? ` — ${TXk(C.name)} · ${CXk(C.realmWord).toLowerCase()}` : ` — ${C.name} ${C.realmWord.toLocaleLowerCase('tr')}`)),
         el('p.skc-lore', {}, L.text || ''),
         el('div.skc-cdetail__row', {},
           el('div', {}, el('div.skc-mini', {}, 'Güçlü yanları'), el('div.skc-chips', {}, (L.strengths || []).map(s => el('span.sk-chip', {}, s)))),
-          el('div', {}, el('div.skc-mini', {}, 'Unvanlar'), el('div.skc-chips', {}, [C.rulerTitle, C.lordTitle, C.ladyTitle].map(s => el('span.sk-chip', {}, s)))))),
+          el('div', {}, el('div.skc-mini', {}, 'Unvanlar'), el('div.skc-chips', {}, [C.rulerTitle, C.lordTitle, C.ladyTitle].map(s => el('span.sk-chip', {}, CXk(s))))))),
       el('div.skc-cdetail__origin.sk-card', {}, el('div.skc-mini', {}, 'Doğduğun yer'), el('b', {}, O.title || ''), el('p', {}, O.text || ''), bonusChips(O)));
     return el('div.skc-pane-culture', {}, grid, detail);
   }
@@ -764,7 +764,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('div.skc-page__art', {}, portraitCanvas(200, 'skc-page__face'), shieldCanvas(st.banner, 86, 'skc-page__shield')),
       el('div.skc-page__title', {}, plate, clanPlate),
       el('p.skc-page__story', {}, el('span.skc-drop', {}, story.charAt(0)), story.slice(1)),
-      el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: C.people }))));
+      el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: CXk(C.people) }))));
     const fields = el('div.skc-fields', {},
       el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; updateFoot(); } }, '⚄'))),
       el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = st.clanName; clanPlate.textContent = st.clanName; } }, '⚄'))));
