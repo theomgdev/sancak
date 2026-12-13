@@ -5147,6 +5147,20 @@ export default {
   "Tamga (halka)": "Tamga (ring)",
   "Düğüm": "Knot",
   "Gemi": "Ship",
+  // Creator mirror
+  "⇋ Ayna": "⇋ Mirror",
+  // Heraldry: arrangements and ordinaries
+  "⚄ Rastgele": "⚄ Random",
+  "Tek": "Single",
+  "Yan yana iki": "Two side by side",
+  "İki ve bir": "Two and one",
+  "Yatay sıra": "In a row",
+  "Dikey sıra": "In a column",
+  "Dört köşe": "Four corners",
+  "Yatay kuşak": "Fess",
+  "Direk": "Pale",
+  "Bant": "Bend",
+  "Ters bant": "Bend sinister",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the
