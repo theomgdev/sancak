@@ -1,5 +1,6 @@
 // Sancak — boot, main loop, map wiring and HUD.
 import { plagued, setQuarantine } from './sim/plague.js';
+import { featureHere } from './world/features.js';
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
@@ -607,7 +608,9 @@ const hud = {
     const b = g.world.biome(p.x, p.y);
     const near = g.settlementsNear(p.x, p.y, 90, ['town', 'castle']).sort((a, c) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(c.x - p.x, c.y - p.y))[0];
     const k = near && g.kingdomOfSettlement(near);
-    const region = `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
+    const fh = featureHere(g.world, p.x, p.y);
+    const region = fh ? `${fh.name}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}` : `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
+    if (this._fh !== fh) { this._fh = fh; tip(this.region, fh ? () => `${fh.name}. ${fh.legend}` : null); }
     if (this.region.textContent !== region) { this.region.textContent = region; this.region.classList.remove('flash'); void this.region.offsetWidth; this.region.classList.add('flash'); }
     this.liveStats(g, p);
     this.paceTick(g, p);

@@ -1,6 +1,7 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
 import { plagued } from '../sim/plague.js';
+import { featuresNear } from '../world/features.js';
 import { HOLDINGS, holdingAt, canHold, buyHolding, sellHolding, repairHolding, repairCost, holdingYield, maxHoldings, holdings, SELL_BACK } from '../sim/homestead.js';
 import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
@@ -230,6 +231,8 @@ function inside(ctx, s) {
       // description
       const desc = describeSettlement(s.kind, culture, s.kind === 'village' ? s.hearth : s.prosperity, { name: s.name });
       side.append(el('p.sk-town__desc', {}, desc));
+      { const near = featuresNear(g.world, s.x, s.y, 450).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+        if (near) side.append(el('p.sk-town__desc.muted', { tip: near.legend }, `${({ river: 'Kıyısından geçen', mountain: 'Arkasında yükselen', forest: 'Kenarındaki', marsh: 'Yanı başındaki', desert: 'Kapısına dayanan' })[near.kind]} ${near.name}, buranın insanlarının dilinden düşmez.`)); }
       // notables
       if (s.notables?.length) {
         side.append(el('div.sk-section', {}, 'İleri gelenler'));
@@ -451,7 +454,8 @@ async function rumor(ctx, s) {
   const lord = Object.values(g.heroes).find(h => h.alive && h.isLord && g.kingdomOfClan(h.clan) === k);
   const bt = BANDIT_TYPES.find(b => b.biomes.includes(g.world.biome(s.x, s.y))) || BANDIT_TYPES[0];
   const vars = { town: t.name, good: GOODS[rng.pick(Object.keys(GOODS))].name.toLowerCase(), village: g.settlementsNear(s.x, s.y, 200, ['village'])[0]?.name || s.name, realm: k?.name || 'krallık', enemy: enemy?.name || 'komşular', lord: lord?.name || 'Bir bey', rival: 'rakibi', castle: g.settlementsNear(s.x, s.y, 300, ['castle'])[0]?.name || s.name, bandits: bt.name, count: rng.int(12, 40), player: playerHero(g).name, notable: s.notables?.[0]?.name || 'Biri', gold: rng.int(300, 900), name: 'o yabancı' };
-  const line = pickLine(rng, RUMORS, vars);
+  let line = pickLine(rng, RUMORS, vars);
+  { const fs = featuresNear(g.world, s.x, s.y, 900); if (fs.length && rng.next() < 0.3) { const f = rng.pick(fs); line = `${f.name} için anlatılan bir şey var. ${f.legend}`; } }
   if (g.player.gold >= 2) g.player.gold -= 2;
   await choice('Meyhane dedikodusu', `<p><i>“${line}”</i></p>${tipText}`, [{ label: 'Bir kadeh daha', primary: true }]);
 }

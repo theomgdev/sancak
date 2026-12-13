@@ -2,6 +2,7 @@
 // Same public API as MapRenderer, so the game can use it as a WebGL fallback or as the
 // "strategic atlas" view (M key). Tiles are painted in module workers when possible.
 import { LabelLayer } from './overlays.js';
+import { featuresNear } from '../world/features.js';
 import { paintTile, TILE_PX } from './atlasTiles.js';
 
 // The 3D map's zoom is a camera distance; the atlas reads the same number through ZF so that the
@@ -427,6 +428,14 @@ export class AtlasRenderer {
       const p = this.worldToScreen(st.x, st.y); if (!p.visible) continue;
       let cls = 'map-label--' + (st.kind || 'village'); if (isH) cls += ' is-hover'; if (st.underSiege) cls += ' is-siege'; if (st.raided) cls += ' is-raided';
       items.push({ key: 's:' + st.id, text: st.name || '', cls, sx: p.x, sy: p.y - this._settR(st) - 4, visible: true, z: st.kind === 'town' ? 30 : 20, color: st.ownerColor || null });
+    }
+    // named rivers, ranges and forests: only when the view is wide enough to hold them
+    if (s < 0.55) {
+      const r = Math.max(this.width, this.height) / 2 / s;
+      for (const f of featuresNear(this.world, this.cx, this.cy, r, 2)) {
+        const q = this.worldToScreen(f.x, f.y); if (!q.visible) continue;
+        items.push({ key: 'f:' + f.id, text: f.name, cls: 'map-label--feature map-label--f-' + f.kind, sx: q.x, sy: q.y, visible: true, z: 5 });
+      }
     }
     for (const p of this._parties) {
       if (!p || p.hidden) continue;

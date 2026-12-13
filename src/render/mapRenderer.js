@@ -9,6 +9,7 @@ import { SettlementLayer, settlementRadius } from './settlementMeshes.js';
 import { PartyLayer } from './parties.js';
 import { SkyDome, WeatherSystem, skyState } from './sky.js';
 import { PathOverlay, RoadsOverlay, RingFX, ParticleField, LabelLayer } from './overlays.js';
+import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
 import { getAtlasTexture } from './textures.js';
@@ -390,6 +391,13 @@ export class MapRenderer {
       if (s.underSiege) cls += ' is-siege';
       if (s.raided) cls += ' is-raided';
       items.push({ key: 's:' + s.id, text: s.name || '', cls, sx: scr.x, sy: scr.y, visible: true, z: s.kind === 'town' ? 30 : s.kind === 'castle' ? 20 : 10, color: s.ownerColor || null });
+    }
+    if (dist > 700) {
+      const t = this.rig.target;
+      for (const f of featuresNear(this.world, t.x, t.y, dist * 2.2, 2)) {
+        const scr = this._project(this._v3.set(f.x, this.groundY(f.x, f.y) + 2, f.y)); if (!scr.visible) continue;
+        items.push({ key: 'f:' + f.id, text: f.name, cls: 'map-label--feature map-label--3d map-label--f-' + f.kind, sx: scr.x, sy: scr.y, visible: true, z: 5 });
+      }
     }
     const ps = this.parties.scale;
     for (const p of this._partyList) {

@@ -87,6 +87,13 @@ export function makeName(rng, culture, female = false) {
   }
   return cap(polish(s));
 }
+// a bare name for a river, a range or a forest: two or three syllables, no town ending
+export function makeFeatureName(rng, culture) {
+  const c = CULTURES[culture];
+  const a = rng.pick(c.syll); let b = rng.pick(c.syll); for (let i = 0; i < 6 && b === a; i++) b = rng.pick(c.syll);
+  let s = a + b; if (s.length < 5) { const e = rng.pick(c.syll); if (e !== b) s += e; }
+  return cap(polish(s));
+}
 export function makePlaceName(rng, culture) {
   const c = CULTURES[culture];
   const suffix = { steppe: ['kent', 'balık', 'yurt', 'ordu', ''], north: ['heim', 'vik', 'stad', 'fjord', ''], west: ['mont', 'burg', 'val', 'court', ''], desert: ['abad', 'iye', 'qasr', 'ra', ''], empire: ['polis', 'ion', 'eia', 'kastro', ''], forest: ['grad', 'sk', 'ov', 'mir', ''], highland: ['dun', 'ach', 'more', 'glen', ''] }[culture];
