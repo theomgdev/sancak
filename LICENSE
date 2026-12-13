@@ -1,91 +1,190 @@
-Sancak License
-PolyForm Noncommercial License 1.0.0 with the Sancak Additional Terms, version 0.2 (DRAFT)
+Sancak License 1.0
 
 Required Notice: Copyright (c) 2026 theomgdev (https://github.com/theomgdev/sancak)
+Required Notice: Licensed under the Sancak License 1.0: the PolyForm Noncommercial License 1.0.0 with the Sancak Additional Terms 1.0.
 
-DRAFT NOTICE: This license is a draft that records the author's intended terms. It has not been
-reviewed by a lawyer, and it should be reviewed before it is relied on, in particular the revenue
-share in section A5 and how it would be collected. Until a reviewed version replaces it, the author
-may clarify or amend these terms for future versions of the Software. Versions you already received
-stay under the terms they came with.
+Effective date: 13 December 2026. This license applies to every version of the Software published by the
+Licensor from that date. Earlier copies of the Software stay under the terms they were published with.
 
-Sancak is source-available. It is not open source in the sense of the Open Source Initiative's
-definition, because commercial use is restricted.
+Sancak is source-available software. It is not open source software as defined by the Open Source
+Initiative, because commercial use is restricted.
 
-How this license is built: Part B below is the PolyForm Noncommercial License 1.0.0, copied without
-change. Part A adds the Sancak Additional Terms. Part A gives some people extra permission (commercial
-use in section A4) and attaches extra conditions to every license under these terms. Where Part A and
-Part B differ, Part A governs. Both parts are "these terms" for the purposes of Part B.
+The Sancak License 1.0 has two parts:
+
+  Part A  The Sancak Additional Terms 1.0, written by the Licensor.
+  Part B  The PolyForm Noncommercial License 1.0.0, reproduced without any change.
+
+Both parts together are "these terms" wherever Part B uses that phrase. To get any license for the
+Software You must agree to both parts. Where Part A and Part B conflict, Part A governs, but only to
+the extent of the conflict. Part A does not change the wording of Part B; it adds permissions and
+conditions to it.
 
 =======================================================================================================
-PART A. SANCAK ADDITIONAL TERMS (version 0.2, draft)
+PART A. SANCAK ADDITIONAL TERMS 1.0
 =======================================================================================================
 
 A1. Definitions
 
-"Software" means the Sancak source code, texts, data and content-generating code in this repository,
-in any version the Licensor publishes. "Licensor" means theomgdev, the copyright holder.
+In Part A, words defined in Part B have the same meaning, and:
 
-"Derivative Work" means any work based on the Software, in whole or in part, changed or not,
-including forks, ports, translations, mods and games that include the Software's code or texts.
+"Licensor" means theomgdev, the copyright holder of the Software, or anyone to whom theomgdev assigns
+the copyright in writing.
 
-"Commercial Use" means any use of the Software or a Derivative Work that is not a permitted purpose
-under Part B, including selling copies, charging for access or features, showing paid advertising,
-taking paid sponsorship, or including it in a commercial product or service.
+"Software" means the Sancak source code, texts, data, and content-generating code in the repository at
+https://github.com/theomgdev/sancak, in any version the Licensor publishes.
 
-"Gross Revenue" means all money and money's worth that You receive in connection with the Software
-or a Derivative Work, including sales, subscriptions, advertising, sponsorship, and donations or
-crowdfunding received for that work, before costs and taxes.
+"Fork" means any work that contains or is based on the Software, in whole or in part, changed or not,
+including copies, modified versions, ports, translations, mods, total conversions, and games or other
+works that include any of the Software's code or texts.
 
-"Supporter" means an individual who has given the Licensor a cumulative total of at least USD 10 (or
-its equivalent in another currency at the time of giving) through a donation channel listed in the
-Software's README.
+"Commercial Use" means any use of the Software or of a Fork that is not a permitted purpose under Part B.
+It includes, as examples: selling copies or access; charging for features, items, accounts or play time;
+showing paid advertising inside the Fork or on a site whose main content is the Fork; taking paid
+sponsorship for the Fork; and including the Software in a product or service offered for money.
+
+"Revenue" means all money and money's worth that You, or anyone under Your control or acting for You,
+receive in connection with a Fork, including sales, subscriptions, in-game purchases, advertising,
+sponsorship, grants, and donations, tips or crowdfunding received for the Fork or its development.
+Revenue is counted before costs and income taxes, but without sales tax, value-added tax and similar
+taxes that You collect from buyers and pass on to a tax authority, and without refunds You actually
+give back.
+
+"Donor" means an individual who has given the Licensor a cumulative total of at least 10 United States
+dollars (USD 10), or the equivalent in another currency at the exchange rate on the day of each gift,
+through a donation channel listed in the Software's README, and whose gifts have not been refunded or
+reversed below that total.
+
+"Written" includes email and other electronic messages that can be stored and read back.
 
 A2. Attribution
 
-Every copy and every Derivative Work must keep the Required Notice above and must state clearly, in
-its README and in a place inside the game that players can reach (such as a credits or about screen):
-"Based on Sancak by theomgdev - https://github.com/theomgdev/sancak".
+Every copy of the Software and every Fork that You distribute or make available to others must:
+  (a) keep the Required Notice lines above and a copy of, or a link to, these terms; and
+  (b) state clearly, in its README or equivalent description and in a place inside the program that
+      users can reach, such as a credits or about screen: "Based on Sancak by theomgdev -
+      https://github.com/theomgdev/sancak".
 
 A3. Forks stay open
 
-If You distribute a Derivative Work, or let others use it over a network, You must publish its
-complete corresponding source code, publicly and free of charge, under these same terms, and You may
-not add terms that restrict the rights these terms give. A Derivative Work must say that it was
-changed and must not be presented as the official Sancak or as endorsed by the Licensor.
+A3.1 If You distribute a Fork, or let others use a Fork over a network, You must make the complete
+     source code of that Fork, in the form preferred for making changes, publicly available free of
+     charge for as long as You distribute it or make it available, and no later than the day You first
+     do so.
+
+A3.2 You must license Your own changes and additions in that Fork to everyone under these same terms,
+     with You as the licensor of Your changes, except that the Licensor also gets the license in A3.3.
+     You may not add terms that take away or restrict any right these terms give.
+
+A3.3 As a condition of Your licenses, You grant the Licensor a perpetual, worldwide, non-exclusive,
+     royalty-free, irrevocable license to use, copy, change, distribute, sublicense and relicense Your
+     changes and additions in any Fork You distribute or make available to others, including for
+     Commercial Use. This lets the Licensor and the people the Licensor permits under A4 use the
+     improved Software on the same footing as the original.
+
+A3.4 A Fork must say that it was changed and by whom, and must not be presented as the official Sancak
+     or as made or endorsed by the Licensor.
 
 A4. Commercial Use
 
-In addition to the licenses in Part B, Commercial Use of the Software or of a Derivative Work is
-allowed only:
-  (a) by the Licensor;
-  (b) by a person or entity holding the Licensor's prior written permission, on the terms of that
-      permission; or
-  (c) by a Supporter. A Supporter's commercial license is personal to that individual, non-exclusive
-      and non-transferable, cannot be sublicensed, and is proven by the record of the donation. It is
-      subject to sections A2, A3 and A5.
+A4.1 Part B allows noncommercial purposes only. Commercial Use of the Software or of a Fork is allowed
+     only:
+       (a) by the Licensor;
+       (b) by a person or entity holding the Licensor's prior written permission, on the terms of that
+           permission; or
+       (c) by a Donor, under A4.2.
+
+A4.2 The Licensor grants each Donor an additional license for Commercial Use of the Software and of
+     Forks, subject to sections A2, A3, A5 and A7. This Donor license:
+       (a) is personal to the Donor as an individual. It covers work the Donor does alone and a sole
+           proprietorship the Donor owns, but not a company or other organization the Donor works for
+           or owns, which needs its own Donor status or written permission;
+       (b) is non-exclusive and cannot be transferred, sublicensed, sold or shared;
+       (c) starts when the total of the Donor's gifts reaches USD 10, and covers every version of the
+           Software published while the Donor license lasts; and
+       (d) ends if the gifts that made the Donor reach USD 10 are refunded, charged back or otherwise
+           reversed.
+
+A4.3 Proof of Donor status. A Donor proves Donor status with the record of the donation, such as the
+     receipt or account history of the donation channel, showing the Donor's name or account, the
+     amounts and the dates. The Licensor may keep a list of Donors and will confirm in writing, on
+     request, whether a person is on it. If the Licensor's records and the Donor's records disagree,
+     the donation channel's own record decides.
+
+A4.4 Commercial licensing. To ask for written permission under A4.1(b), or to report Revenue under A5,
+     contact the Licensor through the contact given in the Software's README or, if none is given,
+     through the Licensor's GitHub profile at https://github.com/theomgdev.
 
 A5. Revenue share above USD 1,000 a year
 
-If You receive Gross Revenue from the Software or a Derivative Work that exceeds USD 1,000 in a
-calendar year, You must pay the Licensor 5 percent (5%) of the part of that year's Gross Revenue that
-is above USD 1,000, unless a written agreement with the Licensor says otherwise. This applies whether
-the revenue comes from Commercial Use under section A4 or from donations to a noncommercial
-Derivative Work. You must report that revenue to the Licensor at least once a year, pay within 60
-days after the end of each calendar year, and keep records that allow the amount to be checked.
-Amounts already owed stay owed if Your licenses end.
+A5.1 If Your Revenue from Forks in a calendar year is more than USD 1,000, You must pay the Licensor
+     five percent (5%) of the part of that year's Revenue that is above USD 1,000. This applies whether
+     the Revenue comes from Commercial Use under A4 or from donations or grants to a noncommercial
+     Fork. A written agreement with the Licensor under A4.1(b) may set other terms.
 
-A6. Third-party parts
+A5.2 Revenue from a Fork that several people make together counts once for the whole Fork. The people
+     and organizations who receive it are each responsible for the share of the payment that matches
+     the Revenue they received.
 
-Components by others that are included in the Software (listed in CREDITS.md) remain under their own
-licenses. Nothing in these terms changes those licenses.
+A5.3 For each calendar year in which A5.1 applies, You must, no later than 60 days after the year ends:
+       (a) send the Licensor a written statement of Your Revenue from Forks for that year, in USD, with
+           the exchange rates You used; and
+       (b) pay the amount due to an account or payment channel the Licensor names in writing.
 
-A7. Contributions
+A5.4 You must keep records that show Your Revenue from Forks for at least three years after the end of
+     each year that they cover, and must give the Licensor, at most once a year and with at least 30
+     days' written notice, reasonable access to those records, or to a statement from an independent
+     accountant, to check a payment.
 
-Unless agreed otherwise in writing, contributions submitted to the Licensor's repository are
-licensed under these terms, and the contributor also grants the Licensor a perpetual, worldwide,
-royalty-free, irrevocable right to use, change, sublicense and relicense the contribution as part of
-the Software, including for Commercial Use.
+A5.5 Money owed under A5 stays owed after Your licenses end. Not paying on time is a violation of these
+     terms under the "Violations" section of Part B.
+
+A6. Fair dealing with the game
+
+None of the following is Commercial Use or Revenue under these terms, even when it earns money:
+playing the Software; publishing videos, streams, screenshots, reviews, guides or articles about playing
+it; and running non-paid community servers, wikis or mod lists. This does not allow selling or
+charging for the Software or a Fork itself.
+
+A7. Names and third-party parts
+
+A7.1 These terms do not grant any right to use the name "Sancak", the Licensor's names or logos as a
+     trademark, except to give the attribution required by A2 and to describe truthfully where a Fork
+     comes from.
+
+A7.2 Components by others that are included in the Software, listed in CREDITS.md, stay under their own
+     licenses. These terms do not change those licenses, and those licenses govern those components
+     where they differ from these terms.
+
+A8. Contributions
+
+Unless agreed otherwise in writing, a contribution submitted to the Licensor's repository is licensed to
+everyone under these terms, and its contributor grants the Licensor the license described in A3.3 for
+that contribution. The contributor confirms having the right to submit it.
+
+A9. Violations and termination
+
+The "Violations" section of Part B applies to every condition in Part A, including the obligations in
+A2, A3 and A5. Your licenses end as that section says, and sections A5.5, A9, A10 and A11 survive the
+end of Your licenses.
+
+A10. Governing law and courts
+
+These terms are governed by the laws of the Republic of Turkey, without regard to their conflict-of-laws
+rules. To the extent the law allows such an agreement, the courts and enforcement offices of Konya,
+Turkey, have jurisdiction over any dispute arising from these terms. This does not limit any rights
+that consumer protection or other mandatory law gives You where You live, and does not stop the
+Licensor from bringing a claim in a court that has jurisdiction over You.
+
+A11. Severability, language and changes
+
+A11.1 If a court holds any part of these terms invalid or unenforceable, that part is limited to the
+      minimum extent needed and the rest stays in force.
+
+A11.2 The English text of these terms is the binding text. Translations are for convenience only.
+
+A11.3 The Licensor may publish new versions of these terms for future versions of the Software. A
+      version of the Software You have already received stays under the terms it came with. Rights a
+      Donor already holds under A4.2 are not reduced for the versions it covers.
 
 =======================================================================================================
 PART B. POLYFORM NONCOMMERCIAL LICENSE 1.0.0 (unchanged)
@@ -169,15 +268,23 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 Türkçe özet (bağlayıcı değildir; bağlayıcı olan yukarıdaki İngilizce metindir)
 =======================================================================================================
 
-- Sancak "kaynağı açık" bir projedir; ticari kullanım kısıtlı olduğu için OSI anlamında açık kaynak
-  değildir. Lisans, değiştirilmemiş PolyForm Noncommercial 1.0.0 ile Sancak Ek Koşulları'ndan oluşur.
+- Sancak Lisansı 1.0, değiştirilmemiş PolyForm Noncommercial 1.0.0 (B bölümü) ile Sancak Ek Koşulları
+  1.0'dan (A bölümü) oluşur. Çelişki olursa A bölümü geçerlidir. 13 Aralık 2026'dan itibaren yürürlüktedir.
+- Sancak "kaynağı açık" bir projedir; ticari kullanım kısıtlı olduğu için OSI anlamında açık kaynak değildir.
 - Ticari olmayan her amaçla oyunu kullanabilir, kopyalayabilir, değiştirebilir ve dağıtabilirsin.
 - Her kopyada ve her türevde "Based on Sancak by theomgdev" atfı ve bağlantı bulunmalı; oyun içinde de.
-- Türevler (çatallamalar) aynı lisansla, kaynak koduyla birlikte, herkese açık ve ücretsiz kalmalı.
-- Ticari kullanım yalnızca yazara, yazılı izni olanlara ve toplam en az 10 ABD doları bağış yapanlara
-  açık. Bağışçının izni kişiye özeldir, devredilemez ve bağış kaydıyla kanıtlanır.
-- Bir türevin bir takvim yılındaki geliri 1.000 ABD dolarını geçerse, aşan kısmın %5'i yazara ödenir
-  (bağışlar dahil). Gelir yılda en az bir kez bildirilir, ödeme yıl bitiminden sonraki 60 gün içinde yapılır.
-- Katkılar bu lisansla verilir; yazar katkıları ticari amaçlar dahil yeniden lisanslayabilir.
-- Bu bir TASLAKTIR; yürürlüğe girmeden önce bir hukukçunun, özellikle gelir payının nasıl tahsil
-  edileceğini incelemesi gerekir.
+- Türevler (çatallamalar) kaynak koduyla birlikte herkese açık ve ücretsiz kalır; türev sahibi kendi
+  değişikliklerini aynı lisansla verir ve yazara ticari kullanım dahil süresiz bir kullanım hakkı tanır.
+- Ticari kullanım yalnızca yazara, yazılı izni olanlara ve toplam en az 10 ABD doları bağış yapan kişilere
+  açıktır. Bağışçının izni kişiye özeldir, şirketleri kapsamaz, devredilemez ve bağış kaydıyla kanıtlanır;
+  bağış iade edilirse sona erer.
+- Bir türevden bir takvim yılında elde edilen gelir 1.000 ABD dolarını geçerse, aşan kısmın %5'i yazara
+  ödenir (bağışlar dahil, KDV ve iadeler hariç). Gelir beyanı ve ödeme yıl bitiminden sonraki 60 gün içinde
+  yapılır; kayıtlar üç yıl saklanır.
+- Oyunu oynamak, oynanış videosu, yayın, inceleme ve rehber yapmak, para kazandırsa bile ticari kullanım
+  sayılmaz ve gelir payına girmez.
+- "Sancak" adı marka olarak lisanslanmaz; yalnızca atıf ve doğru tanıtım için kullanılabilir.
+- İhlalde PolyForm'un kuralı geçerlidir: yazılı bildirimden sonra 32 gün içinde düzeltilmezse haklar biter;
+  borçlu kalınan gelir payı yine ödenir.
+- Uygulanacak hukuk Türkiye Cumhuriyeti hukukudur; hukukun izin verdiği ölçüde Konya mahkemeleri ve icra
+  daireleri yetkilidir.

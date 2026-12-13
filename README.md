@@ -46,7 +46,9 @@ If you enjoy Sancak and want to support its development, donation links will be 
 
 ## Licence
 
-Sancak is **source-available**, not open source in the OSI sense. The licence is the [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) licence plus the Sancak Additional Terms. You may read, run, modify and share it for non-commercial purposes, with attribution, and forks must stay public under the same licence. Commercial use is open to the author, to people with the author's written permission and to supporters who gave USD 10 or more (a personal, non-transferable grant). A fork that earns more than USD 1,000 in a year pays the author 5% of the part above that. The licence is still a draft awaiting legal review. The full terms are in [LICENSE](LICENSE). Third-party components keep their own licences, listed in [CREDITS.md](CREDITS.md).
+Sancak is **source-available**, not open source in the OSI sense. The licence is the Sancak License 1.0: the [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) licence plus the Sancak Additional Terms. You may read, run, modify and share it for non-commercial purposes, with attribution, and forks must stay public under the same licence. Commercial use is open to the author, to people with the author's written permission and to supporters who gave USD 10 or more (a personal, non-transferable grant). A fork that earns more than USD 1,000 in a year pays the author 5% of the part above that. Making and sharing videos, streams or guides about playing the game is always fine, even when monetised. The full terms are in [LICENSE](LICENSE). Third-party components keep their own licences, listed in [CREDITS.md](CREDITS.md).
+
+For commercial permission or to report fork revenue, open an issue titled "Licensing" in this repository or contact [theomgdev on GitHub](https://github.com/theomgdev).
 
 ---
 
@@ -83,4 +85,6 @@ Sancak'ı seviyor ve gelişimine destek olmak istiyorsan bağış bağlantılar�
 
 ### Lisans
 
-Sancak **kaynağı açık** (source-available) bir projedir; OSI anlamında açık kaynak değildir. Lisans, [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) ile Sancak Ek Koşulları'ndan oluşur. Ticari olmayan amaçlarla okuyabilir, çalıştırabilir, değiştirebilir ve paylaşabilirsin; emeği geçeni anman ve çatallamaları aynı lisansla açık tutman gerekir. Ticari kullanım yazara, yazılı izni olanlara ve 10 ABD doları ya da üzeri bağış yapanlara (kişiye özel, devredilemez) açıktır. Bir yılda 1.000 ABD dolarından fazla kazanan bir çatallama, aşan kısmın %5'ini yazara öder. Lisans henüz hukuki incelemeyi bekleyen bir taslaktır. Tüm koşullar [LICENSE](LICENSE) dosyasında.
+Sancak **kaynağı açık** (source-available) bir projedir; OSI anlamında açık kaynak değildir. Lisans, Sancak Lisansı 1.0'dır: [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) ile Sancak Ek Koşulları'ndan oluşur. Ticari olmayan amaçlarla okuyabilir, çalıştırabilir, değiştirebilir ve paylaşabilirsin; emeği geçeni anman ve çatallamaları aynı lisansla açık tutman gerekir. Ticari kullanım yazara, yazılı izni olanlara ve 10 ABD doları ya da üzeri bağış yapanlara (kişiye özel, devredilemez) açıktır. Bir yılda 1.000 ABD dolarından fazla kazanan bir çatallama, aşan kısmın %5'ini yazara öder. Oyunun oynanış videoları, yayınları ve rehberleri, para kazandırsa bile her zaman serbesttir. Tüm koşullar [LICENSE](LICENSE) dosyasında.
+
+Ticari izin istemek ya da bir çatallamanın gelirini bildirmek için bu depoda "Licensing" başlıklı bir issue aç ya da [GitHub'da theomgdev](https://github.com/theomgdev) ile iletişime geç.

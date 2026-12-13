@@ -46,7 +46,7 @@ Translations are very welcome as pull requests, since they touch no game logic.
 
 ## Licence of contributions
 
-By opening a pull request you confirm that you have the right to submit the code, and you agree that your contribution is licensed under the project's [LICENSE](LICENSE). Because the licence lets the author grant commercial permissions, you also grant the author a perpetual, worldwide, royalty-free right to use, modify and relicense your contribution as part of Sancak, including commercially. Your name stays in the history and in the credits.
+By opening a pull request you confirm that you have the right to submit the code, and you agree that your contribution is licensed under the project's [LICENSE](LICENSE). As section A8 of the licence says, you also grant the author a perpetual, worldwide, royalty-free right to use, modify and relicense your contribution as part of Sancak, including commercially. Your name stays in the history and in the credits.
 
 ---
 
@@ -77,4 +77,4 @@ Konuşulmuş bir issue'yu kodlamak istersen: derleme adımı ve yeni npm paketi 
 
 ### Katkıların lisansı
 
-Pull request açarak kodu gönderme hakkın olduğunu ve katkının projenin [LICENSE](LICENSE) dosyasındaki lisansla lisanslandığını kabul edersin. Lisans yazarın ticari izin verebilmesine dayandığından, yazara katkını Sancak'ın parçası olarak ticari amaçlar dahil kullanma, değiştirme ve yeniden lisanslama konusunda süresiz, dünya çapında ve bedelsiz bir hak da tanırsın. Adın geçmişte ve emeği geçenler listesinde kalır.
+Pull request açarak kodu gönderme hakkın olduğunu ve katkının projenin [LICENSE](LICENSE) dosyasındaki lisansla lisanslandığını kabul edersin. Lisansın A8 maddesinde yazdığı gibi, yazara katkını Sancak'ın parçası olarak ticari amaçlar dahil kullanma, değiştirme ve yeniden lisanslama konusunda süresiz, dünya çapında ve bedelsiz bir hak da tanırsın. Adın geçmişte ve emeği geçenler listesinde kalır.
