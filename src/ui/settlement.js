@@ -19,6 +19,7 @@ import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js'
 import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
 import { greetingHere } from '../sim/address.js';
+import { bountyOf, payBounty } from '../sim/bounty.js';
 import { hasDog, adoptDog, DOG_PRICE } from '../sim/hunt.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
@@ -163,6 +164,7 @@ function inside(ctx, s) {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
         facts.push(['Üretim', (s.produces || []).map(pr => GOODS[pr.good || pr]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
       }
+      { const kb = g.kingdomOfSettlement(s), bg = kb ? bountyOf(g, kb.id) : 0; if (bg) facts.push(['Başında ödül', fmt(bg) + ' altın', `${kb.name} seni arıyor. Atlı ödül avcıları izinde; diyarın bir şehrinde kadıya ödeyip kaydını sildirebilirsin.`]); }
       head.append(
         el('div.sk-town__crest', {}, sh),
         el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${{ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind]} · ${CULTURES[culture]?.name || ''}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
@@ -195,6 +197,11 @@ function inside(ctx, s) {
         await choice(d.name, `<p>Çobanın verdiği ${d.look}. Adını ${d.name} koyuyorsun; daha ilk akşam atların arasında kendine yer buldu.</p>`, [{ label: 'Gel bakalım', primary: true }]);
         drawRail(); drawHead();
       }, { tip: 'Bir çoban köpeği: gece nöbeti, av yardımı ve biraz moral' });
+      { const kb = g.kingdomOfSettlement(s), bg = kb && s.kind === 'town' ? bountyOf(g, kb.id) : 0;
+        if (bg) act(`Başındaki ödülü öde (${fmt(bg)})`, async () => {
+          const ok = await choice('Kadı', `<p>Kadı defteri açıyor: ${kb.name} başına <b>${fmt(bg)}</b> altın ödül koymuş. Öderseniz kayıt silinir, peşinizdeki avcılar geri çağrılır.</p>`, [{ label: `Öde (${fmt(bg)} altın)`, value: 1, primary: true, disabled: g.player.gold < bg }, { label: 'Vazgeç', value: 0 }]);
+          if (ok && payBounty(g, kb.id)) { toast('Kayıt silindi. Bu diyarda artık aranmıyorsun.', 'good'); drawRail(); drawHead(); ctx.refresh(); }
+        }, { tip: 'Bu diyarda aranıyorsun. Öde, kaydın silinsin, avcılar geri dönsün.' }); }
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {

@@ -16,6 +16,7 @@ import { enlistedStep, enlistedBattle } from './enlist.js';
 import { banditBoldness } from './standing.js';
 import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzone.js';
 import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
+import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -76,6 +77,7 @@ export class Sim {
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
     if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
+    if (p.kind === 'hunter') mul('Ödül avcıları', HUNTER_SPEED);
     if (p.kind === 'player' && g.player.escort) mul('Kervanla birlikte', 0.85);
     if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
     if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
@@ -219,6 +221,7 @@ export class Sim {
     if (p.kind === 'caravan') return this.thinkCaravan(p);
     if (p.kind === 'villager') return this.thinkVillager(p);
     if (p.kind === 'lord') return this.thinkLord(p);
+    if (p.kind === 'hunter') return this.thinkHunter(p);
   }
   buildGrid() {
     const G = new Map(), C = 16;
@@ -296,6 +299,27 @@ export class Sim {
         const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
         if (this.pf.speedAt(x, y) > 0) { this.setDestination(p, x, y, null); p.mode = 'roam'; break; }
       }
+    }
+  }
+  // riders with a price to collect: they ride to where you are, close in when they can take you, keep their
+  // distance when they cannot, and go home the day the price is paid or forgotten
+  thinkHunter(p) {
+    const g = this.g, pp = g.parties[g.player.partyId];
+    if (!bountyOf(g, p.kingdom) || !pp || g.day - p.created > 40) { g.removeParty(p); return; }
+    if (pp.inSettlement) { if (!p.path || !p.path.length) this.setDestination(p, pp.x + this.rng.float(-30, 30), pp.y + this.rng.float(-30, 30), null); p.mode = 'roam'; return; }
+    const strong = partyPower(p, g) > partyPower(pp, g) * difficultyOf(g).boldness;
+    if (strong) { p.target = { type: 'party', id: pp.id }; p.tx = pp.x; p.ty = pp.y; p.path = [[pp.x, pp.y]]; p.mode = 'chase'; return; }
+    p.target = null;
+    const a = Math.atan2(p.y - pp.y, p.x - pp.x), r = 14;
+    this.setDestination(p, pp.x + Math.cos(a) * r, pp.y + Math.sin(a) * r, null); p.mode = 'roam';
+  }
+  bountyNews() {
+    const g = this.g, pp = g.parties[g.player.partyId]; if (!pp) return;
+    const near = kid => Object.values(g.settlements).some(s => (s.kind === 'town' || s.kind === 'castle') && g.kingdomOfSettlement(s)?.id === kid && Math.abs(s.x - pp.x) < 500 && Math.abs(s.y - pp.y) < 500);
+    const b = hunterDue(g, this.rng, near); if (!b) return;
+    for (let t = 0; t < 6; t++) {
+      const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(90, 160), x = pp.x + Math.cos(a) * r, y = pp.y + Math.sin(a) * r;
+      if (this.pf.speedAt(x, y) > 0) { makeHunters(g, b, x, y, this.rng); g.notify(`${b.k.name} başına ${b.gold} altın ödül koydu. Atlı ödül avcıları izini sürüyor; ödülü diyarın bir şehrinde ödeyip kurtulabilirsin.`, 'war'); return; }
     }
   }
   thinkCaravan(p) {
@@ -501,7 +525,7 @@ export class Sim {
     const name = p.kind === 'player' ? (g.clans[g.player.clan]?.name || 'Bölüğün') : partyName(g, p);
     return {
       name, color: (p.kind === 'bandit' ? '#5a4a3a' : (g.clans[p.clan]?.color || k?.color || '#777')), isPlayer,
-      leader: { name: h ? h.name : (p.kind === 'bandit' ? 'Haydut Başı' : 'Kervanbaşı'), tactics: h?.skills?.tactics || 30, leadership: h?.skills?.leadership || 30 },
+      leader: { name: h ? h.name : (p.kind === 'bandit' ? 'Haydut Başı' : p.kind === 'hunter' ? 'Avcıbaşı' : 'Kervanbaşı'), tactics: h?.skills?.tactics || 30, leadership: h?.skills?.leadership || 30 },
       heroes: h ? [{ id: h.id, name: h.name, power: h.power, hp: h.hp }] : [],
       troops: p.troops.map(t => stackFor(t)).filter(Boolean),
       morale: p.morale,
@@ -696,7 +720,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); }
+    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); }
     this.recruitRefresh();
     g.emit('day');
   }

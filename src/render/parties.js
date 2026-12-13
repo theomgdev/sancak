@@ -26,6 +26,7 @@ export function partyComposition(kind, size) {
     case 'villager': return { foot: clamp(Math.floor(n * 0.7), 1, 6), cav: 0, wagons: 1, cart: true, banner: false };
     case 'patrol': return { foot: 0, cav: Math.max(2, n), wagons: 0, banner: true };
     case 'bandit': return { foot: Math.max(2, n), cav: n > 6 ? 2 : 0, wagons: 0, banner: false, ragged: true };
+    case 'hunter': return { foot: Math.max(1, Math.floor(n * 0.4)), cav: Math.max(2, n - Math.floor(n * 0.4)), wagons: 0, banner: false };
     case 'deserter': return { foot: Math.max(2, n), cav: 0, wagons: 0, banner: false, ragged: true };
     default: return { foot: n, cav: 0, wagons: 0, banner: false };
   }

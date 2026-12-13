@@ -318,6 +318,7 @@ export class Game {
   }
   hostile(pa, pb) {
     if (pa === pb) return false;
+    if (pa.kind === 'hunter' || pb.kind === 'hunter') { const o = pa.kind === 'hunter' ? pb : pa; return o.kind === 'player'; } // they want one man only
     const bandit = p => p.kind === 'bandit' || p.kind === 'deserter';
     if (bandit(pa) && bandit(pb)) return false;
     if (bandit(pa) || bandit(pb)) return true;

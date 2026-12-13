@@ -3,6 +3,7 @@ import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dogAfterBattle } from '../sim/hunt.js';
+import { bountyOf, payBounty } from '../sim/bounty.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
@@ -48,6 +49,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'bandit') text = `<p>${forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'} ${name}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>`;
   const chief = chiefOfParty(g, q);
   if (chief) text = `<p>${forced ? 'Yolu kesen' : 'Yaklaştığın'} kalabalığın önünde biri var: <b>${chief.name}</b>. ${famed(chief)}; başına ${fmt(bounty(chief))} altın ödül konmuş.</p><p class="muted">${TEMPERS[chief.temper].hint}</p>`;
+  else if (q.kind === 'hunter') text = `<p>Tozlu pelerinli atlılar yolu tutmuş. Öndeki bir kâğıt açıyor; üstünde senin eşkâlin var. <i>“${g.kingdoms[q.kingdom]?.name || 'Diyar'} başına ${fmt(bountyOf(g, q.kingdom))} altın koydu. İstersen o parayı sen öde, biz de işimize bakalım. İstemezsen, kolay ya da zor, bizimle geleceksin.”</i></p>`;
   else if (q.kind === 'deserter') text = `<p>Yırtık pırtık sancaksız bir bölük. Zırhlar paslı, gözler aç. Birinin göğsünde sökülmüş bir arma izi var. <i>“Biz kimsenin askeri değiliz artık,”</i> diyor öndeki. <i>“Ama karnımız hâlâ doyacak.”</i></p>`;
   else if (q.kind === 'caravan') text = `<p>${name} yolda ilerliyor. Kervanbaşı seni görünce muhafızlarına işaret ediyor.</p>`;
   else if (q.kind === 'villager') text = `<p>${name} öküz arabalarıyla pazara mal taşıyor. Seni görünce tedirginleşiyorlar.</p>`;
@@ -64,6 +66,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'villager' && !hostile) opts.push({ label: 'Köylülerin mallarına el koy', value: 'extort' });
   if (q.kind === 'deserter') { const n = healthyCount(q), cost = n * 12, room = partyLimit(g, ctx.sim).total - troopCount(p);
     opts.push({ label: `Onları bölüğüne al (${fmt(cost)} altın)`, value: 'hire', disabled: g.player.gold < cost || room < n, tip: room < n ? 'Bölüğünde bu kadar adama yer yok.' : 'Kaçak askerler eğitimli ve ucuzdur. Kaçtıkları diyarda bunu duyan beyler hoşlanmaz.' }); }
+  if (q.kind === 'hunter' && bountyOf(g, q.kingdom)) { const b = bountyOf(g, q.kingdom); opts.push({ label: `Ödülü öde (${fmt(b)} altın)`, value: 'paybounty', disabled: g.player.gold < b, tip: 'Diyardaki suç kaydın silinir, avcılar çekip gider.' }); }
   if (chief?.temper === 'proud' && hostile) opts.push({ label: `${chief.name} ile teke tek dövüş`, value: 'single', tip: `Kazanırsan reis düşer, çetesi dağılır. Kaybedersen yaralanır, kesenin üçte birini bırakırsın. Şansın aşağı yukarı %${Math.round(chiefDuelOdds(playerHero(g).power || 80, chief) * 100)}.` });
   const caught = forced && hostile;
   const toll = caught ? tributeFor(g, p, q) : null;
@@ -77,6 +80,7 @@ export async function openEncounter(ctx, partyId, forced) {
   // caught on the road by people who mean harm: there is no stepping out of this moment, only a choice
   const v = await choice(name, text, opts, { portrait: art, cls: 'sk-enc', locked: caught });
   if (v === 'tribute') return payTribute(ctx, q, toll);
+  if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(`${fmt(paid)} altın ödedin. Avcılar atlarını çevirip gidiyor; ${g.kingdoms[q.kingdom]?.name || 'diyar'} artık seni aramıyor.`, 'good'); ctx.refresh(); } return; }
   if (v === 'single') return singleCombat(ctx, q, chief);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
@@ -161,7 +165,7 @@ async function demand(ctx, q, forced) {
   const name = partyName(g, q), lh = q.leader ? g.heroes[q.leader] : null;
   const art = lh ? ctx.heroPortrait(lh, 140) : shieldOf(g, q.clan, 120);
   const out = demandOutcome(g, p, q);
-  const who = lh ? `<b>${lh.name}</b>` : q.kind === 'bandit' ? 'Haydut başı' : 'Kervanbaşı';
+  const who = lh ? `<b>${lh.name}</b>` : q.kind === 'bandit' ? 'Haydut başı' : q.kind === 'hunter' ? 'Avcıbaşı' : 'Kervanbaşı';
   const say = `<p>Atını öne sürüp ${name} birliğine silahlarını bırakmalarını buyuruyorsun.</p><p>${who}: <i>${out.line}</i></p>`;
   if (out.kind === 'arrest') {
     await choice(name, say + '<p>Muhafızlar etrafını sarıyor. Kılıcını çekmeye fırsat bulamadan atından indiriliyorsun.</p>', [{ label: 'Eyvah', primary: true }], { portrait: art, cls: 'sk-enc' });
