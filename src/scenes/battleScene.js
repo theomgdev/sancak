@@ -5,6 +5,7 @@ import {
   createBattle, runPhase, aiChooseTactic, retreat, battleResult, availableTactics, TACTICS, CLASSES,
   nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects,
 } from '../sim/combat.js';
+import { locale as Tloc } from '../i18n/index.js';
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
@@ -741,7 +742,7 @@ export function openBattleScene(container, setup, opts = {}) {
     disp[k] = { fit: S.troops.reduce((a, s) => a + s.fit, 0), wounded: S.troops.reduce((a, s) => a + s.wounded0, 0), morale: S.morale, str: 1 };
   }
   const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(WEATHER[battle.weather] || WEATHER.clear).name}`;
-  elCond.textContent = condText.charAt(0).toLocaleUpperCase('tr') + condText.slice(1);
+  elCond.textContent = condText.charAt(0).toLocaleUpperCase(Tloc()) + condText.slice(1);
   { const fx = terrainEffects(battle.terrain, battle.weather); if (fx.length) elCond.title = fx.join('\n'); }
   function refreshTop() {
     for (const k of SIDES) {

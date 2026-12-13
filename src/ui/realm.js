@@ -506,8 +506,8 @@ function realmMap(ctx, highlightId = null) {
       const own = sets.filter(s => s.kind !== 'village' && kOf(s)?.id === k.id); if (!own.length) continue;
       const cx = own.reduce((a, s) => a + P(s)[0], 0) / own.length, cy = own.reduce((a, s) => a + P(s)[1], 0) / own.length;
       c.globalAlpha = highlightId && k.id !== highlightId ? 0.45 : 0.9;
-      c.fillStyle = 'rgba(233,223,198,.7)'; c.fillText((k.short || k.name).toLocaleUpperCase('tr'), cx + 1, cy - 9);
-      c.fillStyle = '#3a2a1a'; c.fillText((k.short || k.name).toLocaleUpperCase('tr'), cx, cy - 10);
+      c.fillStyle = 'rgba(233,223,198,.7)'; c.fillText((k.short || k.name).toLocaleUpperCase(k.culture === 'steppe' ? 'tr' : 'en'), cx + 1, cy - 9);
+      c.fillStyle = '#3a2a1a'; c.fillText((k.short || k.name).toLocaleUpperCase(k.culture === 'steppe' ? 'tr' : 'en'), cx, cy - 10);
     }
     c.globalAlpha = 1;
     if (hover) { const [x, y] = P(hover); c.strokeStyle = '#7a1f1f'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2); c.stroke(); c.font = '12px "Sancak Text", Georgia, serif'; c.fillStyle = '#15130f'; c.textAlign = x > W - 120 ? 'right' : 'left'; c.fillText(hover.name, x + (x > W - 120 ? -12 : 12), y + 4); }

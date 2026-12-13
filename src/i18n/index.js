@@ -45,6 +45,8 @@ export const tx = s => {
   if (n && dict[n[1]] != null) return s.replace(w, `${dict[n[1]]} ${n[2]}`);
   const c = /^(.*\S) \((\d+)\)$/.exec(w);
   if (c && dict[c[1]] != null) return s.replace(w, `${dict[c[1]]} (${c[2]})`);
+  const lead = /^(·|—|,) (.+)$/.exec(w);
+  if (lead) { const r = tx(lead[2]); if (r !== lead[2]) return s.replace(w, `${lead[1]} ${r}`); }
   if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
   return s;
 };

@@ -4,7 +4,7 @@
 //
 // Stack convention: `count` is the total number of men in a stack INCLUDING its `wounded`.
 // Only `count - wounded` men fight. Survivors keep the same convention.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale as Tloc } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
@@ -1049,7 +1049,7 @@ function openingLine(b) {
   const A = b.sides.attacker, D = b.sides.defender;
   const tA = A.troops.reduce((a, s) => a + s.fit, 0), tD = D.troops.reduce((a, s) => a + s.fit, 0);
   const where = b.siege ? Tt('{p1} kalesinin surları önünde', { p1: D.name }) : TERRAIN[b.terrain].gen;
-  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase('tr'), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: WEATHER_LINE[b.weather] });
+  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase(Tloc()), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: WEATHER_LINE[b.weather] });
 }
 // What the ground and sky do to each arm, in plain words, for the player to plan around.
 export function terrainEffects(terrain, weather = 'clear') {
