@@ -4,6 +4,7 @@ import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
 import { remember } from '../sim/memory.js';
 import { chiefParty, bounty } from '../sim/chiefs.js';
+import { attireSneak, gateLine, DISGUISES, DISGUISE_COST, wearDisguise, attireOf } from '../sim/attire.js';
 import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { renderPortrait } from '../gfx/portrait.js';
@@ -91,12 +92,20 @@ async function gate(ctx, s) {
   }
   if ((war || crime > 40) && !ownMine) {
     const rog = me.skills.roguery || 0;
-    const opts = [{ label: `Gizlice sız (Hilekârlık ${rog})`, value: 'sneak' }];
+    const dressed = attireSneak(g, me);
+    const opts = [{ label: `Gizlice sız (Hilekârlık ${rog})`, value: 'sneak', tip: `Kılığın şansını ${dressed >= 0 ? '+' : ''}${dressed} etkiliyor.${dressed < 0 ? ' Bu giysilerle kalabalığa karışmak zor.' : ''}` }];
+    if (!(g.player.disguisedUntil > g.day * 24 + g.hour)) for (const d of DISGUISES) opts.push({ label: `${d.name} giy ve kapıdan geç (${DISGUISE_COST} altın)`, value: 'disguise:' + d.id, disabled: g.player.gold < DISGUISE_COST, tip: `${d.line} Bir gün boyunca kimse sana dönüp bakmaz; pazarda da ucuza bakarlar. Bölüğün dışarıda bekler.` });
     if (war && healthyCount(p) >= 10) opts.unshift({ label: `${s.name} kuşatmasını başlat`, value: 'siege', primary: true });
     opts.push({ label: 'Uzaklaş', value: 'leave' });
     const v = await choice(s.name, `<p>${s.name} kapıları sana kapalı. Burçlardaki okçular yayını gerdi${war ? '; bu topraklarla savaştasın' : '; adın burada suçlu olarak biliniyor'}.</p>`, opts, { portrait: shield(g, s.owner, 120) });
     if (v === 'siege') { const { beginPlayerSiege } = await import('./siege.js'); await beginPlayerSiege(ctx, s); return false; }
-    if (v === 'sneak') { const r = new RNG(hash(g.day, hashStr(s.id))); giveSkillXp(g, 'roguery', 40); if (r.int(0, 100) < 30 + rog * 0.5) { toast('Kalabalığa karışıp içeri süzüldün. Dikkatli ol.'); return true; } toast('Muhafızlar seni fark etti! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false; }
+    if (typeof v === 'string' && v.startsWith('disguise:')) {
+      const d = DISGUISES.find(x => 'disguise:' + x.id === v); wearDisguise(g);
+      const r = new RNG(hash(g.day, hashStr(s.id), 7)); giveSkillXp(g, 'roguery', 30);
+      if (r.int(0, 100) < 60 + rog * 0.3) { toast(`${d.name} içinde başını önüne eğip kapıdan geçtin. Kimse ikinci kez bakmadı.`); return true; }
+      toast('Muhafız cüppenin altındaki kılıcı gördü! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false;
+    }
+    if (v === 'sneak') { const r = new RNG(hash(g.day, hashStr(s.id))); giveSkillXp(g, 'roguery', 40); if (r.int(0, 100) < 30 + rog * 0.5 + dressed) { toast('Kalabalığa karışıp içeri süzüldün. Dikkatli ol.'); return true; } toast('Muhafızlar seni fark etti! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false; }
     return false;
   }
   return true;
@@ -113,6 +122,7 @@ function inside(ctx, s) {
   return new Promise(resolve => {
     p.inSettlement = s.id;
     rememberPrices(g, ctx.sim, s);
+    if (s.kind !== 'village') { const gl = gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next()); if (gl) toast(gl); }
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
     const rail = el('nav.sk-town__rail');

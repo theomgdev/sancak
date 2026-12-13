@@ -1,5 +1,6 @@
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { veteranMorale } from './veterans.js';
+import { attirePriceMul } from './attire.js';
 import { taxIncome } from './fief.js';
 import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
@@ -98,7 +99,7 @@ export function marketPrice(g, sim, s, gid, buying) {
   const base = sim.price(s, gid);
   const trade = playerHero(g)?.skills.trade || 0;
   const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
-  return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread)));
+  return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread) * attirePriceMul(g, playerHero(g), buying)));
 }
 export function buyGood(g, sim, s, gid, n) {
   let spent = 0, got = 0;

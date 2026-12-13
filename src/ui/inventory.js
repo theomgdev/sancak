@@ -7,6 +7,7 @@ import { overloadFactor } from '../sim/load.js';
 import { foodRows } from '../sim/realism.js';
 import { goodIcon, itemIcon, ensureTradeCss } from './trade.js';
 import { TYPE_LABEL, keyStat, slotFor } from './character.js';
+import { ATTIRE, attireOf } from '../sim/attire.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const UI = HAS_DOM ? await import('./ui.js') : null;
@@ -119,7 +120,8 @@ export function openInventory(ctx) {
       el('div.skch-mini', {}, 'Kuşam'),
       who.length > 1 ? el('div.skch-seg.skinv-who', {}, who.map(x => el('button' + (x.id === h.id ? '.on' : ''), { onclick: () => { heroId = x.id; selSlot = null; render(); } }, x.id === g.player.heroId ? 'Sen' : x.name.split(' ')[0]))) : null,
       el('div.skinv-stats', {}, el('span', {}, `Zırh ${fmt(heroArmor(h))}`), el('span', {}, `Güç ${fmt(h.power || 0)}`),
-        el('span', {}, `${SLOTS.reduce((a, s) => a + (ITEMS[eq[s]]?.weight || 0), 0).toFixed(1)} kg`)));
+        el('span', {}, `${SLOTS.reduce((a, s) => a + (ITEMS[eq[s]]?.weight || 0), 0).toFixed(1)} kg`)),
+      h.id === g.player.heroId ? seenLine(g, h) : null);
     for (const s of SLOTS) {
       const it = ITEMS[eq[s]];
       col.append(el('div.skch-slot' + (it ? '.full' : '') + (selSlot === s ? '.on' : '') + '.t' + Math.min(6, it?.tier ?? 0), {
@@ -144,4 +146,10 @@ export function openInventory(ctx) {
   }
   render();
   return pn;
+}
+
+// one line under the gear: how strangers read you from what you wear
+export function seenLine(g, h) {
+  const a = ATTIRE[attireOf(g, h)];
+  return el('div.skinv-seen', { tip: 'Pejmürde giyinenlerden kapıda hesap sorulur, pazarda malı ucuza istenir; soylu kılıklıya yol açılır ama fiyat yükselir. Kılık gizlice sızmayı da etkiler.' }, el('i', {}, 'Seni nasıl görüyorlar: '), el('b', {}, a.name), ' · ', a.seen);
 }

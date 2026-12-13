@@ -6,6 +6,7 @@ import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX, PERK_INDEX, MAX_ATTR,
 import { ITEMS, itemPower } from '../data/items.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomputePower, perkEffects } from '../sim/player.js';
 import { renderPortrait } from '../gfx/portrait.js';
+import { ATTIRE, attireOf } from '../sim/attire.js';
 import { renderBanner, renderShield, bannerColors } from '../gfx/heraldry.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -369,6 +370,7 @@ export function openCharacter(ctx, heroId = null) {
         el('div.skch-doll__mount', {}, ['horse', 'harness'].map(slotBox))),
       el('div.skch-doll__col', {}, el('div.skch-mini', {}, 'Zırh'), ['head', 'body', 'hands', 'legs', 'cape'].map(slotBox)));
     const inv = el('div.skch-inv');
+    if (ed && g.player && h.id === g.player.heroId) { const a = ATTIRE[attireOf(g, h)]; inv.append(el('div.skinv-seen', { tip: 'Kılığın kapıda, pazarda ve gizlice sızarken fark yaratır.' }, el('i', {}, 'Seni nasıl görüyorlar: '), el('b', {}, a.name), ' · ', a.seen)); }
     if (!ed) inv.append(el('div.muted.skch-inv__empty', {}, 'Bu kişinin kuşamına karışamazsın.'));
     else {
       const FILTERS = [['all', 'Tümü', () => true], ['weapon', 'Silah', it => ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield'].includes(it.type)], ['armor', 'Zırh', it => ['head', 'body', 'hands', 'legs', 'cape'].includes(it.type)], ['mount', 'Binek', it => ['horse', 'harness'].includes(it.type)]];
