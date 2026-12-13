@@ -68,7 +68,24 @@ function polish(s) {
   s = s.replace(/([aeıioöuü])([aeıioöuü])([aeıioöuü])/g, '$1$3');
   return s;
 }
-const cap = (s) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
+// Syllables meet by chance, and now and then they spell a word nobody wants on a map, in Turkish or in
+// English ("Slave", "Göt"). Such a name gets one vowel shifted instead of a reroll: a reroll would draw
+// from the RNG and move every name generated after it, which would change worlds that are already saved.
+const UNLUCKY_IN = /slave|rape|shit|dick|porn|fuck|cunt|whore|göt|piç|orospu|sikiş|yarrak/;
+const UNLUCKY_IS = /^(nazi|hair|ass|anal|cum|sex|fart|poop|butt|kaka|bok|sik|am|meme|kıç|tit|piss|nigga|negro)$/;
+const SHIFT = { a: 'o', e: 'a', i: 'e', o: 'a', u: 'o', ı: 'a', ö: 'e', ü: 'u' };
+function tame(s) {
+  for (let k = 0; k < 4; k++) {
+    const m = UNLUCKY_IN.exec(s) || (UNLUCKY_IS.test(s) ? { index: 0, 0: s } : null);
+    if (!m) break;
+    const seg = m[0], j = seg.search(/[aeıioöuü]/);
+    if (j < 0) { s = s.slice(0, m.index + 1) + 'a' + s.slice(m.index + 1); continue; }
+    const at = m.index + j;
+    s = s.slice(0, at) + SHIFT[s[at]] + s.slice(at + 1);
+  }
+  return s;
+}
+const cap = (s) => { s = tame(s.toLocaleLowerCase('tr')); return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1); };
 export function makeName(rng, culture, female = false) {
   const c = CULTURES[culture];
   const n = rng.int(2, 3);
