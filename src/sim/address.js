@@ -2,6 +2,7 @@
 // a nod; a lord is "beyim"; in your own realm, a ruler is bowed to. Words only: nothing here changes a price
 // or a gate. A disguise hides your name too.
 import { attireOf } from './attire.js';
+import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 
 // 0 unknown, 1 heard of, 2 famous, 3 a lord here, 4 the ruler here
 export function standingHere(g, s) {
@@ -18,6 +19,7 @@ export function standingHere(g, s) {
 }
 export function titleFor(g, level) {
   const f = g.heroes[g.player.heroId]?.female;
+  if (TLANG === 'en') return [f ? 'sister' : 'traveller', f ? 'good woman' : 'good man', f ? 'madam' : 'sir', f ? 'my lady' : 'my lord', f ? 'Your Highness' : 'Your Majesty'][level];
   return [f ? 'bacım' : 'yolcu', f ? 'hanım' : 'yiğit', f ? 'hanımım' : 'ağam', f ? 'hanımefendi' : 'beyim', f ? 'sultanım' : 'hünkârım'][level];
 }
 const LINES = {
@@ -46,5 +48,5 @@ export function greetingHere(g, s) {
   // rags make the famous look odd: they still know you, but say it differently
   const ragged = attireOf(g, g.heroes[g.player.heroId]) === 'rags' && lv >= 2;
   const line = ragged ? 'Biri seni tanıyor ama kılığına bakıp gözlerine inanamıyor: “Bu hâl ne, {t}?”' : set[lv];
-  return line.replaceAll('{t}', titleFor(g, lv));
+  return Tt(line, { t: titleFor(g, lv) });
 }
