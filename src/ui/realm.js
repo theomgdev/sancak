@@ -3,7 +3,7 @@
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
 // Each open* returns the panel api — or a Promise of it the very first time ui.js loads.
 import { t as Tt } from '../i18n/index.js';
-import { locale, tx as TXr, cultTx as CXr } from '../i18n/index.js';
+import { locale, tx as TXr, cultTx as CXr, LANG as LANGr } from '../i18n/index.js';
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
@@ -583,7 +583,7 @@ function chronicleTab(ctx) {
     let year = null, season = null, sbox = null, first = false;
     for (const e of ents) {
       const d = dateParts(e.day);
-      if (d.year !== year) { year = d.year; season = null; book.append(E('div.rl-year', {}, E('span.rl-year__n', {}, `${year}`), E('span.rl-year__w', {}, 'yılı'), ornamentRule('rl-year__orn'))); }
+      if (d.year !== year) { year = d.year; season = null; book.append(E('div.rl-year', {}, E('span.rl-year__n', {}, `${year}`), LANGr === 'en' ? '' : E('span.rl-year__w', {}, 'yılı'), ornamentRule('rl-year__orn'))); }
       if (d.season !== season) {
         season = d.season;
         sbox = E('ol.rl-entries');
