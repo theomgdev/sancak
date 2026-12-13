@@ -27,7 +27,12 @@ export const dsep = s => (LANG === 'en' ? String(s) : String(s).replace('.', ','
 /** Translate a Turkish source string; {name} placeholders are filled from vars. */
 export function t(src, vars) {
   let s = src;
-  if (dict && typeof src === 'string') { const v = dict[src]; if (v != null) s = v; }
+  if (dict && typeof src === 'string') {
+    const v = dict[src];
+    if (v != null) s = v;
+    // composed HTML with no whole-string entry: each text run between tags is looked up on its own, placeholders intact
+    else if (src.includes('<')) s = src.replace(/>([^<>]*[^\s<>][^<>]*)</g, (m, inner) => { const r = runTx(inner); return r === inner ? m : '>' + r + '<'; });
+  }
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
   return s;
 }
@@ -55,6 +60,12 @@ export const tx = s => {
   return s;
 };
 /** HTML text: the whole string if the dictionary has it, else each tag-free paragraph or list item on its own. */
+function runTx(inner) {
+  const v = dict[inner]; if (v != null) return v;
+  const tr = inner.trim(); const w = tr !== inner && dict[tr];
+  if (w != null && w !== false) return inner.replace(tr, w);
+  return tx(inner);
+}
 export const txHtml = s => {
   if (!dict || typeof s !== 'string') return s;
   if (dict[s] != null) return dict[s];
