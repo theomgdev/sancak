@@ -80,6 +80,10 @@
   .sk-hud__stats .sk-stat span { display: none; }
   .sk-stat { min-width: 0; padding: 2px 5px; }
 }
+/* narrow desktop: stay right of the character card and let the stats wrap under the clock */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .sk-hud__top { left: 268px; right: 8px; transform: none; flex-wrap: wrap; justify-content: flex-start; }
+}
 @media (max-width: 1100px) {
   .sk-menu span:not(.sk-key) { display: none; }
 }
