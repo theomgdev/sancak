@@ -609,8 +609,8 @@ async function holdingCard(g, v) {
     return;
   }
   const opts = Object.values(HOLDINGS).map(k => { const c = canHold(g, v, k.id); return { label: `${k.name} (${fmt(k.cost)} altın)`, value: k.id, disabled: !c.ok, tip: c.ok ? `${k.desc} Ortalama günde ${k.daily} altın; hasat ve mevsimle değişir.` : c.why }; });
-  const pick = await choice('Toprak edin', `<p>Köyün ileri gelenleri satılık bir şeyler olduğunu söylüyor. Bey olmadan da toprağa kök salmanın yolu bu: az ama düzenli bir gelir, ortakçılar işi görür, sen yolda olsan da.</p><p class="muted">Mülklerin ${holdings(g).length}/${maxHoldings(g)}. Getiri bir atölyeden azdır; köy yağmalanırsa yanabilir, onarılması gerekir.</p>`, [...opts, { label: 'Vazgeç', value: 0, primary: true }], { cls: 'sk-enc' });
+  const pick = await choice('Toprak edin', `<p>Köyün ileri gelenleri satılık bir şeyler olduğunu söylüyor. Bey olmadan da toprağa kök salmanın yolu bu: az ama düzenli bir gelir, ortakçılar işi görür, sen yolda olsan da.</p>${[...new Set(opts.filter(o => o.disabled && o.tip).map(o => o.tip))].map(why => `<p class="muted">${opts.filter(o => o.disabled && o.tip === why).map(o => HOLDINGS[o.value].name).join(', ')}: ${why}</p>`).join('')}<p class="muted">Mülklerin ${holdings(g).length}/${maxHoldings(g)}. Getiri bir atölyeden azdır; köy yağmalanırsa yanabilir, onarılması gerekir.</p>`, [...opts, { label: 'Vazgeç', value: 0, primary: true }], { cls: 'sk-enc' });
   if (!pick) return;
   const nh = buyHolding(g, v, pick);
-  if (nh) toast(`${v.name} yakınında artık bir ${HOLDINGS[pick].name.toLowerCase()} senin. Gelirini hazine dökümünde görebilirsin.`, 'good');
+  if (nh) toast(`${v.name} yakınında artık ${({ apiary: 'bir sıra arı kovanın', farm: 'küçük bir çiftliğin', mill: 'bir değirmenin' })[pick] || HOLDINGS[pick].name.toLowerCase()} var. Gelirini hazine dökümünde görebilirsin.`, 'good');
 }
