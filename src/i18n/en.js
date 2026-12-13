@@ -61,4 +61,11 @@ export default {
   'Nitelikler': 'Attributes', 'Yetenekler': 'Skills', 'Kuşam': 'Gear', 'Kişilik': 'Personality',
   'Can': 'Health', 'Tecrübe': 'Experience', 'Güç': 'Strength', 'Zırh': 'Armour', 'Seviye': 'Level', 'Yaş': 'Age', 'Hanedan reisi': 'Head of the clan',
   'Aynada gördüğün yüz, yolda kazandığın ad': 'The face in the mirror, the name earned on the road',
+  // calendar, clock, map region line
+  'İlkbahar': 'Spring', 'Yaz': 'Summer', 'Sonbahar': 'Autumn', 'Güz': 'Autumn', 'Kış': 'Winter',
+  'gece': 'night', 'sabah': 'morning', 'gündüz': 'day', 'akşam': 'evening', '{n} gün': '{n} days',
+  '{name} yöresi': 'near {name}', 'Ovalar': 'Plains', 'Bozkır': 'Steppe', 'Çöl': 'Desert', 'Vaha': 'Oasis', 'Orman': 'Forest',
+  'Tayga': 'Taiga', 'Karlı topraklar': 'Snowfields', 'Bataklık': 'Marsh', 'Tepeler': 'Hills', 'Dağlar': 'Mountains',
+  'Kıyı': 'Coast', 'Nehir kıyısı': 'Riverbank', 'Deniz': 'Sea',
+  'Kaldığın yerden devam ediyorsun.': 'You pick up where you left off.',
 };

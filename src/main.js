@@ -209,7 +209,7 @@ async function continueGame(id) {
   hideLoading();
   if (!g) { toast('Kayıt okunamadı.', 'war'); newGame(); return; }
   startGame(g);
-  toast('Kaldığın yerden devam ediyorsun.', 'good');
+  toast(T('Kaldığın yerden devam ediyorsun.'), 'good');
 }
 function showLoading(text) { hideLoading(); document.body.append(el('div.sk-loading', { id: 'sk-loading' }, el('div.sk-loading__seal'), el('div', {}, text))); }
 function hideLoading() { $('#sk-loading')?.remove(); }
@@ -609,9 +609,9 @@ const hud = {
   tick() {
     if (!this.root || !ctx.g?.player) return;
     const g = ctx.g;
-    this.date.textContent = `${SEASON_TR[g.season]} ${g.dayOfSeason}, ${g.year}`;
+    this.date.textContent = `${T(SEASON_TR[g.season])} ${g.dayOfSeason}, ${g.year}`;
     const hh = Math.floor(g.hour), mm = Math.floor((g.hour % 1) * 60);
-    this.timeTxt.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam'}`;
+    this.timeTxt.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
     drawDial(this.dial, g.hour);
     this.sGold._v.textContent = fmt(g.player.gold);
     const p = playerParty(g);
@@ -619,7 +619,7 @@ const hud = {
     const near = g.settlementsNear(p.x, p.y, 90, ['town', 'castle']).sort((a, c) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(c.x - p.x, c.y - p.y))[0];
     const k = near && g.kingdomOfSettlement(near);
     const fh = featureHere(g.world, p.x, p.y);
-    const region = fh ? `${fh.name}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}` : `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
+    const region = fh ? `${fh.name}${near ? ' · ' + T('{name} yöresi', { name: near.name }) : ''}${k ? ' · ' + k.name : ''}` : `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] ? T(({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b]) : ''}${near ? ' · ' + T('{name} yöresi', { name: near.name }) : ''}${k ? ' · ' + k.name : ''}`;
     if (this._fh !== fh) { this._fh = fh; tip(this.region, fh ? () => `${fh.name}. ${fh.legend}` : null); }
     if (this.region.textContent !== region) { this.region.textContent = region; this.region.classList.remove('flash'); void this.region.offsetWidth; this.region.classList.add('flash'); }
     this.liveStats(g, p);

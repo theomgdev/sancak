@@ -1,3 +1,4 @@
+import { t as T } from '../i18n/index.js';
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { catchSickness, healMul, SICK_DAYS } from './plague.js';
 import { holdings, holdingsIncome, holdingsDaily, HOLDINGS } from './homestead.js';
@@ -424,8 +425,8 @@ export function biomeHere(g, p = playerParty(g)) {
 }
 // one way to write it everywhere: tenths while it matters, whole days when there is plenty
 export function foodDaysText(fd) {
-  if (fd >= 99) return '99+ gün';
-  return (fd < 10 ? (Math.floor(fd * 10) / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : String(Math.floor(fd))) + ' gün';
+  const n = fd >= 99 ? '99+' : fd < 10 ? (Math.floor(fd * 10) / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : String(Math.floor(fd));
+  return T('{n} gün', { n });
 }
 export function foodDays(g) {
   const p = playerParty(g); const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0), 0);
