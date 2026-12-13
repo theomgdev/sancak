@@ -4,7 +4,7 @@
 //
 // Stack convention: `count` is the total number of men in a stack INCLUDING its `wounded`.
 // Only `count - wounded` men fight. Survivors keep the same convention.
-import { t as Tt, locale as Tloc } from '../i18n/index.js';
+import { t as Tt, tx as TXc, locale as Tloc } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
@@ -844,7 +844,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
 
   // ---- chronicle
   const Sa = A.name, Sd = D.name;
-  log.push(`${ORD[ph - 1] || ph + '.'} safhada ${Sa} ${VERB[tac.attacker]}; ${Sd} ise ${VERB[tac.defender]}.`);
+  log.push(Tt('{p1} safhada {p2} {p3}; {p4} ise {p5}.', { p1: TXc(ORD[ph - 1] || ph + '.'), p2: Sa, p3: TXc(VERB[tac.attacker]), p4: Sd, p5: TXc(VERB[tac.defender]) }));
   if (Math.abs(adv) >= 0.12) {
     const wk = adv > 0 ? 'attacker' : 'defender';
     const key = adv > 0 ? `${tac.attacker}>${tac.defender}` : `${tac.defender}>${tac.attacker}`;
@@ -1031,7 +1031,8 @@ export function autoResolve(setup) {
 }
 
 // ---------------------------------------------------------------------------------------------
-function timeText(h) {
+function timeText(h) { return TXc(timeTextTr(h)); }
+function timeTextTr(h) {
   if (h < 5) return 'gece yarısının karanlığında';
   if (h < 7) return 'şafak sökerken';
   if (h < 11) return 'sabahın ilk saatlerinde';
@@ -1048,8 +1049,8 @@ const WEATHER_LINE = {
 function openingLine(b) {
   const A = b.sides.attacker, D = b.sides.defender;
   const tA = A.troops.reduce((a, s) => a + s.fit, 0), tD = D.troops.reduce((a, s) => a + s.fit, 0);
-  const where = b.siege ? Tt('{p1} kalesinin surları önünde', { p1: D.name }) : TERRAIN[b.terrain].gen;
-  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase(Tloc()), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: WEATHER_LINE[b.weather] });
+  const where = b.siege ? Tt('{p1} kalesinin surları önünde', { p1: D.name }) : TXc(TERRAIN[b.terrain].gen);
+  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase(Tloc()), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: Tt(WEATHER_LINE[b.weather] || '') });
 }
 // What the ground and sky do to each arm, in plain words, for the player to plan around.
 export function terrainEffects(terrain, weather = 'clear') {

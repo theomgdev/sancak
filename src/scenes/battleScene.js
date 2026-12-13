@@ -453,7 +453,7 @@ export function openBattleScene(container, setup, opts = {}) {
   const root = document.createElement('div');
   root.className = 'battle-root' + (siege ? ' is-siege' : '');
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Savaş');
+  root.setAttribute('aria-label', Tt('Savaş'));
   root.innerHTML = `
     <canvas class="bt-canvas"></canvas>
     <div class="bt-vignette"></div>

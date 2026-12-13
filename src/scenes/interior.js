@@ -3387,7 +3387,7 @@ export function openInterior(container, opts = {}) {
   const root = el('div', 'sk-int');
   root.dataset.kind = L.kind; root.dataset.culture = L.culture;
   root.setAttribute('role', 'region');
-  root.setAttribute('aria-label', [o.settlementName, KIND_LABELS[L.kind]].filter(Boolean).join(' — '));
+  root.setAttribute('aria-label', [o.settlementName, tx(KIND_LABELS[L.kind])].filter(Boolean).join(' — '));
   root.tabIndex = -1;
   const stage = el('div', 'sk-int__stage');
   const canvas = el('canvas', 'sk-int__canvas');
@@ -3525,7 +3525,7 @@ export function openInterior(container, opts = {}) {
       const li = el('li');
       const b = el('button', 'sk-int__item sk-int__item--person');
       b.type = 'button'; b.dataset.sel = 'person:' + p.id;
-      b.setAttribute('aria-label', [p.name, p.title, ROLE_LABELS[p.role], p.highlight ? 'görev var' : ''].filter(Boolean).join(', '));
+      b.setAttribute('aria-label', [p.name, tx(p.title), tx(ROLE_LABELS[p.role]), p.highlight ? tx('görev var') : ''].filter(Boolean).join(', '));
       b.appendChild(thumb(p, 38));
       const t = el('span', 'sk-int__item-text');
       t.append(el('span', 'sk-int__item-name', p.name || ROLE_LABELS[p.role]), el('span', 'sk-int__item-sub', p.title || ROLE_LABELS[p.role] || ''));
