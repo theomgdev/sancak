@@ -199,9 +199,9 @@ async function newGame(auto = false, difficulty = 1) {
 }
 function intro(town) {
   const g = ctx.g, h = playerHero(g);
-  choice('İlk sancak', Tt('<p>Cebinde {p1} altın, arkanda bir avuç köylü delikanlı var. {p2} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
+  choice('İlk sancak', Tt(`<p>Cebinde {p1} altın, arkanda bir avuç köylü delikanlı var. {p2} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
   <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek. Zenginleşince atölye satın al, kendi kervanını yola çıkar, demirhanede kendi kılıcını döv.</p>
-  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>', { p1: fmt(g.player.gold), p2: town.name }), [{ label: Tt('{p1} şehrine gir', { p1: town.name }), primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
+  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, { p1: fmt(g.player.gold), p2: town.name }), [{ label: Tt('{p1} şehrine gir', { p1: town.name }), primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
     .then(v => { if (v === 'enter') arrive(town); });
 }
 async function continueGame(id) {

@@ -32,9 +32,9 @@ async function siegeCamp(ctx, s) {
   while (s.siege && s.siege.byPlayer) {
     const eng = sg.engines;
     const days = Math.floor((g.day * 24 + g.hour - sg.start) / 24);
-    const txt = Tt('<p>Kuşatmanın {p1}. günü. {p2} surları {p3} · Sur sağlamlığı %{p4}</p>
+    const txt = Tt(`<p>Kuşatmanın {p1}. günü. {p2} surları {p3} · Sur sağlamlığı %{p4}</p>
       <p>Savunanlar: <b>{p5}</b> kişi · Erzak: {p6} · Senin bölüğün: <b>{p7}</b> sağlam asker</p>
-      <p class="muted">Kuşatma aletleri: {p8} merdiven · {p9} · {p10} kule · {p11} mancınık</p>', { p1: days + 1, p2: s.name, p3: '▮'.repeat(s.wallLevel || 1), p4: Math.round(sg.wallHp * 100), p5: fmt(garrisonCount(s)), p6: fmt(Math.round(s.foodStock || 0)), p7: fmt(healthyCount(p)), p8: eng.ladders, p9: eng.ram ? 'koçbaşı hazır' : 'koçbaşı yok', p10: eng.towers, p11: eng.trebuchets });
+      <p class="muted">Kuşatma aletleri: {p8} merdiven · {p9} · {p10} kule · {p11} mancınık</p>`, { p1: days + 1, p2: s.name, p3: '▮'.repeat(s.wallLevel || 1), p4: Math.round(sg.wallHp * 100), p5: fmt(garrisonCount(s)), p6: fmt(Math.round(s.foodStock || 0)), p7: fmt(healthyCount(p)), p8: eng.ladders, p9: eng.ram ? 'koçbaşı hazır' : 'koçbaşı yok', p10: eng.towers, p11: eng.trebuchets });
     const opts = [];
     for (const e of ENGINES) {
       const have = e.id === 'ram' ? (eng.ram ? 1 : 0) : eng[e.id];
