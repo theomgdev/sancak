@@ -5059,6 +5059,21 @@ export default {
   "{p1} yolundayız": "we're on the road to {p1}",
   "mola veriyoruz": "we're resting",
   "Malı kendin tedarik etmelisin.": "You have to supply the goods yourself.",
+  // Battle screen
+  "Sizin sancağınız": "Your banner",
+  "Saldıran": "Attacker",
+  "Savunan": "Defender",
+  "Kuşatan": "Besieger",
+  "Safha": "Phase",
+  "{p1}. Safha": "Phase {p1}",
+  "Emin misiniz?": "Are you sure?",
+  "Teke tek!": "Single combat!",
+  "{p1} ile {p2}": "{p1} against {p2}",
+  "Surda gedik!": "A breach in the wall!",
+  "Savaş sona erdi": "The battle is over",
+  // Weather
+  "Kar": "Snow",
+  "Sis": "Fog",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

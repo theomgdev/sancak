@@ -1056,10 +1056,10 @@ function openingLine(b) {
 export function terrainEffects(terrain, weather = 'clear') {
   const t = TERRAIN[terrain] || TERRAIN.plains, w = WEATHER[weather] || WEATHER.clear, out = [];
   const pct = (x, a, b) => { const d = Math.round((x - 1) * 100); if (Math.abs(d) >= 5) out.push(d > 0 ? Tt('{p1} %{p2} güçlü', { p1: a, p2: d }) : Tt('{p1} %{p2} zayıf', { p1: b, p2: -d })); };
-  pct(t.mounted * w.mounted, 'Atlılar', 'Atlılar'); pct(t.ranged * w.bow, 'Okçular', 'Okçular'); pct(t.defBonus, 'Savunan taraf', 'Savunan taraf');
-  if (t.frontage < 0.9) out.push('Dar cephe: kalabalık ordu üstünlüğünü tam kullanamaz');
-  if (t.heavy) out.push('Ağır zırhlılar sıcakta çabuk yorulur');
+  pct(t.mounted * w.mounted, TXc('Atlılar'), TXc('Atlılar')); pct(t.ranged * w.bow, TXc('Okçular'), TXc('Okçular')); pct(t.defBonus, TXc('Savunan taraf'), TXc('Savunan taraf'));
+  if (t.frontage < 0.9) out.push(Tt('Dar cephe: kalabalık ordu üstünlüğünü tam kullanamaz'));
+  if (t.heavy) out.push(Tt('Ağır zırhlılar sıcakta çabuk yorulur'));
   return out;
 }
-export function terrainName(id) { return (TERRAIN[id] || TERRAIN.plains).name; }
+export function terrainName(id) { return TXc((TERRAIN[id] || TERRAIN.plains).name); }
 export function timeName(h) { return timeText(((num(h, 12) % 24) + 24) % 24); }

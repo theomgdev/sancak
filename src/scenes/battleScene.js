@@ -479,7 +479,7 @@ export function openBattleScene(container, setup, opts = {}) {
         <button class="bt-btn bt-flee" type="button"><span>Geri Çekil</span></button>
       </div>
     </footer>
-    <div class="bt-results" hidden></div>`; trText(root);
+    <div class="bt-results" hidden></div>`; trText(root); root.style.setProperty('--b-yours', JSON.stringify(TXb('Sizin sancağınız')));
   container.appendChild(root);
   const $ = s => root.querySelector(s);
   const canvas = $('.bt-canvas');
@@ -723,7 +723,7 @@ export function openBattleScene(container, setup, opts = {}) {
     if (k === playerKey) el.classList.add('is-player');
     const S = battle.sides[k];
     el.querySelector('.bt-name').textContent = S.name;
-    el.querySelector('.bt-leader').textContent = `${S.leader.name}${siege ? (k === 'defender' ? ' · Savunan' : ' · Kuşatan') : (k === 'attacker' ? ' · Saldıran' : ' · Savunan')}`;
+    el.querySelector('.bt-leader').textContent = `${S.leader.name} · ${TXb(siege ? (k === 'defender' ? 'Savunan' : 'Kuşatan') : (k === 'attacker' ? 'Saldıran' : 'Savunan'))}`;
     el.style.setProperty('--side', S.color);
     const bc = mkCanvas(40, 52); bc.getContext('2d').drawImage(banners[k], 0, 0, 40, 52);
     el.querySelector('.bt-banner').appendChild(bc);
@@ -735,7 +735,7 @@ export function openBattleScene(container, setup, opts = {}) {
     };
     disp[k] = { fit: S.troops.reduce((a, s) => a + s.fit, 0), wounded: S.troops.reduce((a, s) => a + s.wounded0, 0), morale: S.morale, str: 1 };
   }
-  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(WEATHER[battle.weather] || WEATHER.clear).name}`;
+  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(battle.weather && battle.weather !== 'clear' ? TXb(WEATHER[battle.weather]?.name || '') : Tt('Açık hava'))}`;
   elCond.textContent = condText.charAt(0).toLocaleUpperCase(Tloc()) + condText.slice(1);
   { const fx = terrainEffects(battle.terrain, battle.weather); if (fx.length) elCond.title = fx.join('\n'); }
   function refreshTop() {
@@ -749,7 +749,7 @@ export function openBattleScene(container, setup, opts = {}) {
     }
     const maxP = battle.maxPhases;
     const pi = state === 'play' ? battle.phase - 1 : battle.phase;
-    elPhase.innerHTML = (battle.over && state !== 'play') ? '<span>Savaş sona erdi</span>' : `<small>Safha</small> <b>${ROMAN[pi] || pi + 1}</b> <small>/ ${ROMAN[maxP - 1] || maxP}</small>`;
+    elPhase.innerHTML = (battle.over && state !== 'play') ? '<span>Savaş sona erdi</span>' : `<small>Safha</small> <b>${ROMAN[pi] || pi + 1}</b> <small>/ ${ROMAN[maxP - 1] || maxP}</small>`; trText(elPhase);
     if (siege) {
       const sg = battle.siege;
       elSiege.innerHTML = `<span>Sur <b>${Math.round(sg.wallHp * 100)}</b></span><span>Kapı <b>${sg.gateBroken ? Tt('yıkık') : Math.round(sg.gateHp * 100)}</b></span><span>Merdiven <b>${sg.engines.ladders}</b></span><span>Kule <b>${sg.engines.towers}</b></span>${sg.engines.ram ? '<span>Koç</span>' : ''}${sg.engines.trebuchets ? `<span>Mancınık <b>${sg.engines.trebuchets}</b></span>` : ''}`; trText(elSiege);
@@ -763,7 +763,7 @@ export function openBattleScene(container, setup, opts = {}) {
   function chronicle(lines, heading) {
     const block = document.createElement('div');
     block.className = 'bt-entry';
-    if (heading) { const h = document.createElement('h4'); h.textContent = heading; block.appendChild(h); }
+    if (heading) { const h = document.createElement('h4'); h.textContent = TXb(heading); block.appendChild(h); }
     for (const l of lines) { const p = document.createElement('p'); p.textContent = l; block.appendChild(p); }
     elLog.appendChild(block);
     elLog.scrollTop = elLog.scrollHeight;
@@ -775,8 +775,8 @@ export function openBattleScene(container, setup, opts = {}) {
   let heraldTimer = 0;
   function herald(main, sub = '', tone = '') {
     elHerald.innerHTML = `<div class="bt-herald-main"></div><div class="bt-herald-sub"></div>`;
-    elHerald.querySelector('.bt-herald-main').textContent = main;
-    elHerald.querySelector('.bt-herald-sub').textContent = sub;
+    elHerald.querySelector('.bt-herald-main').textContent = TXb(main);
+    elHerald.querySelector('.bt-herald-sub').textContent = TXb(sub);
     elHerald.className = 'bt-herald is-on ' + tone;
     clearTimeout(heraldTimer);
     heraldTimer = setTimeout(() => { elHerald.className = 'bt-herald'; }, 2300);
@@ -819,7 +819,7 @@ export function openBattleScene(container, setup, opts = {}) {
     const guess = aiChooseTactic(battle, enemyKey);
     const roll = hash01(seed, battle.phase + 1, 0x5c);
     if (roll < 0.15 + sk * 0.7) elIntel.textContent = Tt('Öncüler, düşmanın {p1} hazırlığında olduğunu bildiriyor.', { p1: name(guess) });
-    else elIntel.textContent = 'Öncüler düşmanın niyetini sezemedi.';
+    else elIntel.textContent = TXb('Öncüler düşmanın niyetini sezemedi.');
   }
   function selectTactic(id) {
     if (state !== 'plan') return;
@@ -833,7 +833,7 @@ export function openBattleScene(container, setup, opts = {}) {
     root.classList.toggle('is-playing', !on);
     for (const c of cards) c.el.disabled = !on || !c.available;
     btnGo.disabled = !on && state !== 'play';
-    btnGo.querySelector('span').textContent = state === 'play' ? 'Hızlandır' : 'Safhayı Başlat';
+    btnGo.querySelector('span').textContent = TXb(state === 'play' ? 'Hızlandır' : 'Safhayı Başlat');
     btnAuto.disabled = state === 'done' || state === 'results';
     btnFlee.disabled = !playerKey || !on;
   }
@@ -848,13 +848,13 @@ export function openBattleScene(container, setup, opts = {}) {
     phaseRes = runPhase(battle, tA, tD);
     phaseT = 0; evIdx = 0; speed = 1;
     state = 'play';
-    fleeArm = 0; btnFlee.querySelector('span').textContent = 'Geri Çekil';
+    fleeArm = 0; btnFlee.querySelector('span').textContent = TXb('Geri Çekil');
     setControls(false);
     const ph = phaseRes.phase;
     const tName = k => TACTICS[phaseRes.tactics[k]].name;
-    if (playerKey) herald(`${ROMAN[ph - 1] || ph}. Safha`, Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) }));
-    else herald(`${ROMAN[ph - 1] || ph}. Safha`, `${tName('attacker')} — ${tName('defender')}`);
-    chronicle([phaseRes.log[0]], `${ROMAN[ph - 1] || ph}. Safha`);
+    if (playerKey) herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) }));
+    else herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), `${tName('attacker')} — ${tName('defender')}`);
+    chronicle([phaseRes.log[0]], Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }));
     // movement / engagement orders
     for (const v of vstacks) { if (!v.gone && !v.routing) { v.mode = 'hold'; v.gx = v.hx; v.gy = v.hy; } }
     if (siege) {
@@ -981,7 +981,7 @@ export function openBattleScene(container, setup, opts = {}) {
         if (siege) { x = GATE_X + 60; y = WALL_Y + 30; }
         duels.push({ x, y, t: 0, T: 2.6, a: e.attackerHero, d: e.defenderHero, winner: e.winner });
         hotSpot(x, y, 3, 2.6);
-        herald('Teke tek!', `${e.attackerHero.name} ile ${e.defenderHero.name}`, 'is-duel');
+        herald('Teke tek!', Tt('{p1} ile {p2}', { p1: e.attackerHero.name, p2: e.defenderHero.name }), 'is-duel');
         sfx('sword');
         break;
       }
@@ -1785,7 +1785,7 @@ export function openBattleScene(container, setup, opts = {}) {
   }
   function fleeNow() {
     if (!playerKey || state !== 'plan') return;
-    if (!fleeArm) { fleeArm = 1; btnFlee.querySelector('span').textContent = 'Emin misiniz?'; setTimeout(() => { fleeArm = 0; if (!closed && state === 'plan') btnFlee.querySelector('span').textContent = 'Geri Çekil'; }, 2600); return; }
+    if (!fleeArm) { fleeArm = 1; btnFlee.querySelector('span').textContent = TXb('Emin misiniz?'); setTimeout(() => { fleeArm = 0; if (!closed && state === 'plan') btnFlee.querySelector('span').textContent = TXb('Geri Çekil'); }, 2600); return; }
     const res = retreat(battle, playerKey);
     chronicle(battle.log.slice(-2), 'Ricat');
     sfx('horn');
