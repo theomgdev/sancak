@@ -20,6 +20,8 @@ if (typeof document !== 'undefined') document.documentElement.lang = LANG;
 
 /** The number format for the current language: thousands and decimals the way its readers write them. */
 export const locale = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
+/** A decimal written with the current language's separator: 5,5 in Turkish, 5.5 in English. */
+export const dsep = s => (LANG === 'en' ? String(s) : String(s).replace('.', ','));
 
 /** Translate a Turkish source string; {name} placeholders are filled from vars. */
 export function t(src, vars) {

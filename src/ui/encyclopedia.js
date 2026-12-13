@@ -4,7 +4,7 @@
 //
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
-import { locale } from '../i18n/index.js';
+import { locale, dsep } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
@@ -921,7 +921,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
         s.kind === 'village' && vt ? ['Uğraşı', vt.name] : null,
       ]),
       bars.length ? E('div.cx-card', {}, E('div.cx-card__t', {}, 'Durum'), bars, E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))) : E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))),
-    s.kind === 'village' && s.produces?.length ? sec('Ürettikleri', E('div.cx-prod', {}, s.produces.map(pr => { const gd = GOODS[pr.good]; const amt = pr.rate * Math.pow((s.hearth || 300) / 300, 0.85); return E('div.cx-prodi', { tip: gd?.desc || null }, E('b', {}, gd?.name || pr.good), E('small', {}, `günde ~${amt < 1 ? amt.toFixed(1).replace('.', ',') : fmt(amt)}`)); }))) : null,
+    s.kind === 'village' && s.produces?.length ? sec('Ürettikleri', E('div.cx-prod', {}, s.produces.map(pr => { const gd = GOODS[pr.good]; const amt = pr.rate * Math.pow((s.hearth || 300) / 300, 0.85); return E('div.cx-prodi', { tip: gd?.desc || null }, E('b', {}, gd?.name || pr.good), E('small', {}, `günde ~${amt < 1 ? dsep(amt.toFixed(1)) : fmt(amt)}`)); }))) : null,
     vills.length ? sec(`Bağlı Köyler (${vills.length})`, E('div.cx-fiefs', {}, vills.map(v => E('div.cx-fief', {}, kindIcon('village'), L({ type: 'settlement', id: v.id }), E('small.muted', {}, VILLAGE_TYPE_INDEX[v.vtype]?.name || ''), v.raidedUntil > g.day ? E('span.cx-chip.cx-chip--bad', {}, 'yağmalı') : null)))) : null,
     s.kind === 'town' || s.kind === 'castle' ? sec(`Garnizon (${fmt(garTotal)})`, gar.length ? E('table.sk-table.cx-table', {}, E('thead', {}, E('tr', {}, E('th', {}, 'Birlik'), E('th', {}, 'Kademe'), E('th', {}, 'Sınıf'), E('th.r', {}, 'Sayı'))),
       E('tbody', {}, gar.map(t => { const tr = TROOPS[t.id]; return E('tr', {}, E('td', {}, L({ type: 'troop', id: t.id })), E('td', {}, ROMAN[tr?.tier] || '—'), E('td', {}, CLASS_NAMES[tr?.cls] || ''), E('td.r', {}, fmt(t.count), t.wounded ? E('small.neg', {}, ` (${t.wounded} yaralı)`) : null)); }))) : empty('Surlarda nöbet tutan kimse yok.')) : null,
@@ -1019,7 +1019,7 @@ PAGES.troop = (ctx, r, L, nav) => {
     t.desc ? E('p.cx-lead.cx-quote', {}, t.desc) : null,
     E('div.cx-cols', {},
       E('div.cx-card', {}, E('div.cx-card__t', {}, 'Savaş değerleri'),
-        meter('Can', t.hp, M.hp), meter('Saldırı', t.atk, M.atk, 'red'), meter('Savunma', t.def, M.def), t.rng ? meter('Menzil', t.rng, M.rng, 'green') : null, meter('Hız', t.spd, M.spd, '', String(t.spd).replace('.', ',')), meter('Toplam güç', troopPower(t), M.power, 'red')),
+        meter('Can', t.hp, M.hp), meter('Saldırı', t.atk, M.atk, 'red'), meter('Savunma', t.def, M.def), t.rng ? meter('Menzil', t.rng, M.rng, 'green') : null, meter('Hız', t.spd, M.spd, '', dsep(t.spd)), meter('Toplam güç', troopPower(t), M.power, 'red')),
       facts([
         ['Sınıf', CLASS_NAMES[t.cls] || t.cls],
         ['Günlük ücret', `${fmt(t.wage)} dinar`],
@@ -1053,12 +1053,12 @@ PAGES.item = (ctx, r, L, nav) => {
     pageHead(it.name, { kicker: `${TYPE_ONE[it.type] || it.type}${it.kind && it.kind !== it.type ? ' · ' + it.kind : ''}`, sub: E('span', {}, it.culture ? [L({ type: 'culture', id: it.culture }), ' işi'] : 'Her diyarın demircisi bilir', ` · ${it.tier || 0}. kalite`) }),
     it.desc ? E('p.cx-lead.cx-quote', {}, it.desc) : null,
     E('div.cx-cols', {},
-      E('div.cx-card', {}, E('div.cx-card__t', {}, 'Nitelikler'), stats.map(([k, v]) => meter(STAT_NAMES[k] || k, v, M[k] || v, k === 'armor' ? '' : k === 'speed' || k === 'horseSpeed' ? 'green' : 'red')), meter('Güç değeri', pw, M.__power, 'red', String(pw).replace('.', ','))),
+      E('div.cx-card', {}, E('div.cx-card__t', {}, 'Nitelikler'), stats.map(([k, v]) => meter(STAT_NAMES[k] || k, v, M[k] || v, k === 'armor' ? '' : k === 'speed' || k === 'horseSpeed' ? 'green' : 'red')), meter('Güç değeri', pw, M.__power, 'red', dsep(pw))),
       facts([
         ['Tür', TYPE_ONE[it.type] || it.type],
         ['Kalite', E('span', {}, stars(it.tier || 0))],
         ['Fiyat', `${fmt(it.price)} dinar`, 'Ortalama pazar fiyatı; şehrin refahına göre değişir.'],
-        ['Ağırlık', `${String(it.weight).replace('.', ',')} kg`],
+        ['Ağırlık', `${dsep(it.weight)} kg`],
         ['Kültür', it.culture ? L({ type: 'culture', id: it.culture }) : 'Ortak'],
       ])),
     sec(`Kullanan Birlikler (${users.length})`, users.length ? E('div.cx-gear', {}, users.map(id => E('div.cx-geari', {}, E('small', {}, `${ROMAN[TROOPS[id].tier]}. kademe`), L({ type: 'troop', id })))) : empty('Hiçbir birliğin standart teçhizatında yok; ancak usta işi ya da ganimet olarak bulunur.')));

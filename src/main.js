@@ -13,7 +13,7 @@ import { overloadFactor } from './sim/load.js';
 import { foodRows } from './sim/realism.js';
 import { GOODS, FOOD_IDS } from './data/goods.js';
 import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar, t as T } from './ui/ui.js';
-import { LANG, LANGS, setLang } from './i18n/index.js';
+import { LANG, LANGS, setLang, dsep } from './i18n/index.js';
 import { rankOf, RANKS, LEAVE_AFTER, canTakeLeave, discharge } from './sim/enlist.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
@@ -372,7 +372,7 @@ function settlementTip(s) {
   const pk = g.playerKingdomId(); if (k && pk && g.atWar(pk, k.id)) rows.push(el('div.neg', {}, 'Düşman toprağı'));
   const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, `Fiyatlar ${g.day - mem.day} gün önce görüldü`));
   const pp = playerParty(g);
-  if (pp && !pp.inSettlement) { const d = Math.hypot(s.x - pp.x, s.y - pp.y) * 1.2, v = ctx.sim.partySpeed(pp) * 0.85; const hrs = d / Math.max(0.5, v); rows.push(el('div', {}, `Yol: ≈ ${hrs < 1 ? 'bir saatten az' : hrs < 30 ? Math.round(hrs) + ' saat' : (hrs / 24).toFixed(1).replace('.', ',') + ' gün'}`)); }
+  if (pp && !pp.inSettlement) { const d = Math.hypot(s.x - pp.x, s.y - pp.y) * 1.2, v = ctx.sim.partySpeed(pp) * 0.85; const hrs = d / Math.max(0.5, v); rows.push(el('div', {}, `Yol: ≈ ${hrs < 1 ? 'bir saatten az' : hrs < 30 ? Math.round(hrs) + ' saat' : dsep((hrs / 24).toFixed(1)) + ' gün'}`)); }
   rows.push(el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, 'Tıkla: git · Sağ tık: ansiklopedi'));
   return el('div', {}, rows);
 }
@@ -386,7 +386,7 @@ function partyTip(q) {
   rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0])));
   const vq = ctx.sim.partySpeed(q), vp = ctx.sim.partySpeed(pp);
   const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
-  rows.push(el('div', {}, `Hız ${vq.toFixed(1).replace('.', ',')} · `, el('span', { class: cmp[1] }, cmp[0])));
+  rows.push(el('div', {}, `Hız ${dsep(vq.toFixed(1))} · `, el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
   const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: `Yurdundan göçüyor${g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : ''}` }[q.mode];
   if (mode) rows.push(el('div.muted', {}, mode));
@@ -640,7 +640,7 @@ const hud = {
     const r = ctx.sim.speedRows(p, true);
     const w = cargoWeight(g), cap = carryCapacity(g), over = w > cap;
     const climb = p.moving && (p.slope ?? 1) < 0.85;
-    this.sSpeed._v.textContent = (p.moving ? r.total : ctx.sim.partySpeed(p)).toFixed(1).replace('.', ',');
+    this.sSpeed._v.textContent = dsep((p.moving ? r.total : ctx.sim.partySpeed(p)).toFixed(1));
     const tag = over ? 'yük ağır' : climb ? (p.grade > 0 ? '▲ yokuş' : '▼ iniş') : '';
     if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
     this.sSpeed.classList.toggle('slow', over || climb);
