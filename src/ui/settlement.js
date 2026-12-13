@@ -1,6 +1,7 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
 import { plagued } from '../sim/plague.js';
+import { HOLDINGS, holdingAt, canHold, buyHolding, sellHolding, repairHolding, repairCost, holdingYield, maxHoldings, holdings, SELL_BACK } from '../sim/homestead.js';
 import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
@@ -198,6 +199,7 @@ function inside(ctx, s) {
         if (!war) { addCrime(g, s, 45); addTrait(g, 'honor', -8); }
         close(); await raidVillage(ctx, s);
       }, { tip: 'Ambarları boşalt, ahırları sür. Köy uzun süre toparlanamaz.' });
+      if (s.kind === 'village') { const hh = holdingAt(g, s); act(hh ? HOLDINGS[hh.kind].name : 'Toprak edin', async () => { await holdingCard(g, s); drawRail(); drawHead(); }, { tip: hh ? 'Buradaki mülkün: getirisi, onarımı, satışı' : 'Küçük bir çiftlik, değirmen ya da arı kovanı: az ama düzenli gelir' }); }
       if (s.kind === 'village' && !hasDog(g)) act('Köpek edin', async () => {
         const ok = await choice('Çoban köpeği', `<p>Köyün sürülerini bekleyen köpeklerin yavrusu büyümüş; çoban, ${DOG_PRICE} altına birini vermeye razı. Gece yabancıyı nöbetçiden önce duyar, avda izi bulur, ateşin başında ayak ucunda yatar.</p><p class="muted">Bölüğün morali biraz artar, gece biraz daha uzağı sezersin, haydutlar köpekli ordugâha daha zor yanaşır. Kaybedilen bir savaşta geri dönmeyebilir.</p>`, [{ label: `Köpeği al (${DOG_PRICE} altın)`, value: 1, primary: true, disabled: g.player.gold < DOG_PRICE }, { label: 'Vazgeç', value: 0 }]);
         if (!ok) return;
@@ -580,4 +582,27 @@ async function manageFief(ctx, s, redraw) {
   if (v === 'wall') { g.player.gold -= 2000 * (s.wallLevel || 1); s.wallLevel = (s.wallLevel || 1) + 1; toast('Ustalar surlara yeni taşlar örüyor.', 'good'); }
   if (v === 'feast') { g.player.gold -= 300; s.loyalty = Math.min(100, (s.loyalty || 50) + 10); addTrait(g, 'generosity', 4); toast('Şölen günlerce konuşuldu.', 'good'); }
   redraw && redraw(); ctx.refresh();
+}
+
+// settled life at a village: buy a small holding, see how it does, mend it after a raid, or sell it
+async function holdingCard(g, v) {
+  const SEASON = { spring: 'ilkbahar', summer: 'yaz', autumn: 'güz', winter: 'kış' };
+  const h = holdingAt(g, v);
+  if (h) {
+    const k = HOLDINGS[h.kind], y = holdingYield(g, h), back = Math.round(k.cost * SELL_BACK * (h.burnt ? 0.4 : 1));
+    const state = y.n ? `Bugünlerde günde <b>${fmt(y.n)}</b> altın getiriyor (${SEASON[g.season]}).` : y.why;
+    const v2 = await choice(k.name, `<p>${k.desc}</p><p>${state} Aldığından beri getirdiği: ${fmt(Math.round(h.earned || 0))} altın.</p><p class="muted">Getiri mevsime ve köyün kalabalığına göre değişir; yağmada yanabilir, düşman diyarındaysa savaş boyunca para gelmez.</p>`, [
+      h.burnt ? { label: `Onart (${fmt(repairCost(h))} altın)`, value: 'fix', primary: true, disabled: g.player.gold < repairCost(h) } : null,
+      { label: `Sat (${fmt(back)} altın)`, value: 'sell', danger: true },
+      { label: 'Kapat', value: 0, primary: !h.burnt },
+    ].filter(Boolean), { cls: 'sk-enc' });
+    if (v2 === 'fix' && repairHolding(g, h)) toast(`${k.name} yeniden ayağa kalktı.`, 'good');
+    if (v2 === 'sell') { const ok = await choice('Satış', `<p>${k.name} köylülerden birine ${fmt(back)} altına geçecek. Emin misin?</p>`, [{ label: 'Sat', value: 1, danger: true }, { label: 'Vazgeç', value: 0, primary: true }]); if (ok) toast(`${k.name} satıldı: ${fmt(sellHolding(g, h))} altın.`, 'info'); }
+    return;
+  }
+  const opts = Object.values(HOLDINGS).map(k => { const c = canHold(g, v, k.id); return { label: `${k.name} (${fmt(k.cost)} altın)`, value: k.id, disabled: !c.ok, tip: c.ok ? `${k.desc} Ortalama günde ${k.daily} altın; hasat ve mevsimle değişir.` : c.why }; });
+  const pick = await choice('Toprak edin', `<p>Köyün ileri gelenleri satılık bir şeyler olduğunu söylüyor. Bey olmadan da toprağa kök salmanın yolu bu: az ama düzenli bir gelir, ortakçılar işi görür, sen yolda olsan da.</p><p class="muted">Mülklerin ${holdings(g).length}/${maxHoldings(g)}. Getiri bir atölyeden azdır; köy yağmalanırsa yanabilir, onarılması gerekir.</p>`, [...opts, { label: 'Vazgeç', value: 0, primary: true }], { cls: 'sk-enc' });
+  if (!pick) return;
+  const nh = buyHolding(g, v, pick);
+  if (nh) toast(`${v.name} yakınında artık bir ${HOLDINGS[pick].name.toLowerCase()} senin. Gelirini hazine dökümünde görebilirsin.`, 'good');
 }

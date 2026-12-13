@@ -1,5 +1,6 @@
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { catchSickness, healMul, SICK_DAYS } from './plague.js';
+import { holdings, holdingsIncome, holdingsDaily, HOLDINGS } from './homestead.js';
 import { veteranMorale } from './veterans.js';
 import { attirePriceMul } from './attire.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
@@ -327,6 +328,7 @@ export function incomeBreakdown(g, sim) {
   if (wn) rows.push([`Atölyeler (${wn})`, Math.round(ws), true]);
   const cv = Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player').length;
   if (cv || g.player.cvLog?.length) { let s7 = 0; for (const e of g.player.cvLog || []) if (e.day > g.day - 7) s7 += e.n; rows.push([`Kervanlar (${cv}, haftalık ort.)`, Math.round(s7 / 7), true]); }
+  if (holdings(g).length) rows.push([`Çiftlik, kovan, değirmen (${holdings(g).length})`, holdingsIncome(g)]);
   if (g.player.mercenaryOf) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
   return rows;
 }
@@ -353,6 +355,7 @@ export function moraleBreakdown(g, sim) {
 }
 export function playerDaily(g, sim) {
   crimeDaily(g);
+  for (const { h, v } of holdingsDaily(g, new RNG(hash(g.day, 9091)))) g.notify(`${v.name} yağmalandı; oradaki ${HOLDINGS[h.kind].name.toLowerCase()} yandı. Köye uğrayıp onartabilirsin.`, 'war', { type: 'settlement', id: v.id });
   for (const e of liesDaily(g)) {
     if (e.type === 'doubt') g.notify(`${e.lord.name} anlattıklarını sorgulamaya başladı. ${DOUBT_DAYS} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.`, 'war', { type: 'hero', id: e.lord.id });
     else { g.notify(`${e.lord.name} yalanını ortaya çıkardı. Adın lekelendi (ün ${e.renown}).`, 'war', { type: 'hero', id: e.lord.id }); addTrait(g, 'honor', -4); g.chronicle(`${playerHero(g).name} hakkındaki bir yalan, ${e.lord.name} sarayında ortaya çıktı.`); }
