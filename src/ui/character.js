@@ -26,9 +26,9 @@ export const TRAIT_INFO = {
 };
 export const TRAIT_IDS = Object.keys(TRAIT_INFO);
 export function traitLabel(t, v) {
-  const T = TRAIT_INFO[t]; if (!T) return '';
+  const info = TRAIT_INFO[t]; if (!info) return '';
   if (!v) return 'Ne o, ne bu';
-  const pole = v > 0 ? T.pos : T.neg;
+  const pole = v > 0 ? info.pos : info.neg;
   return Math.abs(v) >= 2 ? T('Çok {p}', { p: tx(pole).toLocaleLowerCase(locale()) }) : pole;
 }
 export function epithet(h) {
@@ -142,7 +142,7 @@ export function openCharacter(ctx, heroId = null) {
   const age = x => Math.floor(typeof g.age === 'function' ? g.age(x) : 30);
   const clanOf = x => g.clans?.[x.clan] || null;
   const changed = () => { try { ctx.refresh && ctx.refresh(); } catch (e) { console.error(e); } rerender(); };
-  function attireOf(x) {
+  function portraitAttire(x) {
     const c = clanOf(x), C = CULTURES[x.culture] || CULTURES.west;
     const bc = c?.banner ? bannerColors(c.banner) : null;
     const k = c && g.kingdoms?.[c.kingdom];
@@ -150,7 +150,7 @@ export function openCharacter(ctx, heroId = null) {
   }
   function portraitOf(x, size, cls = '') {
     try {
-      const src = renderPortrait(x.genes, { age: age(x), female: x.female, culture: x.culture, size, attire: attireOf(x), dead: x.alive === false, mood: x.alive !== false && (x.hp ?? 100) < 30 ? 'sad' : 'neutral' });
+      const src = renderPortrait(x.genes, { age: age(x), female: x.female, culture: x.culture, size, attire: portraitAttire(x), dead: x.alive === false, mood: x.alive !== false && (x.hp ?? 100) < 30 ? 'sad' : 'neutral' });
       return canvasCopy(src, size, size, cls);
     } catch (e) { return el('canvas' + (cls ? '.' + cls : ''), { width: size, height: size }); }
   }

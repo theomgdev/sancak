@@ -116,7 +116,7 @@ export function choice(title, text, options, { portrait = null, banner = null, c
     if (banner) left.append(banner);
     const opts = el('div.sk-choice__opts', {}, options.map((o, i) => el('button.sk-btn' + (o.primary ? '.primary' : '') + (o.danger ? '.danger' : ''), {
       disabled: o.disabled ? true : null, tip: o.tip || null,
-      onclick: () => { res(o.value ?? i); p.close(); },
+      onclick: () => { res(o.value !== undefined ? o.value : i); p.close(); },
     }, el('span.sk-key', {}, String(i + 1)), o.label,
       // a closed option says why in a short line, so a phone (no hover) learns it too
       o.disabled && o.tip && o.tip.length <= 90 ? el('small.sk-choice__why', {}, o.tip) : null)));
