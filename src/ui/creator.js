@@ -756,10 +756,10 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const C = CULTURES[st.culture];
     const nameIn = el('input.skc-input', { type: 'text', value: st.name, maxlength: 24, spellcheck: 'false', 'aria-label': 'İsim' });
     nameIn.oninput = () => { st.name = nameIn.value; st.nameTouched = true; plate.textContent = st.name || '…'; updateFoot(); };
-    const clanIn = el('input.skc-input', { type: 'text', value: st.clanName, maxlength: 32, spellcheck: 'false', 'aria-label': 'Hanedan adı' });
+    const clanIn = el('input.skc-input', { type: 'text', value: st.clanTouched ? st.clanName : TXk(st.clanName), maxlength: 32, spellcheck: 'false', 'aria-label': 'Hanedan adı' });
     clanIn.oninput = () => { st.clanName = clanIn.value; st.clanTouched = true; clanPlate.textContent = st.clanName || '…'; };
     const plate = el('span', {}, st.name || '…'), clanPlate = el('small', {}, st.clanName);
-    const story = list.map(b => b.text).join(' ');
+    const story = list.map(b => TXk(b.text)).join(' ');
     const page = el('div.skc-page', {},
       el('div.skc-page__art', {}, portraitCanvas(200, 'skc-page__face'), shieldCanvas(st.banner, 86, 'skc-page__shield')),
       el('div.skc-page__title', {}, plate, clanPlate),
@@ -767,7 +767,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: CXk(C.people) }))));
     const fields = el('div.skc-fields', {},
       el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; updateFoot(); } }, '⚄'))),
-      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = st.clanName; clanPlate.textContent = st.clanName; } }, '⚄'))));
+      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); } }, '⚄'))));
     const attrs = el('div.skc-sumattrs', {}, ATTRIBUTES.map(a => el('div', { tip: a.desc }, el('b', {}, tot.attrs[a.id]), el('span', {}, a.name))));
     const skills = el('div.skc-sumskills', {}, SKILLS.map(s => {
       const v = tot.skills[s.id], f = tot.focus[s.id];
