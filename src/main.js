@@ -2,7 +2,7 @@
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
-import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, foodDaysText, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
 import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
@@ -515,9 +515,7 @@ const hud = {
     const am = (g.player.army || []).map(id => g.parties[id]).filter(q => q && q.army === p.id);
     this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}` + (am.length ? ` · ordu ${fmt(am.reduce((a, q) => a + healthyCount(q), healthyCount(p)))}` : '');
     this.sTroops.classList.toggle('warn', troopCount(p) > lim);
-    const fd = foodDays(g); this.sFood._v.textContent = fd > 99 ? '99+ gün' : `${Math.floor(fd)} gün`;
-    this.sFood.classList.toggle('warn', fd < 3);
-    this.sMorale._v.textContent = Math.round(p.morale); this.sMorale.classList.toggle('warn', p.morale < 30);
+    this.liveStats(g, p);
     this.paceTick(g, p);
     this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
     this.meName.textContent = h.name;
@@ -543,7 +541,17 @@ const hud = {
     const k = near && g.kingdomOfSettlement(near);
     const region = `${({ plains: 'Ovalar', steppe: 'Bozkır', desert: 'Çöl', oasis: 'Vaha', forest: 'Orman', taiga: 'Tayga', snow: 'Karlı topraklar', marsh: 'Bataklık', hills: 'Tepeler', mountain: 'Dağlar', beach: 'Kıyı', river: 'Nehir kıyısı', sea: 'Deniz' })[b] || ''}${near ? ' · ' + near.name + ' yöresi' : ''}${k ? ' · ' + k.name : ''}`;
     if (this.region.textContent !== region) { this.region.textContent = region; this.region.classList.remove('flash'); void this.region.offsetWidth; this.region.classList.add('flash'); }
+    this.liveStats(g, p);
     this.paceTick(g, p);
+  },
+  // food and morale change by the hour on the march: keep them fresh, written the same way the market writes them
+  liveStats(g, p) {
+    const fd = foodDays(g), txt = foodDaysText(fd);
+    if (this.sFood._v.textContent !== txt) this.sFood._v.textContent = txt;
+    this.sFood.classList.toggle('warn', fd < 3);
+    const m = String(Math.round(p.morale));
+    if (this.sMorale._v.textContent !== m) this.sMorale._v.textContent = m;
+    this.sMorale.classList.toggle('warn', p.morale < 30);
   },
   // pace: the speed readout shows the real march (terrain and slope included) and, quietly, why it is slow
   paceTick(g, p) {
@@ -556,7 +564,7 @@ const hud = {
     if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
     this.sSpeed.classList.toggle('slow', over || climb);
     // one quiet word when the load first tips over, and a single hint the first time a climb bites
-    if (over && !this.wasOver) { const pct = Math.round((1 - overloadFactor(w, cap)) * 100); toast(`Yük taşıma sınırını aştı, bölük %${pct} yavaş yürüyor. Envanterden (I) mal bırakabilir ya da yük atı alabilirsin.`, 'war'); }
+    if (over && !this.wasOver) { const pct = Math.round((1 - overloadFactor(w, cap)) * 100); toast(`Yük taşıma sınırını aştı, bölük %${pct} yavaş yürüyor. Envanterden mal bırakabilir ya da yük atı alabilirsin.`, 'war'); }
     this.wasOver = over;
     if (climb && p.grade > 0 && !g.player.seenSlopeHint) { g.player.seenSlopeHint = true; toast('Dik yokuşu tırmanırken bölük yavaşlar. Hız göstergesinin üstüne gelince nedenini görürsün.'); }
   },

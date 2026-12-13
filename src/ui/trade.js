@@ -8,7 +8,7 @@ import audio from '../audio/audio.js';
 import { overloadFactor } from '../sim/load.js';
 import {
   marketPrice, buyGood, sellGood, rememberPrices, cargoWeight, carryCapacity, shopFor, itemPrice, buyItem, sellItem,
-  foodDays, playerHero, playerParty, equipItem, SLOTS, slotAccepts,
+  foodDays, foodDaysText, playerHero, playerParty, equipItem, SLOTS, slotAccepts,
 } from '../sim/player.js';
 
 const HAS_DOM = () => typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -621,7 +621,7 @@ export function openTrade(ctx, settlement) {
       el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, `Taşıma sınırını aştın, bölük %${Math.round((1 - overloadFactor(w, cap)) * 100)} yavaş yürür.`) : null) },
         el('span.tr-lab', {}, 'Yük'), el('div.tr-loadbar', {}, bar(w, cap, w > cap ? 'red' : w > cap * 0.85 ? '' : 'green')), el('span.tr-v', { class: w > cap ? 'neg' : '' }, `${fmt(w)}/${fmt(cap)} kg`)),
       el('div.tr-foot__cell.food', { tip: () => foodTip(g) },
-        el('span.tr-lab', {}, 'Erzak'), el('span.tr-v', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, `${fd >= 99 ? '99+' : fd.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} gün`),
+        el('span.tr-lab', {}, 'Erzak'), el('span.tr-v', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd)),
         el('span.tr-kinds', {}, FOOD_IDS.filter(f => (inv[f] || 0) > 0).map(f => goodIcon(f, 16)))),
       el('div.tr-foot__cell.skill', { tip: () => el('div', {}, el('b', {}, 'Ticaret becerisi'), el('div', {}, `Alış ile satış arasındaki makas: %${(spreadOf(g) * 200).toFixed(1)}`), el('div.muted', {}, 'Becerin arttıkça makas daralır.')) },
         el('span.tr-lab', {}, 'Ticaret'), el('span.tr-v', {}, String(playerHero(g)?.skills?.trade || 0))),

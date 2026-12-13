@@ -330,6 +330,7 @@ export function moraleBreakdown(g, sim) {
   if (g.player.recentWins) rows.push(['Son zaferler', Math.min(20, g.player.recentWins * 4)]);
   if (g.player.recentLosses) rows.push(['Son yenilgiler', -Math.min(25, g.player.recentLosses * 8)]);
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
+  for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }
 export function playerDaily(g, sim) {
@@ -338,10 +339,16 @@ export function playerDaily(g, sim) {
   pl.stats.days++;
   const wages = -wageBreakdown(g).reduce((a, r) => a + r[1], 0);
   const income = incomeBreakdown(g, sim).filter(r => !r[2]).reduce((a, r) => a + r[1], 0); // flagged rows are paid by the sim as they happen
+  const goldBefore = pl.gold;
   pl.gold += income;
+  const goldAfterIncome = pl.gold;
   if (pl.gold >= wages) { pl.gold -= wages; pl.unpaid = false; }
   else { pl.unpaid = true; pl.gold = 0; g.notify('Askerlerine ücret ödeyemedin. Huzursuzlanıyorlar.', 'war'); }
-  pl.ledger.push({ day: g.day, wages, income, gold: pl.gold }); if (pl.ledger.length > 60) pl.ledger.shift();
+  // Everything else that moved the purse since yesterday (trade, loot, workshops, caravans, quests,
+  // purchases) goes into the ledger too, so the bars always add up to the change in the gold line.
+  const prev = pl.ledger.length ? pl.ledger[pl.ledger.length - 1].gold : goldBefore;
+  const other = Math.round(goldBefore - prev), paid = Math.round(goldAfterIncome - pl.gold);
+  pl.ledger.push({ day: g.day, income: Math.round(income + Math.max(0, other)), wages: paid + Math.max(0, -other), gold: pl.gold, fixedIn: Math.round(income), other, wagesDue: wages }); if (pl.ledger.length > 60) pl.ledger.shift();
   // morale toward target
   const mt = moraleBreakdown(g, sim).total;
   p.morale += Math.sign(mt - p.morale) * Math.min(Math.abs(mt - p.morale), 6);
@@ -380,6 +387,11 @@ export function findNotable(g, nid) {
 export function biomeHere(g, p = playerParty(g)) {
   if (!p || !g.world) return 'plains';
   const h = g.world.height(p.x, p.y); return h < 0 ? 'river' : g.world.biome(p.x, p.y, h);
+}
+// one way to write it everywhere: tenths while it matters, whole days when there is plenty
+export function foodDaysText(fd) {
+  if (fd >= 99) return '99+ gün';
+  return (fd < 10 ? (Math.floor(fd * 10) / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : String(Math.floor(fd))) + ' gün';
 }
 export function foodDays(g) {
   const p = playerParty(g); const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0), 0);

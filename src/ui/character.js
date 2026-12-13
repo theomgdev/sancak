@@ -131,7 +131,8 @@ export function openCharacter(ctx, heroId = null) {
   const { el, clear, fmt, sign, panel, tabs, tip, breakdown, toast, choice, bar, canvasCopy, hideTip } = UI;
   const g = ctx?.g; if (!g) return null;
   let h = g.heroes[heroId || g.player?.heroId]; if (!h) return null;
-  const p = panel(h.name, { wide: true, cls: 'skch' });
+  const isMe = h.id === g.player?.heroId;
+  const p = panel(h.name, { wide: true, cls: 'skch', sub: isMe ? 'Aynada gördüğün yüz, yolda kazandığın ad' : 'Yüzü, yolu ve hüneri' });
   let curTab = 0, selSkill = null, selSlot = null, invFilter = 'all', famInfo = null;
 
   const editable = () => isPlayerSide(g, h) && h.alive !== false;

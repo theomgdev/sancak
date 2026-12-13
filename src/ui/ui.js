@@ -57,28 +57,29 @@ export function breakdown(title, rows, total, unit = '') {
 
 // ----- panels (full-screen sheets over the map) -------------------------------------------------
 const stack = [];
-export function panel(title, { wide = false, onClose = null, cls = '', sub = '' } = {}) {
+export function panel(title, { wide = false, onClose = null, cls = '', sub = '', locked = false } = {}) {
   hideTip();
   const body = el('div.sk-panel__body');
-  const closeBtn = el('button.sk-x', { title: 'Kapat (Esc)', 'aria-label': 'Kapat' }, '×');
+  // a locked panel is a moment that must be answered: no ×, no Esc, no click outside
+  const closeBtn = locked ? null : el('button.sk-x', { title: 'Kapat (Esc)', 'aria-label': 'Kapat' }, '×');
   const root = el('div.sk-panel' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''), { role: 'dialog' },
     el('div.sk-panel__sheet', {},
       el('header.sk-panel__head', {}, el('h2', {}, title), sub ? el('span.sk-panel__sub', {}, sub) : null, closeBtn),
       body));
   const api = {
-    root, body,
+    root, body, locked,
     close() { if (!root.isConnected) return; root.classList.add('closing'); setTimeout(() => root.remove(), 160); const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); hideTip(); onClose && onClose(); },
     setTitle(t) { root.querySelector('h2').textContent = t; },
   };
-  closeBtn.onclick = () => api.close();
-  root.addEventListener('pointerdown', e => { if (e.target === root) api.close(); });
+  if (closeBtn) closeBtn.onclick = () => api.close();
+  root.addEventListener('pointerdown', e => { if (e.target === root && !locked) api.close(); });
   document.body.append(root); stack.push(api);
   return api;
 }
 export function topPanel() { return stack[stack.length - 1]; }
 export function closeAllPanels() { for (const p of stack.slice()) p.close(); }
 export function anyPanel() { return stack.length > 0; }
-if (typeof addEventListener !== "undefined") addEventListener("keydown", e => { if (e.key === "Escape" && stack.length) { e.stopPropagation(); stack[stack.length - 1].close(); } }, true);
+if (typeof addEventListener !== "undefined") addEventListener("keydown", e => { if (e.key === "Escape" && stack.length) { e.stopPropagation(); if (!stack[stack.length - 1].locked) stack[stack.length - 1].close(); } }, true);
 
 // ----- tabs ---------------------------------------------------------------------------------
 export function tabs(defs, initial = 0, onChange = null) {
@@ -102,9 +103,9 @@ export function toast(text, kind = 'info', onClick = null) {
 }
 
 // ----- dialog (choice) ----------------------------------------------------------------------
-export function choice(title, text, options, { portrait = null, banner = null, cls = '' } = {}) {
+export function choice(title, text, options, { portrait = null, banner = null, cls = '', locked = false } = {}) {
   return new Promise(res => {
-    const p = panel(title, { cls: 'sk-choice ' + cls, onClose: () => res(null) });
+    const p = panel(title, { cls: 'sk-choice ' + cls, onClose: () => res(null), locked });
     const left = el('div.sk-choice__art');
     if (portrait) left.append(portrait);
     if (banner) left.append(banner);

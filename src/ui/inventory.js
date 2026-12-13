@@ -1,7 +1,7 @@
 // Sancak — inventory (I): everything the company carries on one sheet, like a saddlebag tipped out on
 // a cloak: trade goods and provisions with weight and worth, the bag of gear, and what each hero wears.
 import { ITEMS, itemPower } from '../data/items.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, playerHero, playerParty, biomeHere } from '../sim/player.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, playerHero, playerParty, biomeHere, foodDaysText } from '../sim/player.js';
 import { inventorySummary, dropGood, CAT_NAME } from '../sim/inventory.js';
 import { overloadFactor } from '../sim/load.js';
 import { foodRows } from '../sim/realism.js';
@@ -38,7 +38,7 @@ export function openInventory(ctx) {
   ensureCss();
   const { el, clear, fmt, panel, tip, bar, choice, toast } = UI;
   const g = ctx.g; if (!g?.player) return null;
-  const pn = panel('Envanter', { wide: true, cls: 'skinv', sub: 'I ile açılıp kapanır', onClose: () => { if (open === pn) open = null; } });
+  const pn = panel('Envanter', { wide: true, cls: 'skinv', sub: 'Heybeleri döküp tek tek saydığında', onClose: () => { if (open === pn) open = null; } });
   open = pn;
   let heroId = g.player.heroId, selSlot = null, filter = 'all';
   const changed = () => { try { ctx.refresh && ctx.refresh(); } catch (e) { console.error(e); } render(); };
@@ -52,7 +52,7 @@ export function openInventory(ctx) {
         el('span', {}, 'Yük'), el('div.skinv-bar', {}, bar(sum.weight, sum.capacity, sum.over ? 'red' : pct > 0.85 ? '' : 'green')),
         el('b', { class: sum.over ? 'neg' : '' }, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`),
         sum.over ? el('em.skinv-slow', {}, `bölük %${Math.round((1 - overloadFactor(sum.weight, sum.capacity)) * 100)} yavaş`) : null),
-      el('div.skinv-stat', { tip: () => { const pp = playerParty(g), rows = foodRows(g, pp, biomeHere(g, pp)); return el('div', {}, el('div', {}, 'Bölüğün ve esirlerin bu erzakla kaç gün doyar.'), ...rows.map(([l, f]) => el('div.muted', {}, `${l}: tüketim ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`)), el('div.muted', {}, 'Balık, üzüm ve tereyağı sıcakta bozulur; tuz balığı ve eti korur.')); } }, el('span', {}, 'Erzak'), el('b', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, `${fd >= 99 ? '99+' : Math.floor(fd)} gün`)),
+      el('div.skinv-stat', { tip: () => { const pp = playerParty(g), rows = foodRows(g, pp, biomeHere(g, pp)); return el('div', {}, el('div', {}, 'Bölüğün ve esirlerin bu erzakla kaç gün doyar.'), ...rows.map(([l, f]) => el('div.muted', {}, `${l}: tüketim ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`)), el('div.muted', {}, 'Balık, üzüm ve tereyağı sıcakta bozulur; tuz balığı ve eti korur.')); } }, el('span', {}, 'Erzak'), el('b', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd))),
       el('div.skinv-stat', { tip: 'Malların bildiğin pazar fiyatlarıyla, eşyaların demirci fiyatıyla tahmini değeri.' }, el('span', {}, 'Değer'), el('b', {}, `≈ ${fmt(sum.goodsValue + sum.itemsValue)} altın`)));
   }
 

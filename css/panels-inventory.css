@@ -8,7 +8,7 @@
 .skinv-bar { flex: 1; min-width: 90px; }
 .skinv-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.2fr) minmax(260px, .95fr); gap: 1.1rem; }
 .skinv-col { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: .3rem; }
-.skinv-cat { font-family: var(--display); color: var(--vellum-faint); font-size: .78rem; letter-spacing: .1em; margin: .5rem 0 .1rem; text-transform: uppercase; }
+.skinv-cat { font-family: var(--display); color: var(--gold); font-size: .8rem; letter-spacing: .1em; margin: .5rem 0 .1rem; text-transform: uppercase; }
 .skinv-grow { display: grid; grid-template-columns: 28px 1fr auto 64px 20px; align-items: center; gap: .55rem; padding: .3rem .45rem; background: rgba(0,0,0,.24); box-shadow: inset 2px 0 0 rgba(184,144,62,.22); }
 .skinv-grow:hover { background: rgba(224,189,106,.06); }
 .skinv-grow__n b { display: block; font-weight: 500; line-height: 1.1; }

@@ -8,7 +8,7 @@ import { troopCount } from '../sim/game.js';
 import audio from '../audio/audio.js';
 import {
   playerHero, playerParty, playerClan, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
-  ransomValue, sellPrisoners, wageBreakdown, incomeBreakdown, moraleBreakdown, foodDays,
+  ransomValue, sellPrisoners, wageBreakdown, incomeBreakdown, moraleBreakdown, foodDays, foodDaysText,
 } from '../sim/player.js';
 import { ensureTradeCss, troopBadge, glyphURL } from './trade.js';
 
@@ -191,7 +191,7 @@ export function openParty(ctx) {
       statCell('Günlük', el('span', { class: S.net < 0 ? 'neg' : 'pos' }, sign(S.net)), () => breakdown('Günlük gelir ve gider', [...S.income, ...S.wages], S.net, ' altın')),
       statCell('Moral', el('span', {}, el('b', { class: S.morale < 30 ? 'neg' : S.morale > 70 ? 'pos' : '' }, String(S.morale)), el('span.muted', {}, ` → ${S.moraleTarget.total}`)),
         () => el('div', {}, breakdown('Moral hedefi', S.moraleTarget.rows, S.moraleTarget.total), el('div.muted', {}, 'Moral her gün hedefine doğru en çok 6 puan yaklaşır.'))),
-      statCell('Erzak', el('span', { class: S.food < 3 ? 'neg' : '' }, `${S.food >= 99 ? '99+' : S.food.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} gün`), 'Yanındaki yiyeceğin bölüğü ve esirleri kaç gün doyuracağı.'),
+      statCell('Erzak', el('span', { class: S.food < 3 ? 'neg' : '' }, foodDaysText(S.food)), 'Yanındaki yiyeceğin bölüğü ve esirleri kaç gün doyuracağı.'),
       statCell('Hız', S.speed.toFixed(1), 'Bölüğün haritadaki yürüyüş hızı. Atlılar hızlandırır; kalabalık, yaralılar, esirler ve gece yavaşlatır.'),
       statCell('Esir', fmt(S.prisoners), 'Zincirdeki tutsaklar.'),
       statCell('Kese', el('span.tr-gold', {}, el('i.tr-coin'), fmt(g.player.gold)), 'Terfiler ve askerlik ücretleri buradan ödenir.'),

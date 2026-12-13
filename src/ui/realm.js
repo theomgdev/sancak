@@ -216,7 +216,7 @@ export function ledgerChart(ledger) {
   const cv = E('canvas.rl-chart__c', { width: Math.round(W * dpr()), height: Math.round(H * dpr()) });
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   const read = E('div.rl-chart__read');
-  const legend = E('div.rl-chart__leg', {}, E('span.inc', {}, 'Gelir'), E('span.out', {}, 'Ücret ve giderler'), E('span.gold', {}, 'Hazine'));
+  const legend = E('div.rl-chart__leg', {}, E('span.inc', {}, 'Bütün gelirler'), E('span.out', {}, 'Ücretler ve harcamalar'), E('span.gold', {}, 'Hazine'));
   wrap.append(cv, read, legend);
   const n = ledger.length;
   const nice = v => { if (v <= 0) return 10; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
@@ -272,7 +272,9 @@ export function ledgerChart(ledger) {
     UI.clear(read);
     const l = ledger[i >= 0 ? i : n - 1]; if (!l) return;
     const net = (l.income || 0) - (l.wages || 0);
-    read.append(E('b', {}, fmtDate(l.day)), E('span.pos', {}, `Gelir ${sgn(l.income || 0)}`), E('span.neg', {}, `Gider ${sgn(-(l.wages || 0))}`), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, `Hazine ${fmt(l.gold)} d`));
+    const o = l.other || 0;
+    read.append(E('b', {}, fmtDate(l.day)), E('span.pos', {}, `Gelir ${sgn(l.income || 0)}`), E('span.neg', {}, `Gider ${sgn(-(l.wages || 0))}`), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, `Hazine ${fmt(l.gold)} d`),
+      o ? E('span.muted', {}, o > 0 ? `içinde ticaret, ganimet ve kazançlar ${sgn(o)}` : `içinde alışveriş ve harcamalar ${sgn(o)}`) : null);
   };
   cv.addEventListener('pointermove', e => {
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, width: W };

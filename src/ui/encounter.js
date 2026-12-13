@@ -52,12 +52,18 @@ export async function openEncounter(ctx, partyId, forced) {
   if (h) opts.push({ label: 'Konuş', value: 'talk' });
   if (q.kind === 'caravan' && !hostile) opts.push({ label: 'Kervandan haraç iste', value: 'extort', tip: 'Hilekârlık izi bırakır, kervanın krallığıyla aran bozulur.' });
   if (q.kind === 'villager' && !hostile) opts.push({ label: 'Köylülerin mallarına el koy', value: 'extort' });
+  const caught = forced && hostile;
+  const toll = caught ? tributeFor(g, p, q) : null;
+  if (caught && toll) opts.push({ label: `Haraç ver (${toll.label})`, value: 'tribute', tip: toll.tip });
   if (forced) {
     const fleeOk = ctx.sim.partySpeed(p) >= ctx.sim.partySpeed(q) * 0.9 || troopCount(p) < 6;
-    opts.push({ label: fleeOk ? 'Geri çekil' : 'Geri çekil (artçıları feda et)', value: 'flee' });
+    opts.push({ label: fleeOk ? 'Geri çekil' : `Artçıları bırakıp kaç (${Math.ceil(troopCount(p) * 0.12)} adam)`, value: 'flee',
+      tip: fleeOk ? 'Senin bölüğün onlardan hızlı; arkana bakmadan uzaklaşırsın.' : 'Onlar senden hızlı. Bir avuç adam yolu tutar, geri kalanınız kaçar; o adamlar dönmez.' });
     opts.push({ label: 'Teslim ol', value: 'surrender', danger: true });
   } else opts.push({ label: 'Yoluna devam et', value: 'leave' });
-  const v = await choice(name, text, opts, { portrait: art, cls: 'sk-enc' });
+  // caught on the road by people who mean harm: there is no stepping out of this moment, only a choice
+  const v = await choice(name, text, opts, { portrait: art, cls: 'sk-enc', locked: caught });
+  if (v === 'tribute') return payTribute(ctx, q, toll);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
     return fight(ctx, q, 'player');
@@ -86,6 +92,45 @@ export async function openEncounter(ctx, partyId, forced) {
   if (v === 'surrender') return playerCaptured(ctx, q);
   // leave
   g.player.safeUntil = g.day * 24 + g.hour + 1;
+}
+
+// what a stronger party asks to let you pass: gold first, then goods from the packs
+function tributeFor(g, p, q) {
+  const mine = partyPower(p, g), theirs = partyPower(q, g);
+  if (theirs < mine * 0.8) return null; // they would not dare ask, and you would not pay
+  const bandit = q.kind === 'bandit';
+  const want = Math.round((bandit ? 40 : 120) + g.player.gold * (bandit ? 0.22 : 0.3) + healthyCount(q) * (bandit ? 2 : 3));
+  const gold = Math.min(g.player.gold, want);
+  const short = want - gold;
+  const goods = [];
+  if (short > 0) {
+    let need = short;
+    const inv = g.player.inventory.goods;
+    for (const [gid, n] of Object.entries(inv).sort((a, b) => (GOODS[b[0]]?.basePrice || 0) - (GOODS[a[0]]?.basePrice || 0))) {
+      if (need <= 0 || !n) continue;
+      const price = Math.max(1, GOODS[gid]?.basePrice || 10), k = Math.min(n, Math.ceil(need / price));
+      goods.push([gid, k]); need -= k * price;
+    }
+    if (need > want * 0.5) return null; // nothing worth taking: they want blood or men
+  }
+  const parts = [gold ? `${fmt(gold)} altın` : null, goods.length ? 'yükünden mal' : null].filter(Boolean);
+  return {
+    gold, goods, label: parts.join(' ve '),
+    tip: bandit ? 'Haydutlar keseni alır, canını bırakır. Onurun biraz zedelenir ama adamların sağ kalır.'
+      : 'Bey geçişin bedelini ister. Adın ödeyen biri olarak anılır; ilişkin bozulmaz ama nam kaybedersin.',
+  };
+}
+async function payTribute(ctx, q, toll) {
+  const g = ctx.g, p = playerParty(g);
+  g.player.gold -= toll.gold; q.gold = (q.gold || 0) + toll.gold;
+  for (const [gid, k] of toll.goods) { g.player.inventory.goods[gid] = Math.max(0, (g.player.inventory.goods[gid] || 0) - k); q.cargo = q.cargo || {}; q.cargo[gid] = (q.cargo[gid] || 0) + k; }
+  addTrait(g, 'valor', -2); addRenown(g, -1);
+  const who = q.kind === 'bandit' ? 'Haydutlar' : partyName(g, q);
+  toast(`${who} haracı alıp yol verdi.`, 'war');
+  // they are done with you for a while; you get a head start
+  g.player.safeUntil = g.day * 24 + g.hour + 8; q.target = null; q.disorganized = 2;
+  ctx.sim.fleeFrom && ctx.sim.fleeFrom(q, p);
+  ctx.refresh();
 }
 
 async function demand(ctx, q, forced) {

@@ -159,7 +159,7 @@ function inside(ctx, s) {
       if (s.kind !== 'castle' || s.owner === g.player.clan) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
       act('Asker Topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
       act('Bölüğü Yönet', () => ctx.openParty());
-      act('Envanter (I)', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
+      act('Envanter', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
