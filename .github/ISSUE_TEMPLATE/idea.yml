@@ -1,0 +1,25 @@
+name: Idea or balance note / Fikir ya da denge notu
+description: A feature, a change, or a balance problem. / Bir özellik, bir değişiklik ya da bir denge sorunu.
+labels: [idea]
+body:
+  - type: textarea
+    id: experience
+    attributes:
+      label: The experience / İstenen deneyim
+      description: What should the player feel or decide? / Oyuncu ne hissetmeli ya da neye karar vermeli?
+    validations:
+      required: true
+  - type: textarea
+    id: mechanic
+    attributes:
+      label: How it could work / Nasıl işleyebilir
+  - type: textarea
+    id: touches
+    attributes:
+      label: What it touches, and the risks / Neye dokunuyor, riskleri neler
+      description: Economy, honour, war, companions... Could it become tiring or exploitable? / Ekonomi, onur, savaş, yoldaşlar... Yorucu ya da istismar edilebilir olabilir mi?
+  - type: textarea
+    id: refs
+    attributes:
+      label: References / Kaynaklar
+      description: History, design discussions, modding communities. No copied content. / Tarih, tasarım tartışmaları, mod toplulukları. Kopyalanmış içerik yok.

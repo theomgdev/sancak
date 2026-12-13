@@ -1,0 +1,103 @@
+Sancak Community License
+Version 0.1 — DRAFT
+
+Copyright (c) 2026 theomgdev. All rights not expressly granted are reserved.
+
+DRAFT NOTICE: This is a first draft written to record the author's intended terms. It has not been
+reviewed by a lawyer. Until a reviewed version replaces it, the author may clarify or amend these terms
+for future versions of the Software. Versions you already received stay under the terms they came with.
+
+-------------------------------------------------------------------------------------------------------
+1. Definitions
+
+"Software" means the Sancak source code, texts, data and generated-content code in this repository, in
+any version published by the Licensor.
+
+"Licensor" means theomgdev, the copyright holder of the Software.
+
+"You" means any person or organisation exercising rights under this License.
+
+"Derivative Work" means any work based on the Software, in whole or in part, modified or not,
+including forks, ports, translations, mods and games that include the Software's code or texts.
+
+"Commercial Use" means any use of the Software or a Derivative Work that is intended for, or directed
+towards, commercial advantage or money, including selling copies, charging for access or features,
+showing paid advertising, paid sponsorship, or including it in a commercial product or service.
+
+"Gross Revenue" means all money and money's worth You receive that is connected to the Software or a
+Derivative Work, including sales, subscriptions, advertising, sponsorship, and donations or crowdfunding
+received for that work, before costs and taxes.
+
+"Supporter" means a person who has given the Licensor a cumulative total of at least USD 10 (or the
+equivalent in another currency) through a donation channel listed in the Software's README.
+
+-------------------------------------------------------------------------------------------------------
+2. Non-commercial grant
+
+Subject to the conditions of this License, the Licensor grants You a worldwide, royalty-free,
+non-exclusive licence to use, run, copy, modify and distribute the Software and Derivative Works for
+any purpose other than Commercial Use.
+
+3. Conditions that apply to every use
+
+3.1 Attribution. Keep this License and all copyright notices in every copy. Every Derivative Work must
+    state clearly, in its README and in an in-game place players can reach (such as a credits or about
+    screen): "Based on Sancak by theomgdev — https://github.com/theomgdev/sancak".
+
+3.2 Forks stay open. If You distribute a Derivative Work, or let others use it over a network, You must
+    publish its complete corresponding source code, publicly and free of charge, under this same License,
+    and You may not add terms that restrict the rights this License gives.
+
+3.3 Mark changes. A Derivative Work must say that it was changed and must not be presented as the
+    official Sancak or as endorsed by the Licensor.
+
+3.4 Third-party parts. Components by others that are included in the Software (listed in CREDITS.md)
+    remain under their own licences. Nothing in this License changes those licences.
+
+4. Commercial Use
+
+Commercial Use of the Software or of a Derivative Work is allowed only:
+  (a) by the Licensor;
+  (b) by someone holding the Licensor's prior written permission, on the terms of that permission; or
+  (c) by a Supporter, who receives a personal, non-exclusive, non-transferable licence for Commercial
+      Use, subject to sections 3 and 5.
+
+5. Revenue share above USD 1,000
+
+If You receive Gross Revenue from the Software or a Derivative Work that exceeds USD 1,000 in total,
+You must pay the Licensor [__] percent of all Gross Revenue above that amount, unless a written
+agreement with the Licensor says otherwise. You must report that revenue to the Licensor at least once
+every three months and keep records that allow it to be checked. This applies whether the revenue comes
+from Commercial Use under section 4 or from donations to a non-commercial Derivative Work.
+
+6. Contributions
+
+Unless agreed otherwise in writing, contributions submitted to the Licensor's repository are licensed
+under this License, and the contributor also grants the Licensor a perpetual, worldwide, royalty-free,
+irrevocable right to use, modify, sublicense and relicense the contribution as part of the Software,
+including for Commercial Use.
+
+7. Termination
+
+Your rights under this License end automatically if You break its terms. If You fix the breach within
+30 days of noticing it or being told about it, and it was Your first breach, Your rights are restored.
+Revenue share already owed under section 5 stays owed after termination.
+
+8. No warranty and limitation of liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR ITS USE.
+
+-------------------------------------------------------------------------------------------------------
+Türkçe özet (bağlayıcı değildir; bağlayıcı olan yukarıdaki İngilizce metindir)
+
+- Ticari olmayan her amaçla oyunu kullanabilir, kopyalayabilir, değiştirebilir ve dağıtabilirsin.
+- Her kopyada ve her türevde "Based on Sancak by theomgdev" atfı ve bağlantı bulunmalı; oyun içinde de.
+- Türevler (çatallamalar) bu lisansla, kaynak koduyla birlikte, herkese açık ve ücretsiz kalmalı.
+- Ticari kullanım yalnızca yazara, yazılı izni olanlara ve toplam en az 10 ABD doları destek verenlere açık.
+- Bir türevden ya da ticari kullanımdan elde edilen toplam gelir 1.000 ABD dolarını geçerse, aşan kısmın
+  [__] yüzdesi yazara ödenir (bağışlar dahil).
+- Katkılar bu lisansla verilir; yazar katkıları ticari amaçlar dahil yeniden lisanslayabilir.
+- Bu bir TASLAKTIR; bir hukukçunun incelemesi gerekir.
