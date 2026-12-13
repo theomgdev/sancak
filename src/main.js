@@ -724,6 +724,14 @@ addEventListener('keydown', e => {
     if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(`Sınama: ${best.name} artık senin.`, 'good'); hud.refresh(); }
     return;
   }
+  // F7 (dev only): step into the nearest village, to try its screens without the walk
+  if (e.key === 'F7' && /[?&]dev=1/.test(location.search)) {
+    e.preventDefault();
+    const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
+    for (const s of Object.values(g.settlements)) if (s.kind === 'village') { const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = s; } }
+    if (best) { pp.x = best.x; pp.y = best.y; arrive(best); }
+    return;
+  }
   // F8 (dev only): swear to the nearest kingdom and get influence, to try armies.
   if (e.key === 'F8' && /[?&]dev=1/.test(location.search)) {
     e.preventDefault();

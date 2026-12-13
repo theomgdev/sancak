@@ -29,6 +29,7 @@ If an issue has been discussed and you want to implement it:
 - Modules that touch the DOM or canvas must still import in Node without crashing.
 - All content must be original. Do not add images, audio, names or text taken from other games or works.
 - User-facing text follows the existing tone: plain words, short sentences, no key hints in titles.
+- To try a screen quickly, open the game with `?dev=1&quick=1`. Then F9 grants the nearest town and gold, F8 swears you to the nearest kingdom with influence, and F7 steps into the nearest village.
 
 **AI-assisted code** is accepted when it was produced with a current frontier model, a human has read and tested every line, and the pull request says so. You are responsible for it as if you wrote it by hand.
 
