@@ -11,6 +11,7 @@ import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
 import { difficultyOf } from './difficulty.js';
 import { enlistedStep, enlistedBattle } from './enlist.js';
+import { banditBoldness } from './standing.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -470,7 +471,7 @@ export class Sim {
     if (a.target?.type === 'party' && a.target.id === b.id) return true;
     const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
     const bait = b.kind === 'player' && a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1; // a caravan's bales draw the wolves
-    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness * bait : 1.05);
+    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness * bait * (a.kind === 'bandit' ? banditBoldness(this.g) : 1) : 1.05);
   }
   sideFromParty(p, isPlayer = false) {
     const g = this.g;

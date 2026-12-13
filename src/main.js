@@ -21,6 +21,7 @@ import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
+import { companionsJudge } from './ui/livelihood.js';
 import { notablePortrait } from './ui/settlement.js';
 
 const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y), focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
@@ -723,7 +724,7 @@ async function enlistedPanel() {
   if (v === 'leave' || v === 'desert') {
     const out = discharge(g, v);
     if (out.renown) addRenown(g, out.renown);
-    if (v === 'desert') addTrait(g, 'honor', -6);
+    if (v === 'desert') { addTrait(g, 'honor', -6); await companionsJudge(ctx, 'desert'); }
     toast(v === 'leave' ? `${out.lord} seni ${out.rank} olarak uğurladı. ${out.days} gün, ${out.battles} savaş, ${fmt(out.paid)} altın.` : 'Gece karanlığında bölükten sıvıştın. Artık arkanı kollasan iyi olur.', v === 'leave' ? 'good' : 'war');
     ctx.refresh();
   }

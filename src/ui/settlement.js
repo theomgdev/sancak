@@ -14,7 +14,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile } from './encounter.js';
-import { breadMoney, maybeStreetAmbush } from './livelihood.js';
+import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
@@ -494,7 +494,7 @@ async function raidVillage(ctx, s) {
   const loot = {}; for (const [id, n] of Object.entries(s.store || {})) { const k = Math.floor(n * 0.8); if (k > 0) { loot[id] = k; s.store[id] -= k; g.player.inventory.goods[id] = (g.player.inventory.goods[id] || 0) + k; } }
   const gold = Math.round(s.hearth * 0.6); g.player.gold += gold;
   s.raided = g.day; s.raidedUntil = g.day + 14; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
-  addTrait(g, 'mercy', -5);
+  addTrait(g, 'mercy', -5); await companionsJudge(ctx, 'raid');
   g.chronicle(`${playerHero(g).name}, ${s.name} köyünü yağmaladı.`);
   const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) changeRelation(g, r, -10); }
   await choice(`${s.name} yağmalandı`, `<p>Ambarlar boşaltıldı, ahırlar yandı. ${fmt(gold)} altın ve ${Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || 'birkaç parça eşya'} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>`, [{ label: 'Devam', primary: true }]);

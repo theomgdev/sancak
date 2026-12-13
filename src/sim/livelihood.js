@@ -133,6 +133,27 @@ export function nightJob(g, s, job) {
   return { ok: false, crime, hurt, fine };
 }
 
+// ---- selling her company ---------------------------------------------------------------------------
+// A woman with an empty purse has one more door, the oldest. The game shows the bargain and its price,
+// never the night itself. Only for a grown woman, only in a town after dark, never with a known name.
+export function canSellCompany(g, s) {
+  const h = hero(g);
+  return !!(h?.female && g.age(h) >= 18 && s.kind === 'town' && isNight(g) && !g.player.enlisted);
+}
+export function sellCompany(g, s) {
+  if (!canSellCompany(g, s)) return null;
+  const done = (g.player.nightJobs ||= {}); if (done[s.id] === g.day) return { tired: true };
+  done[s.id] = g.day;
+  const rng = rollFor(g, s, 'company');
+  const rich = clamp((s.prosperity || 3000) / 5000, 0.5, 1.6);
+  const renown = g.clans[g.player.clan]?.renown || 0;
+  const gold = Math.round(rng.int(25, 70) * rich);
+  const seen = rng.next() < clamp(0.1 + renown / 800, 0.1, 0.7); // the better known, the likelier the tale spreads
+  const robbed = rng.next() < 0.12;
+  g.player.gold += robbed ? Math.round(gold * 0.3) : gold;
+  return { gold: robbed ? Math.round(gold * 0.3) : gold, seen, robbed };
+}
+
 // ---- thugs in the lanes ---------------------------------------------------------------------------
 // Walk into a poor, lawless town after dark with a fat purse and someone may try for it.
 export function streetAmbushChance(g, s) {

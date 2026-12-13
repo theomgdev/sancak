@@ -15,6 +15,7 @@ import { difficultyOf } from './difficulty.js';
 import { cheerRows } from './tavern.js';
 import { crimeDaily } from './livelihood.js';
 import { enlistedDaily } from './enlist.js';
+import { honorSlot, honorWageFactor, femaleNotableSlot, femaleCompanionMorale, honorOf } from './standing.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -184,7 +185,7 @@ export function openSlots(g, notable) {
   const s = g.settlements[notable.settlement];
   const sameRealm = g.playerKingdomId() && s && g.kingdomOfSettlement(s)?.id === g.playerKingdomId() ? 1 : 0;
   const lead = Math.floor((playerHero(g)?.skills.leadership || 0) / 75);
-  return clamp(1 + Math.floor(rel / 20) + sameRealm + lead + (notable.power > 200 ? 1 : 0) + (g.player.mercenaryOf ? 1 : 0), 0, 6);
+  return clamp(1 + Math.floor(rel / 20) + sameRealm + lead + (notable.power > 200 ? 1 : 0) + (g.player.mercenaryOf ? 1 : 0) + honorSlot(g) + femaleNotableSlot(g, notable), 0, 6);
 }
 export function playerRecruitCost(g, id) {
   const lv = playerHero(g)?.skills.leadership || 0;
@@ -306,6 +307,7 @@ export function wageBreakdown(g) {
   if (disc) rows.push(['Kâhya indirimi', disc]);
   const dw = difficultyOf(g).wages; if (dw !== 1) rows.push([dw < 1 ? 'Destan yolu: hafif ücret' : 'Demir yolu: pahalı asker', -Math.round(troops * (dw - 1))]);
   let comp = 0; for (const id of g.player.companions) { const h = g.heroes[id]; if (h?.alive) comp += 5 + Math.round((h.level || 1) * 1.5); }
+  const hf = honorWageFactor(g); if (hf !== 1) rows.push([hf > 1 ? 'Adın: sözünde durmaz' : 'Adın: sözünün eri', -Math.round(troops * (hf - 1))]);
   if (comp) rows.push(['Yoldaşlar', -comp]);
   let gar = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (s?.garrison) for (const t of s.garrison) gar += t.count * (TROOPS[t.id]?.wage || 1) * 0.5; }
   if (gar) rows.push(['Garnizonlar', -Math.round(gar)]);
@@ -336,6 +338,7 @@ export function moraleBreakdown(g, sim) {
   if (g.player.recentLosses) rows.push(['Son yenilgiler', -Math.min(25, g.player.recentLosses * 8)]);
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
   rows.push(...cheerRows(g));
+  const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }

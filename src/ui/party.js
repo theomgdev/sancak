@@ -5,6 +5,7 @@ import { SKILL_INDEX } from '../data/skills.js';
 import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { troopCount } from '../sim/game.js';
+import { honorSlot, femaleNotableSlot } from '../sim/standing.js';
 import audio from '../audio/audio.js';
 import {
   playerHero, playerParty, playerClan, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
@@ -71,7 +72,8 @@ export function slotFactors(g, n) {
   const sameRealm = g.playerKingdomId() && s && g.kingdomOfSettlement(s)?.id === g.playerKingdomId() ? 1 : 0;
   const lead = Math.floor((playerHero(g)?.skills?.leadership || 0) / 75);
   return [['Taban', 1], ['İlişki (her 20 puanda +1)', Math.floor(rel / 20)], ['Aynı krallık', sameRealm], ['Önderlik (her 75 puanda +1)', lead],
-    ['Nüfuzlu eşraf (200+)', n.power > 200 ? 1 : 0], ['Paralı askerlik', g.player.mercenaryOf ? 1 : 0]];
+    ['Nüfuzlu eşraf (200+)', n.power > 200 ? 1 : 0], ['Paralı askerlik', g.player.mercenaryOf ? 1 : 0],
+    ['Adın (onur)', honorSlot(g)], ['Kadın eşrafla güven', femaleNotableSlot(g, n)]];
 }
 export function slotRequirement(g, n, i) {
   const open = openSlots(g, n);
