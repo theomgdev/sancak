@@ -116,6 +116,8 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: 
 .sk-choice__text em { color: var(--gold-hi); font-style: normal; }
 .sk-choice__opts { display: flex; flex-direction: column; gap: 6px; }
 .sk-choice__opts .sk-btn { width: 100%; }
+.sk-choice__why { margin-left: auto; padding-left: 1em; font: italic .86rem/1.25 var(--text); letter-spacing: 0; text-transform: none; color: var(--vellum-2); text-align: right; }
+.sk-choice__opts .sk-btn:disabled { opacity: .55; }
 
 /* ---------- tables & lists ---------- */
 .sk-table { width: 100%; border-collapse: collapse; font-size: .95rem; }

@@ -117,7 +117,9 @@ export function choice(title, text, options, { portrait = null, banner = null, c
     const opts = el('div.sk-choice__opts', {}, options.map((o, i) => el('button.sk-btn' + (o.primary ? '.primary' : '') + (o.danger ? '.danger' : ''), {
       disabled: o.disabled ? true : null, tip: o.tip || null,
       onclick: () => { res(o.value ?? i); p.close(); },
-    }, el('span.sk-key', {}, String(i + 1)), o.label)));
+    }, el('span.sk-key', {}, String(i + 1)), o.label,
+      // a closed option says why in a short line, so a phone (no hover) learns it too
+      o.disabled && o.tip && o.tip.length <= 90 ? el('small.sk-choice__why', {}, o.tip) : null)));
     p.body.append(el('div.sk-choice__wrap', {}, portrait || banner ? left : null, el('div.sk-choice__main', {}, typeof text === 'string' ? el('div.sk-choice__text', { html: text }) : text, opts)));
     const key = e => { const n = +e.key; if (n >= 1 && n <= options.length && !options[n - 1].disabled && p.root.isConnected && topPanel() === p) { e.preventDefault(); opts.children[n - 1].click(); } };
     addEventListener('keydown', key); const oc = p.close; p.close = () => { removeEventListener('keydown', key); oc(); };
