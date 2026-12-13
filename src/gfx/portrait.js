@@ -1670,7 +1670,7 @@ function lock(ctx, x0, y0, qx, qy, x1, y1, w0, w1, base, hi, dark, hiAmt = 0.6, 
     let dx = 2 * u * (qx - x0) + 2 * t * (x1 - qx), dy = 2 * u * (qy - y0) + 2 * t * (y1 - qy);
     const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     if (wave) { const o = Math.sin(t * Math.PI * 2.2 + phase) * wave * Math.min(1, t * 3); x += -dy * o; y += dx * o; }
-    const w = lerp(w0, w1, Math.pow(t, 0.85)) / 2;
+    const w = lerp(w0, w1, Math.pow(t, 0.85)) / 2 * Math.min(1, 0.12 + t * 4); // the root grows out of the mass: no flat-cut end
     Lp.push([x - dy * w, y + dx * w]); Rp.push([x + dy * w, y - dx * w]);
   }
   ctx.beginPath(); ctx.moveTo(Lp[0][0], Lp[0][1]);
@@ -1824,7 +1824,7 @@ function drawBackHair(ctx, G, P, rng) {
     const wavy = st === 'wavy' || hp.curly;
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
       const k = (i + rng.float(0.2, 0.8)) / 6;
-      const x0 = ccx + sd * lerp(crx * 0.4, crx + vol, k), y0 = T + 2 + k * 6;
+      const x0 = ccx + sd * lerp(crx * 0.4, crx + vol, k), y0 = T + 2 + k * k * Math.max(6, (eyeY - T) * 0.8);
       const x1 = ccx + sd * lerp(crx * 0.6, crx + vol + 3, k) + rng.float(-1, 1), y1 = endY - rng.float(0, 5);
       const t = lockTones({ hair: shade(P.hair, -0.35), hairD: P.hairD, hairL: P.hair }, rng, sd < 0 ? 0.5 : 0.1);
       lock(ctx, x0, y0, x0 + sd * (vol + 3), (y0 + y1) / 2, x1, y1, rng.float(3.5, 5.5), rng.float(0.8, 2), t.base, t.hi, t.dark, t.amt, wavy ? 1.3 : 0, rng.float(0, 6));
@@ -1858,7 +1858,7 @@ function drawSideHair(ctx, G, P, rng) {
       const n = 7;
       for (let i = 0; i < n; i++) {
         const k = (i + rng.float(0.2, 0.8)) / n; // 0 = inner (near face), 1 = outer
-        const x0 = ccx + s * lerp(crx * 0.6, crx + hp.vol * 0.6, k), y0 = hairlineY + rng.float(-1, 2) + (1 - k) * 2;
+        const x0 = ccx + s * lerp(crx * 0.6, crx + hp.vol * 0.6, k), y0 = hairlineY + rng.float(-1, 2) + (1 - k) * 2 + k * k * Math.max(0, eyeY - hairlineY) * 0.7;
         const x1 = ox - s * lerp(4.5, 0, k) + rng.float(-0.8, 0.8), y1 = endY - rng.float(0, 4) - (1 - k) * 3;
         const qx = ox + s * (0.6 + k * 0.8), qy = lerp(y0, y1, 0.35);
         const t = lockTones(P, rng, far ? 0.15 : 0.55 + k * 0.3);
