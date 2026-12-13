@@ -18,6 +18,9 @@ export let LANG = typeof document === 'undefined' ? 'tr' : detect();
 let dict = DICTS[LANG] || null;
 if (typeof document !== 'undefined') document.documentElement.lang = LANG;
 
+/** The number format for the current language: thousands and decimals the way its readers write them. */
+export const locale = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
+
 /** Translate a Turkish source string; {name} placeholders are filled from vars. */
 export function t(src, vars) {
   let s = src;

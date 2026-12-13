@@ -2,6 +2,7 @@
 // council (or, for the unsworn, the political map of every known realm) and the chronicle.
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
 // Each open* returns the panel api — or a Promise of it the very first time ui.js loads.
+import { locale } from '../i18n/index.js';
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
@@ -21,7 +22,7 @@ import { playerRulesKingdom, foundRequirements, canFound, suggestKingdomName, fo
 
 let UI = null;
 const E = (...a) => UI.el(...a);
-const fmt = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString('tr-TR');
+const fmt = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString(locale());
 const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const vals = o => Object.values(o || {});

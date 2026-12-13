@@ -1,5 +1,6 @@
 // Sancak — market screen: goods barter, the smith's stall and the horse pen.
 // Pure helpers (venue, quotes, price recall, provisioning) work in Node; DOM is only touched inside open*().
+import { locale } from '../i18n/index.js';
 import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
 import { ITEMS, itemPower, WEAPON_TYPES } from '../data/items.js';
 import { CULTURES } from '../data/cultures.js';
@@ -117,7 +118,7 @@ export function priceRecall(g, sim, v, gid) {
 export function travelText(h) {
   if (h == null) return '—';
   if (h < 20) return `≈${Math.max(1, Math.round(h))} sa`;
-  return `≈${(h / 24).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} gün`;
+  return `≈${(h / 24).toLocaleString(locale(), { maximumFractionDigits: 1 })} gün`;
 }
 export function agoText(d) { return d <= 0 ? 'bugün' : d === 1 ? 'dün' : `${d} gün önce`; }
 

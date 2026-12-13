@@ -1,7 +1,7 @@
 // Tiny DOM toolkit shared by every Sancak panel. No framework: elements, panels, tooltips, toasts.
 // Plain strings passed here go through the language dictionary (src/i18n), so a whole text that has a
 // translation shows translated without the caller knowing; in Turkish nothing changes.
-import { tx } from '../i18n/index.js';
+import { tx, locale } from '../i18n/index.js';
 export { t } from '../i18n/index.js';
 const TX_ATTRS = new Set(['title', 'aria-label', 'placeholder']);
 export function el(tag, attrs = {}, ...kids) {
@@ -25,7 +25,7 @@ export function el(tag, attrs = {}, ...kids) {
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const clear = e => { while (e.firstChild) e.firstChild.remove(); return e; };
-export const fmt = n => Math.round(n).toLocaleString('tr-TR');
+export const fmt = n => Math.round(n).toLocaleString(locale());
 export const sign = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 
 // ----- tooltips: value may be string | Node | () => string|Node -----------------------------

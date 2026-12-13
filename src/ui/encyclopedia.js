@@ -4,6 +4,7 @@
 //
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
+import { locale } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
@@ -37,7 +38,7 @@ export function ensureCodexCss() {
 }
 
 const E = (...a) => UI.el(...a);
-const fmt = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString('tr-TR');
+const fmt = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString(locale());
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const trLower = s => String(s || '').toLocaleLowerCase('tr');
 const dpr = () => Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);

@@ -1,6 +1,7 @@
 // Atlas view: a hand-inked parchment map of the infinite world, drawn with Canvas 2D.
 // Same public API as MapRenderer, so the game can use it as a WebGL fallback or as the
 // "strategic atlas" view (M key). Tiles are painted in module workers when possible.
+import { LANG, t as T } from '../i18n/index.js';
 import { LabelLayer } from './overlays.js';
 import { featuresNear } from '../world/features.js';
 import { paintTile, TILE_PX } from './atlasTiles.js';
@@ -404,7 +405,7 @@ export class AtlasRenderer {
       g.fillStyle = i === 0 ? '#8a2a20' : long ? '#3a2a1a' : '#7a6a50';
       g.beginPath(); g.moveTo(Math.cos(a) * l, Math.sin(a) * l); g.lineTo(Math.cos(a + 0.35) * R * 0.18, Math.sin(a + 0.35) * R * 0.18); g.lineTo(0, 0); g.lineTo(Math.cos(a - 0.35) * R * 0.18, Math.sin(a - 0.35) * R * 0.18); g.closePath(); g.fill();
     }
-    g.fillStyle = '#3a2a1a'; g.font = '600 12px "IM Fell English SC", Georgia, serif'; g.textAlign = 'center'; g.fillText('K', 0, -R - 6);
+    g.fillStyle = '#3a2a1a'; g.font = '600 12px "IM Fell English SC", Georgia, serif'; g.textAlign = 'center'; g.fillText(LANG === 'en' ? 'N' : 'K', 0, -R - 6);
     g.restore();
     // scale bar (bottom-left)
     const units = [10, 25, 50, 100, 250, 500, 1000, 2500];
@@ -415,7 +416,7 @@ export class AtlasRenderer {
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#e8dcbc' : '#3a2a1a'; g.fillRect(bx + i * bw / 4, by, bw / 4, 5); }
     g.strokeRect(bx, by, bw, 5);
     g.fillStyle = '#3a2a1a'; g.font = '12px "EB Garamond", Georgia, serif'; g.textAlign = 'left';
-    g.fillText(`${u} fersah`, bx, by - 6);
+    g.fillText(T('{n} fersah', { n: u }), bx, by - 6);
     g.restore();
   }
   _labels(s) {

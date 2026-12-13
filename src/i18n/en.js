@@ -635,4 +635,6 @@ export default {
   "Gövde": "Body",
   "Yolculuğa başla": "Begin the journey",
   "Bir yol seç": "Choose a path",
+  // map scale
+  "{n} fersah": "{n} leagues",
 };
