@@ -1,6 +1,6 @@
 # Contributing to Sancak
 
-[Türkçe aşağıda](#türkçe)
+**English** · [Türkçe](CONTRIBUTING_TR.md)
 
 Thank you for wanting to help. The most useful thing you can do is **open a detailed issue**. Pull requests are welcome too, but please start with an issue.
 
@@ -47,34 +47,3 @@ Translations are very welcome as pull requests, since they touch no game logic.
 ## Licence of contributions
 
 By opening a pull request you confirm that you have the right to submit the code, and you agree that your contribution is licensed under the project's [LICENSE](LICENSE). As section A8 of the licence says, you also grant the author a perpetual, worldwide, royalty-free right to use, modify and relicense your contribution as part of Sancak, including commercially. Your name stays in the history and in the credits.
-
----
-
-## Türkçe
-
-Yardım etmek istediğin için teşekkürler. Yapabileceğin en faydalı şey **ayrıntılı bir issue açmak**. Pull request'ler de memnuniyetle karşılanır ama lütfen önce bir issue ile başla.
-
-### Neden önce issue?
-
-- **Sistemler birbirine sıkı bağlı.** Onur ücretleri, savaş fiyatları değiştirir; bir yalan haftalar sonra başka bir diyarda ortaya çıkabilir. Bir yerdeki küçük değişiklik başka yerde dengeyi bozabilir. Önce konuşmak, birleştirilemeyecek kod yazmanı önler.
-- **Her şeyi tek kişi inceliyor.** Açık bir issue birkaç dakikada okunur. Bağlamı olmayan büyük bir pull request saatler sürebilir ve uzun süre bekleyebilir.
-- **Oyunun bir sesi var.** İsimler, metinler ve görünüm bir stil rehberine uyar. Issue, sözcüklerden önce fikirde anlaşmamızı sağlar.
-- **İyi bir bildirim zaten bir katkıdır.** Sorun tam anlatıldığında çoğu düzeltmeyi yazmak daha hızlıdır.
-
-### İyi bir issue
-
-**Hatalar:** ne yaptın, ne bekledin, ne oldu ve ne sıklıkla oluyor. Tarayıcını ve işletim sistemini, görebiliyorsan seferin tohumunu, bir ekran görüntüsünü ya da konsolda kırmızı bir şey varsa çıktısını ekle.
-
-**Fikirler ve denge:** yalnızca mekaniği değil, istediğin deneyimi anlat. Oyuncu ne hissedecek, neye karar verecek? Mevcut hangi sistemlere dokunuyor? Neyi yorucu ya da istismar edilebilir yapabilir? Tarih, başka oyunların tasarım tartışmaları ya da mod toplulukları kaynak olarak memnuniyetle karşılanır; ama Sancak başka bir oyunun isimlerini, resimlerini, metinlerini ya da dosyalarını asla kopyalamaz.
-
-Lütfen önce mevcut issue'lara bak ve her issue'da tek bir konu tut.
-
-### Pull request'ler
-
-Konuşulmuş bir issue'yu kodlamak istersen: derleme adımı ve yeni npm paketi yok; değişikliği tek bir issue'ya odakla; oyun mantığı için `tests/` altına test ekle ve `node --test tests/*.mjs` çalıştır; tüm içerik özgün olsun.
-
-**Yapay zekâ destekli kod**, güncel bir öncü modelle üretilmişse, bir insan her satırını okuyup test etmişse ve pull request bunu belirtiyorsa kabul edilir. Elle yazmışsın gibi sorumluluğu sende.
-
-### Katkıların lisansı
-
-Pull request açarak kodu gönderme hakkın olduğunu ve katkının projenin [LICENSE](LICENSE) dosyasındaki lisansla lisanslandığını kabul edersin. Lisansın A8 maddesinde yazdığı gibi, yazara katkını Sancak'ın parçası olarak ticari amaçlar dahil kullanma, değiştirme ve yeniden lisanslama konusunda süresiz, dünya çapında ve bedelsiz bir hak da tanırsın. Adın geçmişte ve emeği geçenler listesinde kalır.

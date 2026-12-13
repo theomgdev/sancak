@@ -1,4 +1,6 @@
-# Emeği geçenler / Credits
+# Credits
+
+**English** · [Türkçe](CREDITS_TR.md)
 
 Sancak's art, portraits, heraldry, interiors, map terrain, music and sound effects are generated procedurally in code at runtime. No external image or audio assets are used.
 

@@ -1,0 +1,53 @@
+# Sancak
+
+[English](README.md) · **Türkçe**
+
+**Tarayıcıda çalışan, sonu olmayan bir ortaçağ sandbox RPG'si.** Bir bölük topla, şehirler arasında ticaret yap, bir hükümdara yemin et ya da kendi krallığını kur, evlen, varis yetiştir; çevrende yaşayan, kendiliğinden üretilen krallıklar, hanedanlar ve beylerle dolu bir dünyayı izle.
+
+▶ **Oyna:** https://theomgdev.github.io/sancak/ (masaüstünde Chrome, Edge ya da Firefox önerilir)
+
+## Neler var
+
+- **Sonsuz dünya.** Her sefer bir tohumdan doğar. Ufka yürüdükçe yeni krallıklar, kültürler, şehirler ve yollar belirir.
+- **Yaşayan siyaset.** Yedi özgün kültür, savaş açıp barış yapan krallıklar, yükselen ve düşen, taraf değiştiren hanedanlar, huyları ve hafızaları olan beyler.
+- **Sıra tabanlı savaş.** Refleks yok: savaşlar safhalar halinde, taktik seçerek yapılır; arazi, hava ve günün saati önemlidir.
+- **İçine girilen şehirler.** Çarşılar, demirciler, ozanlı ve tuhaf ziyaretçili meyhaneler, beylerin oturduğu kaleler, gece arka sokakları.
+- **Ağırlığı olan seçimler.** Onur, merhamet ve yiğitlik dünyanın sana nasıl davrandığını değiştirir. Yalan yalanı doğurur. Yoldaşların yaptıklarını tartar.
+- **Dış kaynak yok.** Resimler, portreler, armalar, iç mekânlar, müzik ve sesler çalışma anında kodla üretilir.
+
+Oyun geliştirilmeye devam ediyor. Arayüz Türkçe ve İngilizce (beta); başka diller memnuniyetle karşılanır.
+
+> Sancak 18 yaş ve üzeri içindir. Savaş, şiddet, esaret, entrika ve yetişkin temaları içerir; bunlar açık sahnelerle değil, anlatı ve sonuçlarla işlenir.
+
+## Yerelde çalıştırmak
+
+Derleme adımı ya da kurulacak paket yok.
+
+```sh
+git clone https://github.com/theomgdev/sancak.git
+cd sancak
+python3 -m http.server 8000   # herhangi bir statik dosya sunucusu olur
+# http://localhost:8000 adresini aç
+```
+
+Testler Node'un yerleşik test aracıyla çalışır (Node 20 ya da üstü):
+
+```sh
+node --test tests/*.mjs
+```
+
+## Katkı
+
+**Kod yazmadan önce lütfen ayrıntılı bir issue aç.** Hata bildirimleri, denge notları, tasarım fikirleri ve araştırmalar çok değerli. Nedenini ve iyi bir issue'nun nasıl olduğunu [CONTRIBUTING_TR.md](CONTRIBUTING_TR.md) anlatıyor.
+
+## Destek
+
+Sancak'ı seviyor ve gelişimine destek olmak istiyorsan bağış bağlantıları burada yer alacak. 10 ABD doları ya da üzeri destek verenler lisanstaki ticari kullanım iznini alır.
+
+## Lisans
+
+Sancak **kaynağı açık** (source-available) bir projedir; OSI anlamında açık kaynak değildir. Lisans, Sancak Lisansı 1.0'dır: [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) ile Sancak Ek Koşulları'ndan oluşur. Ticari olmayan amaçlarla okuyabilir, çalıştırabilir, değiştirebilir ve paylaşabilirsin; emeği geçeni anman ve çatallamaları aynı lisansla açık tutman gerekir. Ticari kullanım yazara, yazılı izni olanlara ve 10 ABD doları ya da üzeri bağış yapanlara (kişiye özel, devredilemez) açıktır. Bir yılda 1.000 ABD dolarından fazla kazanan bir çatallama, aşan kısmın %5'ini yazara öder. Oyunun oynanış videoları, yayınları ve rehberleri, para kazandırsa bile her zaman serbesttir.
+
+Bağlayıcı metin İngilizce [LICENSE](LICENSE) dosyasıdır; Türkçe özeti [LICENSE_TR.md](LICENSE_TR.md) dosyasında. Üçüncü taraf bileşenler kendi lisanslarını korur; liste [CREDITS_TR.md](CREDITS_TR.md) dosyasında.
+
+Ticari izin istemek ya da bir çatallamanın gelirini bildirmek için bu depoda "Licensing" başlıklı bir issue aç ya da [GitHub'da theomgdev](https://github.com/theomgdev) ile iletişime geç.
