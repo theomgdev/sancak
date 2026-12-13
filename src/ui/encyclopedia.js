@@ -4,7 +4,8 @@
 //
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, LANG as TLANG } from '../i18n/index.js';
+const PL = (tr, en) => (TLANG === 'en' ? en : tr);
 import { locale, dsep } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
@@ -57,7 +58,7 @@ export function dateParts(day) {
 }
 export function fmtDate(day, short = false) {
   const p = dateParts(day);
-  return short ? `${SEASON_NAMES[p.season]} ${p.year}` : `${p.dos}. gün, ${SEASON_NAMES[p.season]} ${p.year}`;
+  return short ? `${SEASON_NAMES[p.season]} ${p.year}` : Tt('{p1}. gün, {p2} {p3}', { p1: p.dos, p2: SEASON_NAMES[p.season], p3: p.year });
 }
 export const KIND_NAMES = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Sığınak' };
 const KIND_PLURAL = { town: 'Şehirler', castle: 'Kaleler', village: 'Köyler', hideout: 'Sığınaklar' };
@@ -102,10 +103,10 @@ export function traitDescriptors(h) {
 function traitSketch(h) {
   const d = traitDescriptors(h);
   const first = String(h.name || '').split(' ')[0];
-  if (!d.length) return `${first} için halk ne övgü ne yergi söyler; adı henüz bir hikâyeye karışmamış.`;
+  if (!d.length) return Tt('{p1} için halk ne övgü ne yergi söyler; adı henüz bir hikâyeye karışmamış.', { p1: first });
   const ph = d.map(x => x.phrase);
   const list = ph.length === 1 ? ph[0] : ph.slice(0, -1).join(', ') + ' ve ' + ph[ph.length - 1];
-  return `Halk arasında ${first}, ${list} biri olarak anılır.`;
+  return Tt('Halk arasında {p1}, {p2} biri olarak anılır.', { p1: first, p2: list });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -297,7 +298,7 @@ export function kindIcon(kind, cls = 'cx-ico') {
 }
 export function relChip(rel) {
   const b = relationBand(rel || 0);
-  return E('span.cx-rel.cx-rel--' + b, { tip: `İlişki: <b>${Math.round(rel || 0)}</b> (${REL_NAMES[b]})` }, REL_NAMES[b]);
+  return E('span.cx-rel.cx-rel--' + b, { tip: Tt('İlişki: <b>{p1}</b> ({p2})', { p1: Math.round(rel || 0), p2: REL_NAMES[b] }) }, REL_NAMES[b]);
 }
 function relMeter(rel) {
   const v = clamp(rel || 0, -100, 100); const b = relationBand(v);
@@ -346,15 +347,15 @@ function linkTip(ctx, ref) {
     case 'hero': {
       const c = g.clans[x.clan];
       return row(heroPortrait(g, x, 54), E('div', {}, E('h4', {}, x.name), E('div', {}, [heroTitle(g, x), c?.name].filter(Boolean).join(' · ')),
-        E('div.muted', {}, x.alive === false ? `† ${fmtDate(x.deathDay, true)} · ${x.deathCause || 'bilinmeyen sebep'}` : `${Math.floor(heroAge(g, x))} yaşında`)));
+        E('div.muted', {}, x.alive === false ? `† ${fmtDate(x.deathDay, true)} · ${x.deathCause || 'bilinmeyen sebep'}` : Tt('{p1} yaşında', { p1: Math.floor(heroAge(g, x)) }))));
     }
     case 'notable': {
       const s = notableIndex(g).get(x.id)?.s;
-      return row(notablePortrait(x, 54), E('div', {}, E('h4', {}, x.name), E('div', {}, `${NOTABLE_INDEX[x.type]?.name || 'İleri gelen'} · ${s?.name || ''}`), E('div.muted', {}, `Nüfuz ${fmt(x.power)}`)));
+      return row(notablePortrait(x, 54), E('div', {}, E('h4', {}, x.name), E('div', {}, `${NOTABLE_INDEX[x.type]?.name || 'İleri gelen'} · ${s?.name || ''}`), E('div.muted', {}, Tt('Nüfuz {p1}', { p1: fmt(x.power) }))));
     }
     case 'clan': {
       const k = g.kingdoms[x.kingdom];
-      return row(shieldIcon(x.banner, 38), E('div', {}, E('h4', {}, x.name), E('div', {}, `${x.tier}. katman · ${(x.members || []).filter(id => g.heroes[id]?.alive).length} kişi`), E('div.muted', {}, k ? k.name : 'Bağımsız')));
+      return row(shieldIcon(x.banner, 38), E('div', {}, E('h4', {}, x.name), E('div', {}, Tt('{p1}. katman · {p2} kişi', { p1: x.tier, p2: (x.members || []).filter(id => g.heroes[id]?.alive).length })), E('div.muted', {}, k ? k.name : 'Bağımsız')));
     }
     case 'kingdom':
       return row(shieldIcon(x.banner, 38), E('div', {}, E('h4', {}, x.name), E('div', {}, `${x.clans.length} hanedan · ${x.wars.length ? x.wars.length + ' savaş' : 'barışta'}`), E('div.muted', {}, x.alive ? (CULTURES[x.culture]?.people || '') : 'Yıkılmış')));
@@ -363,7 +364,7 @@ function linkTip(ctx, ref) {
       return row(kindIcon(x.kind, 'cx-ico cx-ico--big'), E('div', {}, E('h4', {}, x.name), E('div', {}, `${KIND_NAMES[x.kind] || ''}${c ? ' · ' + c.name : ''}`), E('div.muted', {}, k ? k.name : '')));
     }
     case 'troop':
-      return E('div', {}, E('h4', {}, x.name), E('div', {}, `${ROMAN[x.tier]}. kademe ${CLASS_NAMES[x.cls] || ''}`), E('div.muted', {}, `Can ${x.hp} · Saldırı ${x.atk} · Savunma ${x.def}${x.rng ? ' · Menzil ' + x.rng : ''}`));
+      return E('div', {}, E('h4', {}, x.name), E('div', {}, `${ROMAN[x.tier]}. kademe ${CLASS_NAMES[x.cls] || ''}`), E('div.muted', {}, Tt('Can {p1} · Saldırı {p2} · Savunma {p3}{p4}', { p1: x.hp, p2: x.atk, p3: x.def, p4: x.rng ? ' · Menzil ' + x.rng : '' })));
     case 'item':
       return E('div', {}, E('h4', {}, x.name), E('div', {}, `${TYPE_ONE[x.type] || ''} · ${fmt(x.price)} dinar`), x.desc ? E('div.muted', {}, x.desc) : null);
     case 'culture':
@@ -540,8 +541,8 @@ function build(ctx, ref, carried) {
       if (on) active = it;
       list.append(it);
     }
-    if (!items.length) list.append(E('p.cx-list__none', {}, st.q ? `“${st.q}” için kayıt bulunamadı.` : 'Bu bölümde henüz kayıt yok.'));
-    if (items.length > n) list.append(E('button.sk-btn.small.block.cx-more', { onclick: () => { st.limit += 240; renderList(); } }, `Daha fazla göster (${fmt(items.length - n)})`));
+    if (!items.length) list.append(E('p.cx-list__none', {}, st.q ? Tt('“{p1}” için kayıt bulunamadı.', { p1: st.q }) : 'Bu bölümde henüz kayıt yok.'));
+    if (items.length > n) list.append(E('button.sk-btn.small.block.cx-more', { onclick: () => { st.limit += 240; renderList(); } }, Tt('Daha fazla göster ({p1})', { p1: fmt(items.length - n) })));
     if (active && active.scrollIntoView) try { active.scrollIntoView({ block: 'nearest' }); } catch (e) { /* noop */ }
   }
   let qTimer = 0;
@@ -623,7 +624,7 @@ function chronicleFor(ctx, names, nav, limit = 10) {
   const draw = n => {
     UI.clear(box);
     for (const e of hits.slice(0, n)) box.append(E('li', {}, E('span.cx-chron__d', {}, fmtDate(e.day, true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav))));
-    if (hits.length > n) box.append(E('li.cx-chron__more', {}, E('button.cx-textbtn', { onclick: () => draw(hits.length) }, `Bütün kayıtlar (${hits.length})`)));
+    if (hits.length > n) box.append(E('li.cx-chron__more', {}, E('button.cx-textbtn', { onclick: () => draw(hits.length) }, Tt('Bütün kayıtlar ({p1})', { p1: hits.length }))));
   };
   draw(limit);
   return sec('Vakayinamede', box);
@@ -650,8 +651,8 @@ PAGES.home = (ctx, r, L, nav) => {
   for (const k of alive) for (const oid of k.wars) { const key = [k.id, oid].sort().join('|'); if (seen.has(key)) continue; seen.add(key); const o = g.kingdoms[oid]; if (o) wars.push([k, o]); }
   const ph = g.player ? g.heroes[g.player.heroId] : null; const pc = g.player ? g.clans[g.player.clan] : null;
   return E('div.cx-home', {},
-    pageHead('Bilinen Dünya', { kicker: 'Önsöz', sub: `Bu defter, ${fmtDate(g.day)} itibarıyla katiplerin kayda geçirdiği her krallığı, hanedanı ve yerleşimi içerir. Dünya sonsuzdur; defter yalnızca bilineni yazar.` }),
-    E('div.cx-bigs', {}, big(alive.length, 'Krallık', ks.length > alive.length ? `${ks.length - alive.length} krallık yıkıldı` : null), big(vals(g.clans).length, 'Hanedan'), big(heroes.filter(h => h.alive).length, 'Yaşayan kişi', `${heroes.filter(h => !h.alive).length} kişi toprağa verildi`), big(nTown + nCastle, 'Şehir ve kale'), big(nVil, 'Köy')),
+    pageHead('Bilinen Dünya', { kicker: 'Önsöz', sub: Tt('Bu defter, {p1} itibarıyla katiplerin kayda geçirdiği her krallığı, hanedanı ve yerleşimi içerir. Dünya sonsuzdur; defter yalnızca bilineni yazar.', { p1: fmtDate(g.day) }) }),
+    E('div.cx-bigs', {}, big(alive.length, PL('Krallık', 'Kingdoms'), ks.length > alive.length ? Tt('{p1} krallık yıkıldı', { p1: ks.length - alive.length }) : null), big(vals(g.clans).length, PL('Hanedan', 'Clans')), big(heroes.filter(h => h.alive).length, 'Yaşayan kişi', Tt('{p1} kişi toprağa verildi', { p1: heroes.filter(h => !h.alive).length })), big(nTown + nCastle, 'Şehir ve kale'), big(nVil, PL('Köy', 'Villages'))),
     ph ? sec('Senin Sayfan', E('div.cx-cards', {}, E('div.cx-card.cx-card--row', {}, heroPortrait(g, ph, 64), E('div', {}, L({ type: 'hero', id: ph.id }), E('div.muted', {}, pc ? L({ type: 'clan', id: pc.id }) : null), pc && g.kingdoms[pc.kingdom] ? E('div.muted', {}, L({ type: 'kingdom', id: pc.kingdom })) : E('div.muted', {}, 'Henüz kimseye biat etmedin.'))))) : null,
     sec('Güç Dengesi', powers.length ? E('div.cx-powers', {}, powers.slice(0, 12).map(([k, v]) => E('div.cx-power', {}, shieldIcon(k.banner, 18), L({ type: 'kingdom', id: k.id }, k.short || k.name), UI.bar(v, maxP, k.wars.length ? 'red' : ''), E('span.cx-power__v', {}, fmt(v))))) : empty('Henüz bilinen bir krallık yok.')),
     sec('Süregiden Savaşlar', wars.length ? E('ul.cx-wars', {}, wars.map(([a, b]) => E('li', {}, shieldIcon(a.banner, 16), L({ type: 'kingdom', id: a.id }, a.short || a.name), E('span.cx-vs', {}, 'karşı'), shieldIcon(b.banner, 16), L({ type: 'kingdom', id: b.id }, b.short || b.name)))) : empty('Bilinen dünyada şimdilik kılıçlar kınında.')),
@@ -678,7 +679,7 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const founded = typeof k.founded === 'number' ? dateParts(k.founded).year : null;
   const head = pageHead(k.name, {
     kicker: k.alive ? `${C.people} · ${realmNoun(C.realmWord)}` : 'Yıkılmış krallık',
-    sub: E('span', {}, rh ? [C.rulerTitle + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? ` · kuruluşu ${founded}` : ''),
+    sub: E('span', {}, rh ? [C.rulerTitle + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? (' ' + Tt('· kuruluşu {p1}', { p1: founded })) : ''),
     art: E('div.cx-art', {}, bannerArt(k.banner, 96, 150), k.alive ? null : E('div.cx-stamp', {}, 'Yıkıldı')),
   });
   const wars = k.wars.map(id => g.kingdoms[id]).filter(Boolean);
@@ -686,8 +687,8 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const playerK = g.player ? g.playerKingdomId?.() : null;
   return E('div', {}, head,
     E('p.cx-lead', {}, k.alive
-      ? `${k.name}, ${C.people.toLocaleLowerCase('tr')} arasında ${clans.length} hanedanın biat ettiği bir ${realmNoun(C.realmWord).toLocaleLowerCase('tr')}. ${towns.length} şehir, ${castles.length} kale ve ${vills.length} köyden vergi toplar; sahada ${lords.length} soylu birliği ve ${fmt(men)} asker dolaşır.${wars.length ? ` Şu sıralar ${wars.length} cephede savaşmaktadır.` : ' Şimdilik sınırlarında barış hüküm sürüyor.'}`
-      : `${k.name} artık yalnızca vakayinamelerde yaşıyor. Topraklarını kaybetmiş, hanedanları dağılmıştır.`),
+      ? Tt('{p1}, {p2} arasında {p3} hanedanın biat ettiği bir {p4}. {p5} şehir, {p6} kale ve {p7} köyden vergi toplar; sahada {p8} soylu birliği ve {p9} asker dolaşır.{p10}', { p1: k.name, p2: C.people.toLocaleLowerCase('tr'), p3: clans.length, p4: realmNoun(C.realmWord).toLocaleLowerCase('tr'), p5: towns.length, p6: castles.length, p7: vills.length, p8: lords.length, p9: fmt(men), p10: wars.length ? (' ' + Tt('Şu sıralar {p1} cephede savaşmaktadır.', { p1: wars.length })) : ' Şimdilik sınırlarında barış hüküm sürüyor.' })
+      : Tt('{p1} artık yalnızca vakayinamelerde yaşıyor. Topraklarını kaybetmiş, hanedanları dağılmıştır.', { p1: k.name })),
     E('div.cx-cols', {},
       facts([
         ['Hükümdar', rh ? E('span', {}, C.rulerTitle + ' ', L({ type: 'hero', id: rh.id })) : '—'],
@@ -695,23 +696,23 @@ PAGES.kingdom = (ctx, r, L, nav) => {
         ['Mareşal', marshal ? L({ type: 'hero', id: marshal.id }) : 'Atanmamış'],
         ['Kültür', L({ type: 'culture', id: k.culture })],
         ['Hanedan', fmt(clans.length)],
-        ['Topraklar', `${towns.length} şehir · ${castles.length} kale · ${vills.length} köy`],
+        ['Topraklar', Tt('{p1} şehir · {p2} kale · {p3} köy', { p1: towns.length, p2: castles.length, p3: vills.length })],
         ['Sahadaki ordu', `${lords.length} birlik · ${fmt(men)} asker`],
         ['Garnizonlar', `${fmt(garrison)} asker`],
         playerK && playerK === k.id ? ['Senin durumun', 'Bu krallığa biat ettin'] : playerK && k.wars.includes(playerK) ? ['Senin durumun', E('span.cx-bad', {}, 'Sana karşı savaşta')] : null,
       ]),
-      E('div.cx-card.cx-card--power', {}, E('div.cx-card__t', {}, 'Askerî güç'), E('div.cx-power__big', {}, fmt(pw)), UI.bar(pw, maxP, k.wars.length ? 'red' : ''), E('div.muted', {}, `Bilinen krallıklar arasında ${rank}. sırada`),
+      E('div.cx-card.cx-card--power', {}, E('div.cx-card__t', {}, 'Askerî güç'), E('div.cx-power__big', {}, fmt(pw)), UI.bar(pw, maxP, k.wars.length ? 'red' : ''), E('div.muted', {}, Tt('Bilinen krallıklar arasında {p1}. sırada', { p1: rank })),
         wars.length ? E('div.cx-vsbars', {}, wars.map(o => { const op = kingdomPower(ctx, o); const tot = pw + op || 1; return E('div.cx-vsbar', { tip: `${k.short}: ${fmt(pw)} — ${o.short}: ${fmt(op)}` }, E('span', {}, k.short || k.name), E('div.cx-vsbar__t', {}, E('i', { style: { width: (pw / tot * 100) + '%' } })), E('span', {}, o.short || o.name)); })) : null)),
     sec('Diplomasi', E('div.cx-dip', {},
       E('div', {}, E('h4.cx-h4', {}, 'Savaşta'), wars.length ? E('ul.cx-list2', {}, wars.map(o => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }),
         E('div.cx-exh', { tip: `Savaş yorgunluğu — ${k.short}: ${Math.round(k.exhaustion?.[o.id] || 0)}, ${o.short}: ${Math.round(o.exhaustion?.[k.id] || 0)}. 30'u aşınca barış olasılığı doğar.` }, UI.bar(k.exhaustion?.[o.id] || 0, 40, 'red'), E('small', {}, `yorgunluk ${Math.round(k.exhaustion?.[o.id] || 0)}`))))) : empty('Kimseyle savaşta değil.')),
-      E('div', {}, E('h4.cx-h4', {}, 'Ateşkes'), truces.length ? E('ul.cx-list2', {}, truces.map(([o, until]) => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }), E('small.muted', {}, ` ${Math.ceil(until - g.day)} gün daha`)))) : empty('Yürürlükte ateşkes yok.')))),
+      E('div', {}, E('h4.cx-h4', {}, 'Ateşkes'), truces.length ? E('ul.cx-list2', {}, truces.map(([o, until]) => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }), E('small.muted', {}, (' ' + Tt('{p1} gün daha', { p1: Math.ceil(until - g.day) })))))) : empty('Yürürlükte ateşkes yok.')))),
     sec(`Hanedanlar (${clans.length})`, E('div.cx-clangrid', {}, clans.map(c => {
       const L0 = g.heroes[c.leader];
-      return E('div.cx-clan' + (c.id === k.ruler ? '.ruler' : ''), { onclick: () => nav({ type: 'clan', id: c.id }) }, shieldIcon(c.banner, 34), E('div', {}, L({ type: 'clan', id: c.id }), E('div', {}, stars(c.tier)), E('small.muted', {}, [L0 ? L0.name : null, `${(c.fiefs || []).filter(id => g.settlements[id]?.kind !== 'village').length} kale/şehir`].filter(Boolean).join(' · '))));
+      return E('div.cx-clan' + (c.id === k.ruler ? '.ruler' : ''), { onclick: () => nav({ type: 'clan', id: c.id }) }, shieldIcon(c.banner, 34), E('div', {}, L({ type: 'clan', id: c.id }), E('div', {}, stars(c.tier)), E('small.muted', {}, [L0 ? L0.name : null, Tt('{p1} kale/şehir', { p1: (c.fiefs || []).filter(id => g.settlements[id]?.kind !== 'village').length })].filter(Boolean).join(' · '))));
     }))),
     fiefs.length ? sec('Topraklar', E('div.cx-fiefs', {}, [...towns, ...castles].map(s => E('div.cx-fief', {}, kindIcon(s.kind), L({ type: 'settlement', id: s.id }), E('small.muted', {}, g.clans[s.owner]?.name || ''), s.siege ? E('span.cx-chip.cx-chip--bad', {}, 'kuşatmada') : null)),
-      vills.length ? E('p.cx-small', {}, `${vills.length} köy: `, ...vills.slice(0, 40).flatMap((v, i) => [i ? ', ' : '', L({ type: 'settlement', id: v.id })]), vills.length > 40 ? ` ve ${vills.length - 40} köy daha` : '') : null)) : null,
+      vills.length ? E('p.cx-small', {}, (Tt('{p1} köy:', { p1: vills.length }) + ' '), ...vills.slice(0, 40).flatMap((v, i) => [i ? ', ' : '', L({ type: 'settlement', id: v.id })]), vills.length > 40 ? (' ' + Tt('ve {p1} köy daha', { p1: vills.length - 40 })) : '') : null)) : null,
     chronicleFor(ctx, [k.name, k.short], nav));
 };
 
@@ -732,7 +733,7 @@ PAGES.clan = (ctx, r, L, nav) => {
   const parties = vals(g.parties).filter(p => p.clan === c.id && (p.kind === 'lord' || p.kind === 'player'));
   const isRuler = k && k.ruler === c.id;
   const head = pageHead(c.name, {
-    kicker: `${C.name} hanedanı${isRuler ? ' · hükümdar soyu' : ''}`,
+    kicker: Tt('{p1} hanedanı{p2}', { p1: C.name, p2: isRuler ? ' · hükümdar soyu' : '' }),
     sub: E('span', {}, k ? [L({ type: 'kingdom', id: k.id }), isRuler ? ' tahtının sahibi' : ' vasalı'] : 'Hiçbir taca bağlı değil'),
     art: E('div.cx-art', {}, bannerArt(c.banner, 96, 150)),
   });
@@ -741,13 +742,13 @@ PAGES.clan = (ctx, r, L, nav) => {
     return E('div.cx-mem' + (h.alive ? '' : '.dead') + (h.id === c.leader ? '.lead' : ''), { onclick: () => nav({ type: 'hero', id: h.id }) },
       heroPortrait(g, h, 72), E('div.cx-mem__n', {}, L({ type: 'hero', id: h.id })),
       E('div.cx-mem__r', {}, clanRole(g, h)),
-      E('div.cx-mem__a', {}, h.alive ? `${age} yaşında` : `† ${dateParts(h.deathDay).year}`),
+      E('div.cx-mem__a', {}, h.alive ? Tt('{p1} yaşında', { p1: age }) : `† ${dateParts(h.deathDay).year}`),
       h.alive && g.player && !h.isPlayer ? relChip(h.relation) : null);
   };
   return E('div', {}, head,
     E('div.cx-cols', {},
       E('div.cx-card.cx-card--tier', {}, E('div.cx-card__t', {}, 'Katman ve ün'), E('div.cx-tier', {}, stars(c.tier), E('b', {}, `${c.tier || 0}. katman`)),
-        UI.bar((c.renown || 0) - prev, next ? next - prev : 1, ''), E('div.muted', {}, next ? `Ün ${fmt(c.renown)} / ${fmt(next)} — sonraki katmana ${fmt(next - c.renown)}` : `Ün ${fmt(c.renown)} — en yüksek katman`)),
+        UI.bar((c.renown || 0) - prev, next ? next - prev : 1, ''), E('div.muted', {}, next ? Tt('Ün {p1} / {p2} — sonraki katmana {p3}', { p1: fmt(c.renown), p2: fmt(next), p3: fmt(next - c.renown) }) : Tt('Ün {p1} — en yüksek katman', { p1: fmt(c.renown) }))),
       facts([
         ['Reis', leader ? L({ type: 'hero', id: leader.id }) : '—'],
         ['Krallık', k ? L({ type: 'kingdom', id: k.id }) : 'Bağımsız'],
@@ -758,7 +759,7 @@ PAGES.clan = (ctx, r, L, nav) => {
         ['Yaşayan üye', `${aliveM.length}${deadM.length ? (' ' + Tt('({p1} ölü)', { p1: deadM.length })) : ''}`],
       ])),
     sec('Hanedan Üyeleri', aliveM.length ? E('div.cx-memgrid', {}, aliveM.map(memberCard)) : empty('Bu hanedandan yaşayan kimse kalmadı.'),
-      deadM.length ? E('details.cx-details', {}, E('summary', {}, `Atalar ve kayıplar (${deadM.length})`), E('div.cx-memgrid', {}, deadM.map(memberCard))) : null),
+      deadM.length ? E('details.cx-details', {}, E('summary', {}, Tt('Atalar ve kayıplar ({p1})', { p1: deadM.length })), E('div.cx-memgrid', {}, deadM.map(memberCard))) : null),
     sec('Topraklar', fiefs.length ? E('div', {},
       E('div.cx-fiefs', {}, big.map(s => E('div.cx-fief', {}, kindIcon(s.kind), L({ type: 'settlement', id: s.id }), E('small.muted', {}, s.kind === 'town' ? `refah ${fmt(s.prosperity)}` : `${(s.garrison || []).reduce((a, t) => a + t.count, 0)} asker`)))),
       vills.length ? E('p.cx-small', {}, `Köyler: `, ...vills.flatMap((v, i) => [i ? ', ' : '', L({ type: 'settlement', id: v.id })])) : null) : empty('Toprağı yok; kılıcıyla ve itibarıyla geçinir.')),
@@ -783,7 +784,7 @@ PAGES.hero = (ctx, r, L, nav) => {
   const sibs = (h.father || h.mother) ? vals(g.heroes).filter(o => o.id !== h.id && ((h.father && o.father === h.father) || (h.mother && o.mother === h.mother))).sort((a, b) => a.birthDay - b.birthDay) : [];
   // status
   let status;
-  if (h.alive === false) status = E('div.cx-status.dead', {}, E('b', {}, '†'), ` ${fmtDate(h.deathDay)} tarihinde, ${Math.floor(age)} yaşında öldü. Sebep: ${h.deathCause || 'bilinmiyor'}.`);
+  if (h.alive === false) status = E('div.cx-status.dead', {}, E('b', {}, '†'), (' ' + Tt('{p1} tarihinde, {p2} yaşında öldü. Sebep: {p3}.', { p1: fmtDate(h.deathDay), p2: Math.floor(age), p3: h.deathCause || 'bilinmiyor' })));
   else if (h.prisonerOf) {
     const cap = h.prisonerOf === 'player' ? null : g.parties[h.prisonerOf];
     const ch = cap && g.heroes[cap.leader];
@@ -792,7 +793,7 @@ PAGES.hero = (ctx, r, L, nav) => {
     const where = party.inSettlement && g.settlements[party.inSettlement];
     const sieging = party.besieging && g.settlements[party.besieging];
     const own = party.kind === 'player';
-    status = E('div.cx-status.ok', {}, E('b', {}, own ? (h.isPlayer ? 'Bölüğünün başında. ' : 'Bölüğünde seninle. ') : 'Sahada. '), `${fmt(troopCount(party))} kişilik birlik`,
+    status = E('div.cx-status.ok', {}, E('b', {}, own ? (h.isPlayer ? 'Bölüğünün başında. ' : 'Bölüğünde seninle. ') : 'Sahada. '), Tt('{p1} kişilik birlik', { p1: fmt(troopCount(party)) }),
       where ? E('span', {}, ', şu an ', L({ type: 'settlement', id: where.id }), ' içinde') : null,
       sieging ? E('span', {}, ', ', L({ type: 'settlement', id: sieging.id }), ' kuşatmasında') : null, '.', mapBtn(ctx, party.x, party.y));
   } else if (h.location && g.settlements[h.location]) status = E('div.cx-status', {}, 'Şu sıralar ', L({ type: 'settlement', id: h.location }), h.wanderer ? ' hanında bir efendi arıyor.' : ' içinde kalıyor.');
@@ -803,7 +804,7 @@ PAGES.hero = (ctx, r, L, nav) => {
   const portrait = heroPortrait(g, h, 168, { frame: 'none' });
   const head = pageHead(h.name, {
     kicker: [title, c ? c.name : null].filter(Boolean).join(' · ') || 'Kişi',
-    sub: E('span', {}, h.alive === false ? `${dateParts(h.birthDay).year} – ${dateParts(h.deathDay).year}` : `${Math.floor(age)} yaşında · doğumu ${fmtDate(h.birthDay, true)}`),
+    sub: E('span', {}, h.alive === false ? `${dateParts(h.birthDay).year} – ${dateParts(h.deathDay).year}` : Tt('{p1} yaşında · doğumu {p2}', { p1: Math.floor(age), p2: fmtDate(h.birthDay, true) })),
   });
   const tree = E('div.cx-fam', {},
     E('div.cx-fam__row', {}, famNode(ctx, father, 'Baba', L), famNode(ctx, mother, 'Anne', L)),
@@ -840,7 +841,7 @@ PAGES.notable = (ctx, r, L, nav) => {
   const { n, s } = rec; const T = NOTABLE_INDEX[n.type];
   const trait = TRAIT_WORDS[n.trait];
   const slots = (n.slots || []).filter(Boolean);
-  return E('div.cx-hero', {}, pageHead(n.name, { kicker: `${T?.name || 'İleri gelen'} · ${s.name}`, sub: `${n.age} yaşında · ${CULTURES[n.culture]?.people || ''}` }),
+  return E('div.cx-hero', {}, pageHead(n.name, { kicker: `${T?.name || 'İleri gelen'} · ${s.name}`, sub: Tt('{p1} yaşında · {p2}', { p1: n.age, p2: CULTURES[n.culture]?.people || '' }) }),
     E('div.cx-hero__top', {},
       E('figure.cx-hero__pt', {}, notablePortrait(n, 150), E('figcaption', {}, E('span', {}, T?.name || ''))),
       E('div.cx-hero__info', {},
@@ -855,7 +856,7 @@ PAGES.notable = (ctx, r, L, nav) => {
 };
 
 const KIND_LEAD = {
-  castle: (s, C, b) => `${s.name}, ${b} üzerinde yükselen, ${['', 'tek kat ahşap', 'taş', 'çifte taş'][s.wallLevel || 1] || 'taş'} surlarla çevrili bir ${C.people.toLocaleLowerCase('tr')} kalesi. Ambarlarında aşağı yukarı ${fmt(s.foodStock || 0)} ölçek erzak saklanır; kuşatmaya ne kadar dayanacağını o belirler.`,
+  castle: (s, C, b) => Tt('{p1}, {p2} üzerinde yükselen, {p3} surlarla çevrili bir {p4} kalesi. Ambarlarında aşağı yukarı {p5} ölçek erzak saklanır; kuşatmaya ne kadar dayanacağını o belirler.', { p1: s.name, p2: b, p3: ['', 'tek kat ahşap', 'taş', 'çifte taş'][s.wallLevel || 1] || 'taş', p4: C.people.toLocaleLowerCase('tr'), p5: fmt(s.foodStock || 0) }),
 };
 PAGES.settlement = (ctx, r, L, nav) => {
   const g = ctx.g, s = g.settlements[r.id];
@@ -869,7 +870,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
     if (s.kind === 'town') lead = describeSettlement('town', s.culture, s.prosperity, { name: s.name });
     else if (s.kind === 'village') lead = describeSettlement('village', s.culture, s.hearth, { name: s.name });
     else if (s.kind === 'castle') lead = KIND_LEAD.castle(s, C, biome ? biome.toLocaleLowerCase('tr') : 'bir tepe');
-    else if (s.kind === 'hideout') { const bt = BANDIT_TYPES.find(b => b.id === s.banditType); lead = `${bt?.name || 'Haydutlar'} burayı yuva edinmiş. ${bt?.desc || ''}${s.cleared ? ' Yuva dağıtıldı; şimdilik sessiz.' : ''}`; }
+    else if (s.kind === 'hideout') { const bt = BANDIT_TYPES.find(b => b.id === s.banditType); lead = Tt('{p1} burayı yuva edinmiş. {p2}{p3}', { p1: bt?.name || 'Haydutlar', p2: bt?.desc || '', p3: s.cleared ? ' Yuva dağıtıldı; şimdilik sessiz.' : '' }); }
   } catch (e) { lead = ''; }
   const head = pageHead(s.name, {
     kicker: `${KIND_NAMES[s.kind] || 'Yerleşim'} · ${C.name}${biome ? ' · ' + biome : ''}`,
@@ -884,8 +885,8 @@ PAGES.settlement = (ctx, r, L, nav) => {
     const sp = g.parties[s.siege.by]; const sh = sp && g.heroes[sp.leader]; const sk = g.kingdoms[s.siege.kingdom];
     const days = Math.max(0, (now - (s.siege.start || now)) / 24);
     const eta = s.siege.assaultAt != null ? Math.max(0, (s.siege.assaultAt - now) / 24) : null;
-    siege = E('div.cx-siege', {}, E('b', {}, 'Kuşatma altında! '), sk ? L({ type: 'kingdom', id: sk.id }) : 'Düşman', ' ordusu', sh ? [', ', L({ type: 'hero', id: sh.id }), ' komutasında'] : '', `, ${days < 1 ? 'bugün' : Math.floor(days) + ' gündür'} surların önünde.`,
-      eta != null ? E('div.muted', {}, eta < 0.5 ? 'Hücum her an başlayabilir.' : `Hücum beklentisi: yaklaşık ${Math.ceil(eta)} gün.`) : null, sp ? mapBtn(ctx, sp.x, sp.y, 'Kuşatanı göster') : null);
+    siege = E('div.cx-siege', {}, E('b', {}, 'Kuşatma altında! '), sk ? L({ type: 'kingdom', id: sk.id }) : 'Düşman', ' ordusu', sh ? [', ', L({ type: 'hero', id: sh.id }), ' komutasında'] : '', Tt(', {p1} surların önünde.', { p1: days < 1 ? 'bugün' : Math.floor(days) + ' gündür' }),
+      eta != null ? E('div.muted', {}, eta < 0.5 ? 'Hücum her an başlayabilir.' : Tt('Hücum beklentisi: yaklaşık {p1} gün.', { p1: Math.ceil(eta) })) : null, sp ? mapBtn(ctx, sp.x, sp.y, 'Kuşatanı göster') : null);
   }
   const raided = s.raidedUntil > g.day;
   const bars = [];
@@ -909,7 +910,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
   const notables = (s.notables || []);
   return E('div', {}, head,
     lead ? E('p.cx-lead', {}, lead) : null,
-    siege, raided ? E('div.cx-siege.raided', {}, E('b', {}, 'Yağmalandı. '), `Tarlalar yanmış, ambarlar boş; toparlanması ${Math.ceil(s.raidedUntil - g.day)} gün sürecek.`) : null,
+    siege, raided ? E('div.cx-siege.raided', {}, E('b', {}, 'Yağmalandı. '), Tt('Tarlalar yanmış, ambarlar boş; toparlanması {p1} gün sürecek.', { p1: Math.ceil(s.raidedUntil - g.day) })) : null,
     E('div.cx-cols', {},
       facts([
         ['Sahip', c ? L({ type: 'clan', id: c.id }) : '—'],
@@ -922,11 +923,11 @@ PAGES.settlement = (ctx, r, L, nav) => {
         s.kind === 'village' && vt ? ['Uğraşı', vt.name] : null,
       ]),
       bars.length ? E('div.cx-card', {}, E('div.cx-card__t', {}, 'Durum'), bars, E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))) : E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))),
-    s.kind === 'village' && s.produces?.length ? sec('Ürettikleri', E('div.cx-prod', {}, s.produces.map(pr => { const gd = GOODS[pr.good]; const amt = pr.rate * Math.pow((s.hearth || 300) / 300, 0.85); return E('div.cx-prodi', { tip: gd?.desc || null }, E('b', {}, gd?.name || pr.good), E('small', {}, `günde ~${amt < 1 ? dsep(amt.toFixed(1)) : fmt(amt)}`)); }))) : null,
-    vills.length ? sec(`Bağlı Köyler (${vills.length})`, E('div.cx-fiefs', {}, vills.map(v => E('div.cx-fief', {}, kindIcon('village'), L({ type: 'settlement', id: v.id }), E('small.muted', {}, VILLAGE_TYPE_INDEX[v.vtype]?.name || ''), v.raidedUntil > g.day ? E('span.cx-chip.cx-chip--bad', {}, 'yağmalı') : null)))) : null,
+    s.kind === 'village' && s.produces?.length ? sec('Ürettikleri', E('div.cx-prod', {}, s.produces.map(pr => { const gd = GOODS[pr.good]; const amt = pr.rate * Math.pow((s.hearth || 300) / 300, 0.85); return E('div.cx-prodi', { tip: gd?.desc || null }, E('b', {}, gd?.name || pr.good), E('small', {}, Tt('günde ~{p1}', { p1: amt < 1 ? dsep(amt.toFixed(1)) : fmt(amt) }))); }))) : null,
+    vills.length ? sec(Tt('Bağlı Köyler ({p1})', { p1: vills.length }), E('div.cx-fiefs', {}, vills.map(v => E('div.cx-fief', {}, kindIcon('village'), L({ type: 'settlement', id: v.id }), E('small.muted', {}, VILLAGE_TYPE_INDEX[v.vtype]?.name || ''), v.raidedUntil > g.day ? E('span.cx-chip.cx-chip--bad', {}, 'yağmalı') : null)))) : null,
     s.kind === 'town' || s.kind === 'castle' ? sec(`Garnizon (${fmt(garTotal)})`, gar.length ? E('table.sk-table.cx-table', {}, E('thead', {}, E('tr', {}, E('th', {}, 'Birlik'), E('th', {}, 'Kademe'), E('th', {}, 'Sınıf'), E('th.r', {}, 'Sayı'))),
-      E('tbody', {}, gar.map(t => { const tr = TROOPS[t.id]; return E('tr', {}, E('td', {}, L({ type: 'troop', id: t.id })), E('td', {}, ROMAN[tr?.tier] || '—'), E('td', {}, CLASS_NAMES[tr?.cls] || ''), E('td.r', {}, fmt(t.count), t.wounded ? E('small.neg', {}, ` (${t.wounded} yaralı)`) : null)); }))) : empty('Surlarda nöbet tutan kimse yok.')) : null,
-    notables.length ? sec('İleri Gelenler', E('div.cx-notgrid', {}, notables.map(n => E('div.cx-not', { onclick: () => nav({ type: 'notable', id: n.id }) }, notablePortrait(n, 58), E('div', {}, L({ type: 'notable', id: n.id }), E('div.muted', {}, NOTABLE_INDEX[n.type]?.name || ''), E('div', {}, E('small', {}, `nüfuz ${fmt(n.power)}`), g.player ? [' ', relChip(n.relation)] : null)))))) : null,
+      E('tbody', {}, gar.map(t => { const tr = TROOPS[t.id]; return E('tr', {}, E('td', {}, L({ type: 'troop', id: t.id })), E('td', {}, ROMAN[tr?.tier] || '—'), E('td', {}, CLASS_NAMES[tr?.cls] || ''), E('td.r', {}, fmt(t.count), t.wounded ? E('small.neg', {}, (' ' + Tt('({p1} yaralı)', { p1: t.wounded }))) : null)); }))) : empty('Surlarda nöbet tutan kimse yok.')) : null,
+    notables.length ? sec('İleri Gelenler', E('div.cx-notgrid', {}, notables.map(n => E('div.cx-not', { onclick: () => nav({ type: 'notable', id: n.id }) }, notablePortrait(n, 58), E('div', {}, L({ type: 'notable', id: n.id }), E('div.muted', {}, NOTABLE_INDEX[n.type]?.name || ''), E('div', {}, E('small', {}, Tt('nüfuz {p1}', { p1: fmt(n.power) })), g.player ? [' ', relChip(n.relation)] : null)))))) : null,
     s.kind === 'town' ? sec('Atölyeler', s.workshops?.length ? E('ul.cx-list2', {}, s.workshops.map(w => { const d = WORKSHOP_INDEX[w.type]; return E('li', { tip: d?.desc || null }, E('b', {}, d?.name || w.type), E('small.muted', {}, ` ${w.level || 1}. seviye · ${w.owner === 'player' ? 'senin' : 'yerel ustaların'}${w.lastProfit != null ? (' ' + Tt('· son gün {p1}{p2} d', { p1: w.lastProfit >= 0 ? '+' : '', p2: fmt(w.lastProfit) })) : ''}`)); })) : empty('Çarşıda kayda değer bir atölye yok.')) : null,
     market,
     chronicleFor(ctx, [s.name], nav));
@@ -989,7 +990,7 @@ export function troopGraph(ids, focusId = null, onPick = null) {
     const t = TROOPS[id]; const p = xy(id);
     const n = E('div.cx-tg__n.' + fam(t) + (t.noble ? '.noble' : '') + (id === focusId ? '.focus' : '') + (focusId && !hot.has(id) ? '.cold' : ''), {
       style: { left: p.x + 'px', top: p.y + 'px', width: NW + 'px', height: NH + 'px' },
-      tip: () => E('div', {}, E('h4', {}, t.name), E('div', {}, `${ROMAN[t.tier]}. kademe ${CLASS_NAMES[t.cls] || ''}${t.noble ? ' · soylu hat' : ''}`), E('div.muted', {}, `Can ${t.hp} · Saldırı ${t.atk} · Savunma ${t.def}${t.rng ? ' · Menzil ' + t.rng : ''} · Ücret ${t.wage}`)),
+      tip: () => E('div', {}, E('h4', {}, t.name), E('div', {}, `${ROMAN[t.tier]}. kademe ${CLASS_NAMES[t.cls] || ''}${t.noble ? ' · soylu hat' : ''}`), E('div.muted', {}, Tt('Can {p1} · Saldırı {p2} · Savunma {p3}{p4} · Ücret {p5}', { p1: t.hp, p2: t.atk, p3: t.def, p4: t.rng ? ' · Menzil ' + t.rng : '', p5: t.wage }))),
       onclick: () => onPick && onPick({ type: 'troop', id }),
     }, E('span.cx-tg__p', {}, '◆'.repeat(t.tier)), E('span.cx-tg__t', {}, t.name));
     host.append(n);
@@ -1030,7 +1031,7 @@ PAGES.troop = (ctx, r, L, nav) => {
         t.upgrades?.length ? ['Yükselebileceği', E('span', {}, t.upgrades.filter(id => TROOPS[id]).flatMap((id, i) => [i ? ', ' : '', L({ type: 'troop', id })]))] : null,
         ['Bilinen dünyada', `${fmt(total)} asker`, 'Sahadaki birlikler ve garnizonlardaki toplam'],
       ])),
-    sec(isC ? `${CULTURES[t.culture]?.name || ''} Terfi Ağacı` : 'Terfi Yolu', E('div.cx-tgscroll', {}, troopGraph(troopComponent(t.id), t.id, nav))),
+    sec(isC ? Tt('{p1} Terfi Ağacı', { p1: CULTURES[t.culture]?.name || '' }) : 'Terfi Yolu', E('div.cx-tgscroll', {}, troopGraph(troopComponent(t.id), t.id, nav))),
     gear.length ? sec('Teçhizatı', E('div.cx-gear', {}, gear.map(id => { const it = ITEMS[id]; return E('div.cx-geari', {}, E('small', {}, TYPE_ONE[it.type] || ''), L({ type: 'item', id })); }))) : null,
     topWhere.length ? sec('En Kalabalık Garnizonlar', E('ul.cx-list2', {}, topWhere.map(([sid, n]) => E('li', {}, kindIcon(g.settlements[sid]?.kind || 'town'), L({ type: 'settlement', id: sid }), E('small.muted', {}, ` ${fmt(n)} asker`))))) : null);
 };
@@ -1075,7 +1076,7 @@ PAGES.culture = (ctx, r, L, nav) => {
   const tree = troopTree(C.id);
   const items = ITEM_IDS.filter(id => ITEMS[id].culture === C.id);
   return E('div', {},
-    pageHead(C.name, { kicker: 'Kültür', sub: `${C.people} · ${C.rulerTitle} ve ${C.lordTitle.toLocaleLowerCase('tr')}lerin diyarı`, art: E('div.cx-swatches', {}, C.colors.map(col => E('i', { style: { background: col }, tip: col }))) }),
+    pageHead(C.name, { kicker: 'Kültür', sub: Tt('{p1} · {p2} ve {p3}lerin diyarı', { p1: C.people, p2: C.rulerTitle, p3: C.lordTitle.toLocaleLowerCase('tr') }), art: E('div.cx-swatches', {}, C.colors.map(col => E('i', { style: { background: col }, tip: col }))) }),
     E('p.cx-lead.cx-initial', {}, CULTURE_LORE[C.id] || ''),
     E('div.cx-cols', {},
       facts([
@@ -1085,13 +1086,13 @@ PAGES.culture = (ctx, r, L, nav) => {
         ['Devlet adı', `… ${C.realmWord}`],
         ['Yurdu', (C.biome || []).map(b => BIOMES[b]?.name || (b === 'coast' ? 'Kıyılar' : b)).join(', ')],
         ['Yapıları', ROOF_NAMES[C.roofs] || C.roofs],
-        ['Müziği', `${MUSIC_NAMES[C.music] || C.music} makamı`],
+        ['Müziği', Tt('{p1} makamı', { p1: MUSIC_NAMES[C.music] || C.music })],
       ]),
       E('div.cx-card', {}, E('div.cx-card__t', {}, 'Tipik adlar'), males.length ? E('p.cx-small', {}, E('b', {}, 'Erkek: '), males.join(', ')) : null, females.length ? E('p.cx-small', {}, E('b', {}, 'Kadın: '), females.join(', ')) : null, !males.length && !females.length ? empty('Bu halktan henüz kimseyle tanışmadın.') : null)),
     sec(`Bilinen Devletleri (${ks.length})`, ks.length ? E('ul.cx-list2', {}, ks.map(k => E('li', {}, shieldIcon(k.banner, 16), L({ type: 'kingdom', id: k.id }), E('small.muted', {}, k.alive ? ` ${k.clans.length} hanedan` : ' yıkıldı')))) : empty('Bu halkın bilinen bir devleti yok; belki ufkun ötesinde.')),
     sec('Ordusu', E('div.cx-tgscroll', {}, troopGraph(tree.ids, null, nav))),
     items.length ? sec('Kendine Özgü Eşyaları', E('div.cx-gear', {}, items.map(id => E('div.cx-geari', {}, E('small', {}, TYPE_ONE[ITEMS[id].type] || ''), L({ type: 'item', id }))))) : null,
-    names.length ? E('p.cx-colophon', {}, `Defterde bu kültürden ${names.length} soylu kayıtlı.`) : null);
+    names.length ? E('p.cx-colophon', {}, Tt('Defterde bu kültürden {p1} soylu kayıtlı.', { p1: names.length })) : null);
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -1107,7 +1108,7 @@ export function blazon(spec) {
   const parts = [];
   if (!spec.division || spec.division === 'plain') parts.push(`Zemin ${tn(spec.field)}`);
   else parts.push(`${D[spec.division] || spec.division}: ${tn(spec.field)} ve ${tn(spec.field2)}`);
-  if (spec.ordinary && spec.ordinary !== 'none') parts.push(`üzerinde ${tn(spec.ordinaryT)} bir ${(O[spec.ordinary] || '').toLocaleLowerCase('tr')}`);
+  if (spec.ordinary && spec.ordinary !== 'none') parts.push(Tt('üzerinde {p1} bir {p2}', { p1: tn(spec.ordinaryT), p2: (O[spec.ordinary] || '').toLocaleLowerCase('tr') }));
   if (spec.charge && spec.charge !== 'none') {
     const a = A[spec.arrange || 'single'];
     const cnt = a?.count || 1;
