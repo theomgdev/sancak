@@ -6,6 +6,8 @@
 // {town|i}, {town|le}. Prefix with ~ to omit the apostrophe (common nouns):
 // {good|~i} -> "tahılı".
 
+import { tx } from '../i18n/index.js';
+
 // ---------------------------------------------------------------- TEMPLATE ENGINE
 const BACK = 'aıou', FRONT = 'eiöü', VOWELS = BACK + FRONT + 'âîû';
 const VOICELESS = 'fstkçşhp';
@@ -50,12 +52,17 @@ export function suffix(word, kind, apostrophe = true) {
 }
 
 // Fill a template. Unknown placeholders are left intact so missing data is visible.
+// In another language the template is looked up in that language's dictionary first; a translated
+// template carries plain {name} slots (no Turkish case endings), and word values such as goods are
+// translated too. An untranslated template keeps its Turkish endings so it still reads as Turkish.
 export function fill(template, vars = {}) {
   if (Array.isArray(template)) template = template[0];
-  return String(template ?? '').replace(/\{(\w+)(?:\|(~?)(\w+))?\}/g, (m, key, noApos, kind) => {
+  const src = String(template ?? ''), tr = tx(src), foreign = tr !== src;
+  return tr.replace(/\{(\w+)(?:\|(~?)(\w+))?\}/g, (m, key, noApos, kind) => {
     let v = vars[key];
     if (typeof v === 'function') v = v();
     if (v == null) return m;
+    if (foreign) return typeof v === 'string' ? tx(v) : String(v);
     return kind ? suffix(v, kind, !noApos) : String(v);
   });
 }
