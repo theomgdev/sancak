@@ -139,3 +139,13 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: 
 .sk-card { background: rgba(0,0,0,.22); box-shadow: inset 0 0 0 1px rgba(184,144,62,.18); padding: .7rem .85rem; }
 .link { color: var(--gold-hi); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(224,189,106,.35); text-underline-offset: 3px; }
 .link:hover { text-decoration-color: var(--gold-hi); }
+
+/* phone: sheets take the whole screen, heads wrap, the close button stays in reach */
+@media (max-width: 760px) {
+  .sk-panel__sheet, .sk-panel.wide .sk-panel__sheet, .sk-choice .sk-panel__sheet { width: 100vw; max-height: 100dvh; height: auto; }
+  .sk-panel.wide .sk-panel__sheet { height: 100dvh; }
+  .sk-panel__head { flex-wrap: wrap; gap: .2rem .6rem; padding: .6rem 3rem .5rem .8rem; }
+  .sk-panel__head h2 { font-size: 1.2rem; }
+  .sk-panel__sub { font-size: .86rem; }
+  .sk-panel__body { padding: .7rem .75rem .9rem; }
+}

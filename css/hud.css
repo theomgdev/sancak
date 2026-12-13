@@ -96,3 +96,34 @@
 .sk-camp__acts { display: flex; gap: .4rem; }
 .sk-center { font-size: 1.15rem; line-height: 1; padding: .2rem .5rem; }
 .sk-diff { margin: .3rem 0; font-size: .92rem; color: var(--vellum-dim); } .sk-diff b { color: var(--gold-hi); font-weight: 600; }
+
+/* ---------- touch and phone ---------- */
+/* a touch screen has no keyboard: show the words, not the key letters */
+@media (pointer: coarse) {
+  .sk-menu .sk-key { display: none; }
+  .sk-menu span:not(.sk-key) { display: inline !important; }
+}
+@media (max-width: 760px) {
+  .sk-hud__top { left: 6px; right: 6px; top: 6px; gap: 4px; align-items: stretch; }
+  .sk-hud__clock { padding: 4px 8px 4px 4px; gap: 6px; flex-wrap: wrap; }
+  .sk-dial { width: 40px; height: 40px; }
+  .sk-hud__date { font-size: .9rem; }
+  .sk-hud__time { font-size: .76rem; }
+  .sk-speed { padding: 6px 6px; min-width: 28px; }
+  .sk-hud__stats { overflow-x: auto; scrollbar-width: none; padding: 4px 6px; justify-content: space-between; }
+  .sk-hud__stats::-webkit-scrollbar { display: none; }
+  .sk-stat { padding: 2px 4px; gap: 4px; }
+  .sk-stat b { font-size: .9rem; }
+  .sk-ico { width: 16px; height: 16px; flex-basis: 16px; }
+  .sk-hud__menu { left: 6px; right: 6px; bottom: 6px; transform: none; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .sk-hud__menu::-webkit-scrollbar { display: none; }
+  .sk-menu { padding: 9px 9px; font-size: .82rem; flex: 0 0 auto; }
+  .sk-menu .sk-key { display: none; }
+  .sk-menu span:not(.sk-key) { display: inline !important; }
+  .sk-hud__me { left: 6px; bottom: 58px; padding: 5px 10px 5px 5px; }
+  .sk-hud__portrait canvas { width: 44px; height: 44px; }
+  .sk-hud__name { font-size: .98rem; }
+  .sk-hud__sub { font-size: .74rem; max-width: 160px; }
+  .sk-hud__hp { width: 110px; }
+  .sk-hud__region { font-size: 1.5rem; top: 30%; white-space: normal; width: 90vw; }
+}
