@@ -87,7 +87,7 @@ export function openInventory(ctx) {
           e.stopPropagation();
           const v = await choice(Tt('{p1} bırakılsın mı?', { p1: r.name }), Tt('<p>Elinde {p1} birim var ({p2} kg). Bıraktığın mal geri gelmez.</p>', { p1: fmt(r.count), p2: fmt(r.weight) }),
             [{ label: 'Hepsini bırak', value: r.count, danger: true }, ...(r.count > 10 ? [{ label: 'Yarısını bırak', value: Math.floor(r.count / 2) }] : []), { label: 'Vazgeç', value: 0, primary: true }]);
-          if (v) { dropGood(g, r.id, v); toast(`${fmt(v)} ${r.name} yolda kaldı.`); changed(); }
+          if (v) { dropGood(g, r.id, v); toast(Tt('{p1} {p2} yolda kaldı.', { p1: fmt(v), p2: r.name })); changed(); }
         } }, '×')));
     }
     return col;

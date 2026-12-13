@@ -279,7 +279,7 @@ function plagueAsk() {
   choice(Tt('{p1}: salgın', { p1: s.name }), Tt('<p>Kâhyanın mektubu titrek bir elle yazılmış: {p1} sokaklarında salgın başladı. Hekimler kapıları kapatmanı istiyor; tüccarlar açık tutmanı.</p><p class="muted">Kapatırsan pazar durur ve refah daha hızlı düşer, ama salgın komşu şehirlere sıçramaz ve daha çabuk söner. Açık tutarsan ticaret sürer, salgın yollara karışabilir.</p>', { p1: s.name }), [
     { label: 'Kapıları kapat', value: 'shut', primary: true },
     { label: 'Pazar açık kalsın', value: 'open' },
-  ], { cls: 'sk-enc', locked: true }).then(v => { if (v === 'shut') { setQuarantine(g, s, true); toast(`${s.name} kapılarını kapattı.`, 'info'); } ctx.paused = false; });
+  ], { cls: 'sk-enc', locked: true }).then(v => { if (v === 'shut') { setQuarantine(g, s, true); toast(Tt('{p1} kapılarını kapattı.', { p1: s.name }), 'info'); } ctx.paused = false; });
   return true;
 }
 function openRef(ref) {
@@ -433,7 +433,7 @@ function playerDied() {
     el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
       if (!succeed(g, ctx.sim, h)) return;
       P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
-      toast(`${h.name} artık ${c.name} reisi.`, 'family'); hud.refresh(); autosave();
+      toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: c.name }), 'family'); hud.refresh(); autosave();
     } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
@@ -646,7 +646,7 @@ const hud = {
     if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
     this.sSpeed.classList.toggle('slow', over || climb);
     // one quiet word when the load first tips over, and a single hint the first time a climb bites
-    if (over && !this.wasOver) { const pct = Math.round((1 - overloadFactor(w, cap)) * 100); toast(`Yük taşıma sınırını aştı, bölük %${pct} yavaş yürüyor. Envanterden mal bırakabilir ya da yük atı alabilirsin.`, 'war'); }
+    if (over && !this.wasOver) { const pct = Math.round((1 - overloadFactor(w, cap)) * 100); toast(Tt('Yük taşıma sınırını aştı, bölük %{p1} yavaş yürüyor. Envanterden mal bırakabilir ya da yük atı alabilirsin.', { p1: pct }), 'war'); }
     this.wasOver = over;
     if (climb && p.grade > 0 && !g.player.seenSlopeHint) { g.player.seenSlopeHint = true; toast('Dik yokuşu tırmanırken bölük yavaşlar. Hız göstergesinin üstüne gelince nedenini görürsün.'); }
   },
@@ -722,7 +722,7 @@ addEventListener('keydown', e => {
     e.preventDefault();
     const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
     for (const s of Object.values(g.settlements)) if (s.kind === 'town' && s.owner !== g.player.clan) { const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = s; } }
-    if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(`Sınama: ${best.name} artık senin.`, 'good'); hud.refresh(); }
+    if (best) { g.setOwner(best, g.clans[g.player.clan]); g.player.gold += 20000; toast(Tt('Sınama: {p1} artık senin.', { p1: best.name }), 'good'); hud.refresh(); }
     return;
   }
   // F7 (dev only): step into the nearest village, to try its screens without the walk
@@ -739,7 +739,7 @@ addEventListener('keydown', e => {
     import('./ui/talk.js').then(({ joinKingdom }) => {
       const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
       for (const s of Object.values(g.settlements)) { const k = g.kingdoms[g.clans[s.owner]?.kingdom]; if (!k || s.owner === g.player.clan) continue; const d = Math.hypot(s.x - pp.x, s.y - pp.y); if (d < bd) { bd = d; best = k; } }
-      if (best) { if (!g.clans[g.player.clan].kingdom) joinKingdom(g, best, false); g.clans[g.player.clan].influence = (g.clans[g.player.clan].influence || 0) + 300; toast(`Sınama: ${best.name} sancağı altındasın, +300 nüfuz.`, 'good'); hud.refresh(); }
+      if (best) { if (!g.clans[g.player.clan].kingdom) joinKingdom(g, best, false); g.clans[g.player.clan].influence = (g.clans[g.player.clan].influence || 0) + 300; toast(Tt('Sınama: {p1} sancağı altındasın, +300 nüfuz.', { p1: best.name }), 'good'); hud.refresh(); }
     });
     return;
   }

@@ -21,7 +21,7 @@ export async function lordFeast(ctx, s) {
   const ev = r.event; if (!ev) return;
   if (ev.kind === 'match') {
     const v = await choice('Masada bir söz', Tt('<p>{p1} kadehini sana kaldırıyor: <i>“Bizim {p2} de evlenme çağında. Senin gibi birine verilse, hanedanlarımız aynı sofrada bir daha otururdu.”</i></p>', { p1: ev.h.name, p2: ev.kin.name }), [{ label: 'Tanışmak isterim', value: 'yes', primary: true }, { label: 'Gülüp geç', value: 'no' }], { cls: 'sk-enc', sub: hallSub(s) });
-    if (answerTable(g, ev, v) === 'match') toast(`${ev.kin.name} ile tanıştın. Artık kur yapabilirsin.`, 'good');
+    if (answerTable(g, ev, v) === 'match') toast(Tt('{p1} ile tanıştın. Artık kur yapabilirsin.', { p1: ev.kin.name }), 'good');
   } else if (ev.kind === 'secret') {
     const v = await choice('Sarhoş bir bey', Tt('<p>Gece ilerledikçe {p1} fazla kaçırıyor; omzuna yaslanıp kimseye söylemediği bir şeyi anlatmaya başlıyor.</p><p class="muted">Duyduğunu aklında tutarsan ileride beyle konuşurken kullanabilirsin. Lafı kesersen sabah sana minnet duyar.</p>', { p1: ev.h.name }), [{ label: 'Dinle, aklında tut', value: 'keep', primary: true }, { label: 'Lafı kes, onu dinlenmeye gönder', value: 'kind' }], { cls: 'sk-enc', sub: hallSub(s) });
     const r2 = answerTable(g, ev, v); toast(r2 === 'secret' ? Tt('{p1} hakkında bir sır öğrendin.', { p1: ev.h.name }) : Tt('{p1} sabah sana teşekkür etti.', { p1: ev.h.name }), r2 === 'secret' ? 'info' : 'good');
@@ -48,6 +48,6 @@ export async function divan(ctx, s) {
     }), { cls: 'sk-enc', locked: true, sub: Tt('{p1} divanı · dilekçe {p2}/{p3}', { p1: s.name, p2: i + 1, p3: cases.length }) });
     judge(g, s, id, v, addTrait);
   }
-  toast(`Divan dağıldı. ${s.name} halkı hükümlerini konuşuyor.`, 'info');
+  toast(Tt('Divan dağıldı. {p1} halkı hükümlerini konuşuyor.', { p1: s.name }), 'info');
   ctx.refresh && ctx.refresh();
 }

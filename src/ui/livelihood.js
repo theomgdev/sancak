@@ -116,7 +116,7 @@ export async function companionsJudge(ctx, deed) {
   const g = ctx.g, out = companionsReact(g, deed);
   const sour = out.filter(o => o.d < 0), glad = out.filter(o => o.d > 0);
   for (const o of sour.filter(o => !o.leaves).slice(0, 2)) { const l = SAID[deed] || SAID.theft; toast(`${o.c.name} ${l[(o.c.id.length + g.day) % l.length]}`, 'info'); }
-  if (glad.length) toast(`${glad.map(o => o.c.name).join(', ')} bundan hoşlandı.`, 'good');
+  if (glad.length) toast(Tt('{p1} bundan hoşlandı.', { p1: glad.map(o => o.c.name).join(', ') }), 'good');
   for (const o of out.filter(o => o.warn)) {
     await choice(o.c.name, Tt('<p>{p1} seni ateşten uzağa çekiyor. <i>“Bunu bir kez söyleyeceğim. Seninle yola bu işler için çıkmadım. Bir daha olursa yollarımız ayrılır.”</i></p><p class="muted">Bir daha böyle bir şey yaparsan {p2} bölükten ayrılabilir.</p>', { p1: o.c.name, p2: o.c.name }), [{ label: 'Anlıyorum', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
   }

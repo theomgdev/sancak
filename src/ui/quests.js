@@ -180,7 +180,7 @@ function accept(ctx, q) {
       q.parties.push(bp.id);
     }
   }
-  toast(`Yeni görev: ${q.title}`, 'good', () => ctx.openQuests());
+  toast(Tt('Yeni görev: {p1}', { p1: q.title }), 'good', () => ctx.openQuests());
   ctx.refresh();
 }
 
@@ -195,10 +195,10 @@ function finish(ctx, q, ok, opts = {}) {
     addRenown(g, 3 + Math.round(q.gold / 200));
     if (giver && q.giverKind === 'notable') giver.power = (giver.power || 100) + 10;
     g.player.stats.quests = (g.player.stats.quests || 0) + 1;
-    toast(`Görev tamamlandı: ${q.title} (+${fmt(gold)} altın)`, 'good');
+    toast(Tt('Görev tamamlandı: {p1} (+{p2} altın)', { p1: q.title, p2: fmt(gold) }), 'good');
   } else {
     if (giver) changeRelation(g, giver, -8);
-    toast(`Görev başarısız: ${q.title}`, 'war');
+    toast(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war');
   }
   for (const pid of q.parties || []) { const bp = g.parties[pid]; if (bp) bp.questOf = null; }
   ctx.refresh();
@@ -213,7 +213,7 @@ export async function questsOnArrive(ctx, s) {
     const gName = q.giverName;
     if (q.kind === 'deliver_goods' && q.to === s.id) {
       if ((inv[q.good] || 0) >= q.count) { inv[q.good] -= q.count; await choice(q.title, Tt('<p>{p1} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Kesenin ağırlığı güzel', primary: true }]); finish(ctx, q, true); }
-      else toast(`${q.title}: Teslim için ${q.count} yük ${GOODS[q.good].name} gerekiyor, sende ${inv[q.good] || 0} var.`, 'war');
+      else toast(Tt('{p1}: Teslim için {p2} yük {p3} gerekiyor, sende {p4} var.', { p1: q.title, p2: q.count, p3: GOODS[q.good].name, p4: inv[q.good] || 0 }), 'war');
     }
     else if (q.kind === 'caravan_guard' && q.to === s.id) {
       await choice(q.title, Tt('<p>Kervan {p1} kapısından geçiyor. Develer çöküp denkler indiriliyor; kervanbaşı keseni sayıp eline bırakıyor.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Hayırlı kazançlar', primary: true }]);
@@ -233,9 +233,9 @@ export async function questsOnArrive(ctx, s) {
       const rng = new RNG(hash(hashStr(q.id), 5));
       const v = await choice(q.title, Tt('<p>Handaki yaşlı bir garson, tarifini verdiğin kişiyi tanıyor: <b>{p1}</b> arka odalardan birinde kalıyormuş. Kapıyı açan yorgun bir yüz…</p><p><i>“Beni geri götürmeye mi geldin? Dönmek istemiyorum.”</i></p>', { p1: q.person }), [
         { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
-      if (v === 'charm') { giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4) { q.stage = 'return'; toast(`${q.person} seninle dönmeyi kabul etti. ${g.settlements[q.from].name} yoluna düş.`, 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
+      if (v === 'charm') { giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4) { q.stage = 'return'; toast(Tt('{p1} seninle dönmeyi kabul etti. {p2} yoluna düş.', { p1: q.person, p2: g.settlements[q.from].name }), 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
       else if (v === 'pay') { g.player.gold -= 100; q.stage = 'return'; toast(`${q.person} seninle geliyor.`, 'good'); }
-      else if (v === 'force') { q.stage = 'return'; addTrait(g, 'mercy', -6); toast(`${q.person} arabaya bağlandı.`, 'war'); }
+      else if (v === 'force') { q.stage = 'return'; addTrait(g, 'mercy', -6); toast(Tt('{p1} arabaya bağlandı.', { p1: q.person }), 'war'); }
     }
     else if (q.kind === 'retrieve_debt' && q.to === s.id && q.stage === 'go') {
       const rng = new RNG(hash(hashStr(q.id), 6));
@@ -243,8 +243,8 @@ export async function questsOnArrive(ctx, s) {
         { label: Tt('Konuşarak ikna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: Tt('Tehdit et (Hilekârlık {p1})', { p1: h.skills.roguery || 0 }), value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }]);
       if (v === 'charm' || v === 'threat') {
         const sk = v === 'charm' ? 'charm' : 'roguery'; giveSkillXp(g, sk, 50);
-        if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(`${fmt(q.debt)} altını tahsil ettin. ${g.settlements[q.from].name} şehrine götür.`, 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
-        else { q.carry = Math.round(q.debt * 0.4); g.player.gold += q.carry; q.stage = 'return'; toast(`Ancak ${fmt(q.carry)} altın koparabildin.`, 'war'); }
+        if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(Tt('{p1} altını tahsil ettin. {p2} şehrine götür.', { p1: fmt(q.debt), p2: g.settlements[q.from].name }), 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
+        else { q.carry = Math.round(q.debt * 0.4); g.player.gold += q.carry; q.stage = 'return'; toast(Tt('Ancak {p1} altın koparabildin.', { p1: fmt(q.carry) }), 'war'); }
       } else if (v === 'mercy') { addTrait(g, 'mercy', 8); addTrait(g, 'generosity', 4); finish(ctx, q, false); }
     }
     else if (q.from === s.id && q.stage === 'return') {
@@ -298,14 +298,14 @@ export function questsOnVictory(ctx, party) {
       const s = g.settlements[q.from];
       if ((q.parties || []).includes(party.id) || (s && dist(s, party) < q.radius)) {
         q.done = (q.done || 0) + 1;
-        if (q.done >= q.need) { q.stage = 'return'; toast(`${q.title}: haydutlar dağıtıldı. Ödülünü almak için ${s.name} yerleşimine dön.`, 'good'); }
+        if (q.done >= q.need) { q.stage = 'return'; toast(Tt('{p1}: haydutlar dağıtıldı. Ödülünü almak için {p2} yerleşimine dön.', { p1: q.title, p2: s.name }), 'good'); }
         else toast(`${q.title}: ${q.done}/${q.need}`, 'good');
       }
     }
   }
 }
 export function questsOnHideoutCleared(ctx, s) {
-  for (const q of active(ctx.g)) if (q.kind === 'relic_retrieval' && q.to === s.id) { q.stage = 'return'; toast(`${q.item} bulundu! ${ctx.g.settlements[q.from].name} yerleşimine götür.`, 'good'); }
+  for (const q of active(ctx.g)) if (q.kind === 'relic_retrieval' && q.to === s.id) { q.stage = 'return'; toast(Tt('{p1} bulundu! {p2} yerleşimine götür.', { p1: q.item, p2: ctx.g.settlements[q.from].name }), 'good'); }
 }
 
 export function questsDaily(ctx) {
@@ -372,7 +372,7 @@ export function openQuests(ctx) {
 // the caravan was lost: you were beaten, or paid the road's toll out of its bales
 export function caravanLost(ctx, how = 'beaten') {
   const g = ctx.g; const q = active(g).find(x => x.id === g.player.escort); if (!q) return;
-  if (how === 'toll') { q.gold = Math.round(q.gold * 0.5); toast(`${q.title}: haydutlar denklerin bir kısmını aldı. Ödülün yarıya indi.`, 'war'); return; }
+  if (how === 'toll') { q.gold = Math.round(q.gold * 0.5); toast(Tt('{p1}: haydutlar denklerin bir kısmını aldı. Ödülün yarıya indi.', { p1: q.title }), 'war'); return; }
   finish(ctx, q, false);
   g.notify(Tt('{p1}: kervan yağmalandı.', { p1: q.title }), 'war');
 }

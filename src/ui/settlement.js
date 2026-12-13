@@ -115,7 +115,7 @@ async function gate(ctx, s) {
     if (typeof v === 'string' && v.startsWith('disguise:')) {
       const d = DISGUISES.find(x => 'disguise:' + x.id === v); wearDisguise(g);
       const r = new RNG(hash(g.day, hashStr(s.id), 7)); giveSkillXp(g, 'roguery', 30);
-      if (r.int(0, 100) < 60 + rog * 0.3) { toast(`${d.name} içinde başını önüne eğip kapıdan geçtin. Kimse ikinci kez bakmadı.`); return true; }
+      if (r.int(0, 100) < 60 + rog * 0.3) { toast(Tt('{p1} içinde başını önüne eğip kapıdan geçtin. Kimse ikinci kez bakmadı.', { p1: d.name })); return true; }
       toast('Muhafız cüppenin altındaki kılıcı gördü! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false;
     }
     if (v === 'sneak') { const r = new RNG(hash(g.day, hashStr(s.id))); giveSkillXp(g, 'roguery', 40); if (r.int(0, 100) < 30 + rog * 0.5 + dressed) { toast('Kalabalığa karışıp içeri süzüldün. Dikkatli ol.'); return true; } toast('Muhafızlar seni fark etti! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false; }
@@ -136,7 +136,7 @@ function inside(ctx, s) {
     p.inSettlement = s.id;
     rememberPrices(g, ctx.sim, s);
     if (s.kind === 'town') g.deliverNews(n => n.at <= g.day || Math.hypot(n.x - s.x, n.y - s.y) < 700); // inns carry fresher word than the road
-    if (plagued(s)) toast(`${s.name} sokaklarında salgın var. Burada oyalanan bölüğe bulaşabilir; iyi bir cerrah riski azaltır.`, 'war');
+    if (plagued(s)) toast(Tt('{p1} sokaklarında salgın var. Burada oyalanan bölüğe bulaşabilir; iyi bir cerrah riski azaltır.', { p1: s.name }), 'war');
     { const gl = s.kind !== 'village' ? gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next(), s.owner === g.player.clan) : null; const gr = gl ? null : greetingHere(g, s); if (gl || gr) toast(gl || gr); }
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
@@ -211,7 +211,7 @@ function inside(ctx, s) {
         drawRail(); drawHead();
       }, { tip: 'Bir çoban köpeği: gece nöbeti, av yardımı ve biraz moral' });
       { const kb = g.kingdomOfSettlement(s), bg = kb && s.kind === 'town' ? bountyOf(g, kb.id) : 0;
-        if (bg) act(`Başındaki ödülü öde (${fmt(bg)})`, async () => {
+        if (bg) act(Tt('Başındaki ödülü öde ({p1})', { p1: fmt(bg) }), async () => {
           const ok = await choice('Kadı', Tt('<p>Kadı defteri açıyor: {p1} başına <b>{p2}</b> altın ödül koymuş. Öderseniz kayıt silinir, peşinizdeki avcılar geri çağrılır.</p>', { p1: kb.name, p2: fmt(bg) }), [{ label: Tt('Öde ({p1} altın)', { p1: fmt(bg) }), value: 1, primary: true, disabled: g.player.gold < bg }, { label: 'Vazgeç', value: 0 }]);
           if (ok && payBounty(g, kb.id)) { toast('Kayıt silindi. Bu diyarda artık aranmıyorsun.', 'good'); drawRail(); drawHead(); ctx.refresh(); }
         }, { tip: 'Bu diyarda aranıyorsun. Öde, kaydın silinsin, avcılar geri dönsün.' }); }
@@ -353,7 +353,7 @@ function inside(ctx, s) {
       for (let t = 0; t < hours; t += step) { g.player.safeUntil = g.day * 24 + g.hour + 3; ctx.sim.advance(step); }
       g.player.waiting = false;
       if (scene?.setTime) scene.setTime(g.hour);
-      toast(`${hours >= 24 ? Math.round(hours / 24) + ' gün' : hours + ' saat'} dinlendin. Yaralı: ${p.troops.reduce((a, t) => a + t.wounded, 0)}`);
+      toast(Tt('{p1} dinlendin. Yaralı: {p2}', { p1: hours >= 24 ? Tt('{p1} gün', { p1: Math.round(hours / 24) }) : Tt('{p1} saat', { p1: hours }), p2: p.troops.reduce((a, t) => a + t.wounded, 0) }));
       drawHead(); drawSide(); ctx.refresh();
     }
     async function waitHeal() {
@@ -363,7 +363,7 @@ function inside(ctx, s) {
     }
     drawHead(); drawSide();
     go(venueList(g, s)[0]?.id || 'market');
-    if (s.kind === 'town' && isTournament(g, s)) setTimeout(() => toast(`${s.name} meydanında turnuva var!`, 'good', () => go('arena')), 600);
+    if (s.kind === 'town' && isTournament(g, s)) setTimeout(() => toast(Tt('{p1} meydanında turnuva var!', { p1: s.name }), 'good', () => go('arena')), 600);
   });
 }
 function hasQuest(g, n) { const period = Math.floor(g.day / 7); return !(g.player.offered || {})[n.id + ':' + period] && ((hash(hashStr(n.id), period, 77) % 100) < 72); }
@@ -403,7 +403,7 @@ async function wandererTalk(ctx, s, h) {
   const v = await choice(h.name, Tt('<p><i>“{p1}”</i></p><p class="muted">Öne çıkan yetenekler: {p2}</p>', { p1: h.story || 'Yollar beni buraya getirdi. Bir efendiye, bir sancağa ihtiyacım var.', p2: sk }), [
     { label: Tt('Bana katıl ({p1} altın)', { p1: fmt(h.hireCost) }), value: 'hire', primary: true, disabled: g.player.gold < h.hireCost },
     { label: 'Bir kadeh ısmarla ve hikâyesini dinle', value: 'story' }, { label: 'Hoşça kal', value: 'bye' }], { portrait: ctx.heroPortrait(h, 140) });
-  if (v === 'hire') { if (hireCompanion(g, h)) { toast(`${h.name} bölüğüne katıldı!`, 'good'); g.chronicle(`${h.name}, ${playerHero(g).name} hizmetine girdi.`); } }
+  if (v === 'hire') { if (hireCompanion(g, h)) { toast(Tt('{p1} bölüğüne katıldı!', { p1: h.name }), 'good'); g.chronicle(`${h.name}, ${playerHero(g).name} hizmetine girdi.`); } }
   else if (v === 'story') { if (g.player.gold >= 5) g.player.gold -= 5; await choice(h.name, `<p>${h.backstory || h.story || 'Uzun bir gece. Hikâye acı, şarap tatlı.'}</p>`, [{ label: 'Sağlığına', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
 }
 const SK_TR = { oneHanded: 'Tek El', twoHanded: 'İki El', polearm: 'Mızrak', bow: 'Yay', crossbow: 'Arbalet', throwing: 'Fırlatma', riding: 'Binicilik', athletics: 'Atletizm', smithing: 'Demircilik', scouting: 'İzcilik', tactics: 'Taktik', roguery: 'Hilekârlık', charm: 'Hitabet', leadership: 'Liderlik', trade: 'Ticaret', steward: 'Kâhyalık', medicine: 'Hekimlik', engineering: 'Mühendislik' };
@@ -493,8 +493,8 @@ async function broker(ctx, s) {
   for (const h of nobles) opts.push({ label: Tt('{p1} için fidye al ({p2} altın)', { p1: h.name, p2: fmt(ransomFor(g, h)) }), value: 'h:' + h.id });
   opts.push({ label: 'Vazgeç', value: 'x' });
   const v = await choice('Fidye Simsarı', `<p><i>“Esir mi? Ben esir değil, fırsat görürüm. Sağ olsunlar da yeter.”</i></p>`, opts);
-  if (v === 'troops') { const r = sellPrisoners(g); toast(`${r.n} esir için ${fmt(r.total)} altın aldın.`, 'good'); }
-  else if (typeof v === 'string' && v.startsWith('h:')) { const h = g.heroes[v.slice(2)]; const gold = ransomFor(g, h); g.player.gold += gold; h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(x => x !== h.id); toast(`${h.name} fidye karşılığı serbest bırakıldı: +${fmt(gold)}`, 'good'); g.chronicle(Tt('{p1} fidye ödenerek serbest bırakıldı.', { p1: h.name })); }
+  if (v === 'troops') { const r = sellPrisoners(g); toast(Tt('{p1} esir için {p2} altın aldın.', { p1: r.n, p2: fmt(r.total) }), 'good'); }
+  else if (typeof v === 'string' && v.startsWith('h:')) { const h = g.heroes[v.slice(2)]; const gold = ransomFor(g, h); g.player.gold += gold; h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(x => x !== h.id); toast(Tt('{p1} fidye karşılığı serbest bırakıldı: +{p2}', { p1: h.name, p2: fmt(gold) }), 'good'); g.chronicle(Tt('{p1} fidye ödenerek serbest bırakıldı.', { p1: h.name })); }
 }
 async function noticeBoard(ctx, s) {
   const g = ctx.g;
@@ -573,7 +573,7 @@ async function hideout(ctx, s) {
     for (const v of g.settlementsNear(s.x, s.y, 120, ['village', 'town'])) { v.security = Math.min(100, (v.security || 50) + 15); for (const nn of v.notables || []) changeRelation(g, nn, 3); }
     questsOnHideoutCleared(ctx, s);
     if (home) await chiefDown(ctx, chief, 'lair');
-    toast(`${s.name} temizlendi. Çevre köyler sana minnettar.`, 'good');
+    toast(Tt('{p1} temizlendi. Çevre köyler sana minnettar.', { p1: s.name }), 'good');
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   }
 }
@@ -606,13 +606,13 @@ async function holdingCard(g, v) {
       { label: Tt('Sat ({p1} altın)', { p1: fmt(back) }), value: 'sell', danger: true },
       { label: 'Kapat', value: 0, primary: !h.burnt },
     ].filter(Boolean), { cls: 'sk-enc' });
-    if (v2 === 'fix' && repairHolding(g, h)) toast(`${k.name} yeniden ayağa kalktı.`, 'good');
-    if (v2 === 'sell') { const ok = await choice('Satış', Tt('<p>{p1} köylülerden birine {p2} altına geçecek. Emin misin?</p>', { p1: k.name, p2: fmt(back) }), [{ label: 'Sat', value: 1, danger: true }, { label: 'Vazgeç', value: 0, primary: true }]); if (ok) toast(`${k.name} satıldı: ${fmt(sellHolding(g, h))} altın.`, 'info'); }
+    if (v2 === 'fix' && repairHolding(g, h)) toast(Tt('{p1} yeniden ayağa kalktı.', { p1: k.name }), 'good');
+    if (v2 === 'sell') { const ok = await choice('Satış', Tt('<p>{p1} köylülerden birine {p2} altına geçecek. Emin misin?</p>', { p1: k.name, p2: fmt(back) }), [{ label: 'Sat', value: 1, danger: true }, { label: 'Vazgeç', value: 0, primary: true }]); if (ok) toast(Tt('{p1} satıldı: {p2} altın.', { p1: k.name, p2: fmt(sellHolding(g, h)) }), 'info'); }
     return;
   }
   const opts = Object.values(HOLDINGS).map(k => { const c = canHold(g, v, k.id); return { label: Tt('{p1} ({p2} altın)', { p1: k.name, p2: fmt(k.cost) }), value: k.id, disabled: !c.ok, tip: c.ok ? Tt('{p1} Ortalama günde {p2} altın; hasat ve mevsimle değişir.', { p1: k.desc, p2: k.daily }) : c.why }; });
   const pick = await choice('Toprak edin', Tt('<p>Köyün ileri gelenleri satılık bir şeyler olduğunu söylüyor. Bey olmadan da toprağa kök salmanın yolu bu: az ama düzenli bir gelir, ortakçılar işi görür, sen yolda olsan da.</p><p class="muted">Mülklerin {p1}/{p2}. Getiri bir atölyeden azdır; köy yağmalanırsa yanabilir, onarılması gerekir.</p>', { p1: holdings(g).length, p2: maxHoldings(g) }), [...opts, { label: 'Vazgeç', value: 0, primary: true }], { cls: 'sk-enc' });
   if (!pick) return;
   const nh = buyHolding(g, v, pick);
-  if (nh) toast(`${v.name} yakınında artık ${({ apiary: 'bir sıra arı kovanın', farm: 'küçük bir çiftliğin', mill: 'bir değirmenin' })[pick] || HOLDINGS[pick].name.toLowerCase()} var. Gelirini hazine dökümünde görebilirsin.`, 'good');
+  if (nh) toast(Tt('{p1} yakınında artık {p2} var. Gelirini hazine dökümünde görebilirsin.', { p1: v.name, p2: Tt(({ apiary: 'bir sıra arı kovanın', farm: 'küçük bir çiftliğin', mill: 'bir değirmenin' })[pick] || '') || HOLDINGS[pick].name.toLowerCase() }), 'good');
 }

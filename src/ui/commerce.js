@@ -131,7 +131,7 @@ export function openCaravanserai(ctx, s, onChange) {
         const r = launchCaravan(g, sim, s, k.id, captain);
         if (!r.ok) return toast(r.why, 'war');
         captain = null;
-        toast(`${r.party.name} develeri yükledi, ${s.name} kapısından çıktı.`, 'good'); ctx.audio?.sfx?.('coins'); ctx.refresh(); onChange && onChange(); draw();
+        toast(Tt('{p1} develeri yükledi, {p2} kapısından çıktı.', { p1: r.party.name, p2: s.name }), 'good'); ctx.audio?.sfx?.('coins'); ctx.refresh(); onChange && onChange(); draw();
       } }, Tt('Kervanı yola çıkar · {p1} altın', { p1: fmt(k.cost) }))));
     if (mine.length) {
       P.body.append(el('div.sk-section', {}, 'Yoldaki kervanların'));
@@ -149,7 +149,7 @@ export function openCaravanserai(ctx, s, onChange) {
             el('button.sk-btn.small', { onclick: () => { P.close(); ctx.closeTown?.(); ctx.focusParty?.(p.id); } }, 'Haritada göster'),
             el('button.sk-btn.small.danger', { onclick: async () => {
               const v = await choice('Kervanı dağıt', Tt('<p>{p1} dağıtılacak. Develer ve arabalar satılır, sana {p2} altın kalır.{p3}</p>', { p1: p.name, p2: fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3)), p3: cap ? (' ' + Tt('{p1} bölüğüne döner.', { p1: cap.name })) : '' }), [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
-              if (v === 'y') { const back = disbandCaravan(g, p); toast(`Kervan dağıtıldı: +${fmt(back)} altın.`); ctx.refresh(); onChange && onChange(); draw(); }
+              if (v === 'y') { const back = disbandCaravan(g, p); toast(Tt('Kervan dağıtıldı: +{p1} altın.', { p1: fmt(back) })); ctx.refresh(); onChange && onChange(); draw(); }
             } }, 'Dağıt'))));
       }
       const avg = recentIncome(g.player.cvLog, 7, g.day);

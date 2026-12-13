@@ -140,8 +140,8 @@ function familyAction(ctx, h) {
   const inParty = (g.player.companions || []).includes(h.id);
   const go = e => {
     e.stopPropagation();
-    if (inParty) { g.player.companions = g.player.companions.filter(x => x !== h.id); h.party = null; for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === h.id) g.player.roles[r] = null; UI.toast(`${h.name} konağa döndü.`); }
-    else { g.player.companions.push(h.id); h.party = g.player.partyId; h.isLord = true; UI.toast(`${h.name} bölüğüne katıldı.`, 'good'); }
+    if (inParty) { g.player.companions = g.player.companions.filter(x => x !== h.id); h.party = null; for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === h.id) g.player.roles[r] = null; UI.toast(Tt('{p1} konağa döndü.', { p1: h.name })); }
+    else { g.player.companions.push(h.id); h.party = g.player.partyId; h.isLord = true; UI.toast(Tt('{p1} bölüğüne katıldı.', { p1: h.name }), 'good'); }
     const p = e.target.closest('.sk-panel'); const reopen = () => { p?.querySelector('button.sk-x')?.click(); openClan(ctx); };
     reopen();
   };
@@ -205,7 +205,7 @@ function clanFinance(ctx, c) {
       stat('Günlük gelir', sgn(tIn) + ' d', 'pos'),
       stat('Günlük gider', sgn(tOut) + ' d', 'neg'),
       stat('Net', sgn(net) + ' d', net >= 0 ? 'pos' : 'neg'),
-      days != null ? stat('Hazine yeter', Tt('{p1} gün', { p1: fmt(days) }), days < 10 ? 'neg' : '', 'Bugünkü gelir ve giderle, hazinen boşalana kadar geçecek gün') : stat(`Son ${ledger.length || 0} gün`, sgn(sumIn - sumOut) + ' d', sumIn - sumOut >= 0 ? 'pos' : 'neg')),
+      days != null ? stat('Hazine yeter', Tt('{p1} gün', { p1: fmt(days) }), days < 10 ? 'neg' : '', 'Bugünkü gelir ve giderle, hazinen boşalana kadar geçecek gün') : stat(Tt('Son {p1} gün', { p1: ledger.length || 0 }), sgn(sumIn - sumOut) + ' d', sumIn - sumOut >= 0 ? 'pos' : 'neg')),
     sec('Son 30 Günün Defteri', chart),
     E('div.sk-grid2', {}, table('Gelirler', inc, 'pos'), table('Giderler', wag, 'neg')),
     g.player.workshopIncome ? E('p.rl-note', {}, Tt('Atölyelerinin bugüne dek getirdiği toplam: {p1} dinar.', { p1: sgn(g.player.workshopIncome) })) : null);
@@ -736,7 +736,7 @@ function councilTab(ctx, k, panelApi) {
     if (isRuler) {
       const oc = CN.overruleCost(g, k);
       card.append(E('div.sk-section', {}, 'Son söz senin'), E('div.cn-vote', {},
-        E('button.sk-btn.small', { onclick: () => { const r = CN.resolve(g, sim, k); UI.toast(`Divanın kararına uydun: ${r.passes ? 'kabul' : 'ret'}.`); ctx.refresh?.(); redraw(); } }, `Divana uy (${t.passes ? 'kabul' : 'ret'})`),
+        E('button.sk-btn.small', { onclick: () => { const r = CN.resolve(g, sim, k); UI.toast(Tt('Divanın kararına uydun: {p1}.', { p1: r.passes ? 'kabul' : 'ret' })); ctx.refresh?.(); redraw(); } }, `Divana uy (${t.passes ? 'kabul' : 'ret'})`),
         E('button.sk-btn.small.green', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, true); UI.toast('Fermanın: kabul.', 'good'); ctx.refresh?.(); redraw(); } }, `Ferman: kabul (${oc})`),
         E('button.sk-btn.small.danger', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, false); UI.toast('Fermanın: ret.'); ctx.refresh?.(); redraw(); } }, `Ferman: ret (${oc})`)));
     }

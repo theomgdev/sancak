@@ -142,7 +142,7 @@ function buildTab(ctx, s, changed) {
         el('div', {}, el('b', {}, `${F.BUILDINGS[cur].name} → ${F.level(s, cur) + 1}. seviye`), el('span.muted', {}, ('  ' + Tt('·  {p1} gün kaldı', { p1: days })))),
         bar(s.build.progress, need),
         el('div.muted.small', {}, Tt('{p1} / {p2} iş · günde {p3}', { p1: fmt(s.build.progress), p2: fmt(need), p3: rate.total }))),
-      el('button.sk-btn.small' + (g.player.gold >= rc ? '.primary' : ''), { disabled: g.player.gold < rc ? true : null, onclick: () => { const c = F.rush(g, s); if (c) { toast(`Ustalara ${fmt(c)} altın ödedin; iş yarın bitecek.`, 'good'); ctx.audio?.sfx?.('coins'); changed(); } } }, Tt('Hızlandır · {p1} altın', { p1: fmt(rc) })));
+      el('button.sk-btn.small' + (g.player.gold >= rc ? '.primary' : ''), { disabled: g.player.gold < rc ? true : null, onclick: () => { const c = F.rush(g, s); if (c) { toast(Tt('Ustalara {p1} altın ödedin; iş yarın bitecek.', { p1: fmt(c) }), 'good'); ctx.audio?.sfx?.('coins'); changed(); } } }, Tt('Hızlandır · {p1} altın', { p1: fmt(rc) })));
   } else {
     yard.append(el('div.fv-yard__ico', {}, '☼'), el('div.fv-yard__main', {}, el('b', {}, 'Sırada inşaat yok'), el('div.muted', {}, Tt('Ustalar gündelik işe bakıyor: {p1}. ({p2})', { p1: F.DAILY[s.daily]?.name, p2: F.DAILY[s.daily]?.eff }))));
   }
@@ -169,7 +169,7 @@ function buildTab(ctx, s, changed) {
       el('div.fv-b__head', {}, el('span.fv-b__ico', {}, b.icon), el('b', {}, b.name), el('span.fv-pips', {}, Array.from({ length: b.max }, (_, i) => el('i', { class: i < lv ? 'on' : i < lv + queued ? 'q' : '' })))),
       el('div.fv-b__eff', {}, lv ? b.eff(lv) : 'Henüz yok'),
       lv < b.max ? el('div.muted.small', {}, Tt('Sonraki: {p1} · ~{p2} gün', { p1: b.eff(lv + 1), p2: days })) : el('div.muted.small', {}, 'En üst seviyede'),
-      el('button.sk-btn.small' + (maxed ? '' : '.green'), { disabled: maxed ? true : null, onclick: () => { if (F.queueBuilding(s, id)) { toast(`${b.name} sıraya alındı.`); ctx.audio?.sfx?.('hammer'); changed(); } } }, lv >= b.max ? 'Tamam' : queued ? 'Sırada' : cur ? 'Sıraya ekle' : 'İnşaata başla'));
+      el('button.sk-btn.small' + (maxed ? '' : '.green'), { disabled: maxed ? true : null, onclick: () => { if (F.queueBuilding(s, id)) { toast(Tt('{p1} sıraya alındı.', { p1: b.name })); ctx.audio?.sfx?.('hammer'); changed(); } } }, lv >= b.max ? 'Tamam' : queued ? 'Sırada' : cur ? 'Sıraya ekle' : 'İnşaata başla'));
     tip(card, b.desc);
     grid.append(card);
   }
@@ -209,7 +209,7 @@ function garrisonTab(ctx, s, changed) {
     }
     return box;
   };
-  cols.append(list(`Bölüğün (${fmt(healthyCount(p))} sağlam)`, p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${F.garrisonCap(s)})`, s.garrison, 'take'));
+  cols.append(list(Tt('Bölüğün ({p1} sağlam)', { p1: fmt(healthyCount(p)) }), p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${F.garrisonCap(s)})`, s.garrison, 'take'));
   root.append(cols);
   let wage = 0; for (const t of s.garrison) wage += t.count * (TROOPS[t.id]?.wage || 1) * 0.5;
   root.append(el('p.muted', {}, Tt('Garnizonun günlük ücreti: {p1} altın (sahra ücretinin yarısı). Kışla her gün yeni asker yazar; talim meydanı onları yükseltir.', { p1: fmt(wage) })));
@@ -225,7 +225,7 @@ function governorTab(ctx, s, changed) {
   if (gov) {
     root.append(el('div.fv-govnow.sk-card', {}, ctx.heroPortrait ? ctx.heroPortrait(gov, 72) : null,
       el('div', {}, el('b', {}, gov.name), el('div.muted', {}, `${s.name} valisi`), skillLine(gov)),
-      el('button.sk-btn.small', { onclick: () => { F.releaseGovernor(g, s); toast(`${gov.name} valilikten çekildi.`); changed(); } }, 'Görevden al')));
+      el('button.sk-btn.small', { onclick: () => { F.releaseGovernor(g, s); toast(Tt('{p1} valilikten çekildi.', { p1: gov.name })); changed(); } }, 'Görevden al')));
   } else root.append(el('p.muted', {}, 'Bu yerleşimin valisi yok. Bir yoldaşını atarsan bölüğünden ayrılıp burada kalır; becerileri tımara işler.'));
   root.append(el('div.sk-section', {}, 'Adaylar'));
   const cands = F.governorCandidates(g).sort((a, b) => F.governorScore(b) - F.governorScore(a));
@@ -234,7 +234,7 @@ function governorTab(ctx, s, changed) {
     root.append(el('div.fv-cand', {}, ctx.heroPortrait ? ctx.heroPortrait(h, 48) : null,
       el('div', {}, el('b', {}, h.name), skillLine(h), el('div.muted.small', {}, govEffects(h))),
       el('span.fv-score', {}, F.governorScore(h)),
-      el('button.sk-btn.small.green', { onclick: () => { F.setGovernor(g, s, h.id); toast(`${h.name} artık ${s.name} valisi.`, 'good'); changed(); } }, 'Vali ata')));
+      el('button.sk-btn.small.green', { onclick: () => { F.setGovernor(g, s, h.id); toast(Tt('{p1} artık {p2} valisi.', { p1: h.name, p2: s.name }), 'good'); changed(); } }, 'Vali ata')));
   }
   root.append(el('p.muted.small', {}, 'Mühendislik inşaatı, Kâhyalık refahı ve vergiyi, Önderlik sadakati ve milisi, Taktik asayişi güçlendirir. Vali bölüğünden ayrılır; görevden alınca geri döner.'));
   return root;

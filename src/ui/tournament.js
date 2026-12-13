@@ -151,7 +151,7 @@ export function runTournament(ctx, s) {
         g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı!', { p1: me.name, p2: s.name }));
         say(Tt('Şampiyon: {p1}! {p2} altın ve {p3} senin!', { p1: me.name, p2: fmt(prizeGold), p3: ITEMS[prizeItem].name }), 'big good');
         for (const h of lords) changeRelation(g, h, 2);
-        toast(`${s.name} turnuvasının şampiyonu oldun!`, 'good');
+        toast(Tt('{p1} turnuvasının şampiyonu oldun!', { p1: s.name }), 'good');
         const opts = dedicationOptions(g, s, lords);
         rounds.push([champ]); drawBracket();
         choice('Zaferini kime adarsın?', '<p>Kalabalık susup bekliyor. Şampiyon, zaferini birine adayabilir.</p>', opts.map((o, i) => ({ label: o.label, value: i, primary: i === 0 })), { locked: true }).then(i => {

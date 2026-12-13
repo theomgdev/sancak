@@ -70,7 +70,7 @@ export function openArmy(ctx) {
           el('div.ar-row__num', {}, el('b', {}, fmt(healthyCount(q))), el('span', {}, 'asker')),
           el('div.ar-row__num', {}, el('b', {}, fmt(partyPower(q, g))), el('span', {}, 'güç')),
           el('div.ar-row__num', {}, el('b', {}, d < 8 ? 'yanında' : `${Math.round(d)}`), el('span', {}, d < 8 ? '' : 'fersah geride')),
-          el('button.sk-btn.small', { onclick: () => { A.release(g, q); toast(`${h?.name || 'Bey'} ordudan ayrıldı.`); ctx.refresh?.(); draw(); } }, 'Serbest bırak')));
+          el('button.sk-btn.small', { onclick: () => { A.release(g, q); toast(Tt('{p1} ordudan ayrıldı.', { p1: h?.name || 'Bey' })); ctx.refresh?.(); draw(); } }, 'Serbest bırak')));
       }
       P.body.append(el('h3.sk-section', {}, 'Sancağının altındakiler'), list);
     }
@@ -81,7 +81,7 @@ export function openArmy(ctx) {
     for (const { q, d, info } of cands.slice(0, 14)) {
       const h = g.heroes[q.leader]; const c = g.clans[q.clan];
       const btn = info.ok
-        ? el('button.sk-btn.small.primary', { disabled: (clan.influence || 0) < info.cost, onclick: () => { const r = A.summon(g, q); if (r.ok) { toast(`${h?.name} çağrına uydu ve yola çıktı.`, 'good'); ctx.refresh?.(); draw(); } else toast(r.reason, 'war'); } }, Tt('Çağır · {p1} nüfuz', { p1: info.cost }))
+        ? el('button.sk-btn.small.primary', { disabled: (clan.influence || 0) < info.cost, onclick: () => { const r = A.summon(g, q); if (r.ok) { toast(Tt('{p1} çağrına uydu ve yola çıktı.', { p1: h?.name }), 'good'); ctx.refresh?.(); draw(); } else toast(r.reason, 'war'); } }, Tt('Çağır · {p1} nüfuz', { p1: info.cost }))
         : el('span.ar-row__why', {}, info.reason);
       if (info.ok) tip(btn, () => breakdown('Çağrının bedeli (nüfuz)', info.rows, info.cost));
       cl.append(el('div.ar-row' + (info.ok ? '' : '.off'), {},

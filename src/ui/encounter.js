@@ -101,7 +101,7 @@ export async function openEncounter(ctx, partyId, forced) {
   // caught on the road by people who mean harm: there is no stepping out of this moment, only a choice
   const v = await choice(name, text, opts, { portrait: art, cls: 'sk-enc', locked: caught });
   if (v === 'tribute') return payTribute(ctx, q, toll);
-  if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(`${fmt(paid)} altın ödedin. Avcılar atlarını çevirip gidiyor; ${g.kingdoms[q.kingdom]?.name || 'diyar'} artık seni aramıyor.`, 'good'); ctx.refresh(); } return; }
+  if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(Tt('{p1} altın ödedin. Avcılar atlarını çevirip gidiyor; {p2} artık seni aramıyor.', { p1: fmt(paid), p2: g.kingdoms[q.kingdom]?.name || 'diyar' }), 'good'); ctx.refresh(); } return; }
   if (v === 'single') return singleCombat(ctx, q, chief);
   if (v === 'lure') return lureMen(ctx, q, h, lureRoom, name, art);
   if (v && String(v).startsWith('rf_')) return refugeeDeed(ctx, q, v, name, art);
@@ -114,7 +114,7 @@ export async function openEncounter(ctx, partyId, forced) {
     const n = healthyCount(q), cost = n * 12; if (g.player.gold < cost) return;
     g.player.gold -= cost; for (const t of q.troops) { const k = t.count - (t.wounded || 0); if (k > 0) addTroops(p, t.id, k); }
     g.removeParty(q); addTrait(g, 'honor', -1);
-    toast(`${n} kaçak asker sancağının altına girdi. ${fmt(cost)} altın.`, 'good'); ctx.refresh(); return;
+    toast(Tt('{p1} kaçak asker sancağının altına girdi. {p2} altın.', { p1: n, p2: fmt(cost) }), 'good'); ctx.refresh(); return;
   }
   if (v === 'talk') { await openLordTalk(ctx, h, { party: q }); if (g.parties[q.id] && g.hostile(p, q) && forced) return openEncounter(ctx, partyId, true); return; }
   if (v === 'extort') {
@@ -122,14 +122,14 @@ export async function openEncounter(ctx, partyId, forced) {
     if (ratio > 1.3) {
       const take = Math.round(q.gold * 0.5) + 80; q.gold = Math.max(0, q.gold - take); g.player.gold += take;
       for (const [gid, n] of Object.entries(q.cargo)) { const k = Math.floor(n * 0.4); if (k > 0) { g.player.inventory.goods[gid] = (g.player.inventory.goods[gid] || 0) + k; q.cargo[gid] -= k; } }
-      addTrait(g, 'honor', -15); addTrait(g, 'mercy', -6); toast(`${fmt(take)} altın ve bir miktar mal aldın. Bu duyulacak.`, 'war');
+      addTrait(g, 'honor', -15); addTrait(g, 'mercy', -6); toast(Tt('{p1} altın ve bir miktar mal aldın. Bu duyulacak.', { p1: fmt(take) }), 'war');
       const k = g.kingdoms[g.partyKingdomId(q)]; if (k) { const r = g.heroes[g.clans[k.ruler]?.leader]; if (r) changeRelation(g, r, -8); }
     } else { toast('Seni ciddiye almadılar. Saldırmaya hazırlanıyorlar!', 'war'); declareHostile(ctx, q); return fight(ctx, q, 'enemy'); }
     return;
   }
   if (v === 'flee') {
     const fleeOk = ctx.sim.partySpeed(p) >= ctx.sim.partySpeed(q) * 0.9 || troopCount(p) < 6;
-    if (!fleeOk) { const lose = Math.ceil(troopCount(p) * 0.12); for (let i = 0; i < lose; i++) { const t = p.troops[i % p.troops.length]; if (t) removeTroops(p, t.id, 1); } toast(`${lose} adam artçı olarak geride kaldı.`, 'war'); }
+    if (!fleeOk) { const lose = Math.ceil(troopCount(p) * 0.12); for (let i = 0; i < lose; i++) { const t = p.troops[i % p.troops.length]; if (t) removeTroops(p, t.id, 1); } toast(Tt('{p1} adam artçı olarak geride kaldı.', { p1: lose }), 'war'); }
     g.player.safeUntil = g.day * 24 + g.hour + 3;
     const ang = Math.atan2(p.y - q.y, p.x - q.x);
     ctx.sim.setDestination(p, p.x + Math.cos(ang) * 12, p.y + Math.sin(ang) * 12, { type: 'point' });
@@ -176,7 +176,7 @@ async function payTribute(ctx, q, toll) {
   addTrait(g, 'valor', -2); addRenown(g, -1);
   if (g.player.escort) ctx.caravanLost && ctx.caravanLost('toll');
   const who = q.kind === 'bandit' ? 'Haydutlar' : partyName(g, q);
-  toast(`${who} haracı alıp yol verdi.`, 'war');
+  toast(Tt('{p1} haracı alıp yol verdi.', { p1: who }), 'war');
   // they are done with you for a while; you get a head start
   g.player.safeUntil = g.day * 24 + g.hour + 8; q.target = null; q.disorganized = 2;
   ctx.sim.fleeFrom && ctx.sim.fleeFrom(q, p);

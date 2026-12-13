@@ -97,12 +97,12 @@ async function whisper(ctx, s) {
   const pickLord = async (q) => { const r = await choice('Hancı', `<p class="muted">${q}</p>`, [...lords.map(h => ({ label: h.name, value: h.id })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' }); return r && r !== 'x' ? g.heroes[r] : null; };
   if (v === 'praise') {
     const r = spreadGossip(g, s, 'praise'); if (!r) return;
-    if (r.soon) { toast(`Bu kasabada adın zaten dilden dile. ${r.soon} gün bekle.`, 'info'); return; }
+    if (r.soon) { toast(Tt('Bu kasabada adın zaten dilden dile. {p1} gün bekle.', { p1: r.soon }), 'info'); return; }
     await choice('Hancı', Tt('<p>O akşam hanın her masasında senin adın geçiyor. Hancı her anlatışta düşmanların sayısını biraz daha artırıyor.</p><p class="muted">{p1} altın. Ünün +{p2}. Adın bir süre çok anılacak; yalanların varsa daha çok sorgulanır.</p>', { p1: fmt(r.cost), p2: r.renown }), [{ label: 'Güzel', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'slander') {
     const t = await pickLord('Kimin adını karalayacaksın?'); if (!t) return;
     const r = spreadGossip(g, s, 'slander', t); if (!r) return;
-    if (r.soon) { toast(`Hancı bir hafta dolmadan yeni bir söz yaymaz. ${r.soon} gün bekle.`, 'info'); return; }
+    if (r.soon) { toast(Tt('Hancı bir hafta dolmadan yeni bir söz yaymaz. {p1} gün bekle.', { p1: r.soon }), 'info'); return; }
     addTrait(g, 'honor', -2);
     await choice('Hancı', Tt('<p>Birkaç gün içinde {p1} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">{p2} hanedanı nüfuz kaybetti (−{p3}).</p>{p4}', { p1: t.name, p2: t.name, p3: r.loss, p4: r.traced ? Tt('<p class="neg">Sözün kaynağı sana kadar izlendi. {p1} bunu öğrendi.</p>', { p1: t.name }) : '' }), [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'intel') {

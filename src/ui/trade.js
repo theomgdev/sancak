@@ -791,7 +791,7 @@ export function openTrade(ctx, settlement) {
       el('button.sk-btn.small', { tip: 'Yiyecek ve yük atları dışında heybendeki her şeyi bu pazarda sat.', onclick: () => {
         const r = sellCargo(g, v);
         if (!r.n) { sfx('error'); toast('Satılacak ticari mal yok.', 'war'); return; }
-        session.earned += r.earned; sfx('coins'); toast(`${fmt(r.n)} parça mal satıldı: +${fmt(r.earned)} altın.`, 'good');
+        session.earned += r.earned; sfx('coins'); toast(Tt('{p1} parça mal satıldı: +{p2} altın.', { p1: fmt(r.n), p2: fmt(r.earned) }), 'good');
         sync(); after();
       } }, 'Ticari yükü sat'));
     const wrap = el('div.tr-goods', {}, quick, root);
@@ -844,7 +844,7 @@ export function openTrade(ctx, settlement) {
         side === 'L' ? el('button.tr-equip', { tip: 'Kuşan', onclick: ev => {
           ev.stopPropagation();
           const slot = slotForEquip(hero, it);
-          if (slot && equipItem(g, hero.id, slot, entry.id)) { sfx('shield'); toast(`${it.name} kuşanıldı.`, 'good'); hideTip(); sync(); after(); } else sfx('error');
+          if (slot && equipItem(g, hero.id, slot, entry.id)) { sfx('shield'); toast(Tt('{p1} kuşanıldı.', { p1: it.name }), 'good'); hideTip(); sync(); after(); } else sfx('error');
         } }, '⚔') : null);
       r.addEventListener('click', ev => {
         const n = ev.ctrlKey || ev.metaKey ? entry.count : ev.shiftKey ? Math.min(5, entry.count) : 1;

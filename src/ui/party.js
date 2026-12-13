@@ -204,7 +204,7 @@ export function openParty(ctx) {
       el('div.pt-head__acts', {}, el('button.sk-btn.small.green', { tip: 'Tek terfi yolu olan bütün hazır askerleri terfi ettir.', onclick: () => {
         const r = upgradeAllSingle(g);
         if (!r.n) { sfx('error'); toast('Terfiye hazır (ya da parası yetecek) asker yok.', 'war'); return; }
-        sfx('levelup'); toast(`${fmt(r.n)} asker terfi etti (${fmt(r.spent)} altın).`, 'good'); changed();
+        sfx('levelup'); toast(Tt('{p1} asker terfi etti ({p2} altın).', { p1: fmt(r.n), p2: fmt(r.spent) }), 'good'); changed();
       } }, 'Hazırları terfi ettir')));
   }
 
@@ -279,7 +279,7 @@ export function openParty(ctx) {
         const role = sel.value || null;
         const prev = role && g.player.roles?.[role] && g.heroes[g.player.roles[role]];
         assignRole(g, h.id, role); sfx('seal');
-        if (role) toast(`${h.name} artık ${ROLES.find(r => r.id === role).name}.${prev && prev.id !== h.id ? (' ' + Tt('({p1} görevden alındı)', { p1: prev.name })) : ''}`, 'good');
+        if (role) toast(Tt('{p1} artık {p2}.{p3}', { p1: h.name, p2: ROLES.find(r => r.id === role).name, p3: prev && prev.id !== h.id ? (' ' + Tt('({p1} görevden alındı)', { p1: prev.name })) : '' }), 'good');
         changed();
       });
       const top = Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -303,7 +303,7 @@ export function openParty(ctx) {
     if (!p.prisoners.length) { prisBox.append(el('div.tr-empty', {}, 'Zincirde kimse yok.')); return; }
     prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, (Tt('{p1} tutsak · fidye değeri', { p1: fmt(p.prisoners.reduce((a, t) => a + t.count, 0)) }) + ' ')), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
       here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: Tt('{p1} fidyecilerine bütün tutsakları sat.', { p1: here.name }), onclick: () => {
-        const r = sellPrisoners(g); sfx('coins'); toast(`${fmt(r.n)} tutsak fidyecilere satıldı: +${fmt(r.total)} altın.`, 'good'); changed();
+        const r = sellPrisoners(g); sfx('coins'); toast(Tt('{p1} tutsak fidyecilere satıldı: +{p2} altın.', { p1: fmt(r.n), p2: fmt(r.total) }), 'good'); changed();
       } }, 'Fidyecilere sat') : el('span.muted.pt-pris__hint', {}, 'Bir şehirde fidyecilere satabilirsin.')));
     for (const st of p.prisoners.slice().sort((a, b) => (TROOPS[b.id]?.tier || 0) - (TROOPS[a.id]?.tier || 0))) {
       const t = TROOPS[st.id] || { name: st.id, tier: 1 };
@@ -347,7 +347,7 @@ export function openRecruit(ctx, settlement) {
       el('div.pt-head__acts', {}, el('button.sk-btn.primary', { disabled: avail ? null : true, tip: Tt('Açık sıralardaki bütün gönüllüleri al (yaklaşık {p1} altın). Bölük sınırında durur.', { p1: fmt(allCost) }), onclick: () => {
         const r = recruitAll(g, sim, notables);
         if (!r.n) { sfx('error'); toast(r.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor ya da gönüllü kalmadı.', 'war'); return; }
-        sfx('drum'); toast(`${fmt(r.n)} gönüllü sancağına katıldı (${fmt(r.spent)} altın).${r.full ? ' Bölük sınırına ulaştın.' : ''}`, 'good'); changed();
+        sfx('drum'); toast(Tt('{p1} gönüllü sancağına katıldı ({p2} altın).{p3}', { p1: fmt(r.n), p2: fmt(r.spent), p3: r.full ? ' Bölük sınırına ulaştın.' : '' }), 'good'); changed();
       } }, 'Hepsini al')));
     clear(grid);
     if (!notables.length) { grid.append(el('div.tr-empty', {}, 'Burada sözü geçen kimse yok.')); return; }
@@ -390,7 +390,7 @@ export function openRecruit(ctx, settlement) {
       mine.length > 1 ? el('button.sk-btn.small.block', { onclick: () => {
         const r = recruitAll(g, sim, [n]);
         if (!r.n) { sfx('error'); toast(r.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor.', 'war'); return; }
-        sfx('drum'); toast(`${n.name}: ${fmt(r.n)} gönüllü katıldı (${fmt(r.spent)} altın).`, 'good'); changed();
+        sfx('drum'); toast(Tt('{p1}: {p2} gönüllü katıldı ({p3} altın).', { p1: n.name, p2: fmt(r.n), p3: fmt(r.spent) }), 'good'); changed();
       } }, `${n.name.split(' ')[0]} bekleyenlerini al`) : null);
   }
 }

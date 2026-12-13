@@ -53,7 +53,7 @@ async function siegeCamp(ctx, s) {
       for (let i = 0; i < d; i++) passDay(ctx, s);
       if (e.id === 'ram') eng.ram = true; else eng[e.id] = Math.min(e.max, eng[e.id] + e.step);
       giveSkillXp(g, 'engineering', 80 * d);
-      toast(`${e.name} hazır.`, 'good');
+      toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
     } else if (v === 'wait') passDay(ctx, s);
     else if (v === 'lift') { s.siege = null; p.besieging = null; toast('Kuşatmayı kaldırdın.'); return; }
     else if (v === 'assault') { await assault(ctx, s); return; }
@@ -64,7 +64,7 @@ function passDay(ctx, s) {
   const g = ctx.g, p = playerParty(g), sg = s.siege;
   for (let h = 0; h < 24; h += 4) { g.player.safeUntil = g.day * 24 + g.hour + 5; ctx.sim.advance(4); }
   s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
-  if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(`${s.name} açlıktan kırılıyor!`, 'war'); }
+  if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(Tt('{p1} açlıktan kırılıyor!', { p1: s.name }), 'war'); }
   sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0));
   ctx.refresh();
 }
@@ -86,7 +86,7 @@ async function assault(ctx, s) {
     addRenown(g, s.kind === 'town' ? 60 : 35);
     const v = await choice(Tt('{p1} düştü!', { p1: s.name }), Tt('<p>Sancağın {p1} burçlarında dalgalanıyor. Halk kapılarını kapatmış, ne yapacağını bekliyor.</p>', { p1: s.name }), [
       { label: 'Halka dokunma, düzeni sağla', value: 'mercy', primary: true }, { label: 'Askerlere üç gün yağma izni ver', value: 'sack', danger: true }]);
-    if (v === 'sack') { const gold = Math.round(s.prosperity * 0.4); g.player.gold += gold; s.prosperity = Math.round(s.prosperity * 0.7); s.loyalty = 5; addTrait(g, 'mercy', -15); p.morale = Math.min(100, p.morale + 15); toast(`Yağmadan ${fmt(gold)} altın toplandı.`, 'war'); }
+    if (v === 'sack') { const gold = Math.round(s.prosperity * 0.4); g.player.gold += gold; s.prosperity = Math.round(s.prosperity * 0.7); s.loyalty = 5; addTrait(g, 'mercy', -15); p.morale = Math.min(100, p.morale + 15); toast(Tt('Yağmadan {p1} altın toplandı.', { p1: fmt(gold) }), 'war'); }
     else { addTrait(g, 'mercy', 8); s.loyalty = 40; }
     if (!g.playerKingdomId()) g.notify('Bağımsız bir hanedan olarak toprak tuttun. Bir krallık ilan etmek için Hanedan ekranına bak.', 'good', { type: 'clan' });
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
