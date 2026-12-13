@@ -59,6 +59,29 @@ export const tx = s => {
   if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
   return s;
 };
+/** A whole sentence that was stored already filled in (an old save's chronicle line, written in Turkish): find the
+ *  dictionary template it was built from, then rebuild the English one with the same names. Plain text only. */
+let sentRes = null;
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const sentTx = s => {
+  if (!dict || typeof s !== 'string' || !s || dict[s] != null) return tx(s);
+  if (!sentRes) {
+    sentRes = [];
+    for (const k in dict) {
+      if (k.length < 12 || !k.includes('{p1}') || k.includes('<') || typeof dict[k] !== 'string') continue;
+      const names = [...k.matchAll(/\{(p\d+)\}/g)].map(m => m[1]);
+      const lit = k.split(/\{p\d+\}/);
+      if (lit.some((x, i) => i > 0 && i < lit.length - 1 && !x)) continue; // two names side by side cannot be told apart
+      sentRes.push([new RegExp('^' + lit.map(reEsc).join('(.+?)') + '$'), names, dict[k]]);
+    }
+  }
+  for (const [re, names, en] of sentRes) {
+    const m = re.exec(s); if (!m) continue;
+    const v = {}; names.forEach((n, i) => { v[n] = cultTx(m[i + 1]); });
+    return en.replace(/\{(p\d+)\}/g, (x, n) => v[n] ?? x);
+  }
+  return tx(s);
+};
 /** Culture words (peoples, realm nouns, titles) whose bare form clashes with an ordinary word: Han is a ruler here, not an inn; Birlik is a union, not a troop. */
 const CULT_EN = { Han: 'Khan', Birlik: 'Union', Hanlık: 'Khanate', Yarlık: 'Jarldom', Krallık: 'Kingdom', Emirlik: 'Emirate', Despotluk: 'Despotate', Knezlik: 'Principality' };
 export const cultTx = s => (dict && typeof s === 'string' && CULT_EN[s] ? CULT_EN[s] : tx(s));

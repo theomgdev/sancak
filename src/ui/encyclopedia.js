@@ -6,7 +6,7 @@
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
 import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 const PL = (tr, en) => (TLANG === 'en' ? en : tr);
-import { locale, dsep, tx as TX, cultTx as CX } from '../i18n/index.js';
+import { locale, dsep, tx as TX, cultTx as CX, sentTx as SX } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
@@ -200,6 +200,8 @@ function nameIndex(g) {
   for (const s of vals(g.settlements)) if (s.kind === 'town' || s.kind === 'castle') add(s.name, { type: 'settlement', id: s.id });
   for (const c of vals(g.clans)) add(c.name, { type: 'clan', id: c.id });
   for (const k of vals(g.kingdoms)) add(k.short, { type: 'kingdom', id: k.id });
+  for (const k of vals(g.kingdoms)) add(TX(k.name), { type: 'kingdom', id: k.id }); // English forms, for translated chronicle lines
+  for (const c of vals(g.clans)) add(TX(c.name), { type: 'clan', id: c.id });
   const hs = vals(g.heroes).sort((a, b) => (b.alive - a.alive) || ((b.isLord ? 1 : 0) - (a.isLord ? 1 : 0)));
   for (const h of hs) add(h.name, { type: 'hero', id: h.id });
   for (const s of vals(g.settlements)) if (s.kind === 'village' || (s.kind === 'hideout' && !s.hidden)) add(s.name, { type: 'settlement', id: s.id });
@@ -212,7 +214,7 @@ function nameIndex(g) {
 }
 /** Splits text into strings and codex links for every known name in it. */
 export function linkify(ctx, text, onNav = null) {
-  const s = String(text ?? '');
+  const s = TLANG === 'en' ? SX(String(text ?? '')) : String(text ?? ''); // old saves keep Turkish lines; rebuild them in English
   const { map, re } = nameIndex(ctx.g);
   if (!re) return [s];
   const out = []; let last = 0; re.lastIndex = 0; let m;
