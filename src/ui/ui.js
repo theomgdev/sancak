@@ -1,4 +1,9 @@
 // Tiny DOM toolkit shared by every Sancak panel. No framework: elements, panels, tooltips, toasts.
+// Plain strings passed here go through the language dictionary (src/i18n), so a whole text that has a
+// translation shows translated without the caller knowing; in Turkish nothing changes.
+import { tx } from '../i18n/index.js';
+export { t } from '../i18n/index.js';
+const TX_ATTRS = new Set(['title', 'aria-label', 'placeholder']);
 export function el(tag, attrs = {}, ...kids) {
   const [t, ...cls] = tag.split('.');
   const e = document.createElement(t || 'div');
@@ -8,13 +13,13 @@ export function el(tag, attrs = {}, ...kids) {
     if (k === 'class') e.className += (e.className ? ' ' : '') + v;
     else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
     else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
-    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'html') e.innerHTML = tx(v);
     else if (k === 'text') e.textContent = v;
     else if (k === 'tip') tip(e, v);
     else if (k === 'dataset') Object.assign(e.dataset, v);
-    else e.setAttribute(k, v === true ? '' : v);
+    else e.setAttribute(k, v === true ? '' : TX_ATTRS.has(k) ? tx(v) : v);
   }
-  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(typeof k === 'string' ? tx(k) : String(k)));
   return e;
 }
 export const $ = (s, r = document) => r.querySelector(s);
@@ -36,7 +41,7 @@ function showTip(ev) {
   if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
   tipFor = ev.currentTarget;
   const v = typeof c === 'function' ? c() : c;
-  clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = v;
+  clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = tx(v);
   tipEl.classList.add('on'); moveTip(ev);
 }
 function moveTip(ev) {

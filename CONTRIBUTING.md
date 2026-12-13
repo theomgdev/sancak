@@ -32,6 +32,17 @@ If an issue has been discussed and you want to implement it:
 
 **AI-assisted code** is accepted when it was produced with a current frontier model, a human has read and tested every line, and the pull request says so. You are responsible for it as if you wrote it by hand.
 
+## Translations
+
+Sancak is written in Turkish. Other languages are dictionaries in `src/i18n/`, keyed by the Turkish text itself, so a line that is not translated yet simply shows in Turkish.
+
+1. Run `node tools/i18n-missing.mjs en` (or your language code) to see what is missing, file by file.
+2. Add lines to `src/i18n/en.js`: the Turkish text exactly as it is in the code, then your translation. Keep any `{placeholders}`.
+3. For a new language, copy `en.js` to `xx.js`, add it to `LANGS` and `DICTS` in `src/i18n/index.js`.
+4. Texts built with `${…}` in the code cannot be matched; open an issue naming them, or wrap them as `t('… {name} …', { name })`.
+
+Translations are very welcome as pull requests, since they touch no game logic.
+
 ## Licence of contributions
 
 By opening a pull request you confirm that you have the right to submit the code, and you agree that your contribution is licensed under the project's [LICENSE](LICENSE). Because the licence lets the author grant commercial permissions, you also grant the author a perpetual, worldwide, royalty-free right to use, modify and relicense your contribution as part of Sancak, including commercially. Your name stays in the history and in the credits.

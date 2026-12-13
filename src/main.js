@@ -12,7 +12,8 @@ import { audio } from './audio/audio.js';
 import { overloadFactor } from './sim/load.js';
 import { foodRows } from './sim/realism.js';
 import { GOODS, FOOD_IDS } from './data/goods.js';
-import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
+import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar, t } from './ui/ui.js';
+import { LANG, LANGS, setLang } from './i18n/index.js';
 import { rankOf, RANKS, LEAVE_AFTER, canTakeLeave, discharge } from './sim/enlist.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
@@ -101,22 +102,31 @@ async function showTitle() {
       el('h1', {}, 'Sancak'),
       el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
       el('div.sk-title__menu', {},
-        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, `Devam et: ${last.name}`) : null,
+        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, t('Devam et: {name}', { name: last.name })) : null,
         el('button.sk-btn' + (last ? '' : '.primary'), { onclick: async () => { audio.init(); const d = await pickDifficulty(); if (d == null) return; t.remove(); newGame(false, d); } }, 'Yeni sefer'),
-        camps.length ? el('button.sk-btn', { onclick: () => showCampaigns(t) }, camps.length > 1 ? `Bütün seferler (${camps.length})` : 'Seferler') : null,
+        camps.length ? el('button.sk-btn', { onclick: () => showCampaigns(t) }, camps.length > 1 ? t('Bütün seferler ({n})', { n: camps.length }) : 'Seferler') : null,
         el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
       ),
       el('p.sk-title__age', {}, '18 yaş ve üzeri içindir. Savaş, şiddet, esaret, entrika ve yetişkin temaları içerir; bunlar açık sahnelerle değil, anlatı ve sonuçlarla işlenir.'),
       el('p.sk-title__foot', {}, 'Her dünya bir tohumdan doğar; ufka yürüdükçe yeni krallıklar belirir.'),
+      el('div.sk-title__lang', {}, langSelect()),
     ));
   document.body.append(t);
   audio.music('title', 'steppe');
 }
+// language picker: the choice is kept in the browser and the page reloads in the new language
+function langSelect(before = null) {
+  return el('select.sk-select', { 'aria-label': 'Dil', onchange: async e => {
+    setLang(e.target.value); toast('Dil değişti; sayfa yeniden açılıyor.', 'info');
+    try { before && await before(); } catch { /* reload anyway */ }
+    setTimeout(() => location.reload(), 500);
+  } }, Object.entries(LANGS).map(([id, name]) => el('option', { value: id, selected: id === LANG ? true : null }, name)));
+}
 // the road's weight is chosen once, at the start, and stays with the character
 async function pickDifficulty() {
-  const v = await choice('Hangi yoldan?', '<p>Bu seçim sefer boyunca değişmez. Her karakterin tek bir kaydı vardır ve geri dönülmez anlarda kendiliğinden yazılır: kaybedilen savaş kaybedilmiş kalır.</p>'
-    + DIFFICULTY.map(d => `<p class="sk-diff"><b>${d.name}.</b> ${d.desc}</p>`).join(''),
-    DIFFICULTY.map(d => ({ label: `${d.name}: ${d.sub}`, value: d.id, primary: d.id === 1, tip: d.desc })));
+  const v = await choice('Hangi yoldan?', '<p>' + t('Bu seçim sefer boyunca değişmez. Her karakterin tek bir kaydı vardır ve geri dönülmez anlarda kendiliğinden yazılır: kaybedilen savaş kaybedilmiş kalır.') + '</p>'
+    + DIFFICULTY.map(d => `<p class="sk-diff"><b>${t(d.name)}.</b> ${t(d.desc)}</p>`).join(''),
+    DIFFICULTY.map(d => ({ label: `${t(d.name)}: ${t(d.sub)}`, value: d.id, primary: d.id === 1, tip: d.desc })));
   return v == null ? null : v;
 }
 async function showCampaigns(titleEl) {
@@ -582,14 +592,14 @@ const hud = {
     this.sGold._v.textContent = fmt(g.player.gold);
     const lim = partyLimit(g, ctx.sim).total;
     const am = (g.player.army || []).map(id => g.parties[id]).filter(q => q && q.army === p.id);
-    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}` + (am.length ? ` · ordu ${fmt(am.reduce((a, q) => a + healthyCount(q), healthyCount(p)))}` : '');
+    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}` + (am.length ? ` · ${t('ordu')} ${fmt(am.reduce((a, q) => a + healthyCount(q), healthyCount(p)))}` : '');
     this.sTroops.classList.toggle('warn', troopCount(p) > lim);
     this.liveStats(g, p);
     this.paceTick(g, p);
     this.sRenown._v.textContent = fmt(c.renown); this.sInf._v.textContent = fmt(c.influence);
     this.meName.textContent = h.name;
     const k = g.kingdoms[c.kingdom];
-    this.meSub.textContent = `${c.name} · ${k ? (g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : 'Bağımsız'}`;
+    this.meSub.textContent = `${c.name} · ${k ? t(g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : t('Bağımsız')}`;
     clear(this.hpBar).append(bar(h.hp, 100, h.hp < 40 ? 'red' : 'green'));
     if (!this.portrait.firstChild || this._pAge !== Math.floor(g.age(h))) { this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
     for (const b of this.root.querySelectorAll('.sk-speed')) b.classList.toggle('on', (ctx.paused ? 0 : ctx.speed) === +b.dataset.s);
@@ -687,12 +697,15 @@ function openSettings() {
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
       el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close && p.close(); } }, mapMode() === 'atlas' ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)'),
       HAS_GL ? null : el('span.sk-muted', {}, 'Tarayıcın WebGL sunmadığı için atlas görünümü kullanılıyor.')),
+    el('div.sk-section', {}, 'Dil'),
+    el('label.sk-set', {}, el('span', {}, 'Dil'), langSelect(() => autosave()), el('span')),
+    el('p.muted', { style: { fontSize: '.85rem', margin: '0 0 .4rem' } }, 'Oyunun dili. Çevirisi henüz olmayan yazılar Türkçe kalır.'),
     el('div.sk-section', {}, 'Oyun'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       el('button.sk-btn', { onclick: async () => { await autosave(); toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
       el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında'),
       el('button.sk-btn', { onclick: async () => { if (await choice('Ana menü', '<p>Sefer kaydedilip ana menüye dönülecek. Başka bir karakterle sürdürebilir ya da yeni bir sefere çıkabilirsin.</p>', [{ label: 'Kaydet ve ana menüye dön', primary: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { await autosave(); location.reload(); } } }, 'Ana menüye dön')),
-    el('p.muted', { style: { fontSize: '.85rem', marginTop: '.6rem' } }, `Yol: ${DIFFICULTY[ctx.g.player.difficulty ?? 1].name}. Bu karakterin tek kaydı var; savaşlardan, esaretten ve büyük kararlardan sonra kendiliğinden yazılır.`),
+    el('p.muted', { style: { fontSize: '.85rem', marginTop: '.6rem' } }, t('Yol: {name}. Bu karakterin tek kaydı var; savaşlardan, esaretten ve büyük kararlardan sonra kendiliğinden yazılır.', { name: t(DIFFICULTY[ctx.g.player.difficulty ?? 1].name) })),
   );
 }
 

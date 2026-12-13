@@ -149,3 +149,5 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: 
   .sk-panel__sub { font-size: .86rem; }
   .sk-panel__body { padding: .7rem .75rem .9rem; }
 }
+.sk-select { background: var(--ink-3, #2a251d); color: var(--vellum, #e9dfc6); border: 1px solid rgba(184,144,62,.45); padding: .3rem .5rem; font: inherit; border-radius: 3px; }
+.sk-title__lang { margin-top: .9rem; }
