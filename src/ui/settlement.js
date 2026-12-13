@@ -218,6 +218,10 @@ function inside(ctx, s) {
         act('Atölyeler', async () => { const m = await import('./commerce.js'); m.openWorkshops({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Atölye satın al, büyüt, dönüştür' });
         act('Kervansaray', async () => { const m = await import('./commerce.js'); m.openCaravanserai({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Kendi kervanını donat ve yola çıkar' });
       }
+      if (s.kind !== 'village' && s.owner === g.player.clan) {
+        act('Beylere ziyafet', async () => { const m = await import('./hall.js'); await m.lordFeast(ctx, s); drawSide(); drawHead(); }, { tip: 'Yakındaki beyleri salonuna davet et. Mevsimde bir.' });
+        act('Divan kur', async () => { const m = await import('./hall.js'); await m.divan(ctx, s); drawSide(); drawHead(); }, { tip: 'Halkın dertlerini dinle ve hüküm ver. Haftada bir.' });
+      }
       if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü Yönet' : '♜ Tımar Divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
     }
