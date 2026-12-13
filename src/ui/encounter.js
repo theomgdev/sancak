@@ -2,6 +2,7 @@
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
+import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor } from '../sim/sim.js';
@@ -43,6 +44,8 @@ export async function openEncounter(ctx, partyId, forced) {
   let text = '';
   const rng = new RNG(hash(g.day, g.hour | 0, partyId.length));
   if (q.kind === 'bandit') text = `<p>${forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'} ${name}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>`;
+  const chief = chiefOfParty(g, q);
+  if (chief) text = `<p>${forced ? 'Yolu kesen' : 'Yaklaştığın'} kalabalığın önünde biri var: <b>${chief.name}</b>. ${famed(chief)}; başına ${fmt(bounty(chief))} altın ödül konmuş.</p><p class="muted">${TEMPERS[chief.temper].hint}</p>`;
   else if (q.kind === 'deserter') text = `<p>Yırtık pırtık sancaksız bir bölük. Zırhlar paslı, gözler aç. Birinin göğsünde sökülmüş bir arma izi var. <i>“Biz kimsenin askeri değiliz artık,”</i> diyor öndeki. <i>“Ama karnımız hâlâ doyacak.”</i></p>`;
   else if (q.kind === 'caravan') text = `<p>${name} yolda ilerliyor. Kervanbaşı seni görünce muhafızlarına işaret ediyor.</p>`;
   else if (q.kind === 'villager') text = `<p>${name} öküz arabalarıyla pazara mal taşıyor. Seni görünce tedirginleşiyorlar.</p>`;
@@ -59,6 +62,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'villager' && !hostile) opts.push({ label: 'Köylülerin mallarına el koy', value: 'extort' });
   if (q.kind === 'deserter') { const n = healthyCount(q), cost = n * 12, room = partyLimit(g, ctx.sim).total - troopCount(p);
     opts.push({ label: `Onları bölüğüne al (${fmt(cost)} altın)`, value: 'hire', disabled: g.player.gold < cost || room < n, tip: room < n ? 'Bölüğünde bu kadar adama yer yok.' : 'Kaçak askerler eğitimli ve ucuzdur. Kaçtıkları diyarda bunu duyan beyler hoşlanmaz.' }); }
+  if (chief?.temper === 'proud' && hostile) opts.push({ label: `${chief.name} ile teke tek dövüş`, value: 'single', tip: `Kazanırsan reis düşer, çetesi dağılır. Kaybedersen yaralanır, kesenin üçte birini bırakırsın. Şansın aşağı yukarı %${Math.round(chiefDuelOdds(playerHero(g).power || 80, chief) * 100)}.` });
   const caught = forced && hostile;
   const toll = caught ? tributeFor(g, p, q) : null;
   if (caught && toll) opts.push({ label: `Haraç ver (${toll.label})`, value: 'tribute', tip: toll.tip });
@@ -71,6 +75,7 @@ export async function openEncounter(ctx, partyId, forced) {
   // caught on the road by people who mean harm: there is no stepping out of this moment, only a choice
   const v = await choice(name, text, opts, { portrait: art, cls: 'sk-enc', locked: caught });
   if (v === 'tribute') return payTribute(ctx, q, toll);
+  if (v === 'single') return singleCombat(ctx, q, chief);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
     return fight(ctx, q, 'player');
@@ -112,7 +117,9 @@ function tributeFor(g, p, q) {
   const mine = partyPower(p, g), theirs = partyPower(q, g);
   if (theirs < mine * 0.8) return null; // they would not dare ask, and you would not pay
   const bandit = q.kind === 'bandit' || q.kind === 'deserter';
-  const want = Math.round((bandit ? 40 : 120) + g.player.gold * (bandit ? 0.22 : 0.3) + healthyCount(q) * (bandit ? 2 : 3));
+  const chief = chiefOfParty(g, q);
+  if (chief?.temper === 'cruel') return null; // he wants blood, not silver
+  const want = Math.round(((bandit ? 40 : 120) + g.player.gold * (bandit ? 0.22 : 0.3) + healthyCount(q) * (bandit ? 2 : 3)) * (chief?.temper === 'greedy' ? 1.5 : 1));
   const gold = Math.min(g.player.gold, want);
   const short = want - gold;
   const goods = [];
@@ -310,6 +317,7 @@ async function aftermath(ctx, q, result, side, extra) {
     addRenown(g, result.renown || 1);
     if (q.kind === 'bandit') {
       addTrait(g, 'valor', 4);
+      const ch = chiefOfParty(g, q); if (ch) await chiefDown(ctx, ch, 'battle');
       const lair = g.settlements[q.home];
       if (lair && lair.kind === 'hideout' && !lair.cleared && !g.player.known[lair.id]) { g.player.known[lair.id] = true; g.notify(`Sağ kalan bir haydut yuvalarının yerini söyledi: ${lair.name}.`, 'war', { type: 'settlement', id: lair.id }); ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
     }
@@ -418,4 +426,32 @@ async function ownCaravan(ctx, q) {
   opts.push({ label: 'Yolunuza devam edin', value: null, primary: true });
   const v = await choice(q.name || 'Kervanın', text, opts, { portrait: cap ? ctx.heroPortrait(cap, 140) : shieldOf(g, g.player.clan, 120), cls: 'sk-enc' });
   if (v) { const s = g.settlements[v]; ctx.sim.setDestination(q, s.x, s.y, { type: 'settlement', id: s.id }); q.mode = 'trade'; toast(`${q.name} ${s.name} yoluna koyuldu.`); }
+}
+
+// A named chief falls: the price on his head, his blade, his name in the chronicle and in the songs.
+export async function chiefDown(ctx, c, how) {
+  const g = ctx.g, h = playerHero(g);
+  const gold = chiefFalls(g, c); g.player.gold += gold;
+  addRenown(g, 10 + Math.round(c.fame / 8)); addTrait(g, 'valor', 4);
+  const pool = Object.keys(ITEMS).filter(id => ['1h', '2h', 'polearm'].includes(ITEMS[id].type) && ITEMS[id].tier >= 4);
+  const blade = pool.length ? pool[(c.id.length * 7 + g.day) % pool.length] : null; if (blade) addItem(g, blade);
+  g.chronicle(`${h.name}, adı korkuyla anılan ${c.name} haydudunu ${how === 'duel' ? 'teke tek dövüşte' : how === 'lair' ? 'yuvasında' : 'yolda'} yere serdi.`);
+  (g.player.deeds ||= []).push({ day: g.day, kind: 'victory', place: '', foe: c.name, count: 1, strong: true });
+  await choice(`${c.name} düştü`, `<p>${how === 'duel' ? 'Kılıcı elinden kaydı, dizleri çözüldü.' : 'Reisleri düşünce çetenin kalanı dört bir yana dağıldı.'} Köylerde bu akşam ateşler daha rahat yanacak.</p><p class="pos">Başındaki ödül: +${fmt(gold)} altın${blade ? ` · ${ITEMS[blade].name} artık senin` : ''}</p>`, [{ label: 'Devam', primary: true }]);
+}
+async function singleCombat(ctx, q, c) {
+  const g = ctx.g, h = playerHero(g);
+  const odds = chiefDuelOdds(h.power || 80, c);
+  const rng = new RNG(hash(g.day, g.hour | 0, c.id.length));
+  giveSkillXp(g, 'oneHanded', 70); giveSkillXp(g, 'athletics', 30);
+  if (rng.chance(odds)) {
+    g.removeParty(q);
+    await chiefDown(ctx, c, 'duel');
+  } else {
+    const take = Math.round(g.player.gold / 3); g.player.gold -= take; h.hp = Math.max(15, (h.hp || 100) - 40);
+    c.fame = Math.min(100, c.fame + 6);
+    g.player.safeUntil = g.day * 24 + g.hour + 6;
+    await choice('Yenildin', `<p>${c.name} kılıcının ucunu boğazına dayıyor, sonra gülerek çekiyor. <i>“Sözüm söz. Canın sende kalsın; keseni ben alayım.”</i></p><p class="neg">−${fmt(take)} altın. Yaralısın. Adın onun türküsünde geçecek.</p>`, [{ label: 'Devam', primary: true }]);
+  }
+  ctx.refresh();
 }

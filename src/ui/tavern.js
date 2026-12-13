@@ -3,6 +3,7 @@
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, addRenown, addTrait, giveSkillXp } from '../sim/player.js';
 import { troopCount } from '../sim/game.js';
+import { chiefRumors, bounty, famed, TEMPERS } from '../sim/chiefs.js';
 import { fill } from '../data/flavor.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import {
@@ -23,6 +24,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       { label: `Bölüğe bir tur ısmarla (${fmt(roundCost(g))} altın)`, value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : `${men} adama bir kadeh. Moral birkaç gün yüksek kalır.` },
       s.kind === 'town' ? { label: `Şölen ver (${fmt(feastCost(g))} altın)`, value: 'feast', disabled: !f.ok, tip: f.wait ? `Son şölenin üstünden bir hafta geçmedi (${f.wait} gün kaldı).` : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
       hasPleasureHouse(s) ? { label: `Adamlara arka sokaktaki evin yolunu göster (${fmt(pleasureCost(g))} altın)`, value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
+      chiefRumors(g, s.x, s.y).length ? { label: 'Başına ödül konmuş biri var mı?', value: 'heads', tip: 'Adı duyulmuş haydut reisleri, başlarındaki ödül ve yuvalarının kabaca nerede olduğu.' } : null,
       { label: 'Kulağına eğil...', value: 'whisper', tip: 'Para karşılığı dedikodu yaydırmak, bir beyin izini sürmek, birini bir sarayın içine sokmak.' },
       { label: 'Oda tut (20 altın)', value: 'rest', disabled: g.player.gold < 20 },
       { label: 'Hoşça kal', value: 'bye' },
@@ -58,8 +60,21 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
     }
     if (v === 'rest') { await rest(); return; }
     if (v === 'whisper') { await whisper(ctx, s); continue; }
+    if (v === 'heads') { await heads(ctx, s); continue; }
     return;
   }
+}
+
+// Wanted men: what the innkeeper has heard about the named chiefs, and once in a while exactly where they sleep.
+async function heads(ctx, s) {
+  const g = ctx.g, rng = new RNG(hash(hashStr(s.id), g.day, 91));
+  const lines = chiefRumors(g, s.x, s.y).map(o => {
+    const sure = !g.player.known[o.lair.id] && rng.next() < o.sure;
+    if (sure) { g.player.known[o.lair.id] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
+    const where = g.player.known[o.lair.id] ? `yuvası ${o.lair.name}` : `${o.dir}, ${o.days} günlük yolda bir yerde saklanıyor`;
+    return `<p><b>${o.c.name}</b> · ${TEMPERS[o.c.temper].name.toLowerCase()}, ${famed(o.c)}. Başında <b>${fmt(bounty(o.c))}</b> altın. ${o.c.villages ? `${o.c.villages} köy bastı. ` : ''}Derler ki ${where}.${sure ? ' <span class="pos">(Haritana işaretledin.)</span>' : ''}</p>`;
+  });
+  await choice('Ödüllü başlar', `<p>Hancı sesini alçaltıyor: <i>“Duvara asılı fermanları okuyamayanlar bana sorar.”</i></p>${lines.join('')}`, [{ label: 'Akılda tutarım', primary: true }], { cls: 'sk-enc' });
 }
 
 // The innkeeper's quieter trade: tales for hire, what his guests let slip, and doors into great houses.

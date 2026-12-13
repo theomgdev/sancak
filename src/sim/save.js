@@ -3,7 +3,7 @@ import { Game } from './game.js';
 import { ITEMS } from '../data/items.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
-const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests'];
+const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
 
 function openDB() {
   return new Promise((res, rej) => {

@@ -1,4 +1,5 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
+import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
@@ -72,6 +73,7 @@ export class Sim {
     const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); if (wounded) mul('Yaralılar', 1 - 0.1 * wounded / n);
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
+    if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
     if (p.kind === 'player' && g.player.escort) mul('Kervanla birlikte', 0.85);
     if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
     if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
@@ -692,7 +694,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); }
+    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); }
     this.recruitRefresh();
     g.emit('day');
   }
@@ -804,6 +806,14 @@ export class Sim {
       }
     }
   }
+  chiefsNews() {
+    const g = this.g;
+    for (const n of chiefsDaily(g, this.rng)) {
+      const lair = g.settlements[n.chief.lair];
+      if (n.kind === 'rise') g.notify(`Yollarda yeni bir ad dolaşıyor: ${n.chief.name}. ${lair ? lair.name + ' civarında adam topluyormuş.' : ''}`, 'war');
+      else g.notify(`${n.chief.name} ${n.village.name} köyünü bastı. Köylüler korku içinde.`, 'war', { type: 'settlement', id: n.village.id });
+    }
+  }
   // men who walked away from a war that went on too long: better armed than looters, hungrier than soldiers
   spawnDeserters(s) {
     const g = this.g;
@@ -829,10 +839,14 @@ export class Sim {
     const g = this.g;
     const bt = BANDIT_TYPES.find(b => b.id === s.banditType) || BANDIT_TYPES[0];
     const p = g.makeParty('bandit', s.x + this.rng.float(-2, 2), s.y + this.rng.float(-2, 2), { home: s.id, name: bt.name, banditType: bt.id });
-    const n = size || this.rng.int(bt.size[0], bt.size[1]);
+    const chief = s.chief && g.chiefs?.[s.chief];
+    const leads = chief && !chief.dead && !chiefParty(g, chief);
+    let n = size || this.rng.int(bt.size[0], bt.size[1]);
+    if (leads) { n = chiefBandSize(chief, n); p.chief = chief.id; p.name = `${chief.name} çetesi`; }
     for (let i = 0; i < n; i++) addTroops(p, this.rng.pick(bt.troops), 1);
-    if (this.rng.chance(0.15)) addTroops(p, bt.boss, 1);
-    p.gold = this.rng.int(50, 400); p.morale = 50;
+    if (leads) addTroops(p, bt.boss, 2 + Math.floor(chief.fame / 40));
+    else if (this.rng.chance(0.15)) addTroops(p, bt.boss, 1);
+    p.gold = this.rng.int(50, 400) + (leads ? Math.round(chief.fame * 8) : 0); p.morale = leads ? 70 : 50;
     return p;
   }
   lordsDaily() {

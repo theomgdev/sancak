@@ -3,6 +3,7 @@
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
 import { remember } from '../sim/memory.js';
+import { chiefParty, bounty } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { renderPortrait } from '../gfx/portrait.js';
@@ -14,7 +15,7 @@ import { TROOPS, BANDIT_TYPES } from '../data/troops.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
-import { fight, declareHostile } from './encounter.js';
+import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
@@ -508,12 +509,15 @@ async function hideout(ctx, s) {
   const g = ctx.g, p = playerParty(g);
   const bt = BANDIT_TYPES.find(b => b.id === s.banditType) || BANDIT_TYPES[0];
   const rng = new RNG(hash(hashStr(s.id), g.day));
-  const n = rng.int(bt.size[0] + 6, bt.size[1] + 14);
-  const v = await choice(s.name, `<p>Yarı çökmüş duvarların ardında ateş yanıyor. ${bt.name} burada yuvalanmış; içeride yaklaşık <b>${n}</b> kişi var gibi. Dar geçitlerden ancak seçme adamlarınla girebilirsin.</p>`, [{ label: 'Saldır!', value: 'y', primary: true, disabled: healthyCount(p) < 4 }, { label: 'Geri çekil', value: 'n' }]);
+  const chief = s.chief && g.chiefs?.[s.chief] && !g.chiefs[s.chief].dead ? g.chiefs[s.chief] : null;
+  const home = chief && !chiefParty(g, chief);
+  const n = rng.int(bt.size[0] + 6, bt.size[1] + 14) + (home ? Math.round(6 + chief.fame / 8) : 0);
+  const who = chief ? (home ? `<p>Burası <b>${chief.name}</b> yuvası. Reis içeride; başında ${fmt(bounty(chief))} altın ödül var.</p>` : `<p>Burası <b>${chief.name}</b> yuvası, ama reis çetesiyle yollarda.</p>`) : '';
+  const v = await choice(s.name, `<p>Yarı çökmüş duvarların ardında ateş yanıyor. ${bt.name} burada yuvalanmış; içeride yaklaşık <b>${n}</b> kişi var gibi. Dar geçitlerden ancak seçme adamlarınla girebilirsin.</p>${who}`, [{ label: 'Saldır!', value: 'y', primary: true, disabled: healthyCount(p) < 4 }, { label: 'Geri çekil', value: 'n' }]);
   if (v !== 'y') return;
   const fake = g.makeParty('bandit', s.x, s.y, { home: s.id, name: bt.name, banditType: bt.id });
   for (let i = 0; i < n; i++) addTroops(fake, rng.pick(bt.troops), 1);
-  addTroops(fake, bt.boss, 1); fake.gold = rng.int(300, 900);
+  addTroops(fake, bt.boss, home ? 3 : 1); fake.gold = rng.int(300, 900);
   const res = await fight(ctx, fake, 'player');
   if (g.parties[fake.id]) g.removeParty(fake);
   if (res?.winner === 'attacker') {
@@ -521,6 +525,7 @@ async function hideout(ctx, s) {
     addRenown(g, 8); g.chronicle(`${playerHero(g).name}, ${s.name} yuvasını dağıttı.`);
     for (const v of g.settlementsNear(s.x, s.y, 120, ['village', 'town'])) { v.security = Math.min(100, (v.security || 50) + 15); for (const nn of v.notables || []) changeRelation(g, nn, 3); }
     questsOnHideoutCleared(ctx, s);
+    if (home) await chiefDown(ctx, chief, 'lair');
     toast(`${s.name} temizlendi. Çevre köyler sana minnettar.`, 'good');
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   }
