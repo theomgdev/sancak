@@ -1,5 +1,6 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
+import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
 import { featuresNear } from '../world/features.js';
 import { HOLDINGS, holdingAt, canHold, buyHolding, sellHolding, repairHolding, repairCost, holdingYield, maxHoldings, holdings, SELL_BACK } from '../sim/homestead.js';
@@ -177,7 +178,7 @@ function inside(ctx, s) {
       { const kb = g.kingdomOfSettlement(s), bg = kb ? bountyOf(g, kb.id) : 0; if (bg) facts.push(['Başında ödül', fmt(bg) + ' altın', `${kb.name} seni arıyor. Atlı ödül avcıları izinde; diyarın bir şehrinde kadıya ödeyip kaydını sildirebilirsin.`]); }
       head.append(
         el('div.sk-town__crest', {}, sh),
-        el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${{ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind]} · ${CULTURES[culture]?.name || ''}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
+        el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${T({ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind])} · ${T(CULTURES[culture]?.name || '')}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
         el('div.sk-town__facts', {}, facts.map(([a, b, t]) => el('div.sk-town__fact', { tip: t }, el('span', {}, a), el('b', {}, b)))),
         el('div.sk-town__clock', {}, g.dateText ? g.dateText() : ''),
         el('button.sk-btn.sk-town__leave', { onclick: close, tip: 'Esc' }, 'Ayrıl ⟶'),

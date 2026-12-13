@@ -1,5 +1,6 @@
 // Core game state: realms activate as the player explores an infinite world.
 import { World, REALM_CELL } from '../world/worldgen.js';
+import { LANG, t as T } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { CULTURES, CULTURE_IDS, makeName, makePlaceName } from '../data/cultures.js';
 import { TROOPS, recruitsFor, troopTree, MILITIA, BANDIT_TYPES } from '../data/troops.js';
@@ -50,7 +51,7 @@ export class Game {
     return 'clear';
   }
   get isNight() { return this.hour < 5 || this.hour >= 20; }
-  dateText() { return `${SEASON_TR[this.season]}, ${this.dayOfSeason}. gün, ${this.year}`; }
+  dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : `${SEASON_TR[this.season]}, ${this.dayOfSeason}. gün, ${this.year}`; }
   age(h) { return (this.day - h.birthDay) / DAYS_PER_YEAR; }
 
   notify(text, kind = 'info', ref = null) {

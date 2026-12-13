@@ -1047,4 +1047,10 @@ export default {
   "Bal suyla buluşur, meşe fıçıda kış boyu uyur.": "Honey meets water and sleeps all winter in oak casks.",
   // weather
   "Açık hava": "Clear",
+  // kinds, cultures
+  "Kale": "Castle",
+  "Kuzey": "North",
+  "Batı": "West",
+  "İmparatorluk": "Empire",
+  "Yayla": "Highlands",
 };
