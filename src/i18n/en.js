@@ -68,4 +68,5 @@ export default {
   'Tayga': 'Taiga', 'Karlı topraklar': 'Snowfields', 'Bataklık': 'Marsh', 'Tepeler': 'Hills', 'Dağlar': 'Mountains',
   'Kıyı': 'Coast', 'Nehir kıyısı': 'Riverbank', 'Deniz': 'Sea',
   'Kaldığın yerden devam ediyorsun.': 'You pick up where you left off.',
+  '➜ Yola çık': '➜ Set off', 'Bölüğün oraya yola çıkar': 'Your party marches there', 'Göster': 'Show', 'Haritada göster': 'Show on map',
 };

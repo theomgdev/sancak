@@ -5,6 +5,7 @@
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
+  travelBtn,
 } from './encyclopedia.js';
 import { taxIncome, BUILDINGS as FIEF_B } from '../sim/fief.js';
 import * as CN from '../sim/council.js';
@@ -172,7 +173,7 @@ function clanFiefs(ctx, c, fiefs) {
       E('td.r', {}, s.kind === 'village' ? '—' : fmt(gar)),
       E('td.r.pos', {}, sgn(inc)),
       E('td.r.neg', {}, up ? sgn(-up) : '—'),
-      E('td.r', {}, s.kind !== 'village' ? E('button.sk-btn.small', { onclick: async () => { const m = await import('./fief.js'); m.openFief(ctx, s); }, tip: s.build?.queue?.length ? `İnşaatta: ${(s.build.queue.map(id => FIEF_B[id]?.name)).join(', ')}` : 'Binalar, garnizon, vali, vergi' }, '♜ Divan') : null, ' ', mapBtn(ctx, s.x, s.y, 'Göster')));
+      E('td.r', {}, s.kind !== 'village' ? E('button.sk-btn.small', { onclick: async () => { const m = await import('./fief.js'); m.openFief(ctx, s); }, tip: s.build?.queue?.length ? `İnşaatta: ${(s.build.queue.map(id => FIEF_B[id]?.name)).join(', ')}` : 'Binalar, garnizon, vali, vergi' }, '♜ Divan') : null, ' ', mapBtn(ctx, s.x, s.y, 'Göster'), ' ', travelBtn(ctx, s)));
   });
   return E('div.rl-pane', {},
     E('div.rl-stats', {}, stat('Günlük vergi', sgn(tin) + ' d', 'pos'), stat('Garnizon gideri', sgn(-tup) + ' d', 'neg'), stat('Net', sgn(tin - tup) + ' d', tin - tup >= 0 ? 'pos' : 'neg'), stat('Toprak', fmt(fiefs.length))),

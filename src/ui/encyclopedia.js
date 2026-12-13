@@ -316,6 +316,11 @@ function mapBtn(ctx, x, y, label = 'Haritada göster') {
   if (!ctx.focusMap || !isFinite(x) || !isFinite(y)) return null;
   return E('button.sk-btn.small.cx-mapbtn', { onclick: e => { e.stopPropagation(); ctx.focusMap(x, y); } }, kindIcon('village', 'cx-ico cx-ico--pin'), label);
 }
+// set off for a place from the book itself: closes the windows and marches
+export function travelBtn(ctx, s) {
+  if (!ctx.goTo || !s || ctx.g?.player?.prisonerOf) return null;
+  return E('button.sk-btn.small.cx-mapbtn', { title: 'Bölüğün oraya yola çıkar', onclick: e => { e.stopPropagation(); UI?.closeAllPanels?.(); ctx.goTo(s); } }, '➜ Yola çık');
+}
 
 // ----- links ------------------------------------------------------------------------------------
 let CUR = null; // live codex instance
@@ -914,7 +919,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
         s.kind !== 'village' && s.kind !== 'hideout' ? ['Milis', fmt(s.militia || 0)] : null,
         s.kind === 'village' && vt ? ['Uğraşı', vt.name] : null,
       ]),
-      bars.length ? E('div.cx-card', {}, E('div.cx-card__t', {}, 'Durum'), bars, E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y))) : E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y))),
+      bars.length ? E('div.cx-card', {}, E('div.cx-card__t', {}, 'Durum'), bars, E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))) : E('div.cx-mapline', {}, mapBtn(ctx, s.x, s.y), ' ', travelBtn(ctx, s))),
     s.kind === 'village' && s.produces?.length ? sec('Ürettikleri', E('div.cx-prod', {}, s.produces.map(pr => { const gd = GOODS[pr.good]; const amt = pr.rate * Math.pow((s.hearth || 300) / 300, 0.85); return E('div.cx-prodi', { tip: gd?.desc || null }, E('b', {}, gd?.name || pr.good), E('small', {}, `günde ~${amt < 1 ? amt.toFixed(1).replace('.', ',') : fmt(amt)}`)); }))) : null,
     vills.length ? sec(`Bağlı Köyler (${vills.length})`, E('div.cx-fiefs', {}, vills.map(v => E('div.cx-fief', {}, kindIcon('village'), L({ type: 'settlement', id: v.id }), E('small.muted', {}, VILLAGE_TYPE_INDEX[v.vtype]?.name || ''), v.raidedUntil > g.day ? E('span.cx-chip.cx-chip--bad', {}, 'yağmalı') : null)))) : null,
     s.kind === 'town' || s.kind === 'castle' ? sec(`Garnizon (${fmt(garTotal)})`, gar.length ? E('table.sk-table.cx-table', {}, E('thead', {}, E('tr', {}, E('th', {}, 'Birlik'), E('th', {}, 'Kademe'), E('th', {}, 'Sınıf'), E('th.r', {}, 'Sayı'))),
