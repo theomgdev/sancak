@@ -5078,6 +5078,15 @@ export default {
   "Yol kenarındaki çalılıklardan çıkan": "Out of the roadside bushes, the",
   "Yaklaştığın": "Ahead, the",
   "seninle denk": "evenly matched with you",
+  // battle results
+  "Zafer!": "Victory!",
+  "Bozgun": "Rout",
+  "Berabere": "Draw",
+  "{p1} Galip": "{p1} Victorious",
+  "Kesin zafer": "Decisive victory",
+  "Yenilgi": "Defeat",
+  "{p1} safha": "{p1} phase(s)",
+  "Otomatik": "Auto-resolved",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

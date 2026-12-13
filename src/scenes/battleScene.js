@@ -1718,7 +1718,7 @@ export function openBattleScene(container, setup, opts = {}) {
       if (battle.retreated === pk) { title = 'Geri Çekiliş'; tone = 'is-retreat'; }
       else if (result.winner === pk) { title = 'Zafer!'; tone = 'is-win'; }
       else { title = 'Bozgun'; tone = 'is-loss'; }
-    } else { title = result.winner ? `${battle.sides[result.winner].name} Galip` : 'Berabere'; tone = 'is-win'; }
+    } else { title = result.winner ? Tt('{p1} Galip', { p1: battle.sides[result.winner].name }) : TXb('Berabere'); tone = 'is-win'; }
     music(tone === 'is-win' ? 'victory' : 'defeat');
     if (tone === 'is-win') sfx('cheer');
     const sub = result.log[result.log.length - 1] || '';
@@ -1738,8 +1738,8 @@ export function openBattleScene(container, setup, opts = {}) {
     elResults.innerHTML = `
       <div class="bt-rsheet ${tone}">
         <div class="bt-seal"></div>
-        <h2>${esc(title)}</h2>
-        <div class="bt-rtag">${esc(tag)} · ${result.phases} safha</div>
+        <h2>${esc(TXb(title))}</h2>
+        <div class="bt-rtag">${esc(TXb(tag))} · ${esc(Tt('{p1} safha', { p1: result.phases }))}</div>
         <p class="bt-rsub">${esc(sub)}</p>
         <div class="bt-rgrid">${tbl(leftKey)}${tbl(other(leftKey))}</div>
         <div class="bt-rspoils">
@@ -1773,7 +1773,7 @@ export function openBattleScene(container, setup, opts = {}) {
       const r = runPhase(battle, aiChooseTactic(battle, 'attacker'), aiChooseTactic(battle, 'defender'));
       lines.push(...r.log);
     }
-    if (lines.length) chronicle(lines, 'Otomatik');
+    if (lines.length) chronicle(lines, TXb('Otomatik'));
     for (const k of SIDES) {
       const S = battle.sides[k];
       disp[k].fit = S.troops.reduce((a, s) => a + s.fit, 0); disp[k].morale = S.morale; disp[k].str = strFrac(k);

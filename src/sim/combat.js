@@ -849,7 +849,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     const wk = adv > 0 ? 'attacker' : 'defender';
     const key = adv > 0 ? `${tac.attacker}>${tac.defender}` : `${tac.defender}>${tac.attacker}`;
     const fl = FLAVOR[key] || 'Tedbir onların lehine işledi.';
-    log.push(Tt('{p1} düşmanın niyetini sezmişti. {p2}', { p1: battle.sides[wk].leader.name, p2: fl }));
+    log.push(Tt('{p1} düşmanın niyetini sezmişti. {p2}', { p1: battle.sides[wk].leader.name, p2: TXc(fl) }));
   }
   for (const n of siegeNotes) log.push(n);
   if (duel) {
