@@ -1,5 +1,6 @@
 // Tournaments: a 16-entrant bracket of duels with tactics, wagers, a cheering crowd and real prizes.
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
+import { remember } from '../sim/memory.js';
 import { playerHero, playerClan, addRenown, giveSkillXp, addItem, changeRelation } from '../sim/player.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { TOURNAMENT_LINES, fill, pickLine } from '../data/flavor.js';
@@ -131,7 +132,7 @@ export function runTournament(ctx, s) {
         giveSkillXp(g, ['oneHanded', 'twoHanded', 'polearm'].sort((a, b) => me.skills[b] - me.skills[a])[0], 90); giveSkillXp(g, 'athletics', 40); giveSkillXp(g, 'tactics', 25);
         if (stake) { if (won) { const pay = Math.round(stake * odds); g.player.gold += pay; purse += pay - stake; say(`Bahsini kazandın: +${fmt(pay)} altın`, 'good'); } else { purse -= stake; say(`Bahsin gitti: −${fmt(stake)} altın`, 'bad'); } }
         if (opp.hero && !won) changeRelation(g, opp.hero, 1);
-        if (opp.hero && won && (opp.hero.traits?.valor || 0) > 0) changeRelation(g, opp.hero, 2); // a brave man respects the one who beat him
+        if (opp.hero && won && (opp.hero.traits?.valor || 0) > 0) { changeRelation(g, opp.hero, 2); remember(g, opp.hero, 'bested'); } // a brave man respects the one who beat him
         const winner = won ? meE : opp;
         const next = []; for (let i = 0; i < alive.length; i += 2) { const a = alive[i], b = alive[i + 1]; if (a.isMe || b.isMe) next.push(winner); else next.push(duel(a, b).w); }
         alive = next; rounds.push(alive.slice()); round++; bet = 0; drawBracket();

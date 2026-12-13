@@ -680,3 +680,7 @@
 .ln-card.dead b::after { content: ' †'; }
 .ln-crown { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); color: var(--gold-hi); font-size: 1rem; text-shadow: 0 1px 3px #000; }
 @keyframes ln-in { from { opacity: 0; transform: translateY(6px); } }
+.cx-mem { margin-top: .6rem; }
+.cx-mem__l { font-size: .86rem; line-height: 1.45; }
+.cx-mem__l.pos { color: #3f6b2a; }
+.cx-mem__l.neg { color: #8a2f1f; }

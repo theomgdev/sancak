@@ -1,6 +1,7 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
+import { remember } from '../sim/memory.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor } from '../sim/sim.js';
@@ -188,7 +189,7 @@ async function demand(ctx, q, forced) {
   for (const [gid, n] of Object.entries(q.cargo || {})) { const k = Math.floor(n * 0.6); if (k > 0) g.player.inventory.goods[gid] = (g.player.inventory.goods[gid] || 0) + k; }
   if (q.kind === 'caravan' || q.kind === 'villager') { addTrait(g, 'honor', -10); addTrait(g, 'mercy', -4); }
   if (out.kind === 'lordYields' && lh) {
-    lh.prisonerOf = 'player'; lh.party = null; g.player.prisonerHeroes.push(lh.id); q.leader = null; changeRelation(g, lh, -8);
+    lh.prisonerOf = 'player'; lh.party = null; g.player.prisonerHeroes.push(lh.id); q.leader = null; changeRelation(g, lh, -8); remember(g, lh, 'captured');
     g.chronicle(`${lh.name}, kılıç bile çekmeden ${h.name} karşısında teslim oldu.`);
     lines += `<p>${lh.name} artık senin esirin.</p>`;
   }
@@ -288,7 +289,7 @@ async function aftermath(ctx, q, result, side, extra) {
   const enemySide = side === 'attacker' ? 'defender' : 'attacker';
   const won = result.winner === side;
   const lost = applyToParty(p, result, side);
-  for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) changeRelation(g, g.heroes[a.leader], 2); }
+  for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
   if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
   const enemyTotals = result.totals?.[enemySide] || {};
   ctx.sim.applyResult(q, { casualties: result.casualties, xp: result.xp, heroWounds: {} }, enemySide);
@@ -351,7 +352,8 @@ async function loot(ctx, q, result, totals, extra) {
   let captured = null;
   if (q.leader) {
     const lh = g.heroes[q.leader];
-    if (lh && rng.chance(0.75)) { captured = lh; lh.prisonerOf = 'player'; lh.party = null; g.player.prisonerHeroes.push(lh.id); q.leader = null; changeRelation(g, lh, -10); g.chronicle(`${lh.name}, ${h.name} tarafından esir alındı.`); }
+    if (lh && rng.chance(0.75)) { captured = lh; lh.prisonerOf = 'player'; lh.party = null; g.player.prisonerHeroes.push(lh.id); q.leader = null; changeRelation(g, lh, -10); remember(g, lh, 'captured'); g.chronicle(`${lh.name}, ${h.name} tarafından esir alındı.`); }
+    else if (lh) remember(g, lh, 'defeated');
   }
   const body = el('div.sk-loot', {},
     el('div.sk-loot__head', {}, el('div.sk-loot__seal', {}, '✠'), el('div', {}, el('h3', {}, 'Zafer'), el('div.muted', {}, `${fmt(totals.killed || 0)} düşman öldü, ${fmt(totals.wounded || 0)} yaralandı. Ün +${result.renown || 1}`))),

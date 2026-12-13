@@ -1,4 +1,5 @@
 // Intrigue: lies that need more lies, tales you pay to spread, and secrets someone had to go and fetch.
+import { remember } from './memory.js';
 // Nothing here is free and nothing is certain. A lie buys goodwill now and a debt later; a secret costs a
 // companion's days and a little of your soul when you use it.
 import { clamp, RNG, hash, hashStr } from '../core/rng.js';
@@ -71,7 +72,7 @@ export function answerDoubt(g, lie, how) {
 export function expose(g, lie) {
   const lord = g.heroes[lie.lord];
   const hit = Math.min(45, 15 * lie.chain);
-  if (lord) rel(lord, -hit);
+  if (lord) { rel(lord, -hit); remember(g, lord, 'lied'); }
   g.player.lies = liesOf(g).filter(l => l !== lie);
   // word travels within his realm: everyone else you lied to there starts asking too
   const k = lord && g.kingdomOfClan?.(lord.clan);
@@ -104,7 +105,7 @@ export function spreadGossip(g, s, kind, target) {
   const tc = g.clans[target.clan];
   const loss = rng.int(15, 35); if (tc) tc.influence = Math.max(0, (tc.influence || 0) - loss);
   const traced = rng.next() < clamp(0.3 - (hero(g).skills?.roguery || 0) / 700, 0.05, 0.3);
-  if (traced) rel(target, -20);
+  if (traced) { rel(target, -20); remember(g, target, 'slandered'); }
   return { cost, loss, traced, target };
 }
 
@@ -175,7 +176,7 @@ export function useSecret(g, secret, how) {
   if (how === 'blackmail') {
     const gold = Math.round(clamp((clan?.gold || 0) * 0.12, 200, 2500));
     if (clan) clan.gold = Math.max(0, clan.gold - gold);
-    g.player.gold += gold; rel(lord, -35);
+    g.player.gold += gold; rel(lord, -35); remember(g, lord, 'blackmail');
     return { gold };
   }
   if (how === 'reveal') { // to his ruler

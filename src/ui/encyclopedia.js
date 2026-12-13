@@ -8,6 +8,7 @@ import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
 import { GOODS, GOOD_IDS, VILLAGE_TYPE_INDEX, WORKSHOP_INDEX } from '../data/goods.js';
+import { memoriesOf, memoryLine } from '../sim/memory.js';
 import { relationBand, RELATION_BANDS, describeSettlement, prosperityBand, NOTABLE_TYPES } from '../data/flavor.js';
 import { SKILL_INDEX, ATTRIBUTES } from '../data/skills.js';
 import { BIOMES } from '../world/worldgen.js';
@@ -816,7 +817,7 @@ PAGES.hero = (ctx, r, L, nav) => {
           ['Seviye', h.level != null ? fmt(h.level) : null],
           ['Savaş gücü', h.power != null ? fmt(h.power) : null],
         ]),
-        g.player && !h.isPlayer ? E('div.cx-relbox', {}, E('div.cx-card__t', {}, 'Sana karşı tavrı'), relMeter(h.relation)) : null,
+        g.player && !h.isPlayer ? E('div.cx-relbox', {}, E('div.cx-card__t', {}, 'Sana karşı tavrı'), relMeter(h.relation), memList(g, h)) : null,
         isMine && ctx.openCharacter ? E('button.sk-btn.small.primary', { onclick: () => ctx.openCharacter(h.id) }, 'Karakter sayfasını aç') : null)),
     sec('Huyu', traits.length ? E('div.cx-traits', {}, traits.map(t => E('span.cx-trait.' + (t.value > 0 ? 'pos' : 'neg'), { tip: `${t.trait}: ${t.value > 0 ? '+' : ''}${t.value}` }, E('i', {}, (t.value > 0 ? '▲' : '▼').repeat(Math.abs(t.value))), t.label))) : null, E('p.cx-sketch', {}, traitSketch(h))),
     h.story ? sec('Hikâyesi', E('p.cx-story', {}, linkify(ctx, h.story, nav))) : null,
@@ -1109,4 +1110,10 @@ export function blazon(spec) {
   let s = parts.join('; ') + '.';
   if (spec.swallow) s += ' Sancağın ucu kırlangıç kuyruğu gibi çatallıdır.';
   return s;
+}
+
+// what this lord remembers of you, strongest first; old memories fade
+function memList(g, h) {
+  const ms = memoriesOf(g, h); if (!ms.length) return null;
+  return E('div.cx-mem', {}, E('div.cx-card__t', {}, 'Unutmadıkları'), ms.map(m => E('div.cx-mem__l', { class: m.w > 0 ? 'pos' : 'neg' }, (m.w > 0 ? '♦ ' : '✕ ') + memoryLine({ ...m, ago: g.day - m.day }))));
 }
