@@ -9,7 +9,7 @@ import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomput
 import { renderPortrait } from '../gfx/portrait.js';
 import { ATTIRE, attireOf } from '../sim/attire.js';
 import { renderBanner, renderShield, bannerColors } from '../gfx/heraldry.js';
-import { t as T, tx, locale } from '../i18n/index.js';
+import { t as T, tx, locale, cultTx as CXc } from '../i18n/index.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const UI = HAS_DOM ? await import('./ui.js') : null;
@@ -191,7 +191,7 @@ export function openCharacter(ctx, heroId = null) {
     const hp = clamp(h.hp ?? 100, 0, 100);
     let ban = null;
     if (c?.banner) { try { ban = canvasCopy(renderBanner(c.banner, 72, 108), 72, 108, 'skch-side__banner'); } catch (e) { ban = null; } }
-    const title = h.isPlayer ? 'Hanedan reisi' : c?.leader === h.id ? (h.female ? C.ladyTitle : C.lordTitle) : h.title || (h.companionOf ? 'Yoldaş' : h.isLord ? (h.female ? C.ladyTitle : C.lordTitle) : 'Gezgin');
+    const title = h.isPlayer ? 'Hanedan reisi' : c?.leader === h.id ? CXc(h.female ? C.ladyTitle : C.lordTitle) : h.title || (h.companionOf ? 'Yoldaş' : h.isLord ? CXc(h.female ? C.ladyTitle : C.lordTitle) : 'Gezgin');
     const facts = [
       ['Güç', fmt(h.power || 0), 'Savaştaki tek başına ağırlığın: beceri, silah ve zırhın toplamı.'],
       ['Zırh', fmt(h.equip ? heroArmor(h) : 0), 'Baş, gövde, eller, bacaklar ve omuz zırhlarının toplamı.'],
@@ -202,7 +202,7 @@ export function openCharacter(ctx, heroId = null) {
       el('div.skch-side__portrait', {}, portraitOf(h, 236, 'skch-side__face'), ban, h.alive === false ? el('div.skch-side__dead', {}, 'Rahmetli') : null),
       el('div.skch-side__name', {}, el('h3', {}, h.name), el('div.skch-side__title', {}, title), el('div.skch-side__epi', {}, epithet(h))),
       el('div.skch-side__meta', {},
-        el('span', {}, C.people),
+        el('span', {}, CXc(C.people)),
         c ? el('span', {}, c.name) : null,
         k ? el('span', {}, k.name) : null),
       el('div.skch-meter', { tip: 'Yaraların. Dinlenince ve bir hekim yanındayken iyileşir.' }, el('span', {}, 'Can'), bar(hp, 100, 'red'), el('b', {}, Math.round(hp))),

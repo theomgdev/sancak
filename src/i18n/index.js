@@ -59,6 +59,9 @@ export const tx = s => {
   if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
   return s;
 };
+/** Culture words (peoples, realm nouns, titles) whose bare form clashes with an ordinary word: Han is a ruler here, not an inn; Birlik is a union, not a troop. */
+const CULT_EN = { Han: 'Khan', Birlik: 'Union', Hanlık: 'Khanate', Yarlık: 'Jarldom', Krallık: 'Kingdom', Emirlik: 'Emirate', Despotluk: 'Despotate', Knezlik: 'Principality' };
+export const cultTx = s => (dict && typeof s === 'string' && CULT_EN[s] ? CULT_EN[s] : tx(s));
 /** HTML text: the whole string if the dictionary has it, else each tag-free paragraph or list item on its own. */
 function runTx(inner) {
   const v = dict[inner]; if (v != null) return v;

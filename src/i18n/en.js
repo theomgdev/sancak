@@ -5091,6 +5091,23 @@ export default {
   "Bildirimler ({p1})": "Notices ({p1})",
   "Kâtiplerin kaleminden, yeniden eskiye": "From the scribes' pens, newest to oldest",
   "Vakayiname ({p1})": "Chronicle ({p1})",
+  // culture words
+  "Bozkırlılar": "Steppe folk",
+  "Batılılar": "Westerners",
+  "Çöllüler": "Desert folk",
+  "Ormanlılar": "Forest folk",
+  "Yaylalılar": "Highlanders",
+  "Sultan": "Sultan",
+  "Despot": "Despot",
+  "Veliki Knez": "Grand Knyaz",
+  "Knez": "Knyaz",
+  "Knegina": "Knyaginya",
+  "Yüce Reis": "High Chief",
+  "Hatun": "Khatun",
+  "Arkhon": "Archon",
+  "Arkhontissa": "Archontissa",
+  "{p1} birlik · {p2} asker": "{p1} parties · {p2} troops",
+  "{p1} meclisi": "{p1} council",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

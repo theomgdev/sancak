@@ -3,7 +3,7 @@
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
 // Each open* returns the panel api — or a Promise of it the very first time ui.js loads.
 import { t as Tt } from '../i18n/index.js';
-import { locale, tx as TXr } from '../i18n/index.js';
+import { locale, tx as TXr, cultTx as CXr } from '../i18n/index.js';
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
@@ -316,7 +316,7 @@ function kingdomNow(ctx) {
   const k = pk && g.kingdoms[pk];
   if (k) {
     const C = CULTURES[k.culture] || CULTURES.west;
-    const p = UI.panel(k.name, { wide: true, cls: 'rl rl-king', sub: `${realmNoun(C.realmWord)} meclisi · ${g.dateText ? g.dateText() : ''}` });
+    const p = UI.panel(k.name, { wide: true, cls: 'rl rl-king', sub: `${Tt('{p1} meclisi', { p1: CXr(realmNoun(C.realmWord)) })} · ${g.dateText ? g.dateText() : ''}` });
     const rules = playerRulesKingdom(g) === k;
     const t = UI.tabs([
       { label: 'Genel', render: () => kingdomOverview(ctx, k) },
@@ -358,7 +358,7 @@ function kingdomOverview(ctx, k) {
       E('div.rl-top__art', {}, bannerArt(k.banner, 92, 144)),
       E('div.rl-top__mid', {},
         E('div.rl-lines', {},
-          E('div', {}, E('span.muted', {}, `${C.rulerTitle}: `), rh ? codexLink(ctx, { type: 'hero', id: rh.id }) : '—', ruler ? E('span.muted', {}, ' · ', codexLink(ctx, { type: 'clan', id: ruler.id })) : null),
+          E('div', {}, E('span.muted', {}, `${CXr(C.rulerTitle)}: `), rh ? codexLink(ctx, { type: 'hero', id: rh.id }) : '—', ruler ? E('span.muted', {}, ' · ', codexLink(ctx, { type: 'clan', id: ruler.id })) : null),
           E('div', {}, E('span.muted', {}, 'Mareşal: '), marshal ? codexLink(ctx, { type: 'hero', id: marshal.id }) : 'atanmamış'),
           E('div', {}, E('span.muted', {}, 'Senin yerin: '), g.player.mercenaryOf ? 'Paralı asker' : (k.ruler === mine?.id ? 'Hükümdar' : 'Vasal'), myRank ? (' ' + Tt('· hanedanlar arasında {p1}. sırada', { p1: myRank })) : ''),
           E('div', {}, E('span.muted', {}, 'Kültür: '), codexLink(ctx, { type: 'culture', id: k.culture }))),
@@ -639,7 +639,7 @@ async function openFoundKingdom(ctx, clanPanel) {
     E('p', {}, 'Bütün şartlar hazır. Sancağını dikip kendi tacını ilan edebilirsin. Topraklarını elinde tuttuğun eski krallıklar bunu bir savaş sebebi sayacaktır.'),
     E('ul.rl-reqs', { html: list }),
     E('label.muted', {}, 'Krallığının adı'), input,
-    E('p.muted', {}, Tt('Hükümdar unvanın: {p1}. Hanedan arman, krallığın sancağı olacak.', { p1: C.rulerTitle })));
+    E('p.muted', {}, Tt('Hükümdar unvanın: {p1}. Hanedan arman, krallığın sancağı olacak.', { p1: CXr(C.rulerTitle) })));
   const v = await UI.choice('Kendi tacın', body, [{ label: '♛ Tacı ilan et', primary: true, value: 'y' }, { label: 'Henüz değil', value: 'n' }]);
   if (v !== 'y') return;
   const name = (input.value || sug.name).trim().slice(0, 40);

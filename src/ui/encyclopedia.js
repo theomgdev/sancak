@@ -6,7 +6,7 @@
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
 import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 const PL = (tr, en) => (TLANG === 'en' ? en : tr);
-import { locale, dsep, tx as TX } from '../i18n/index.js';
+import { locale, dsep, tx as TX, cultTx as CX } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
@@ -134,12 +134,12 @@ export function heroTitle(g, h) {
   const C = CULTURES[h.culture] || CULTURES.west;
   const c = g.clans[h.clan]; const k = c && g.kingdoms[c.kingdom];
   if (h.isPlayer) return 'Hanedan reisi';
-  if (k && k.ruler === c.id && c.leader === h.id) return C.rulerTitle;
+  if (k && k.ruler === c.id && c.leader === h.id) return CX(C.rulerTitle);
   if (h.companionOf) return h.title || 'Yoldaş';
   if (h.wanderer) return h.title || 'Gezgin';
-  if (c && c.leader === h.id) return h.female ? C.ladyTitle : C.lordTitle;
+  if (c && c.leader === h.id) return CX(h.female ? C.ladyTitle : C.lordTitle);
   if (c && heroAge(g, h) < 16) return h.female ? 'Genç hanım' : 'Genç bey';
-  if (c) return h.female ? C.ladyTitle : C.lordTitle;
+  if (c) return CX(h.female ? C.ladyTitle : C.lordTitle);
   return '';
 }
 function clanRole(g, h) {
@@ -368,7 +368,7 @@ function linkTip(ctx, ref) {
     case 'item':
       return E('div', {}, E('h4', {}, x.name), E('div', {}, `${TYPE_ONE[x.type] || ''} · ${fmt(x.price)} dinar`), x.desc ? E('div.muted', {}, x.desc) : null);
     case 'culture':
-      return E('div', {}, E('h4', {}, x.name), E('div', {}, x.people), E('div.muted', {}, `${x.rulerTitle} · ${x.lordTitle}`));
+      return E('div', {}, E('h4', {}, x.name), E('div', {}, x.people), E('div.muted', {}, `${CX(x.rulerTitle)} · ${CX(x.lordTitle)}`));
   }
   return '';
 }
@@ -678,8 +678,8 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const garrison = fiefs.reduce((a, s) => a + (s.garrison || []).reduce((b, t) => b + t.count, 0), 0);
   const founded = typeof k.founded === 'number' ? dateParts(k.founded).year : null;
   const head = pageHead(k.name, {
-    kicker: k.alive ? `${C.people} · ${realmNoun(C.realmWord)}` : 'Yıkılmış krallık',
-    sub: E('span', {}, rh ? [C.rulerTitle + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? (' ' + Tt('· kuruluşu {p1}', { p1: founded })) : ''),
+    kicker: k.alive ? `${CX(C.people)} · ${CX(realmNoun(C.realmWord))}` : 'Yıkılmış krallık',
+    sub: E('span', {}, rh ? [CX(C.rulerTitle) + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? (' ' + Tt('· kuruluşu {p1}', { p1: founded })) : ''),
     art: E('div.cx-art', {}, bannerArt(k.banner, 96, 150), k.alive ? null : E('div.cx-stamp', {}, 'Yıkıldı')),
   });
   const wars = k.wars.map(id => g.kingdoms[id]).filter(Boolean);
@@ -687,17 +687,17 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const playerK = g.player ? g.playerKingdomId?.() : null;
   return E('div', {}, head,
     E('p.cx-lead', {}, k.alive
-      ? Tt('{p1}, {p2} arasında {p3} hanedanın biat ettiği bir {p4}. {p5} şehir, {p6} kale ve {p7} köyden vergi toplar; sahada {p8} soylu birliği ve {p9} asker dolaşır.{p10}', { p1: k.name, p2: C.people.toLocaleLowerCase('tr'), p3: clans.length, p4: realmNoun(C.realmWord).toLocaleLowerCase('tr'), p5: towns.length, p6: castles.length, p7: vills.length, p8: lords.length, p9: fmt(men), p10: wars.length ? (' ' + Tt('Şu sıralar {p1} cephede savaşmaktadır.', { p1: wars.length })) : ' Şimdilik sınırlarında barış hüküm sürüyor.' })
+      ? Tt('{p1}, {p2} arasında {p3} hanedanın biat ettiği bir {p4}. {p5} şehir, {p6} kale ve {p7} köyden vergi toplar; sahada {p8} soylu birliği ve {p9} asker dolaşır.{p10}', { p1: TX(k.name), p2: CX(C.people).toLocaleLowerCase(locale()), p3: clans.length, p4: CX(realmNoun(C.realmWord)).toLocaleLowerCase(locale()), p5: towns.length, p6: castles.length, p7: vills.length, p8: lords.length, p9: fmt(men), p10: wars.length ? (' ' + Tt('Şu sıralar {p1} cephede savaşmaktadır.', { p1: wars.length })) : (' ' + Tt('Şimdilik sınırlarında barış hüküm sürüyor.')) })
       : Tt('{p1} artık yalnızca vakayinamelerde yaşıyor. Topraklarını kaybetmiş, hanedanları dağılmıştır.', { p1: k.name })),
     E('div.cx-cols', {},
       facts([
-        ['Hükümdar', rh ? E('span', {}, C.rulerTitle + ' ', L({ type: 'hero', id: rh.id })) : '—'],
+        ['Hükümdar', rh ? E('span', {}, CX(C.rulerTitle) + ' ', L({ type: 'hero', id: rh.id })) : '—'],
         ['Hükümdar hanedanı', ruler ? L({ type: 'clan', id: ruler.id }) : '—'],
         ['Mareşal', marshal ? L({ type: 'hero', id: marshal.id }) : 'Atanmamış'],
         ['Kültür', L({ type: 'culture', id: k.culture })],
         ['Hanedan', fmt(clans.length)],
         ['Topraklar', Tt('{p1} şehir · {p2} kale · {p3} köy', { p1: towns.length, p2: castles.length, p3: vills.length })],
-        ['Sahadaki ordu', `${lords.length} birlik · ${fmt(men)} asker`],
+        ['Sahadaki ordu', Tt('{p1} birlik · {p2} asker', { p1: lords.length, p2: fmt(men) })],
         ['Garnizonlar', `${fmt(garrison)} asker`],
         playerK && playerK === k.id ? ['Senin durumun', 'Bu krallığa biat ettin'] : playerK && k.wars.includes(playerK) ? ['Senin durumun', E('span.cx-bad', {}, 'Sana karşı savaşta')] : null,
       ]),
@@ -1076,13 +1076,13 @@ PAGES.culture = (ctx, r, L, nav) => {
   const tree = troopTree(C.id);
   const items = ITEM_IDS.filter(id => ITEMS[id].culture === C.id);
   return E('div', {},
-    pageHead(C.name, { kicker: 'Kültür', sub: Tt('{p1} · {p2} ve {p3}lerin diyarı', { p1: C.people, p2: C.rulerTitle, p3: C.lordTitle.toLocaleLowerCase('tr') }), art: E('div.cx-swatches', {}, C.colors.map(col => E('i', { style: { background: col }, tip: col }))) }),
+    pageHead(C.name, { kicker: 'Kültür', sub: Tt('{p1} · {p2} ve {p3}lerin diyarı', { p1: CX(C.people), p2: CX(C.rulerTitle), p3: CX(C.lordTitle).toLocaleLowerCase(locale()) }), art: E('div.cx-swatches', {}, C.colors.map(col => E('i', { style: { background: col }, tip: col }))) }),
     E('p.cx-lead.cx-initial', {}, CULTURE_LORE[C.id] || ''),
     E('div.cx-cols', {},
       facts([
-        ['Halk', C.people],
-        ['Hükümdar unvanı', C.rulerTitle],
-        ['Soylu unvanı', `${C.lordTitle} / ${C.ladyTitle}`],
+        ['Halk', CX(C.people)],
+        ['Hükümdar unvanı', CX(C.rulerTitle)],
+        ['Soylu unvanı', `${CX(C.lordTitle)} / ${CX(C.ladyTitle)}`],
         ['Devlet adı', `… ${C.realmWord}`],
         ['Yurdu', (C.biome || []).map(b => BIOMES[b]?.name || (b === 'coast' ? 'Kıyılar' : b)).join(', ')],
         ['Yapıları', ROOF_NAMES[C.roofs] || C.roofs],
