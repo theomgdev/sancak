@@ -3006,4 +3006,24 @@ export default {
   "Kan bedeli ödensin": "Let blood money be paid",
   "İki aile kız alıp versin": "Let the two families marry their children",
   "Kanı döken şehri terk etsin": "Let the one who spilled blood leave the city",
+  // attire
+  "Pejmürde": "Ragged",
+  "Seni bir dilenci ya da kaçak sanıyorlar. Muhafızlar sorguya çeker, tüccarlar malını ucuza ister.": "They take you for a beggar or a runaway. Guards question you; merchants want your goods cheap.",
+  "Kalabalığa karışan sıradan bir yolcu gibisin. Kimse dönüp bakmıyor.": "You look like an ordinary traveller lost in the crowd. Nobody turns to look.",
+  "Varlıklı bir yolcu sanılıyorsun. Hancılar güler yüzlü, fiyatlar biraz yukarıda.": "They take you for a well-off traveller. Innkeepers smile, and prices are a little higher.",
+  "Soylu kılıklı": "Dressed as a noble",
+  "Bir bey gibi görünüyorsun. Kapılar açılır, başlar eğilir; tüccarlar fiyatı ona göre söyler. Gizlenmek zor.": "You look like a lord. Gates open and heads bow; merchants set their prices accordingly. Hard to stay hidden.",
+  "Muhafızlar üstündeki eskiyi görünce bir an duraksıyor, sonra yüzünü tanıyıp hazırola geçiyor.": "The guards hesitate at your worn clothes for a moment, then recognise your face and stand to attention.",
+  "Muhafızlar seni tanıyıp hazırola geçiyor: “Hoş geldin beyim.”": "The guards recognise you and stand to attention: “Welcome, my lord.”",
+  "Kapıdaki muhafız seni baştan aşağı süzüyor: “Nereden geldin, kimin adamısın?” Cevabını beğenmese de geçiriyor.": "The gate guard looks you up and down: “Where are you from, whose man are you?” They don't like the answer, but let you through.",
+  "Muhafızlar mızraklarını kaldırıp sana yol açıyor; biri başını eğiyor.": "The guards raise their spears and make way for you; one bows their head.",
+  "Hacı kılığı": "Pilgrim's garb",
+  "Tozlu bir hacı cüppesi, boynunda tespih.": "A dusty pilgrim's robe, prayer beads round the neck.",
+  "Çoban kılığı": "Shepherd's garb",
+  "Keçe yamçı, elinde değnek, omzunda heybe.": "A felt cloak, a staff in hand, a bag over the shoulder.",
+  // attire2
+  "Seni nasıl görüyorlar: ": "How they see you: ",
+  "Pejmürde giyinenlerden kapıda hesap sorulur, pazarda malı ucuza istenir; soylu kılıklıya yol açılır ama fiyat yükselir. Kılık gizlice sızmayı da etkiler.": "The ragged are questioned at the gate and offered little at market; the noble-looking are waved through but charged more. Dress also affects sneaking in.",
+  // page title
+  "Sancak — sonsuz bir ortaçağ dünyası": "Sancak — an endless medieval world",
 };

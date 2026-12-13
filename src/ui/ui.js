@@ -1,7 +1,7 @@
 // Tiny DOM toolkit shared by every Sancak panel. No framework: elements, panels, tooltips, toasts.
 // Plain strings passed here go through the language dictionary (src/i18n), so a whole text that has a
 // translation shows translated without the caller knowing; in Turkish nothing changes.
-import { tx, locale } from '../i18n/index.js';
+import { tx, txHtml, locale } from '../i18n/index.js';
 export { t } from '../i18n/index.js';
 const TX_ATTRS = new Set(['title', 'aria-label', 'placeholder']);
 export function el(tag, attrs = {}, ...kids) {
@@ -13,7 +13,7 @@ export function el(tag, attrs = {}, ...kids) {
     if (k === 'class') e.className += (e.className ? ' ' : '') + v;
     else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
     else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
-    else if (k === 'html') e.innerHTML = tx(v);
+    else if (k === 'html') e.innerHTML = txHtml(v);
     else if (k === 'text') e.textContent = v;
     else if (k === 'tip') tip(e, v);
     else if (k === 'dataset') Object.assign(e.dataset, v);
@@ -41,7 +41,7 @@ function showTip(ev) {
   if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
   tipFor = ev.currentTarget;
   const v = typeof c === 'function' ? c() : c;
-  clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = tx(v);
+  clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = txHtml(v);
   tipEl.classList.add('on'); moveTip(ev);
 }
 function moveTip(ev) {

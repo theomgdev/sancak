@@ -16,7 +16,7 @@ function detect() {
 }
 export let LANG = typeof document === 'undefined' ? 'tr' : detect();
 let dict = DICTS[LANG] || null;
-if (typeof document !== 'undefined') document.documentElement.lang = LANG;
+if (typeof document !== 'undefined') { document.documentElement.lang = LANG; if (dict?.[document.title]) document.title = dict[document.title]; }
 
 /** The number format for the current language: thousands and decimals the way its readers write them. */
 export const locale = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
@@ -32,6 +32,12 @@ export function t(src, vars) {
 }
 /** Only for exact matches of whole texts, used by the DOM helpers; quiet and cheap when Turkish. */
 export const tx = s => (dict && typeof s === 'string' && dict[s] != null ? dict[s] : s);
+/** HTML text: the whole string if the dictionary has it, else each tag-free paragraph or list item on its own. */
+export const txHtml = s => {
+  if (!dict || typeof s !== 'string') return s;
+  if (dict[s] != null) return dict[s];
+  return s.replace(/(<(p|li|b|i|small)>)([^<]+)(<\/\2>)/g, (m, a, tag, inner, b) => (dict[inner] != null ? a + dict[inner] + b : m));
+};
 export function setLang(l) {
   if (!LANGS[l]) return;
   try { globalThis.localStorage?.setItem(KEY, l); } catch { /* ignore */ }

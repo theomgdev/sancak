@@ -150,6 +150,7 @@ export function openInventory(ctx) {
 
 // one line under the gear: how strangers read you from what you wear
 export function seenLine(g, h) {
+  const { el } = UI;
   const a = ATTIRE[attireOf(g, h)];
   return el('div.skinv-seen', { tip: 'Pejmürde giyinenlerden kapıda hesap sorulur, pazarda malı ucuza istenir; soylu kılıklıya yol açılır ama fiyat yükselir. Kılık gizlice sızmayı da etkiler.' }, el('i', {}, 'Seni nasıl görüyorlar: '), el('b', {}, a.name), ' · ', a.seen);
 }
