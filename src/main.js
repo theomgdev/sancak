@@ -742,8 +742,8 @@ addEventListener('keydown', e => {
     if (best) { pp.x = best.x; pp.y = best.y; arrive(best); }
     return;
   }
-  // F6 (dev only): meet the nearest bandit party, to try the encounter and battle screens without the chase
-  if (e.key === 'F6' && /[?&]dev=1/.test(location.search)) {
+  // F2 (dev only): meet the nearest bandit party, to try the encounter and battle screens without the chase
+  if (e.key === 'F2' && /[?&]dev=1/.test(location.search)) {
     e.preventDefault();
     const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
     for (const q of Object.values(g.parties)) if (q.kind === 'bandit') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d < bd) { bd = d; best = q; } }
