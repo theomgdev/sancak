@@ -58,7 +58,9 @@ export const tx = s => {
 export const txHtml = s => {
   if (!dict || typeof s !== 'string') return s;
   if (dict[s] != null) return dict[s];
-  return s.replace(/(<(p|li|b|i|small)>)([^<]+)(<\/\2>)/g, (m, a, tag, inner, b) => (dict[inner] != null ? a + dict[inner] + b : m));
+  // each plain text run between tags (a <p class="muted">, an <i>, a <span>) on its own, so a composed paragraph still
+  // translates the parts the dictionary knows
+  return s.replace(/>([^<>]*[^\s<>][^<>]*)</g, (m, inner) => { const r = tx(inner); return r === inner ? m : '>' + r + '<'; });
 };
 export function setLang(l) {
   if (!LANGS[l]) return;

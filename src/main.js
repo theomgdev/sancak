@@ -150,9 +150,18 @@ async function showCampaigns(titleEl) {
   };
   draw();
 }
+const ABOUT_EN = `
+    <p><b>Sancak</b> is a sandbox RPG that runs in the browser, set in an endless, procedurally generated medieval world. Build your company, trade, serve lords, grow your clan and found your own kingdom.</p>
+    <p>All graphics, portraits, coats of arms, interiors, music and sound are generated in code inside the game; no ready-made images or audio are used.</p>
+    <h3>Credits</h3>
+    <ul><li>three.js (MIT licence): 3D map engine</li>
+    <li>IM Fell English SC and EB Garamond typefaces (SIL Open Font License), via Google Fonts</li>
+    <li>Game design, code, art and music: the Sancak team</li></ul>
+    <h3>Shortcuts</h3>
+    <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · J: chronicle · Q: quests · T: wait · F5: save</p>`;
 function showAbout() {
   const p = panel('Hakkında');
-  p.body.append(el('div.sk-about', { html: `
+  p.body.append(el('div.sk-about', { html: LANG === 'en' ? ABOUT_EN : `
     <p><b>Sancak</b>, tarayıcıda çalışan, sonsuz ve yordamsal bir ortaçağ dünyasında geçen bir korumalı alan RPG'sidir. Bölüğünü kur, ticaret yap, lordlara hizmet et, hanedanını büyüt, kendi krallığını kur.</p>
     <p>Bütün grafikler, portreler, armalar, iç mekânlar, müzik ve sesler oyun içinde kodla üretilir; dışarıdan hazır görsel veya ses kullanılmaz.</p>
     <h3>Emeği geçenler</h3>
