@@ -47,7 +47,12 @@ export function paintTile(world, tx, ty, L) {
       let c;
       if (h < 0) {
         const river = world.isRiver(wx, wy);
-        if (river) c = RIVER.slice();
+        if (river) {
+          c = RIVER.slice();
+          const cr = world.crossing ? world.crossing(wx, wy) : 'deep';
+          if (cr === 'ford') { c = mix(RIVER, [196, 178, 132], 0.38); if (hash01(Math.floor(wx / Math.max(2, ps * 2)), Math.floor(wy / Math.max(2, ps * 2)), seed, 7) > 0.8) c = mix(c, PAPER, 0.35); }
+          else if (cr === 'bridge') { c = mix(RIVER, [132, 96, 58], 0.5); if (((Math.floor(wx / Math.max(3, ps * 1.5)) + Math.floor(wy / Math.max(3, ps * 1.5))) & 1) === 0) c = mix(c, INK, 0.25); }
+        }
         else {
           const t = clamp(-h / 14, 0, 1);
           c = mix(SEA_SHALLOW, SEA_DEEP, Math.sqrt(t));

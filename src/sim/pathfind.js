@@ -37,7 +37,7 @@ export class PathFinder {
   // Straight segment clear of water?
   clearLine(x0, y0, x1, y1) {
     const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / (CELL * 0.6));
-    for (let i = 1; i <= n; i++) { const t = i / n; if (this.speedAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) <= 0) return false; }
+    for (let i = 1; i <= n; i++) { const t = i / n; if (this.speedAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) < 0.3) return false; } // deep river water counts as an obstacle: go round by a bridge or a ford if one is near
     return true;
   }
   find(x0, y0, x1, y1, maxNodes = 9000) {

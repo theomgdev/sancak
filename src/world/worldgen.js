@@ -25,6 +25,9 @@ export const BIOMES = {
   river: { name: 'Nehir', color: [0.18, 0.32, 0.40], speed: 0.45 },
 };
 
+export const CROSSING_SPEED = { bridge: 1, ford: 0.55, deep: 0.2 };
+export const CROSSING_TR = { bridge: 'Köprü', ford: 'Sığlık', deep: 'Derin su' };
+
 export class World {
   constructor(seed = 1337) {
     this.seed = seed >>> 0;
@@ -36,6 +39,8 @@ export class World {
     this.nClim = new Noise2(hash(seed, 6)); // temperature
     this.nMoist = new Noise2(hash(seed, 7));
     this.nB = new Noise2(hash(seed, 8));   // borders
+    this.nF = new Noise2(hash(seed, 9));   // shallow stretches of rivers (fords)
+    this._bridgeCache = new Map();
     this._realmCache = new Map();
     this._siteCache = new Map();
   }
@@ -94,9 +99,30 @@ export class World {
     if (moist < -0.28) return 'steppe';
     return 'plains';
   }
+  // a river is crossed at a bridge (built beside towns and castles), at a ford (a shallow stretch), or
+  // slowly anywhere else, swimming the horses and floating the packs
+  isFord(x, y) { return this.nF.n(x / 170, y / 170) > 0.42; }
+  bridgeAt(x, y) {
+    const k = Math.floor(x / 40) + ',' + Math.floor(y / 40);
+    let v = this._bridgeCache.get(k);
+    if (v === undefined) {
+      v = false;
+      for (const [kind, cell, r] of [['town', TOWN_CELL, 50], ['castle', CASTLE_CELL, 30]]) {
+        const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
+        for (let i = -1; i <= 1 && !v; i++) for (let j = -1; j <= 1 && !v; j++) {
+          const st = this.siteInCell(kind, ci + i, cj + j);
+          if (st && Math.hypot(st.x - x, st.y - y) < r) v = true;
+        }
+      }
+      if (this._bridgeCache.size > 200000) this._bridgeCache.clear();
+      this._bridgeCache.set(k, v);
+    }
+    return v;
+  }
+  crossing(x, y) { return this.bridgeAt(x, y) ? 'bridge' : this.isFord(x, y) ? 'ford' : 'deep'; }
   speedAt(x, y) {
     const h = this.height(x, y);
-    if (h < SEA_LEVEL) return this.isRiver(x, y) ? BIOMES.river.speed : 0;
+    if (h < SEA_LEVEL) return this.isRiver(x, y) ? CROSSING_SPEED[this.crossing(x, y)] : 0;
     return BIOMES[this.biome(x, y, h)].speed;
   }
   passable(x, y) { const h = this.height(x, y); return h >= SEA_LEVEL || this.isRiver(x, y); }

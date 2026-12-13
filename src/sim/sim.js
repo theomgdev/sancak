@@ -21,7 +21,7 @@ import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
-import { BIOMES } from '../world/worldgen.js';
+import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
@@ -91,7 +91,8 @@ export class Sim {
     if (withTerrain) {
       const b = this.pf.biomeAt(p.x, p.y);
       const ml = mountedLoss(b); if (ml && mounted) add(`Atlar ${thickWord(b)} yedekte`, -1.6 * (mounted / n) * ml);
-      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add(`Arazi: ${BIOMES[b]?.name || 'arazi'}`, s * (f - 1));
+      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add(b === 'river' ? `Nehir: ${CROSSING_TR[g.world.crossing(p.x, p.y)].toLowerCase()}` : `Arazi: ${BIOMES[b]?.name || 'arazi'}`, s * (f - 1));
+      if (b === 'river' && g.season === 'spring' && g.world.crossing(p.x, p.y) !== 'bridge') add('Bahar seli', -s * f * 0.3);
       const sf = p.moving ? (p.slope ?? 1) : 1; if (sf < 0.995) add(p.grade > 0 ? 'Yokuş' : 'Dik iniş', s * (sf - 1));
     }
     return { rows, total: s, weather: w };
@@ -160,11 +161,26 @@ export class Sim {
     }
     this.encounters(parties);
     this.scoutHideouts();
+    this.bridgeToll();
     this.sieges();
     this.raids();
     // food
     for (const p of parties) if ((p.kind === 'lord' && this.isActive(p)) || (p.kind === 'player' && !g.player?.enlisted)) this.eat(p, 1 / 24); // far lords are frozen: they neither think nor eat
     g.emit('hour');
+  }
+  // crossing a bridge beside a town or castle costs a few coins, once per bridge, unless it is yours or the realm is at war with you
+  bridgeToll() {
+    const g = this.g, pp = g.parties[g.player?.partyId]; if (!pp || pp.inSettlement) return;
+    if (this.pf.biomeAt(pp.x, pp.y) !== 'river' || g.world.crossing(pp.x, pp.y) !== 'bridge') { if (this.pf.biomeAt(pp.x, pp.y) !== 'river') g.player.lastBridge = null; return; }
+    const s = g.settlementsNear(pp.x, pp.y, 120, ['town', 'castle']).sort((a, b) => Math.hypot(a.x - pp.x, a.y - pp.y) - Math.hypot(b.x - pp.x, b.y - pp.y))[0];
+    if (!s || g.player.lastBridge === s.id) return;
+    g.player.lastBridge = s.id;
+    if (s.owner === g.player.clan) return;
+    const k = g.kingdomOfSettlement(s), pk = g.playerKingdomId();
+    if (k && pk && g.atWar(pk, k.id)) { g.notify(`${s.name} köprüsündeki bekçiler sancağını görünce kaçtı.`, 'info'); return; }
+    const toll = 2 + Math.ceil(troopCount(pp) / 8);
+    if (g.player.gold >= toll) { g.player.gold -= toll; g.notify(`${s.name} köprüsünden geçtin: ${toll} altın köprü parası.`, 'info', { type: 'settlement', id: s.id }); }
+    else g.notify(`${s.name} köprüsünün bekçisi kesene bakıp seni parasız geçirdi.`, 'info');
   }
   // The player stumbles on hidden bandit lairs that come within a few sight ranges.
   scoutHideouts() {
