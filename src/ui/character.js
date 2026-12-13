@@ -8,6 +8,7 @@ import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomput
 import { renderPortrait } from '../gfx/portrait.js';
 import { ATTIRE, attireOf } from '../sim/attire.js';
 import { renderBanner, renderShield, bannerColors } from '../gfx/heraldry.js';
+import { t as T, tx, locale } from '../i18n/index.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const UI = HAS_DOM ? await import('./ui.js') : null;
@@ -27,13 +28,13 @@ export function traitLabel(t, v) {
   const T = TRAIT_INFO[t]; if (!T) return '';
   if (!v) return 'Ne o, ne bu';
   const pole = v > 0 ? T.pos : T.neg;
-  return Math.abs(v) >= 2 ? `Çok ${pole.toLocaleLowerCase('tr')}` : pole;
+  return Math.abs(v) >= 2 ? T('Çok {p}', { p: tx(pole).toLocaleLowerCase(locale()) }) : pole;
 }
 export function epithet(h) {
   let best = null, bv = 0;
   for (const t of TRAIT_IDS) { const v = h?.traits?.[t] || 0; if (Math.abs(v) > Math.abs(bv)) { bv = v; best = t; } }
   if (!best) return 'Adı henüz türkülere girmemiş';
-  return (bv > 0 ? TRAIT_INFO[best].pos : TRAIT_INFO[best].neg) + (Math.abs(bv) >= 2 ? ' diye anılır' : ' bilinir');
+  return T(Math.abs(bv) >= 2 ? '{p} diye anılır' : '{p} bilinir', { p: tx(bv > 0 ? TRAIT_INFO[best].pos : TRAIT_INFO[best].neg) });
 }
 
 export function skillView(h, sid) {
@@ -227,8 +228,8 @@ export function openCharacter(ctx, heroId = null) {
     const ed = editable();
     const wrap = el('div.skch-attrs');
     if (ed && (h.unspentAttr || h.unspentFocus)) wrap.append(el('div.skch-notice', {}, '✦ ', [
-      h.unspentAttr ? `${h.unspentAttr} nitelik puanın` : null, h.unspentAttr && h.unspentFocus ? ' ve ' : null, h.unspentFocus ? `${h.unspentFocus} odak puanın` : null,
-    ].filter(Boolean).join(''), ' harcanmayı bekliyor. Odak, bir becerinin öğrenme hızını ve sınırını yükseltir.'));
+      h.unspentAttr ? T('{n} nitelik puanın', { n: h.unspentAttr }) : null, h.unspentFocus ? T('{n} odak puanın', { n: h.unspentFocus }) : null,
+    ].filter(Boolean).join(' ' + T('ve') + ' '), ' ' + T('harcanmayı bekliyor. Odak, bir becerinin öğrenme hızını ve sınırını yükseltir.')));
     const grid = el('div.skch-agrid');
     for (const a of ATTRIBUTES) {
       const v = h.attrs?.[a.id] || 0;
@@ -238,7 +239,7 @@ export function openCharacter(ctx, heroId = null) {
           el('div.skch-acard__code', {}, a.short),
           el('div.skch-acard__t', {}, el('b', {}, a.name), el('div.skch-pips10', {}, Array.from({ length: MAX_ATTR }, (_, i) => el('i' + (i < v ? '.on' : ''))))),
           el('div.skch-acard__v', {}, v),
-          canA ? el('button.skch-plus', { title: 'Nitelik puanı harca', onclick: () => { h.attrs[a.id] = v + 1; h.unspentAttr--; toast(`${a.name} ${v + 1} oldu.`, 'good'); changed(); } }, '+') : null),
+          canA ? el('button.skch-plus', { title: 'Nitelik puanı harca', onclick: () => { h.attrs[a.id] = v + 1; h.unspentAttr--; toast(T('{a} {n} oldu.', { a: tx(a.name), n: v + 1 }), 'good'); changed(); } }, '+') : null),
         el('p.skch-acard__d', {}, a.desc),
         SKILLS.filter(s => s.attr === a.id).map(s => skillRow(s, ed)));
       grid.append(card);
@@ -252,7 +253,7 @@ export function openCharacter(ctx, heroId = null) {
     const tipFn = () => el('div.skch-tip', {},
       el('h4', {}, `${s.name} · ${v.level}`), el('div', {}, s.desc),
       el('div.sk-bd', { style: { marginTop: '.45rem' } },
-        el('div.sk-bd__r', {}, el('span', {}, 'Bağlı nitelik'), el('b', {}, `${ATTRIBUTE_INDEX[s.attr].name} ${v.attr}`)),
+        el('div.sk-bd__r', {}, el('span', {}, 'Bağlı nitelik'), el('b', {}, `${tx(ATTRIBUTE_INDEX[s.attr].name)} ${v.attr}`)),
         el('div.sk-bd__r', {}, el('span', {}, 'Odak'), el('b', {}, `${v.focus} / ${MAX_FOCUS}`)),
         el('div.sk-bd__r', {}, el('span', {}, 'Öğrenme hızı'), el('b', { class: v.rate < 0.3 ? 'neg' : 'pos' }, '×' + v.rate.toFixed(2))),
         el('div.sk-bd__r', {}, el('span', {}, 'Öğrenme sınırı'), el('b', {}, v.limit)),
@@ -267,7 +268,7 @@ export function openCharacter(ctx, heroId = null) {
       el('div.skch-skill__mid', {},
         el('span.skch-focus', {}, Array.from({ length: MAX_FOCUS }, (_, i) => el('i' + (i < v.focus ? '.on' : '')))),
         canF ? el('button.skch-plus.small', { title: 'Odak puanı harca', onclick: e => { e.stopPropagation(); h.focus[s.id] = v.focus + 1; h.unspentFocus--; changed(); } }, '+') : null,
-        el('span.skch-skill__lim', {}, `sınır ${v.limit}`)),
+        el('span.skch-skill__lim', {}, T('sınır {n}', { n: v.limit }))),
       el('div.skch-xp', {}, el('i', { style: { width: (v.pct * 100).toFixed(1) + '%' } })));
   }
 
