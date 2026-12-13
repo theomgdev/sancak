@@ -49,3 +49,10 @@ test('a raid can burn it; repair brings it back; selling returns part of the pri
   const g2 = g.player.gold, got = H.sellHolding(g, h);
   assert.equal(g.player.gold, g2 + got); assert.equal(H.holdings(g).length, 0);
 });
+
+import { gateLine } from '../src/sim/attire.js';
+test('guards greet their own lord, even in rags', () => {
+  const g = { player: { clan: 'c1', disguisedUntil: 0 }, day: 1, hour: 8, items: {} };
+  const line = gateLine(g, { equip: {} }, 0.1, true);
+  assert.ok(!line || !/kimin adamısın/.test(line));
+});

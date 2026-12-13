@@ -4,6 +4,7 @@ import { addTrait } from '../sim/player.js';
 import { feastCost, invitees, comeChance, canHoldFeast, holdLordFeast, answerTable, canHoldDivan, openDivan, divanCases, judge, PETITIONS } from '../sim/feast.js';
 
 const pct = x => `%${Math.round(x * 100)}`;
+const hallSub = s => `${s.name} salonu, ocaklar yanıyor`;
 export async function lordFeast(ctx, s) {
   const g = ctx.g, c = canHoldFeast(g, s);
   const list = invitees(g, s);
@@ -11,23 +12,23 @@ export async function lordFeast(ctx, s) {
   const go = await choice('Beylere ziyafet', `<p>Salonun hazırlanıyor: uzun masalar, kuzu çevirme, mahzenden en iyi şarap. Ulaklar yakındaki beylere davetini götürecek.</p>${rows ? `<ul class="sk-list">${rows}</ul>` : ''}<p class="muted">Seni sevenler gelir, sevmeyenler bahane bulur. Gelenler seni daha iyi hatırlar, şöhretin artar; masada konuşulanlar bazen bir evliliğe, bazen bir sırra, bazen bir kavgaya varır. Mevsimde bir kez.</p>${c.ok ? '' : `<p class="neg">${c.why}</p>`}`, [
     { label: `Davet gönder (${fmt(feastCost(g))} altın)`, value: 1, primary: true, disabled: !c.ok },
     { label: 'Vazgeç', value: 0 },
-  ], { cls: 'sk-enc' });
+  ], { cls: 'sk-enc', sub: hallSub(s) });
   if (!go) return;
   const r = holdLordFeast(g, s); if (!r) return;
   const names = r.came.map(h => h.name).join(', '), miss = r.asked.length - r.came.length;
-  await choice('Ziyafet', `<p>${names} sofrana oturdu.${miss ? ` ${miss} bey bir bahane yolladı.` : ''} Ozanlar çalıyor, kadehler kalkıyor; salonun gece yarısına dek dolu.</p>`, [{ label: 'Sofraya otur', primary: true }], { cls: 'sk-enc' });
+  await choice('Ziyafet', `<p>${names} sofrana oturdu.${miss ? ` ${miss} bey bir bahane yolladı.` : ''} Ozanlar çalıyor, kadehler kalkıyor; salonun gece yarısına dek dolu.</p>`, [{ label: 'Sofraya otur', primary: true }], { cls: 'sk-enc', sub: hallSub(s) });
   const ev = r.event; if (!ev) return;
   if (ev.kind === 'match') {
-    const v = await choice('Masada bir söz', `<p>${ev.h.name} kadehini sana kaldırıyor: <i>“Bizim ${ev.kin.name} de evlenme çağında. Senin gibi birine verilse, hanedanlarımız aynı sofrada bir daha otururdu.”</i></p>`, [{ label: 'Tanışmak isterim', value: 'yes', primary: true }, { label: 'Gülüp geç', value: 'no' }], { cls: 'sk-enc' });
+    const v = await choice('Masada bir söz', `<p>${ev.h.name} kadehini sana kaldırıyor: <i>“Bizim ${ev.kin.name} de evlenme çağında. Senin gibi birine verilse, hanedanlarımız aynı sofrada bir daha otururdu.”</i></p>`, [{ label: 'Tanışmak isterim', value: 'yes', primary: true }, { label: 'Gülüp geç', value: 'no' }], { cls: 'sk-enc', sub: hallSub(s) });
     if (answerTable(g, ev, v) === 'match') toast(`${ev.kin.name} ile tanıştın. Artık kur yapabilirsin.`, 'good');
   } else if (ev.kind === 'secret') {
-    const v = await choice('Sarhoş bir bey', `<p>Gece ilerledikçe ${ev.h.name} fazla kaçırıyor; omzuna yaslanıp kimseye söylemediği bir şeyi anlatmaya başlıyor.</p><p class="muted">Duyduğunu aklında tutarsan ileride beyle konuşurken kullanabilirsin. Lafı kesersen sabah sana minnet duyar.</p>`, [{ label: 'Dinle, aklında tut', value: 'keep', primary: true }, { label: 'Lafı kes, onu dinlenmeye gönder', value: 'kind' }], { cls: 'sk-enc' });
+    const v = await choice('Sarhoş bir bey', `<p>Gece ilerledikçe ${ev.h.name} fazla kaçırıyor; omzuna yaslanıp kimseye söylemediği bir şeyi anlatmaya başlıyor.</p><p class="muted">Duyduğunu aklında tutarsan ileride beyle konuşurken kullanabilirsin. Lafı kesersen sabah sana minnet duyar.</p>`, [{ label: 'Dinle, aklında tut', value: 'keep', primary: true }, { label: 'Lafı kes, onu dinlenmeye gönder', value: 'kind' }], { cls: 'sk-enc', sub: hallSub(s) });
     const r2 = answerTable(g, ev, v); toast(r2 === 'secret' ? `${ev.h.name} hakkında bir sır öğrendin.` : `${ev.h.name} sabah sana teşekkür etti.`, r2 === 'secret' ? 'info' : 'good');
   } else if (ev.kind === 'pledge') {
-    await choice('Bir yemin', `<p>${ev.h.name} ayağa kalkıp kılıcının kabzasına dokunuyor: <i>“Bu sofrada yediğim ekmek hakkı için: bir gün başın sıkışırsa çağır, gelirim.”</i></p><p class="muted">Bu sözü bir kez kullanabilirsin; konuşurken ondan yardım isteyebilirsin.</p>`, [{ label: 'Kadehini kaldır', primary: true }], { cls: 'sk-enc' });
+    await choice('Bir yemin', `<p>${ev.h.name} ayağa kalkıp kılıcının kabzasına dokunuyor: <i>“Bu sofrada yediğim ekmek hakkı için: bir gün başın sıkışırsa çağır, gelirim.”</i></p><p class="muted">Bu sözü bir kez kullanabilirsin; konuşurken ondan yardım isteyebilirsin.</p>`, [{ label: 'Kadehini kaldır', primary: true }], { cls: 'sk-enc', sub: hallSub(s) });
     answerTable(g, ev, 'ok');
   } else if (ev.kind === 'quarrel') {
-    const v = await choice('Masada kavga', `<p>${ev.a.name} ile ${ev.b.name} eski bir sınır meselesi yüzünden sesini yükseltiyor; biri hançerine davranıyor. Bütün masa sana bakıyor.</p>`, [{ label: `${ev.a.name} haklı`, value: 'a' }, { label: `${ev.b.name} haklı`, value: 'b' }, { label: 'Bu sofrada kavga olmaz, barışın', value: 'peace', primary: true }], { cls: 'sk-enc' });
+    const v = await choice('Masada kavga', `<p>${ev.a.name} ile ${ev.b.name} eski bir sınır meselesi yüzünden sesini yükseltiyor; biri hançerine davranıyor. Bütün masa sana bakıyor.</p>`, [{ label: `${ev.a.name} haklı`, value: 'a' }, { label: `${ev.b.name} haklı`, value: 'b' }, { label: 'Bu sofrada kavga olmaz, barışın', value: 'peace', primary: true }], { cls: 'sk-enc', sub: hallSub(s) });
     const r2 = answerTable(g, ev, v); toast(r2 === 'peace' ? 'İkisi de sofrada oturmaya devam etti.' : 'Biri sana minnettar, öbürü küs ayrıldı.', 'info');
   }
   ctx.refresh && ctx.refresh();
@@ -35,14 +36,15 @@ export async function lordFeast(ctx, s) {
 
 export async function divan(ctx, s) {
   const g = ctx.g, c = canHoldDivan(g, s);
-  if (!c.ok) { await choice('Divan', `<p>${c.why}</p>`, [{ label: 'Tamam', primary: true }]); return; }
+  if (!c.ok) { await choice('Divan', `<p>${c.why}</p>`, [{ label: 'Tamam', primary: true }], { sub: `${s.name} divanı` }); return; }
   if (!openDivan(g, s)) return;
-  for (const id of divanCases(g, s)) {
+  const cases = divanCases(g, s);
+  for (const [i, id] of cases.entries()) {
     const p = PETITIONS[id];
     const v = await choice('Divan', `<p><b>${p.who}</b> ${p.ask}</p>`, p.options.map(o => {
       const cost = (o.fx.gold || 0) < 0 ? -o.fx.gold : 0;
       return { label: o.label, value: o.id, disabled: cost > g.player.gold };
-    }), { cls: 'sk-enc', locked: true });
+    }), { cls: 'sk-enc', locked: true, sub: `${s.name} divanı · dilekçe ${i + 1}/${cases.length}` });
     judge(g, s, id, v, addTrait);
   }
   toast(`Divan dağıldı. ${s.name} halkı hükümlerini konuşuyor.`, 'info');

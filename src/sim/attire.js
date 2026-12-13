@@ -28,9 +28,11 @@ export function attirePriceMul(g, h, buying) { const a = ATTIRE[attireOf(g, h)];
 export function attireSneak(g, h) { return ATTIRE[attireOf(g, h)].sneak; }
 
 // The gate guard's greeting, now and then; never every visit.
-export function gateLine(g, h, roll) {
+export function gateLine(g, h, roll, mine = false) {
   const a = attireOf(g, h);
   if (roll > 0.35) return null;
+  // in your own town the guards know their lord, whatever you wear
+  if (mine) return a === 'rags' ? 'Muhafızlar üstündeki eskiyi görünce bir an duraksıyor, sonra yüzünü tanıyıp hazırola geçiyor.' : 'Muhafızlar seni tanıyıp hazırola geçiyor: “Hoş geldin beyim.”';
   if (a === 'rags') return 'Kapıdaki muhafız seni baştan aşağı süzüyor: “Nereden geldin, kimin adamısın?” Cevabını beğenmese de geçiriyor.';
   if (a === 'noble') return 'Muhafızlar mızraklarını kaldırıp sana yol açıyor; biri başını eğiyor.';
   return null;

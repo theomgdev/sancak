@@ -108,9 +108,9 @@ export function toast(text, kind = 'info', onClick = null) {
 }
 
 // ----- dialog (choice) ----------------------------------------------------------------------
-export function choice(title, text, options, { portrait = null, banner = null, cls = '', locked = false } = {}) {
+export function choice(title, text, options, { portrait = null, banner = null, cls = '', locked = false, sub = '' } = {}) {
   return new Promise(res => {
-    const p = panel(title, { cls: 'sk-choice ' + cls, onClose: () => res(null), locked });
+    const p = panel(title, { cls: 'sk-choice ' + cls, onClose: () => res(null), locked, sub });
     const left = el('div.sk-choice__art');
     if (portrait) left.append(portrait);
     if (banner) left.append(banner);
