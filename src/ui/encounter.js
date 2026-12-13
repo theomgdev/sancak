@@ -2,6 +2,7 @@
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
+import { dogAfterBattle } from '../sim/hunt.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
@@ -300,6 +301,7 @@ async function aftermath(ctx, q, result, side, extra) {
   const cas = JSON.parse(JSON.stringify(result.casualties?.[side] || {}));
   const lost = applyToParty(p, result, side);
   vetNews(ctx, veteransAfterBattle(g, new RNG(hash(g.day, g.hour | 0, 313)), { pre, cas, won, medicine: h.skills?.medicine || 0, battles: g.player.stats.battles || 0 }));
+  { const d = dogAfterBattle(g, won, () => new RNG(hash(g.day, g.hour | 0, 919)).next()); if (d) g.notify(`${d.name} savaştan dönmedi. Ordugâhta ateşin yanındaki yeri boş.`, 'war'); }
   syncVeterans(g, p);
   for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
   if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }

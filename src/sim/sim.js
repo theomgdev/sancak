@@ -15,6 +15,7 @@ import { difficultyOf } from './difficulty.js';
 import { enlistedStep, enlistedBattle } from './enlist.js';
 import { banditBoldness } from './standing.js';
 import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzone.js';
+import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -237,7 +238,7 @@ export class Sim {
   sight(p) {
     const base = (this.g.isNight ? 7 : 12) * (p.kind === 'player' ? 1 + (this.g.player.sightBonus || 0) : 1);
     if (p.kind !== 'player') return base;
-    return base * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt ? this.g.weatherAt(p.x, p.y) : 'clear');
+    return base * (this.g.isNight && hasDog(this.g) ? 1 + DOG_SIGHT : 1) * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt ? this.g.weatherAt(p.x, p.y) : 'clear');
   }
 
   // returns true if fleeing
@@ -280,7 +281,7 @@ export class Sim {
     const fire = this.campfireReach();
     if (fire) {
       const pp = this.g.parties[this.g.player.partyId];
-      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) * (isPitched(this.g) ? CAMP_GUARD : 1) < partyPower(p, this.g) * 1.1) {
+      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) * (isPitched(this.g) ? CAMP_GUARD : 1) * (hasDog(this.g) ? DOG_GUARD : 1) < partyPower(p, this.g) * 1.1) {
         p.target = { type: 'party', id: pp.id }; p.tx = pp.x; p.ty = pp.y; p.path = [[pp.x, pp.y]]; p.mode = 'chase';
         if (!this.g.player.fireSeenDay || this.g.player.fireSeenDay !== this.g.day) { this.g.player.fireSeenDay = this.g.day; this.g.notify('Karanlıkta kamp ateşinizi gören biri yaklaşıyor.', 'war'); }
         return;

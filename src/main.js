@@ -22,6 +22,7 @@ import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { companionsJudge } from './ui/livelihood.js';
+import { openHunt } from './ui/hunt.js';
 import { runCampEvent } from './ui/camp.js';
 import { campState, campEventDue } from './sim/camp.js';
 import { RNG, hash } from './core/rng.js';
@@ -522,6 +523,7 @@ const hud = {
           el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
           el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
           this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.' }, 'Bekle'),
+          el('button.sk-btn.small', { onclick: () => openHunt(ctx), title: 'Yarım gün ava çık ya da su kenarındaysan balık tut. Birkaç günlük erzak getirir.' }, 'Avlan'),
           el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, '⌖'),
         ),
         el('div.sk-hud__stats', {},

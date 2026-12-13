@@ -6,6 +6,7 @@ import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { troopCount } from '../sim/game.js';
 import { honorSlot, femaleNotableSlot } from '../sim/standing.js';
+import { hasDog } from '../sim/hunt.js';
 import { veteransOf, syncVeterans, veteranTitle, veteranTip, SCARS } from '../sim/veterans.js';
 import audio from '../audio/audio.js';
 import {
@@ -264,6 +265,7 @@ export function openParty(ctx) {
       compBox.append(el('div.sk-section', {}, 'Adlı kıdemliler'), el('div.pt-vets', {}, vets.map(v => el('div.pt-vet' + (v.scar ? '.scar' : ''), { tip: veteranTip(v) },
         el('b', {}, veteranTitle(v)), el('span.muted', {}, ` · ${TROOPS[v.troop]?.name || ''} · ${v.battles} savaş`), v.scar ? el('span.pt-vet__s', {}, ` · ${SCARS[v.scar].name}`) : null))));
     }
+    if (hasDog(g)) { const d = g.player.dog; compBox.append(el('div.sk-section', {}, 'Köpek'), el('div.pt-vets', {}, el('div.pt-vet', { tip: 'Gece biraz daha uzağı sezersin, avda iz bulur, haydutlar köpekli ordugâha daha zor yanaşır. Bölüğe küçük bir moral.' }, el('b', {}, d.name), el('span.muted', {}, ` · ${d.look} · ${d.from} köyünden`)))); }
     const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(h => h && h.alive !== false);
     if (!comps.length) { compBox.append(el('div.tr-empty', {}, 'Yanında yoldaş yok. Şehir hanlarında iş arayan maceracılar bulunur.')); return; }
     for (const h of comps) {

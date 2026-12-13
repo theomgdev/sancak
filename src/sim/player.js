@@ -2,6 +2,7 @@
 import { veteranMorale } from './veterans.js';
 import { attirePriceMul } from './attire.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
+import { hasDog, DOG_MORALE } from './hunt.js';
 import { taxIncome } from './fief.js';
 import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
@@ -344,6 +345,7 @@ export function moraleBreakdown(g, sim) {
   rows.push(...cheerRows(g));
   const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
   if (isPitched(g)) rows.push(['Ordugâh', CAMP_MORALE]);
+  if (hasDog(g)) rows.push([`Köpeğin ${g.player.dog.name}`, DOG_MORALE]);
   const vm = veteranMorale(g); if (vm) rows.push([vm < 0 ? 'Düşen kıdemlinin yası' : 'Adlı kıdemliler', vm]);
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };

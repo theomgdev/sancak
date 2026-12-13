@@ -18,6 +18,7 @@ import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
+import { hasDog, adoptDog, DOG_PRICE } from '../sim/hunt.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
@@ -186,6 +187,13 @@ function inside(ctx, s) {
         if (!war) { addCrime(g, s, 45); addTrait(g, 'honor', -8); }
         close(); await raidVillage(ctx, s);
       }, { tip: 'Ambarları boşalt, ahırları sür. Köy uzun süre toparlanamaz.' });
+      if (s.kind === 'village' && !hasDog(g)) act('Köpek edin', async () => {
+        const ok = await choice('Çoban köpeği', `<p>Köyün sürülerini bekleyen köpeklerin yavrusu büyümüş; çoban, ${DOG_PRICE} altına birini vermeye razı. Gece yabancıyı nöbetçiden önce duyar, avda izi bulur, ateşin başında ayak ucunda yatar.</p><p class="muted">Bölüğün morali biraz artar, gece biraz daha uzağı sezersin, haydutlar köpekli ordugâha daha zor yanaşır. Kaybedilen bir savaşta geri dönmeyebilir.</p>`, [{ label: `Köpeği al (${DOG_PRICE} altın)`, value: 1, primary: true, disabled: g.player.gold < DOG_PRICE }, { label: 'Vazgeç', value: 0 }]);
+        if (!ok) return;
+        const d = adoptDog(g, s); if (!d) return;
+        await choice(d.name, `<p>Çobanın verdiği ${d.look}. Adını ${d.name} koyuyorsun; daha ilk akşam atların arasında kendine yer buldu.</p>`, [{ label: 'Gel bakalım', primary: true }]);
+        drawRail(); drawHead();
+      }, { tip: 'Bir çoban köpeği: gece nöbeti, av yardımı ve biraz moral' });
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
