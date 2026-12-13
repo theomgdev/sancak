@@ -1,4 +1,5 @@
 // Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
+import { t as Tt } from '../i18n/index.js';
 import { el, choice, toast, fmt } from './ui.js';
 import { remember, memoryGreeting, memoriesOf, wantsDuel, duelOdds, settleDuel, refuseDuel, canCallFavour, callFavour, MEMORY_KINDS } from '../sim/memory.js';
 import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, TIER_RENOWN } from '../sim/player.js';
@@ -34,7 +35,7 @@ export function leaveKingdom(g, betray = false) {
   k.clans = k.clans.filter(x => x !== c.id); c.kingdom = null; c.mercenary = false; g.player.mercenaryOf = null; playerParty(g).kingdom = null;
   const ruler = g.heroes[g.clans[k.ruler]?.leader];
   if (ruler) { changeRelation(g, ruler, betray ? -30 : -5); if (betray) remember(g, ruler, 'betrayed'); }
-  if (betray && c.fiefs.length) { addTrait(g, 'honor', -20); g.chronicle(`${c.name}, ${k.name} ile bağını kopardı ve topraklarıyla birlikte ayrıldı.`); }
+  if (betray && c.fiefs.length) { addTrait(g, 'honor', -20); g.chronicle(Tt('{p1}, {p2} ile bağını kopardı ve topraklarıyla birlikte ayrıldı.', { p1: c.name, p2: k.name })); }
   g.emit('owner', {});
 }
 export function mercenaryWage(g) { return Math.max(20, Math.round(Math.pow(partyPower(playerParty(g), g), 0.85) * 1.2)); }
@@ -47,7 +48,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
   const ruler = isRuler(g, h);
   let greet = '';
   try { greet = lordGreeting(rng, h.relation || 0, topTrait(h), { name: me.name, lord: h.name, clan: clan.name }); } catch (e) { }
-  const title = `${h.name}${ruler ? ` · ${k?.name} Hükümdarı` : k ? ` · ${g.clans[h.clan]?.name}` : ''}`;
+  const title = `${h.name}${ruler ? (' ' + Tt('· {p1} Hükümdarı', { p1: k?.name })) : k ? ` · ${g.clans[h.clan]?.name}` : ''}`;
   let first = true;
   const doubt = doubtFor(g, h);
   if (doubt) {
@@ -81,7 +82,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
     const lines = [];
     if (first && greet) lines.push(`<p><i>“${greet}”</i></p>`);
     first = false;
-    lines.push(`<p class="muted">İlişki: ${h.relation || 0} (${relWord(h.relation || 0)}) · Yaş ${Math.floor(g.age(h))}${h.spouse ? ` · Eşi ${g.heroes[h.spouse]?.name || '—'}` : ''}</p>`);
+    lines.push(`<p class="muted">İlişki: ${h.relation || 0} (${relWord(h.relation || 0)}) · Yaş ${Math.floor(g.age(h))}${h.spouse ? (' ' + Tt('· Eşi {p1}', { p1: g.heroes[h.spouse]?.name || '—' })) : ''}</p>`);
     const opts = [];
     opts.push({ label: 'Krallığın ahvali nasıl?', value: 'news' });
     if (ruler && !pk && tierOf(clan) >= 1) opts.push({ label: 'Kılıcımı paralı asker olarak sunuyorum.', value: 'merc', tip: `Günlük ${fmt(mercenaryWage(g))} altın.` });
@@ -110,7 +111,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
     if (v === 'news') {
       const wars = (k?.wars || []).map(id => g.kingdoms[id]?.name).filter(Boolean);
       const fiefs = k ? Object.values(g.settlements).filter(s => s.owner && k.clans.includes(s.owner) && s.kind !== 'village').length : 0;
-      await choice(title, `<p>${k ? `${k.name}, ${k.clans.length} hanedan ve ${fiefs} kale ile şehre hükmediyor.` : 'Bir krallığa bağlı değilim.'} ${wars.length ? `Şu an ${wars.join(', ')} ile savaştayız.` : 'Şimdilik sınırlarımız sakin.'}</p>${k?.marshal ? `<p>Ordumuzun başında ${g.heroes[g.clans[k.marshal]?.leader]?.name || 'bir mareşal'} var.</p>` : ''}`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      await choice(title, `<p>${k ? Tt('{p1}, {p2} hanedan ve {p3} kale ile şehre hükmediyor.', { p1: k.name, p2: k.clans.length, p3: fiefs }) : 'Bir krallığa bağlı değilim.'} ${wars.length ? Tt('Şu an {p1} ile savaştayız.', { p1: wars.join(', ') }) : 'Şimdilik sınırlarımız sakin.'}</p>${k?.marshal ? Tt('<p>Ordumuzun başında {p1} var.</p>', { p1: g.heroes[g.clans[k.marshal]?.leader]?.name || 'bir mareşal' }) : ''}`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
     } else if (v === 'merc') {
       const w = mercenaryWage(g);
       const r = await choice(title, `<p><i>“Kılıcın keskin, adın duyuluyor. Sana günde <b>${fmt(w)}</b> altın veririm. Otuz gün boyunca düşmanlarım senin de düşmanın olacak.”</i></p>`, [{ label: 'Anlaştık.', value: 'y', primary: true }, { label: 'Biraz düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
@@ -137,7 +138,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
       if (!o) continue;
       if (o.atWarWithUs) { await choice(title, `<p><i>“Krallığımız seninle savaştayken mi? Kılıcımı arkadaşlarımın sırtına saplamam.”</i></p>`, [{ label: 'Anlaşıldı.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
       if (!o.ok) { await choice(title, `<p><i>“${pk.name}? Seni daha yeterince tanımıyorum.”</i></p><p class="muted">İlişki ${o.rel}, en az ${o.need} gerekir.</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
-      const r = await choice(title, `<p><i>“${o.old ? o.old.name + ' bana hak ettiğimi vermedi. ' : ''}Sancağının altına gelirim; ama hanedanımın geleceği güvence ister: <b>${fmt(o.price)}</b> altın.”</i></p>${o.landed ? `<p class="muted">${o.clan.fiefs.length} toprağıyla birlikte gelir. ${o.old ? o.old.name + ' sana savaş açacaktır.' : ''}</p>` : ''}`,
+      const r = await choice(title, `<p><i>“${o.old ? o.old.name + ' bana hak ettiğimi vermedi. ' : ''}Sancağının altına gelirim; ama hanedanımın geleceği güvence ister: <b>${fmt(o.price)}</b> altın.”</i></p>${o.landed ? Tt('<p class="muted">{p1} toprağıyla birlikte gelir. {p2}</p>', { p1: o.clan.fiefs.length, p2: o.old ? o.old.name + ' sana savaş açacaktır.' : '' }) : ''}`,
         [{ label: `Anlaştık (${fmt(o.price)} altın)`, value: 'y', primary: true, disabled: g.player.gold < o.price }, { label: 'Şimdi değil', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
       if (r === 'y' && acceptDefection(g, ctx.sim, h)) { giveSkillXp(g, 'charm', 80); toast(`${o.clan.name} sancağına katıldı.`, 'good'); return; }
     } else if (v === 'quest') {
@@ -172,7 +173,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
       if (!pick || pick === 'x') continue;
       const sec = list[+pick], o = g.heroes[sec.lord];
       const out = useSecret(g, sec, 'reveal');
-      await choice(title, `<p><i>“${o.name} mi? ${SECRETS[sec.kind].blurb} Bunu öğrendiğim iyi oldu. Sana borçluyum.”</i></p><p class="muted">${o.name} hanedanı sarayda nüfuz kaybetti.${out.traced ? ` ${o.name} kimin konuştuğunu öğrendi ve sana kin bağladı.` : ''}</p>`, [{ label: 'Hizmetimdir.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      await choice(title, `<p><i>“${o.name} mi? ${SECRETS[sec.kind].blurb} Bunu öğrendiğim iyi oldu. Sana borçluyum.”</i></p><p class="muted">${o.name} hanedanı sarayda nüfuz kaybetti.${out.traced ? (' ' + Tt('{p1} kimin konuştuğunu öğrendi ve sana kin bağladı.', { p1: o.name })) : ''}</p>`, [{ label: 'Hizmetimdir.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
       continue;
     } else if (v === 'favour') {
       const f = callFavour(g, h, g.clans[h.clan]?.gold || 0); g.player.gold += f.gold;

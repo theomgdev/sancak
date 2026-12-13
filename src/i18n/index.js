@@ -43,6 +43,8 @@ export const tx = s => {
   for (const [re, rep] of pats) if (re.test(w)) return s.replace(w, w.replace(re, rep));
   const n = /^(.*\S) ([−+\-]?[\d.,]+(?: ?\/ ?[\d.,]+)?%?)$/.exec(w);
   if (n && dict[n[1]] != null) return s.replace(w, `${dict[n[1]]} ${n[2]}`);
+  const c = /^(.*\S) \((\d+)\)$/.exec(w);
+  if (c && dict[c[1]] != null) return s.replace(w, `${dict[c[1]]} (${c[2]})`);
   if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
   return s;
 };

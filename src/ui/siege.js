@@ -1,4 +1,5 @@
 // Player sieges: camp, engines, starvation, assault (auto-resolved with siege rules), capture.
+import { t as Tt } from '../i18n/index.js';
 import { el, choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, playerClan, giveSkillXp, addRenown, addTrait } from '../sim/player.js';
 import { healthyCount, troopCount, addTroops } from '../sim/game.js';
@@ -17,8 +18,8 @@ export async function beginPlayerSiege(ctx, s) {
   if (!s.siege) {
     s.siege = { by: p.id, byPlayer: true, kingdom: g.playerKingdomId(), start: g.day * 24 + g.hour, progress: 0, engines: { ladders: 0, ram: false, towers: 0, trebuchets: 0 }, wallHp: 1 };
     p.besieging = s.id;
-    g.chronicle(`${playerHero(g).name}, ${s.name} kuşatmasına başladı.`);
-    g.notify(`${s.name} kuşatıldı.`, 'war', { type: 'settlement', id: s.id });
+    g.chronicle(Tt('{p1}, {p2} kuşatmasına başladı.', { p1: playerHero(g).name, p2: s.name }));
+    g.notify(Tt('{p1} kuşatıldı.', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
   }
   return siegeCamp(ctx, s);
 }
@@ -31,20 +32,20 @@ async function siegeCamp(ctx, s) {
   while (s.siege && s.siege.byPlayer) {
     const eng = sg.engines;
     const days = Math.floor((g.day * 24 + g.hour - sg.start) / 24);
-    const txt = `<p>Kuşatmanın ${days + 1}. günü. ${s.name} surları ${'▮'.repeat(s.wallLevel || 1)} · Sur sağlamlığı %${Math.round(sg.wallHp * 100)}</p>
-      <p>Savunanlar: <b>${fmt(garrisonCount(s))}</b> kişi · Erzak: ${fmt(Math.round(s.foodStock || 0))} · Senin bölüğün: <b>${fmt(healthyCount(p))}</b> sağlam asker</p>
-      <p class="muted">Kuşatma aletleri: ${eng.ladders} merdiven · ${eng.ram ? 'koçbaşı hazır' : 'koçbaşı yok'} · ${eng.towers} kule · ${eng.trebuchets} mancınık</p>`;
+    const txt = Tt('<p>Kuşatmanın {p1}. günü. {p2} surları {p3} · Sur sağlamlığı %{p4}</p>
+      <p>Savunanlar: <b>{p5}</b> kişi · Erzak: {p6} · Senin bölüğün: <b>{p7}</b> sağlam asker</p>
+      <p class="muted">Kuşatma aletleri: {p8} merdiven · {p9} · {p10} kule · {p11} mancınık</p>', { p1: days + 1, p2: s.name, p3: '▮'.repeat(s.wallLevel || 1), p4: Math.round(sg.wallHp * 100), p5: fmt(garrisonCount(s)), p6: fmt(Math.round(s.foodStock || 0)), p7: fmt(healthyCount(p)), p8: eng.ladders, p9: eng.ram ? 'koçbaşı hazır' : 'koçbaşı yok', p10: eng.towers, p11: eng.trebuchets });
     const opts = [];
     for (const e of ENGINES) {
       const have = e.id === 'ram' ? (eng.ram ? 1 : 0) : eng[e.id];
       if (have >= e.max) continue;
       const d = Math.max(1, Math.round(e.days * (1 - (me.skills.engineering || 0) / 400)));
-      opts.push({ label: `${e.name} inşa et (${d} gün)`, value: 'b:' + e.id, tip: e.desc });
+      opts.push({ label: Tt('{p1} inşa et ({p2} gün)', { p1: e.name, p2: d }), value: 'b:' + e.id, tip: e.desc });
     }
     opts.push({ label: 'Bir gün bekle, kuşatmayı sıkılaştır', value: 'wait' });
     opts.push({ label: 'Saldırı emri ver!', value: 'assault', primary: true, disabled: eng.ladders < 2 && !eng.ram && !eng.towers });
     opts.push({ label: 'Kuşatmayı kaldır', value: 'lift', danger: true });
-    const v = await choice(`${s.name} kuşatması`, txt, opts, { cls: 'sk-siege' });
+    const v = await choice(Tt('{p1} kuşatması', { p1: s.name }), txt, opts, { cls: 'sk-siege' });
     if (v == null) return;
     if (v.startsWith && v.startsWith('b:')) {
       const e = ENGINES.find(x => x.id === v.slice(2));
@@ -83,7 +84,7 @@ async function assault(ctx, s) {
   if (res?.winner === 'attacker') {
     ctx.sim.captureSettlement(p, s, true);
     addRenown(g, s.kind === 'town' ? 60 : 35);
-    const v = await choice(`${s.name} düştü!`, `<p>Sancağın ${s.name} burçlarında dalgalanıyor. Halk kapılarını kapatmış, ne yapacağını bekliyor.</p>`, [
+    const v = await choice(Tt('{p1} düştü!', { p1: s.name }), Tt('<p>Sancağın {p1} burçlarında dalgalanıyor. Halk kapılarını kapatmış, ne yapacağını bekliyor.</p>', { p1: s.name }), [
       { label: 'Halka dokunma, düzeni sağla', value: 'mercy', primary: true }, { label: 'Askerlere üç gün yağma izni ver', value: 'sack', danger: true }]);
     if (v === 'sack') { const gold = Math.round(s.prosperity * 0.4); g.player.gold += gold; s.prosperity = Math.round(s.prosperity * 0.7); s.loyalty = 5; addTrait(g, 'mercy', -15); p.morale = Math.min(100, p.morale + 15); toast(`Yağmadan ${fmt(gold)} altın toplandı.`, 'war'); }
     else { addTrait(g, 'mercy', 8); s.loyalty = 40; }

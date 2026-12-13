@@ -4,6 +4,7 @@
 //
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
+import { t as Tt } from '../i18n/index.js';
 import { locale, dsep } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
@@ -754,7 +755,7 @@ PAGES.clan = (ctx, r, L, nav) => {
         ['Hazine', `${fmt(c.isPlayer && g.player ? g.player.gold : c.gold)} dinar`],
         ['Nüfuz', fmt(c.influence)],
         ['Güç', fmt(clanStrength(g, c)), 'Sahadaki birliklerin ve garnizonların toplam gücü'],
-        ['Yaşayan üye', `${aliveM.length}${deadM.length ? ` (${deadM.length} ölü)` : ''}`],
+        ['Yaşayan üye', `${aliveM.length}${deadM.length ? (' ' + Tt('({p1} ölü)', { p1: deadM.length })) : ''}`],
       ])),
     sec('Hanedan Üyeleri', aliveM.length ? E('div.cx-memgrid', {}, aliveM.map(memberCard)) : empty('Bu hanedandan yaşayan kimse kalmadı.'),
       deadM.length ? E('details.cx-details', {}, E('summary', {}, `Atalar ve kayıplar (${deadM.length})`), E('div.cx-memgrid', {}, deadM.map(memberCard))) : null),
@@ -926,7 +927,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
     s.kind === 'town' || s.kind === 'castle' ? sec(`Garnizon (${fmt(garTotal)})`, gar.length ? E('table.sk-table.cx-table', {}, E('thead', {}, E('tr', {}, E('th', {}, 'Birlik'), E('th', {}, 'Kademe'), E('th', {}, 'Sınıf'), E('th.r', {}, 'Sayı'))),
       E('tbody', {}, gar.map(t => { const tr = TROOPS[t.id]; return E('tr', {}, E('td', {}, L({ type: 'troop', id: t.id })), E('td', {}, ROMAN[tr?.tier] || '—'), E('td', {}, CLASS_NAMES[tr?.cls] || ''), E('td.r', {}, fmt(t.count), t.wounded ? E('small.neg', {}, ` (${t.wounded} yaralı)`) : null)); }))) : empty('Surlarda nöbet tutan kimse yok.')) : null,
     notables.length ? sec('İleri Gelenler', E('div.cx-notgrid', {}, notables.map(n => E('div.cx-not', { onclick: () => nav({ type: 'notable', id: n.id }) }, notablePortrait(n, 58), E('div', {}, L({ type: 'notable', id: n.id }), E('div.muted', {}, NOTABLE_INDEX[n.type]?.name || ''), E('div', {}, E('small', {}, `nüfuz ${fmt(n.power)}`), g.player ? [' ', relChip(n.relation)] : null)))))) : null,
-    s.kind === 'town' ? sec('Atölyeler', s.workshops?.length ? E('ul.cx-list2', {}, s.workshops.map(w => { const d = WORKSHOP_INDEX[w.type]; return E('li', { tip: d?.desc || null }, E('b', {}, d?.name || w.type), E('small.muted', {}, ` ${w.level || 1}. seviye · ${w.owner === 'player' ? 'senin' : 'yerel ustaların'}${w.lastProfit != null ? ` · son gün ${w.lastProfit >= 0 ? '+' : ''}${fmt(w.lastProfit)} d` : ''}`)); })) : empty('Çarşıda kayda değer bir atölye yok.')) : null,
+    s.kind === 'town' ? sec('Atölyeler', s.workshops?.length ? E('ul.cx-list2', {}, s.workshops.map(w => { const d = WORKSHOP_INDEX[w.type]; return E('li', { tip: d?.desc || null }, E('b', {}, d?.name || w.type), E('small.muted', {}, ` ${w.level || 1}. seviye · ${w.owner === 'player' ? 'senin' : 'yerel ustaların'}${w.lastProfit != null ? (' ' + Tt('· son gün {p1}{p2} d', { p1: w.lastProfit >= 0 ? '+' : '', p2: fmt(w.lastProfit) })) : ''}`)); })) : empty('Çarşıda kayda değer bir atölye yok.')) : null,
     market,
     chronicleFor(ctx, [s.name], nav));
 };

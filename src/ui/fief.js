@@ -1,6 +1,7 @@
 // "Tımar Divanı": the management screen of a town or castle the player holds.
 // A living skyline drawn from the fief's own buildings, the itemised daily change of every
 // number, a construction yard with a queue, the garrison ledger, the governor's chair.
+import { t as Tt } from '../i18n/index.js';
 import { el, panel, tabs, tip, breakdown, toast, fmt, sign, clear, bar } from './ui.js';
 import * as F from '../sim/fief.js';
 import { playerParty, playerHero } from '../sim/player.js';
@@ -20,7 +21,7 @@ export function openFief(ctx, s, onChange = null) {
   const g = ctx.g;
   F.ensureFief(s);
   const owner = g.clans[s.owner];
-  const P = panel(`${s.name} · Tımar Divanı`, { wide: true, cls: 'fv', sub: `${s.kind === 'town' ? 'Şehir' : 'Kale'} · ${CULTURES[s.culture]?.name || ''}`, onClose: () => { onChange && onChange(); ctx.refresh && ctx.refresh(); } });
+  const P = panel(Tt('{p1} · Tımar Divanı', { p1: s.name }), { wide: true, cls: 'fv', sub: `${s.kind === 'town' ? 'Şehir' : 'Kale'} · ${CULTURES[s.culture]?.name || ''}`, onClose: () => { onChange && onChange(); ctx.refresh && ctx.refresh(); } });
   let tabIdx = 0;
   const changed = () => { onChange && onChange(); ctx.refresh && ctx.refresh(); draw(); };
   function draw() {
@@ -259,7 +260,7 @@ function taxTab(ctx, s, rep, changed) {
     const pv = F.taxIncome(g, { ...s, tax: id, buildings: s.buildings, build: s.build }).total;
     row.append(el('button.fv-d' + (s.tax === id ? '.on' : ''), { onclick: () => { s.tax = id; changed(); } },
       el('b', {}, t.name), el('span.muted', {}, t.desc), el('span.gold', {}, `${fmt(pv)} altın/gün`),
-      el('span.small', { class: t.loyalty < 0 ? 'neg' : t.loyalty > 0 ? 'pos' : 'muted' }, t.loyalty ? `Sadakat ${t.loyalty > 0 ? '+' : '−'}${Math.abs(t.loyalty)}/gün${s.kind === 'town' ? `, refah ${t.prosperity > 0 ? '+' : '−'}${Math.abs(t.prosperity)}/gün` : ''}` : 'Ne artı ne eksi')));
+      el('span.small', { class: t.loyalty < 0 ? 'neg' : t.loyalty > 0 ? 'pos' : 'muted' }, t.loyalty ? `Sadakat ${t.loyalty > 0 ? '+' : '−'}${Math.abs(t.loyalty)}/gün${s.kind === 'town' ? Tt(', refah {p1}{p2}/gün', { p1: t.prosperity > 0 ? '+' : '−', p2: Math.abs(t.prosperity) }) : ''}` : 'Ne artı ne eksi')));
   }
   root.append(row);
   if (s.loyalty < 30) root.append(el('p.neg', {}, 'Halk huzursuz. Ağır vergi isyanı yakınlaştırır; şenlik ve divanhane sadakati toparlar.'));

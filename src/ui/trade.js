@@ -1,5 +1,6 @@
 // Sancak — market screen: goods barter, the smith's stall and the horse pen.
 // Pure helpers (venue, quotes, price recall, provisioning) work in Node; DOM is only touched inside open*().
+import { t as Tt } from '../i18n/index.js';
 import { locale } from '../i18n/index.js';
 import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
 import { ITEMS, itemPower, WEAPON_TYPES } from '../data/items.js';
@@ -118,9 +119,9 @@ export function priceRecall(g, sim, v, gid) {
 export function travelText(h) {
   if (h == null) return '—';
   if (h < 20) return `≈${Math.max(1, Math.round(h))} sa`;
-  return `≈${(h / 24).toLocaleString(locale(), { maximumFractionDigits: 1 })} gün`;
+  return Tt('≈{p1} gün', { p1: (h / 24).toLocaleString(locale(), { maximumFractionDigits: 1 }) });
 }
-export function agoText(d) { return d <= 0 ? 'bugün' : d === 1 ? 'dün' : `${d} gün önce`; }
+export function agoText(d) { return d <= 0 ? 'bugün' : d === 1 ? 'dün' : Tt('{p1} gün önce', { p1: d }); }
 
 // Buy food until `days` of rations, favouring variety (morale) and then the cheapest per ration.
 export function provision(g, v, days = 10) {
@@ -583,7 +584,7 @@ export function itemTip(g, id, { price = null, priceLabel = '' } = {}) {
       cmp.rows.map(r => el('tr', {}, el('td', {}, r.label), el('td.r', {}, fmt(r.a)), el('td.r.muted', {}, r.b == null ? '' : fmt(r.b)), el('td', {}, deltaEl(r.d)))),
       el('tr.sum', {}, el('td', {}, 'Güç'), el('td.r', {}, cmp.power.toFixed(1)), el('td.r.muted', {}, cmp.otherPower == null ? '' : cmp.otherPower.toFixed(1)), el('td', {}, deltaEl(cmp.dPower, false, 1))),
       el('tr', {}, el('td', {}, 'Ağırlık'), el('td.r', {}, it.weight + ' kg'), el('td.r.muted', {}, eq ? eq.item.weight + ' kg' : ''), el('td', {}, deltaEl(cmp.dWeight, true, 1)))),
-    eq ? el('div.tr-itip__eq', {}, `Kuşandığın: ${eq.item.name}`) : el('div.tr-itip__eq.muted', {}, 'Bu yuvada kuşanılı bir şey yok.'),
+    eq ? el('div.tr-itip__eq', {}, Tt('Kuşandığın: {p1}', { p1: eq.item.name })) : el('div.tr-itip__eq.muted', {}, 'Bu yuvada kuşanılı bir şey yok.'),
     it.desc ? el('p.tr-itip__d', {}, it.desc) : null,
     price != null ? el('div.tr-itip__p', {}, el('span', {}, priceLabel), el('b', {}, coin(price))) : null);
 }
@@ -605,7 +606,7 @@ export function openTrade(ctx, settlement) {
   rememberHere(g, v);
   const isTown = settlement.kind === 'town';
   const session = { spent: 0, earned: 0 };
-  const sub = isTown ? `${settlement.name} çarşısı` : `${settlement.name} köy meydanı`;
+  const sub = isTown ? Tt('{p1} çarşısı', { p1: settlement.name }) : Tt('{p1} köy meydanı', { p1: settlement.name });
   const p = panel(isTown ? 'Çarşı' : 'Köy Pazarı', { wide: true, cls: 'tr-panel', sub, onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
   const footer = el('div.tr-foot');
   const after = () => { try { ctx.refresh && ctx.refresh(); } catch (e) { console.error(e); } renderFooter(); };
@@ -617,14 +618,14 @@ export function openTrade(ctx, settlement) {
     const net = session.earned - session.spent;
     const inv = g.player.inventory.goods;
     footer.append(
-      el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kesen'), el('div', {}, `Bu ziyarette harcanan: ${fmt(session.spent)} · kazanılan: ${fmt(session.earned)}`)) },
+      el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kesen'), el('div', {}, Tt('Bu ziyarette harcanan: {p1} · kazanılan: {p2}', { p1: fmt(session.spent), p2: fmt(session.earned) }))) },
         el('span.tr-lab', {}, 'Kese'), coin(g.player.gold, 'big'), net ? el('span.tr-net.' + (net > 0 ? 'pos' : 'neg'), {}, sign(net)) : null),
-      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, `Taşıma sınırını aştın, bölük %${Math.round((1 - overloadFactor(w, cap)) * 100)} yavaş yürür.`) : null) },
+      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, Tt('Taşıma sınırını aştın, bölük %{p1} yavaş yürür.', { p1: Math.round((1 - overloadFactor(w, cap)) * 100) })) : null) },
         el('span.tr-lab', {}, 'Yük'), el('div.tr-loadbar', {}, bar(w, cap, w > cap ? 'red' : w > cap * 0.85 ? '' : 'green')), el('span.tr-v', { class: w > cap ? 'neg' : '' }, `${fmt(w)}/${fmt(cap)} kg`)),
       el('div.tr-foot__cell.food', { tip: () => foodTip(g) },
         el('span.tr-lab', {}, 'Erzak'), el('span.tr-v', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd)),
         el('span.tr-kinds', {}, FOOD_IDS.filter(f => (inv[f] || 0) > 0).map(f => goodIcon(f, 16)))),
-      el('div.tr-foot__cell.skill', { tip: () => el('div', {}, el('b', {}, 'Ticaret becerisi'), el('div', {}, `Alış ile satış arasındaki makas: %${(spreadOf(g) * 200).toFixed(1)}`), el('div.muted', {}, 'Becerin arttıkça makas daralır.')) },
+      el('div.tr-foot__cell.skill', { tip: () => el('div', {}, el('b', {}, 'Ticaret becerisi'), el('div', {}, Tt('Alış ile satış arasındaki makas: %{p1}', { p1: (spreadOf(g) * 200).toFixed(1) })), el('div.muted', {}, 'Becerin arttıkça makas daralır.')) },
         el('span.tr-lab', {}, 'Ticaret'), el('span.tr-v', {}, String(playerHero(g)?.skills?.trade || 0))),
       el('div.tr-foot__keys', {}, el('span', {}, el('kbd', {}, 'Tık'), ' 1'), el('span', {}, el('kbd', {}, 'Shift'), ' 5'), el('span', {}, el('kbd', {}, 'Ctrl'), ' tümü'), el('span', {}, el('kbd', {}, 'Sağ tık'), ' incele')));
   }
@@ -656,7 +657,7 @@ export function openTrade(ctx, settlement) {
       if (!r.n) {
         const q = quoteGoods(g, v, gid, delta);
         sfx('error');
-        toast(q.limit === 'gold' ? 'Kesende yeterli altın yok.' : q.limit === 'stock' ? `${GOODS[gid].name} kalmadı.` : 'Satacak malın yok.', 'war');
+        toast(q.limit === 'gold' ? 'Kesende yeterli altın yok.' : q.limit === 'stock' ? Tt('{p1} kalmadı.', { p1: GOODS[gid].name }) : 'Satacak malın yok.', 'war');
         return;
       }
       if (r.buying) session.spent += r.total; else session.earned += r.total;
@@ -724,9 +725,9 @@ export function openTrade(ctx, settlement) {
       const mine = ordered(gid => (g.player.inventory.goods[gid] || 0) > 0);
       const theirs = ordered(gid => stockOf(v, gid) > 0);
       const val = mine.reduce((a, gid) => a + priceAt(g, v, gid, false) * (g.player.inventory.goods[gid] || 0), 0);
-      clear(leftHead).append(el('h3', {}, 'Heyben'), el('span.muted', {}, `${mine.length} çeşit · satışta ≈ `), coin(val));
-      clear(rightHead).append(el('h3', {}, v.village ? 'Köyün Ambarı' : 'Pazar'), el('span.muted', {}, `${theirs.length} çeşit`),
-        ...(v.village && v.town ? [el('span.muted.tr-bound', {}, `· ${v.town.name} fiyatlarına bağlı`)] : []));
+      clear(leftHead).append(el('h3', {}, 'Heyben'), el('span.muted', {}, (Tt('{p1} çeşit · satışta ≈', { p1: mine.length }) + ' ')), coin(val));
+      clear(rightHead).append(el('h3', {}, v.village ? 'Köyün Ambarı' : 'Pazar'), el('span.muted', {}, Tt('{p1} çeşit', { p1: theirs.length })),
+        ...(v.village && v.town ? [el('span.muted.tr-bound', {}, Tt('· {p1} fiyatlarına bağlı', { p1: v.town.name }))] : []));
       syncList(leftList, rowsL, mine, 'L'); syncList(rightList, rowsR, theirs, 'R');
       if (!UI.sel || !GOODS[UI.sel] || (!(g.player.inventory.goods[UI.sel] > 0) && stockOf(v, UI.sel) < 1)) UI.sel = mine[0] || theirs[0] || null;
       renderBench();

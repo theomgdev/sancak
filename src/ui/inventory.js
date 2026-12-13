@@ -1,5 +1,6 @@
 // Sancak — inventory (I): everything the company carries on one sheet, like a saddlebag tipped out on
 // a cloak: trade goods and provisions with weight and worth, the bag of gear, and what each hero wears.
+import { t as Tt } from '../i18n/index.js';
 import { ITEMS, itemPower } from '../data/items.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, playerHero, playerParty, biomeHere, foodDaysText } from '../sim/player.js';
 import { inventorySummary, dropGood, CAT_NAME, canButcher, butcher, BUTCHER } from '../sim/inventory.js';
@@ -48,24 +49,24 @@ export function openInventory(ctx) {
     const pct = sum.capacity ? sum.weight / sum.capacity : 0;
     const fd = sum.foodDays;
     return el('div.skinv-head', {},
-      el('div.skinv-stat', {}, el('span', {}, 'Kese'), el('b.gold', {}, `${fmt(g.player.gold)} altın`)),
+      el('div.skinv-stat', {}, el('span', {}, 'Kese'), el('b.gold', {}, Tt('{p1} altın', { p1: fmt(g.player.gold) }))),
       el('div.skinv-stat.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, heybedeki her at 60, yük atı 50 kg taşır.'), el('div.muted', {}, 'Sınırı aşınca bölük yavaşlar: %10 fazlası %5, yarısı kadar fazlası %25 yavaşlatır, en fazla %40.')) },
         el('span', {}, 'Yük'), el('div.skinv-bar', {}, bar(sum.weight, sum.capacity, sum.over ? 'red' : pct > 0.85 ? '' : 'green')),
         el('b', { class: sum.over ? 'neg' : '' }, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`),
-        sum.over ? el('em.skinv-slow', {}, `bölük %${Math.round((1 - overloadFactor(sum.weight, sum.capacity)) * 100)} yavaş`) : null),
-      el('div.skinv-stat', { tip: () => { const pp = playerParty(g), rows = foodRows(g, pp, biomeHere(g, pp)); return el('div', {}, el('div', {}, 'Bölüğün ve esirlerin bu erzakla kaç gün doyar.'), ...rows.map(([l, f]) => el('div.muted', {}, `${l}: tüketim ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`)), el('div.muted', {}, 'Balık, üzüm ve tereyağı sıcakta bozulur; tuz balığı ve eti korur.')); } }, el('span', {}, 'Erzak'), el('b', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd))),
-      el('div.skinv-stat', { tip: 'Malların bildiğin pazar fiyatlarıyla, eşyaların demirci fiyatıyla tahmini değeri.' }, el('span', {}, 'Değer'), el('b', {}, `≈ ${fmt(sum.goodsValue + sum.itemsValue)} altın`)));
+        sum.over ? el('em.skinv-slow', {}, Tt('bölük %{p1} yavaş', { p1: Math.round((1 - overloadFactor(sum.weight, sum.capacity)) * 100) })) : null),
+      el('div.skinv-stat', { tip: () => { const pp = playerParty(g), rows = foodRows(g, pp, biomeHere(g, pp)); return el('div', {}, el('div', {}, 'Bölüğün ve esirlerin bu erzakla kaç gün doyar.'), ...rows.map(([l, f]) => el('div.muted', {}, Tt('{p1}: tüketim {p2}%{p3}', { p1: l, p2: f > 1 ? '+' : '−', p3: Math.round(Math.abs(f - 1) * 100) }))), el('div.muted', {}, 'Balık, üzüm ve tereyağı sıcakta bozulur; tuz balığı ve eti korur.')); } }, el('span', {}, 'Erzak'), el('b', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd))),
+      el('div.skinv-stat', { tip: 'Malların bildiğin pazar fiyatlarıyla, eşyaların demirci fiyatıyla tahmini değeri.' }, el('span', {}, 'Değer'), el('b', {}, Tt('≈ {p1} altın', { p1: fmt(sum.goodsValue + sum.itemsValue) }))));
   }
 
   function goodsCol(sum) {
-    const col = el('section.skinv-col.goods', {}, el('div.skch-mini', {}, `Mallar · ≈ ${fmt(sum.goodsValue)} altın`));
+    const col = el('section.skinv-col.goods', {}, el('div.skch-mini', {}, Tt('Mallar · ≈ {p1} altın', { p1: fmt(sum.goodsValue) })));
     if (!sum.goods.length) { col.append(el('div.muted.skinv-empty', {}, 'Torban boş. Pazarlardan mal ve erzak alabilirsin.')); return col; }
     let cat = null;
     for (const r of sum.goods) {
       if (r.category !== cat) { cat = r.category; col.append(el('div.skinv-cat', {}, CAT_NAME[cat] || cat)); }
       col.append(el('div.skinv-grow', {
         tip: () => el('div', {}, el('h4', {}, r.name), r.desc ? el('i.muted', {}, r.desc) : null,
-          el('div', { style: { marginTop: '.3rem' } }, `Birim ≈ ${fmt(r.unit)} altın ${r.seen ? `(${r.seen} pazarın ortalaması)` : '(olağan fiyat)'}`),
+          el('div', { style: { marginTop: '.3rem' } }, `Birim ≈ ${fmt(r.unit)} altın ${r.seen ? Tt('({p1} pazarın ortalaması)', { p1: r.seen }) : '(olağan fiyat)'}`),
           r.best ? el('div', {}, `En iyi fiyat: ${r.best.name}, ${fmt(r.best.price)} altın`) : null),
       },
         goodIcon(r.id, 26),
@@ -80,7 +81,7 @@ export function openInventory(ctx) {
             [{ label: 'Birini kes', value: 1, primary: true }, ...(r.count > 1 ? [{ label: r.count > 5 ? 'Beşini kes' : `Hepsini kes (${r.count})`, value: Math.min(5, r.count) }] : []), { label: 'Vazgeç', value: 0 }]);
           if (!v) return;
           const res = butcher(g, r.id, v, playerParty(g));
-          if (res) { ctx.audio?.sfx?.('click'); toast(`${res.word}: ${fmt(res.got.meat || 0)} et${res.got.hides ? `, ${fmt(res.got.hides)} deri` : ''}${res.got.wool ? `, ${fmt(res.got.wool)} yün` : ''}.${res.morale ? ' Adamlar söylendi.' : ''}`, res.morale ? 'war' : 'good'); ctx.refresh && ctx.refresh(); changed(); }
+          if (res) { ctx.audio?.sfx?.('click'); toast(`${res.word}: ${fmt(res.got.meat || 0)} et${res.got.hides ? `, ${fmt(res.got.hides)} deri` : ''}${res.got.wool ? Tt(', {p1} yün', { p1: fmt(res.got.wool) }) : ''}.${res.morale ? ' Adamlar söylendi.' : ''}`, res.morale ? 'war' : 'good'); ctx.refresh && ctx.refresh(); changed(); }
         } }, 'Kes') : el('span'),
         el('button.skinv-drop', { title: 'Yere bırak', onclick: async e => {
           e.stopPropagation();

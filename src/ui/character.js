@@ -1,5 +1,6 @@
 // Sancak — character sheet: attributes & skills, perk trees, equipment, personality & family.
 // openCharacter(ctx, heroId) works for the player, companions and (read-only) any other hero.
+import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
 import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX, PERK_INDEX, MAX_ATTR, MAX_FOCUS, describeEffect, learningLimit, learningRate, xpForLevel, characterLevelXp } from '../data/skills.js';
@@ -85,9 +86,9 @@ export function keyStat(it) {
   const s = it.stats || {};
   if (['1h', '2h', 'polearm'].includes(it.type)) return `${s.dmg || Math.max(s.swing || 0, s.thrust || 0)} hasar`;
   if (['bow', 'xbow', 'throw', 'ammo'].includes(it.type)) return `${s.dmg || 0} hasar`;
-  if (it.type === 'shield') return `${s.hp || 0} dayanıklılık`;
-  if (it.type === 'horse') return `${s.horseSpeed || s.speed || 0} hız`;
-  return `${s.armor || 0} zırh`;
+  if (it.type === 'shield') return Tt('{p1} dayanıklılık', { p1: s.hp || 0 });
+  if (it.type === 'horse') return Tt('{p1} hız', { p1: s.horseSpeed || s.speed || 0 });
+  return Tt('{p1} zırh', { p1: s.armor || 0 });
 }
 // slot a carried item should go to: preferred if it fits, else an empty compatible slot, else the first compatible
 export function slotFor(h, it, preferred = null) {
@@ -205,7 +206,7 @@ export function openCharacter(ctx, heroId = null) {
         c ? el('span', {}, c.name) : null,
         k ? el('span', {}, k.name) : null),
       el('div.skch-meter', { tip: 'Yaraların. Dinlenince ve bir hekim yanındayken iyileşir.' }, el('span', {}, 'Can'), bar(hp, 100, 'red'), el('b', {}, Math.round(hp))),
-      el('div.skch-meter', { tip: breakdown('Karakter seviyesi', [['Şimdiki tecrübe', Math.round(xp)], [`${lvl + 1}. seviye için`, Math.round(hi)]], null) }, el('span', {}, 'Tecrübe'), bar(xpPct, 1), el('b', {}, Math.round(xpPct * 100) + '%')),
+      el('div.skch-meter', { tip: breakdown('Karakter seviyesi', [['Şimdiki tecrübe', Math.round(xp)], [Tt('{p1}. seviye için', { p1: lvl + 1 }), Math.round(hi)]], null) }, el('span', {}, 'Tecrübe'), bar(xpPct, 1), el('b', {}, Math.round(xpPct * 100) + '%')),
       el('div.skch-facts', {}, facts.map(([l, v, t]) => el('div', { tip: t }, el('b', {}, v), el('span', {}, l)))),
       editable() && (h.unspentAttr || h.unspentFocus) ? el('div.skch-points', { onclick: () => { curTab = 0; rerender(); } },
         h.unspentAttr ? el('span', {}, el('b', {}, h.unspentAttr), ' nitelik puanı') : null,
@@ -315,8 +316,8 @@ export function openCharacter(ctx, heroId = null) {
       disabled: st === 'avail' && ed ? null : true,
       onclick: async () => {
         const other = PERK_INDEX[PERK_INDEX[pk.id].other];
-        const ok = await choice('Yetenek seç', `<p><em>${pk.name}</em> — ${pk.desc}</p><p>Bu seçim kalıcıdır. <em>${other?.name || ''}</em> yolu bu basamakta kapanacak.</p>`,
-          [{ label: `${pk.name} yeteneğini al`, value: true, primary: true }, { label: 'Vazgeç', value: false }], { cls: 'skch-confirm' });
+        const ok = await choice('Yetenek seç', Tt('<p><em>{p1}</em> — {p2}</p><p>Bu seçim kalıcıdır. <em>{p3}</em> yolu bu basamakta kapanacak.</p>', { p1: pk.name, p2: pk.desc, p3: other?.name || '' }),
+          [{ label: Tt('{p1} yeteneğini al', { p1: pk.name }), value: true, primary: true }, { label: 'Vazgeç', value: false }], { cls: 'skch-confirm' });
         if (!ok) return;
         h.perks ||= [];
         if (!h.perks.includes(pk.id) && !h.perks.includes(PERK_INDEX[pk.id].other)) { h.perks.push(pk.id); toast(`Yeni yetenek: ${pk.name}`, 'good'); }
@@ -339,9 +340,9 @@ export function openCharacter(ctx, heroId = null) {
       el('div.sk-bd', { style: { margin: '.4rem 0' } }, rows,
         el('div.sk-bd__r', {}, el('span', {}, 'Değer'), el('b', {}, String(pw), pd ? el('span.' + (pd > 0 ? 'pos' : 'neg'), {}, ` (${pd > 0 ? '+' : '−'}${Math.abs(pd)})`) : null)),
         el('div.sk-bd__r', {}, el('span', {}, 'Ağırlık'), el('b', {}, `${it.weight} kg`)),
-        el('div.sk-bd__r', {}, el('span', {}, 'Fiyat'), el('b', {}, `${fmt(it.price)} altın`))),
+        el('div.sk-bd__r', {}, el('span', {}, 'Fiyat'), el('b', {}, Tt('{p1} altın', { p1: fmt(it.price) })))),
       it.desc ? el('i.muted', {}, it.desc) : null,
-      compareTo ? el('div.muted', { style: { marginTop: '.3rem' } }, `Karşılaştırma: ${compareTo.name}`) : null);
+      compareTo ? el('div.muted', { style: { marginTop: '.3rem' } }, Tt('Karşılaştırma: {p1}', { p1: compareTo.name })) : null);
   }
   function renderGear() {
     const ed = editable() && !!g.player;
@@ -379,7 +380,7 @@ export function openCharacter(ctx, heroId = null) {
       const fdef = FILTERS.find(f => f[0] === invFilter) || FILTERS[0];
       const shown = items.filter(x => selSlot ? slotAccepts(selSlot, x.it) : fdef[2](x.it)).sort((a, b) => itemPower(b.it) - itemPower(a.it));
       inv.append(el('div.skch-inv__head', {},
-        selSlot ? el('div.skch-inv__slot', {}, el('span', {}, `${SLOT_NAMES[selSlot]} yuvasına uygun`), el('button.sk-btn.small', { onclick: () => { selSlot = null; rerender(); } }, 'Tümünü göster'))
+        selSlot ? el('div.skch-inv__slot', {}, el('span', {}, Tt('{p1} yuvasına uygun', { p1: SLOT_NAMES[selSlot] })), el('button.sk-btn.small', { onclick: () => { selSlot = null; rerender(); } }, 'Tümünü göster'))
           : el('div.skch-seg', {}, FILTERS.map(([id, lab]) => el('button' + (invFilter === id ? '.on' : ''), { onclick: () => { invFilter = id; rerender(); } }, lab)))));
       if (!shown.length) inv.append(el('div.muted.skch-inv__empty', {}, items.length ? 'Bu yuvaya uyan eşya yok.' : 'Heybende kuşanılacak eşya yok. Kentlerdeki demircilere uğra.'));
       for (const { e, it } of shown) {
@@ -402,7 +403,7 @@ export function openCharacter(ctx, heroId = null) {
     const traits = el('div.skch-traits', {}, TRAIT_IDS.map(t => {
       const T = TRAIT_INFO[t], v = clamp(h.traits?.[t] || 0, -2, 2);
       const xp = h.traitXp?.[t] || 0;
-      return el('div.skch-trait', { tip: el('div', {}, el('h4', {}, T.name), T.hint, h.traitXp ? el('div.muted', { style: { marginTop: '.3rem' } }, `Birikmiş ün: ${sign(Math.round(xp))}`) : null) },
+      return el('div.skch-trait', { tip: el('div', {}, el('h4', {}, T.name), T.hint, h.traitXp ? el('div.muted', { style: { marginTop: '.3rem' } }, Tt('Birikmiş ün: {p1}', { p1: sign(Math.round(xp)) })) : null) },
         el('div.skch-trait__name', {}, T.name),
         el('div.skch-trait__scale', {},
           el('span.skch-trait__pole.neg', {}, T.neg),
@@ -416,7 +417,7 @@ export function openCharacter(ctx, heroId = null) {
       const inClan = g.player && x.clan === g.player.clan;
       const c = clanOf(x);
       return el('button.skch-kin' + (x.alive === false ? '.dead' : '') + (famInfo === x.id ? '.on' : ''), {
-        tip: `${x.name}, ${age(x)} yaşında${c ? ' · ' + c.name : ''}${x.alive === false ? ' · rahmetli' : ''}`,
+        tip: Tt('{p1}, {p2} yaşında{p3}{p4}', { p1: x.name, p2: age(x), p3: c ? ' · ' + c.name : '', p4: x.alive === false ? ' · rahmetli' : '' }),
         onclick: () => { if (inClan) openCharacter(ctx, x.id); else { famInfo = famInfo === x.id ? null : x.id; rerender(); } },
       }, portraitOf(x, 76), el('b', {}, x.name), el('span', {}, `${rel} · ${age(x)}`));
     };
@@ -434,7 +435,7 @@ export function openCharacter(ctx, heroId = null) {
       const x = g.heroes[famInfo], c = clanOf(x), k = c && g.kingdoms?.[c.kingdom];
       info = el('div.skch-kininfo.sk-card', {}, portraitOf(x, 96),
         el('div', {}, el('h4', {}, x.name), el('div.muted', {}, [CULTURES[x.culture]?.people, c?.name, k?.name].filter(Boolean).join(' · ')),
-          el('div', {}, `${age(x)} yaşında${x.alive === false ? ', rahmetli' : ''}`), el('div', {}, epithet(x)),
+          el('div', {}, Tt('{p1} yaşında{p2}', { p1: age(x), p2: x.alive === false ? ', rahmetli' : '' })), el('div', {}, epithet(x)),
           x.relation ? el('div', {}, 'Sana karşı tutumu: ', el('b', { class: x.relation >= 0 ? 'pos' : 'neg' }, sign(x.relation))) : null));
     }
     const story = h.story ? el('div.skch-story', {}, el('div.skch-mini', {}, 'Hikâyesi'), el('p', {}, h.story)) : null;

@@ -1,6 +1,7 @@
 // Sancak — character creation. A full-viewport, cinematic sequence of five chapters:
 // Kültür → Köken → Yüz → Arma → İsim & Özet. Pure helpers are exported for tests;
 // everything touching the DOM runs only inside openCreator().
+import { t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp, lerp } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES, CULTURE_IDS, makeName } from '../data/cultures.js';
@@ -525,8 +526,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const out = [];
     for (const [k, v] of Object.entries(o.attrs || {})) out.push(el('span.sk-chip.green.skc-chip--attr', { tip: ATTRIBUTE_INDEX[k]?.desc }, `+${v} ${ATTRIBUTE_INDEX[k]?.name || k}`));
     for (const [k, v] of Object.entries(o.skills || {})) out.push(el('span.sk-chip', { tip: SKILL_INDEX[k]?.desc }, `+${v} ${SKILL_INDEX[k]?.name || k}`));
-    if (o.gold) out.push(el('span.sk-chip.skc-chip--gold', {}, `+${fmt(o.gold)} altın`));
-    if (o.renown) out.push(el('span.sk-chip.skc-chip--gold', {}, `+${o.renown} şöhret`));
+    if (o.gold) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} altın', { p1: fmt(o.gold) })));
+    if (o.renown) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} şöhret', { p1: o.renown })));
     return el('div.skc-chips', {}, out);
   }
 
@@ -615,7 +616,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function renderAges() {
     if (!agesStrip || !agesStrip.isConnected) return;
     clear(agesStrip);
-    for (const a of [st.age, 38, 52, 66]) agesStrip.append(el('figure', {}, portraitCanvas(84, '', { age: a, mood: 'neutral' }), el('figcaption', {}, a === st.age ? 'Bugün' : `${a} yaşında`)));
+    for (const a of [st.age, 38, 52, 66]) agesStrip.append(el('figure', {}, portraitCanvas(84, '', { age: a, mood: 'neutral' }), el('figcaption', {}, a === st.age ? 'Bugün' : Tt('{p1} yaşında', { p1: a }))));
   }
   function renderFace() {
     faceCv = el('canvas.skc-face__cv', { width: 440, height: 440 });
@@ -763,7 +764,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('div.skc-page__art', {}, portraitCanvas(200, 'skc-page__face'), shieldCanvas(st.banner, 86, 'skc-page__shield')),
       el('div.skc-page__title', {}, plate, clanPlate),
       el('p.skc-page__story', {}, el('span.skc-drop', {}, story.charAt(0)), story.slice(1)),
-      el('div.skc-page__seal', {}, el('span', {}, `${st.age} yaşında · ${C.people}`)));
+      el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: C.people }))));
     const fields = el('div.skc-fields', {},
       el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; updateFoot(); } }, '⚄'))),
       el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = st.clanName; clanPlate.textContent = st.clanName; } }, '⚄'))));
@@ -793,7 +794,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     clear(rail);
     STEPS.forEach((s, i) => {
       const reachable = i <= st.step || STEPS.slice(0, i).every((_, j) => stepValid(j));
-      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? `${STAGE_IDS.slice(1).filter(id => st.picks[id]).length}/4 seçim` : i === 2 ? (st.female ? 'Kadın' : 'Erkek') + ', ' + st.age : i === 3 ? (BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
+      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? Tt('{p1}/4 seçim', { p1: STAGE_IDS.slice(1).filter(id => st.picks[id]).length }) : i === 2 ? (st.female ? 'Kadın' : 'Erkek') + ', ' + st.age : i === 3 ? (BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
       rail.append(el('li' + (i === st.step ? '.on' : '') + (i < st.step ? '.done' : ''), {},
         el('button', { disabled: reachable ? null : true, onclick: () => go(i) }, el('span.skc-steps__num', {}, el('span', {}, ROMAN[i])), el('span.skc-steps__lab', {}, s.label), el('span.skc-steps__sub', {}, sub))));
     });

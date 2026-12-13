@@ -1,5 +1,6 @@
 // Sancak — ownership screens: the town's workshop ledger (buy, upgrade, convert, sell) and the
 // caravanserai (outfit and send off your own caravans, watch them on the roads).
+import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { WORKSHOPS, WORKSHOP_INDEX, GOODS } from '../data/goods.js';
 import {
@@ -31,7 +32,7 @@ export function openWorkshops(ctx, s, onChange) {
   css();
   const g = ctx.g, sim = ctx.sim;
   ensureWorkshops(g, s);
-  const P = panel(`${s.name} Atölyeleri`, { wide: true, sub: 'Zanaat, sermaye ve sabır' });
+  const P = panel(Tt('{p1} Atölyeleri', { p1: s.name }), { wide: true, sub: 'Zanaat, sermaye ve sabır' });
   function owner(w) {
     if (w.owner === 'player') return el('span.sk-chip.gold', {}, 'Senin');
     const n = (s.notables || []).find(x => x.id === w.owner);
@@ -53,9 +54,9 @@ export function openWorkshops(ctx, s, onChange) {
         el('div.sk-ws__main', {},
           el('div.sk-ws__name', {}, def.name, el('span.sk-ws__lv', {}, ' ' + '✦'.repeat(w.level || 1) + '✧'.repeat(MAX_WS_LEVEL - (w.level || 1)))),
           el('div.sk-ws__desc', {}, def.desc),
-          el('div.sk-ws__flow', {}, el('span', {}, goodsLine(def.inputs)), el('span.arr', {}, ' ⟶ '), el('span', {}, goodsLine(def.outputs)), el('span.muted', {}, ` (×${(w.level || 1) * 2}/gün)`)),
+          el('div.sk-ws__flow', {}, el('span', {}, goodsLine(def.inputs)), el('span.arr', {}, ' ⟶ '), el('span', {}, goodsLine(def.outputs)), el('span.muted', {}, (' ' + Tt('(×{p1}/gün)', { p1: (w.level || 1) * 2 })))),
           el('div.sk-ws__row', {}, owner(w),
-            el('span', { class: 'sk-ws__est ' + (est.profit >= 0 ? 'pos' : 'neg') }, `Tahmini: ${est.profit >= 0 ? '+' : ''}${fmt(est.profit)}/gün`),
+            el('span', { class: 'sk-ws__est ' + (est.profit >= 0 ? 'pos' : 'neg') }, Tt('Tahmini: {p1}{p2}/gün', { p1: est.profit >= 0 ? '+' : '', p2: fmt(est.profit) })),
             est.short.length ? el('span.sk-chip.red', {}, `Eksik: ${est.short.map(gid => GOODS[gid]?.name).join(', ')}`) : null),
           el('div.sk-ws__row', {}, el('span.muted', {}, 'Son 14 gün'), spark(w.history || []))),
         el('div.sk-ws__acts', {}, ...actions(w)));
@@ -70,19 +71,19 @@ export function openWorkshops(ctx, s, onChange) {
   function actions(w) {
     const out = [];
     if (w.owner === 'player') {
-      if ((w.level || 1) < MAX_WS_LEVEL) out.push(el('button.sk-btn.small.green', { onclick: () => act(upgradeWorkshop(g, s, w), 'Atölye büyütüldü.') }, `Büyüt (${fmt(upgradeCost(g, s, w))})`));
+      if ((w.level || 1) < MAX_WS_LEVEL) out.push(el('button.sk-btn.small.green', { onclick: () => act(upgradeWorkshop(g, s, w), 'Atölye büyütüldü.') }, Tt('Büyüt ({p1})', { p1: fmt(upgradeCost(g, s, w)) })));
       out.push(el('button.sk-btn.small', { onclick: () => convert(w) }, 'Dönüştür…'));
       out.push(el('button.sk-btn.small.danger', { onclick: async () => {
         const price = Math.round(workshopPrice(g, s, w) * 0.7);
-        const v = await choice('Atölyeyi sat', `<p>${WORKSHOP_INDEX[w.type].name} loncaya <b>${fmt(price)}</b> altına devredilecek.</p>`, [{ label: 'Sat', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
-        if (v === 'y') act(sellWorkshop(g, s, w), `Atölye satıldı: +${fmt(price)} altın.`);
+        const v = await choice('Atölyeyi sat', Tt('<p>{p1} loncaya <b>{p2}</b> altına devredilecek.</p>', { p1: WORKSHOP_INDEX[w.type].name, p2: fmt(price) }), [{ label: 'Sat', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
+        if (v === 'y') act(sellWorkshop(g, s, w), Tt('Atölye satıldı: +{p1} altın.', { p1: fmt(price) }));
       } }, 'Sat'));
     } else {
       const price = workshopPrice(g, s, w);
       out.push(el('button.sk-btn.small.primary', { disabled: g.player.gold < price ? true : null, onclick: async () => {
-        const v = await choice('Atölye satın al', `<p>${WORKSHOP_INDEX[w.type].name} için <b>${fmt(price)}</b> altın ödeyeceksin. Kâr ya da zarar her gün hazinene işler.</p>`, [{ label: 'Satın al', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
+        const v = await choice('Atölye satın al', Tt('<p>{p1} için <b>{p2}</b> altın ödeyeceksin. Kâr ya da zarar her gün hazinene işler.</p>', { p1: WORKSHOP_INDEX[w.type].name, p2: fmt(price) }), [{ label: 'Satın al', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
         if (v === 'y') act(buyWorkshop(g, s, w), 'Atölye artık senin. Ustalar yeni efendilerini selamlıyor.');
-      } }, `Satın al (${fmt(price)})`));
+      } }, Tt('Satın al ({p1})', { p1: fmt(price) })));
     }
     return out;
   }
@@ -93,7 +94,7 @@ export function openWorkshops(ctx, s, onChange) {
   async function convert(w) {
     const opts = WORKSHOPS.filter(d => d.id !== w.type && !s.workshops.some(x => x !== w && x.type === d.id)).map(d => {
       const est = workshopEstimate(sim, s, { level: 1 }, d.id);
-      return { label: `${WS_ICON[d.id] || ''} ${d.name} · ${est.profit >= 0 ? '+' : ''}${est.profit}/gün · ${fmt(convertCost(g, s, w, d.id))} altın`, value: d.id };
+      return { label: Tt('{p1} {p2} · {p3}{p4}/gün · {p5} altın', { p1: WS_ICON[d.id] || '', p2: d.name, p3: est.profit >= 0 ? '+' : '', p4: est.profit, p5: fmt(convertCost(g, s, w, d.id)) }), value: d.id };
     }).sort((a, b) => 0);
     opts.push({ label: 'Vazgeç', value: null });
     const to = await choice('Atölyeyi dönüştür', '<p>Tezgâhlar sökülür, yenileri kurulur. Seviye bire düşer.</p>', opts);
@@ -107,7 +108,7 @@ export function openWorkshops(ctx, s, onChange) {
 export function openCaravanserai(ctx, s, onChange) {
   css();
   const g = ctx.g, sim = ctx.sim;
-  const P = panel('Kervansaray', { wide: true, sub: `${s.name} · yol, yük, kâr` });
+  const P = panel('Kervansaray', { wide: true, sub: Tt('{p1} · yol, yük, kâr', { p1: s.name }) });
   let pickKind = 'small', captain = null;
   function draw() {
     clear(P.body);
@@ -116,7 +117,7 @@ export function openCaravanserai(ctx, s, onChange) {
       'Kendi kervanın şehir şehir dolaşır, ucuz aldığını pahalı satar ve her durakta kârını hazinene yollar. Haydutlara ya da düşman beylerine yakalanırsa her şey kaybolur. ',
       el('b', {}, `${mine.length}/${maxCaravans(g)}`), ' kervanın var.'));
     const kinds = el('div.sk-cv__kinds', {}, CARAVAN_KINDS.map(k => el('button.sk-cv__kind', { class: pickKind === k.id ? 'on' : '', onclick: () => { pickKind = k.id; draw(); } },
-      el('div.sk-cv__kn', {}, k.name), el('div.sk-cv__kp', {}, `${fmt(k.cost)} altın`), el('div.muted', {}, `${k.guards + k.veterans + 1} muhafız · ${fmt(k.cargo)} altınlık ilk yük`), el('div.sk-cv__kd', {}, k.desc))));
+      el('div.sk-cv__kn', {}, k.name), el('div.sk-cv__kp', {}, Tt('{p1} altın', { p1: fmt(k.cost) })), el('div.muted', {}, Tt('{p1} muhafız · {p2} altınlık ilk yük', { p1: k.guards + k.veterans + 1, p2: fmt(k.cargo) })), el('div.sk-cv__kd', {}, k.desc))));
     const comps = g.player.companions.map(id => g.heroes[id]).filter(h => h && h.alive);
     const capSel = el('div.sk-cv__caps', {},
       el('button.sk-cv__cap', { class: !captain ? 'on' : '', onclick: () => { captain = null; draw(); } }, el('b', {}, 'Kiralık kervanbaşı'), el('div.muted', {}, 'Ticaret 0')),
@@ -125,7 +126,7 @@ export function openCaravanserai(ctx, s, onChange) {
     P.body.append(el('div.sk-section', {}, 'Yeni kervan donat'), kinds, el('div.sk-section', {}, 'Kervanbaşı'), capSel,
       el('div.sk-cv__go', {}, el('button.sk-btn.primary', { disabled: g.player.gold < k.cost || mine.length >= maxCaravans(g) ? true : null, onclick: async () => {
         const cap = captain ? g.heroes[captain] : null;
-        const v = await choice('Kervanı yola çıkar', `<p>${k.name} için <b>${fmt(k.cost)}</b> altın ödeyeceksin.${cap ? ` ${cap.name} kervanın başına geçecek ve bölüğünden ayrılacak.` : ''}</p>`, [{ label: 'Yola çıkar', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
+        const v = await choice('Kervanı yola çıkar', `<p>${k.name} için <b>${fmt(k.cost)}</b> altın ödeyeceksin.${cap ? (' ' + Tt('{p1} kervanın başına geçecek ve bölüğünden ayrılacak.', { p1: cap.name })) : ''}</p>`, [{ label: 'Yola çıkar', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
         if (v !== 'y') return;
         const r = launchCaravan(g, sim, s, k.id, captain);
         if (!r.ok) return toast(r.why, 'war');
@@ -147,7 +148,7 @@ export function openCaravanserai(ctx, s, onChange) {
           el('div.sk-cv__acts', {},
             el('button.sk-btn.small', { onclick: () => { P.close(); ctx.closeTown?.(); ctx.focusParty?.(p.id); } }, 'Haritada göster'),
             el('button.sk-btn.small.danger', { onclick: async () => {
-              const v = await choice('Kervanı dağıt', `<p>${p.name} dağıtılacak. Develer ve arabalar satılır, sana ${fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3))} altın kalır.${cap ? ` ${cap.name} bölüğüne döner.` : ''}</p>`, [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
+              const v = await choice('Kervanı dağıt', `<p>${p.name} dağıtılacak. Develer ve arabalar satılır, sana ${fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3))} altın kalır.${cap ? (' ' + Tt('{p1} bölüğüne döner.', { p1: cap.name })) : ''}</p>`, [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
               if (v === 'y') { const back = disbandCaravan(g, p); toast(`Kervan dağıtıldı: +${fmt(back)} altın.`); ctx.refresh(); onChange && onChange(); draw(); }
             } }, 'Dağıt'))));
       }

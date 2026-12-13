@@ -1,5 +1,6 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
+import { t as Tt } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
 import { featuresNear } from '../world/features.js';
@@ -84,7 +85,7 @@ async function gate(ctx, s) {
     const by = g.parties[s.siege.by];
     if (by && by.kind !== 'player') {
       const enemyOfBesiegers = g.hostile(p, by);
-      const v = await choice(s.name, `<p>${s.name} kuşatma altında. ${by.leader ? g.heroes[by.leader]?.name : 'Bir ordu'} surların önünde konaklamış.</p>`, [
+      const v = await choice(s.name, Tt('<p>{p1} kuşatma altında. {p2} surların önünde konaklamış.</p>', { p1: s.name, p2: by.leader ? g.heroes[by.leader]?.name : 'Bir ordu' }), [
         enemyOfBesiegers ? { label: 'Kuşatanlara saldır!', value: 'attack', primary: true } : null,
         !enemyOfBesiegers ? { label: 'Kuşatmaya katıl', value: 'join', primary: true } : null,
         { label: 'Uzaklaş', value: 'leave' }].filter(Boolean));
@@ -95,7 +96,7 @@ async function gate(ctx, s) {
   }
   if (s.kind === 'village') {
     if (war && !ownMine) {
-      const v = await choice(s.name, `<p>${s.name} düşman topraklarında. Köylüler tırpanlarına sarılıp sana bakıyor.</p>`, [{ label: 'Köyü yağmala', value: 'raid', danger: true }, { label: 'Barışçıl gir (mal al, asker topla)', value: 'enter', disabled: crime > 30 }, { label: 'Uzaklaş', value: 'leave' }]);
+      const v = await choice(s.name, Tt('<p>{p1} düşman topraklarında. Köylüler tırpanlarına sarılıp sana bakıyor.</p>', { p1: s.name }), [{ label: 'Köyü yağmala', value: 'raid', danger: true }, { label: 'Barışçıl gir (mal al, asker topla)', value: 'enter', disabled: crime > 30 }, { label: 'Uzaklaş', value: 'leave' }]);
       if (v === 'raid') { await raidVillage(ctx, s); return false; }
       return v === 'enter';
     }
@@ -105,11 +106,11 @@ async function gate(ctx, s) {
   if ((war || crime > 40) && !ownMine) {
     const rog = me.skills.roguery || 0;
     const dressed = attireSneak(g, me);
-    const opts = [{ label: `Gizlice sız (Hilekârlık ${rog})`, value: 'sneak', tip: `Kılığın şansını ${dressed >= 0 ? '+' : ''}${dressed} etkiliyor.${dressed < 0 ? ' Bu giysilerle kalabalığa karışmak zor.' : ''}` }];
-    if (!(g.player.disguisedUntil > g.day * 24 + g.hour)) for (const d of DISGUISES) opts.push({ label: `${d.name} giy ve kapıdan geç (${DISGUISE_COST} altın)`, value: 'disguise:' + d.id, disabled: g.player.gold < DISGUISE_COST, tip: `${d.line} Bir gün boyunca kimse sana dönüp bakmaz; pazarda da ucuza bakarlar. Bölüğün dışarıda bekler.` });
-    if (war && healthyCount(p) >= 10) opts.unshift({ label: `${s.name} kuşatmasını başlat`, value: 'siege', primary: true });
+    const opts = [{ label: Tt('Gizlice sız (Hilekârlık {p1})', { p1: rog }), value: 'sneak', tip: Tt('Kılığın şansını {p1}{p2} etkiliyor.{p3}', { p1: dressed >= 0 ? '+' : '', p2: dressed, p3: dressed < 0 ? ' Bu giysilerle kalabalığa karışmak zor.' : '' }) }];
+    if (!(g.player.disguisedUntil > g.day * 24 + g.hour)) for (const d of DISGUISES) opts.push({ label: Tt('{p1} giy ve kapıdan geç ({p2} altın)', { p1: d.name, p2: DISGUISE_COST }), value: 'disguise:' + d.id, disabled: g.player.gold < DISGUISE_COST, tip: Tt('{p1} Bir gün boyunca kimse sana dönüp bakmaz; pazarda da ucuza bakarlar. Bölüğün dışarıda bekler.', { p1: d.line }) });
+    if (war && healthyCount(p) >= 10) opts.unshift({ label: Tt('{p1} kuşatmasını başlat', { p1: s.name }), value: 'siege', primary: true });
     opts.push({ label: 'Uzaklaş', value: 'leave' });
-    const v = await choice(s.name, `<p>${s.name} kapıları sana kapalı. Burçlardaki okçular yayını gerdi${war ? '; bu topraklarla savaştasın' : '; adın burada suçlu olarak biliniyor'}.</p>`, opts, { portrait: shield(g, s.owner, 120) });
+    const v = await choice(s.name, Tt('<p>{p1} kapıları sana kapalı. Burçlardaki okçular yayını gerdi{p2}.</p>', { p1: s.name, p2: war ? '; bu topraklarla savaştasın' : '; adın burada suçlu olarak biliniyor' }), opts, { portrait: shield(g, s.owner, 120) });
     if (v === 'siege') { const { beginPlayerSiege } = await import('./siege.js'); await beginPlayerSiege(ctx, s); return false; }
     if (typeof v === 'string' && v.startsWith('disguise:')) {
       const d = DISGUISES.find(x => 'disguise:' + x.id === v); wearDisguise(g);
@@ -175,7 +176,7 @@ function inside(ctx, s) {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
         facts.push(['Üretim', (s.produces || []).map(pr => GOODS[pr.good || pr]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
       }
-      { const kb = g.kingdomOfSettlement(s), bg = kb ? bountyOf(g, kb.id) : 0; if (bg) facts.push(['Başında ödül', fmt(bg) + ' altın', `${kb.name} seni arıyor. Atlı ödül avcıları izinde; diyarın bir şehrinde kadıya ödeyip kaydını sildirebilirsin.`]); }
+      { const kb = g.kingdomOfSettlement(s), bg = kb ? bountyOf(g, kb.id) : 0; if (bg) facts.push(['Başında ödül', fmt(bg) + ' altın', Tt('{p1} seni arıyor. Atlı ödül avcıları izinde; diyarın bir şehrinde kadıya ödeyip kaydını sildirebilirsin.', { p1: kb.name })]); }
       head.append(
         el('div.sk-town__crest', {}, sh),
         el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${T({ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind])} · ${T(CULTURES[culture]?.name || '')}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
@@ -466,7 +467,7 @@ async function bard(ctx, s) {
   const pool = BARD_SONGS.victory;
   const song = rng.pick(pool).map(l => fill(l, { place: s.name, winner: playerHero(g).name, loser: 'düşman', count: rng.int(40, 300) })).join('<br>');
   if (g.player.gold >= 10) { g.player.gold -= 10; }
-  await choice('Ozan', `<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">${song}</blockquote>${lastWin ? `<p class="muted">Halk son günlerde şunu konuşuyor: ${lastWin.text}</p>` : ''}`, [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
+  await choice('Ozan', `<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">${song}</blockquote>${lastWin ? Tt('<p class="muted">Halk son günlerde şunu konuşuyor: {p1}</p>', { p1: lastWin.text }) : ''}`, [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
 }
 async function gamble(ctx, s) {
   const g = ctx.g;
@@ -481,7 +482,7 @@ async function gamble(ctx, s) {
   giveSkillXp(g, 'roguery', 12);
   const win = a > b;
   g.player.gold += win ? v : -v;
-  await choice('Zar masası', `<p>Sen: <b>${a}</b> · Rakip: <b>${b}</b></p><p>${win ? `Masadan ${v} altın topladın. Rakibin bıyığını sıvazlıyor.` : `${v} altın gitti. Zarcı dişlerini göstererek sırıtıyor.`}</p>`, [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
+  await choice('Zar masası', `<p>Sen: <b>${a}</b> · Rakip: <b>${b}</b></p><p>${win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v })}</p>`, [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
 }
 async function broker(ctx, s) {
   const g = ctx.g, p = playerParty(g);

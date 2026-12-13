@@ -1,5 +1,6 @@
 // Sancak — party roster (troops, upgrades, prisoners, companions & roles) and recruitment from notables.
 // Pure helpers are exported for tests; the DOM is touched only inside open*().
+import { t as Tt } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { TROOPS, TROOP_CLASSES, CLASS_NAMES } from '../data/troops.js';
 import { SKILL_INDEX } from '../data/skills.js';
@@ -85,7 +86,7 @@ export function slotRequirement(g, n, i) {
   if (i < base0) return { open: false, need: 0, text: 'İlişkiniz olumsuz. Bu sıra için en az 0 ilişki gerekir.' };
   const need = (i - base0 + 1) * 20;
   if (need > 100) return { open: false, need, text: 'İlişki tek başına yetmez: önderliğini geliştir ya da bu yerin krallığına bağlan.' };
-  return { open: false, need, text: `Bu sırayı açmak için ilişkiniz en az ${need} olmalı (şimdi ${n.relation || 0}).` };
+  return { open: false, need, text: Tt('Bu sırayı açmak için ilişkiniz en az {p1} olmalı (şimdi {p2}).', { p1: need, p2: n.relation || 0 }) };
 }
 // Recruit every available, affordable volunteer; stops at the party limit.
 export function recruitAll(g, sim, notables, { respectLimit = true } = {}) {
@@ -155,7 +156,7 @@ function treeTip(fromId, highlight) {
   walk(fromId, 0, new Set());
   const to = TROOPS[highlight];
   return el('div.pt-tree', {}, el('div.pt-tree__t', {}, 'Terfi ağacı'), lines,
-    to ? el('div.pt-tree__f', {}, `${to.name}: can ${to.hp}, saldırı ${to.atk}, savunma ${to.def}${to.rng ? ', menzil ' + to.rng : ''}, ücret ${to.wage}/gün.`) : null);
+    to ? el('div.pt-tree__f', {}, Tt('{p1}: can {p2}, saldırı {p3}, savunma {p4}{p5}, ücret {p6}/gün.', { p1: to.name, p2: to.hp, p3: to.atk, p4: to.def, p5: to.rng ? ', menzil ' + to.rng : '', p6: to.wage })) : null);
 }
 function nOf(ev, max) { return ev.ctrlKey || ev.metaKey ? max : ev.shiftKey ? Math.min(5, max) : Math.min(1, max); }
 function statCell(label, value, tipContent, cls = '') {
@@ -210,8 +211,8 @@ export function openParty(ctx) {
   function renderTroops() {
     const p = playerParty(g), hero = playerHero(g);
     clear(troopsBox);
-    troopsBox.append(el('div.pt-lead', {}, portraitOf(g, hero, 44), el('div', {}, el('b', {}, hero.name), el('div.muted', {}, `Bölük komutanı · ${hero.level || 1}. seviye`)),
-      el('div.pt-hp', { tip: `Sağlık: ${Math.round(hero.hp ?? 100)}/100` }, bar(hero.hp ?? 100, 100, (hero.hp ?? 100) < 35 ? 'red' : 'green'))));
+    troopsBox.append(el('div.pt-lead', {}, portraitOf(g, hero, 44), el('div', {}, el('b', {}, hero.name), el('div.muted', {}, Tt('Bölük komutanı · {p1}. seviye', { p1: hero.level || 1 }))),
+      el('div.pt-hp', { tip: Tt('Sağlık: {p1}/100', { p1: Math.round(hero.hp ?? 100) }) }, bar(hero.hp ?? 100, 100, (hero.hp ?? 100) < 35 ? 'red' : 'green'))));
     const groups = groupByClass(p.troops);
     if (!groups.length) troopsBox.append(el('div.tr-empty', {}, 'Bölüğünde tek asker yok. Köylerden ve şehirlerden gönüllü topla.'));
     for (const gr of groups) {
@@ -238,13 +239,13 @@ export function openParty(ctx) {
     return el('div.pt-row', {},
       el('span.tr-icobox', { tip: () => troopTip(st.id) }, troopBadge(t, 32)),
       el('div.pt-row__name', { tip: () => troopTip(st.id) }, el('b', {}, t.name), el('span.pt-row__sub', {}, stars(t.tier, 6), t.noble ? el('span.pt-noble', {}, 'soylu') : null)),
-      el('div.pt-row__count', {}, el('b', {}, fmt(st.count)), st.wounded ? el('span.neg', { tip: `${st.wounded} yaralı, ${healthy} sağlam` }, ` (${st.wounded} yaralı)`) : null),
-      el('div.pt-row__xp', { tip: need ? `Deneyim havuzu: ${fmt(st.xp)} · her terfi ${fmt(need)} ister · ${ready} asker hazır` : 'Bu asker en yüksek kademede.' },
-        need ? bar(progress * 100, 100, ready ? 'green' : '') : el('span.muted', {}, 'son kademe'), need && ready ? el('span.pt-ready', {}, `${ready} hazır`) : null),
+      el('div.pt-row__count', {}, el('b', {}, fmt(st.count)), st.wounded ? el('span.neg', { tip: Tt('{p1} yaralı, {p2} sağlam', { p1: st.wounded, p2: healthy }) }, (' ' + Tt('({p1} yaralı)', { p1: st.wounded }))) : null),
+      el('div.pt-row__xp', { tip: need ? Tt('Deneyim havuzu: {p1} · her terfi {p2} ister · {p3} asker hazır', { p1: fmt(st.xp), p2: fmt(need), p3: ready }) : 'Bu asker en yüksek kademede.' },
+        need ? bar(progress * 100, 100, ready ? 'green' : '') : el('span.muted', {}, 'son kademe'), need && ready ? el('span.pt-ready', {}, Tt('{p1} hazır', { p1: ready })) : null),
       el('div.pt-row__ups', {}, ups),
       el('button.pt-x', { tip: 'Ayır: tık 1 · Shift 5 · Ctrl hepsi', onclick: async ev => {
         const n = nOf(ev, st.count);
-        if (n > 5) { const ok = await choice('Askerleri ayır', `<p>${n} ${t.name} bölükten ayrılıp evlerine dönecek. Emin misin?</p>`, [{ label: 'Ayır', danger: true, value: true }, { label: 'Vazgeç', value: false }]); if (!ok) return; }
+        if (n > 5) { const ok = await choice('Askerleri ayır', Tt('<p>{p1} {p2} bölükten ayrılıp evlerine dönecek. Emin misin?</p>', { p1: n, p2: t.name }), [{ label: 'Ayır', danger: true, value: true }, { label: 'Vazgeç', value: false }]); if (!ok) return; }
         dismiss(g, st.id, n); sfx('page'); changed();
       } }, '✕'));
   }
@@ -256,7 +257,7 @@ export function openParty(ctx) {
     for (const R of ROLES) {
       const h = roleHolder(g, R.id), assigned = !!g.player.roles?.[R.id] && h && !h.isPlayer;
       const sk = h?.skills?.[R.skill] || 0;
-      roles.append(el('div.pt-role' + (assigned ? '.set' : ''), { tip: `${R.desc} Atanmamışsa bu işi sen üstlenirsin. Beceri: ${SKILL_INDEX[R.skill]?.name || R.skill}.` },
+      roles.append(el('div.pt-role' + (assigned ? '.set' : ''), { tip: Tt('{p1} Atanmamışsa bu işi sen üstlenirsin. Beceri: {p2}.', { p1: R.desc, p2: SKILL_INDEX[R.skill]?.name || R.skill }) },
         el('span.pt-role__n', {}, R.name), el('span.pt-role__h', {}, assigned ? h.name : 'Sen'), el('span.pt-role__s', {}, `${SKILL_INDEX[R.skill]?.name || ''} ${sk}`)));
     }
     compBox.append(roles);
@@ -264,9 +265,9 @@ export function openParty(ctx) {
     const vets = veteransOf(g);
     if (vets.length) {
       compBox.append(el('div.sk-section', {}, 'Adlı kıdemliler'), el('div.pt-vets', {}, vets.map(v => el('div.pt-vet' + (v.scar ? '.scar' : ''), { tip: veteranTip(v) },
-        el('b', {}, veteranTitle(v)), el('span.muted', {}, ` · ${TROOPS[v.troop]?.name || ''} · ${v.battles} savaş`), v.scar ? el('span.pt-vet__s', {}, ` · ${SCARS[v.scar].name}`) : null))));
+        el('b', {}, veteranTitle(v)), el('span.muted', {}, (' ' + Tt('· {p1} · {p2} savaş', { p1: TROOPS[v.troop]?.name || '', p2: v.battles }))), v.scar ? el('span.pt-vet__s', {}, ` · ${SCARS[v.scar].name}`) : null))));
     }
-    if (hasDog(g)) { const d = g.player.dog; compBox.append(el('div.sk-section', {}, 'Köpek'), el('div.pt-vets', {}, el('div.pt-vet', { tip: 'Gece biraz daha uzağı sezersin, avda iz bulur, haydutlar köpekli ordugâha daha zor yanaşır. Bölüğe küçük bir moral.' }, el('b', {}, d.name), el('span.muted', {}, ` · ${d.look} · ${d.from} köyünden`)))); }
+    if (hasDog(g)) { const d = g.player.dog; compBox.append(el('div.sk-section', {}, 'Köpek'), el('div.pt-vets', {}, el('div.pt-vet', { tip: 'Gece biraz daha uzağı sezersin, avda iz bulur, haydutlar köpekli ordugâha daha zor yanaşır. Bölüğe küçük bir moral.' }, el('b', {}, d.name), el('span.muted', {}, (' ' + Tt('· {p1} · {p2} köyünden', { p1: d.look, p2: d.from })))))); }
     const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(h => h && h.alive !== false);
     if (!comps.length) { compBox.append(el('div.tr-empty', {}, 'Yanında yoldaş yok. Şehir hanlarında iş arayan maceracılar bulunur.')); return; }
     for (const h of comps) {
@@ -278,7 +279,7 @@ export function openParty(ctx) {
         const role = sel.value || null;
         const prev = role && g.player.roles?.[role] && g.heroes[g.player.roles[role]];
         assignRole(g, h.id, role); sfx('seal');
-        if (role) toast(`${h.name} artık ${ROLES.find(r => r.id === role).name}.${prev && prev.id !== h.id ? ` (${prev.name} görevden alındı)` : ''}`, 'good');
+        if (role) toast(`${h.name} artık ${ROLES.find(r => r.id === role).name}.${prev && prev.id !== h.id ? (' ' + Tt('({p1} görevden alındı)', { p1: prev.name })) : ''}`, 'good');
         changed();
       });
       const top = Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);

@@ -1,4 +1,5 @@
 // Sancak — boot, main loop, map wiring and HUD.
+import { t as Tt } from './i18n/index.js';
 import { plagued, setQuarantine } from './sim/plague.js';
 import { featureHere } from './world/features.js';
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
@@ -138,11 +139,11 @@ async function showCampaigns(titleEl) {
     for (const c of camps) {
       const d = DIFFICULTY[c.difficulty ?? 1];
       p.body.append(el('div.sk-camp', {},
-        el('div.sk-camp__who', {}, el('b', {}, c.name), el('span.muted', {}, [c.clan, `${c.day || 0}. gün`, d ? d.name : null, c.renown ? `${fmt(c.renown)} ün` : null].filter(Boolean).join(' · '))),
+        el('div.sk-camp__who', {}, el('b', {}, c.name), el('span.muted', {}, [c.clan, Tt('{p1}. gün', { p1: c.day || 0 }), d ? d.name : null, c.renown ? Tt('{p1} ün', { p1: fmt(c.renown) }) : null].filter(Boolean).join(' · '))),
         el('div.sk-camp__acts', {},
           el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
           el('button.sk-btn.danger.small', { onclick: async () => {
-            const ok = await choice('Seferi sil', `<p>${c.name} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>`, [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
+            const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: c.name }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
             if (ok) { await deleteSave(c.id); draw(); }
           } }, 'Sil'))));
     }
@@ -188,8 +189,8 @@ async function newGame(auto = false, difficulty = 1) {
       recomputePower(g, h);
       if (res.renown) addRenown(g, res.renown);
       g.player.known[town.id] = true;
-      g.notify(`${h.name}, ${town.name} kapılarında yolculuğuna başlıyor.`, 'good');
-      g.chronicle(`${h.name} adında genç bir maceraperest, ${town.name} yakınlarında ilk sancağını dikti.`);
+      g.notify(Tt('{p1}, {p2} kapılarında yolculuğuna başlıyor.', { p1: h.name, p2: town.name }), 'good');
+      g.chronicle(Tt('{p1} adında genç bir maceraperest, {p2} yakınlarında ilk sancağını dikti.', { p1: h.name, p2: town.name }));
       startGame(g);
       hideLoading();
       if (!auto) setTimeout(() => intro(town), 400);
@@ -198,9 +199,9 @@ async function newGame(auto = false, difficulty = 1) {
 }
 function intro(town) {
   const g = ctx.g, h = playerHero(g);
-  choice('İlk sancak', `<p>Cebinde ${fmt(g.player.gold)} altın, arkanda bir avuç köylü delikanlı var. ${town.name} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
+  choice('İlk sancak', Tt('<p>Cebinde {p1} altın, arkanda bir avuç köylü delikanlı var. {p2} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
   <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek. Zenginleşince atölye satın al, kendi kervanını yola çıkar, demirhanede kendi kılıcını döv.</p>
-  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, [{ label: `${town.name} şehrine gir`, primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
+  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>', { p1: fmt(g.player.gold), p2: town.name }), [{ label: Tt('{p1} şehrine gir', { p1: town.name }), primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
     .then(v => { if (v === 'enter') arrive(town); });
 }
 async function continueGame(id) {
@@ -275,7 +276,7 @@ function plagueAsk() {
   const g = ctx.g, s = Object.values(g.settlements).find(t => t.plague?.ask && t.owner === g.player.clan);
   if (!s) return false;
   s.plague.ask = false; ctx.paused = true;
-  choice(`${s.name}: salgın`, `<p>Kâhyanın mektubu titrek bir elle yazılmış: ${s.name} sokaklarında salgın başladı. Hekimler kapıları kapatmanı istiyor; tüccarlar açık tutmanı.</p><p class="muted">Kapatırsan pazar durur ve refah daha hızlı düşer, ama salgın komşu şehirlere sıçramaz ve daha çabuk söner. Açık tutarsan ticaret sürer, salgın yollara karışabilir.</p>`, [
+  choice(Tt('{p1}: salgın', { p1: s.name }), Tt('<p>Kâhyanın mektubu titrek bir elle yazılmış: {p1} sokaklarında salgın başladı. Hekimler kapıları kapatmanı istiyor; tüccarlar açık tutmanı.</p><p class="muted">Kapatırsan pazar durur ve refah daha hızlı düşer, ama salgın komşu şehirlere sıçramaz ve daha çabuk söner. Açık tutarsan ticaret sürer, salgın yollara karışabilir.</p>', { p1: s.name }), [
     { label: 'Kapıları kapat', value: 'shut', primary: true },
     { label: 'Pazar açık kalsın', value: 'open' },
   ], { cls: 'sk-enc', locked: true }).then(v => { if (v === 'shut') { setQuarantine(g, s, true); toast(`${s.name} kapılarını kapattı.`, 'info'); } ctx.paused = false; });
@@ -370,7 +371,7 @@ function settlementTip(s) {
   if (plagued(s)) rows.push(el('div.neg', {}, s.plague.quarantine ? 'Salgın var · kapılar kapalı' : 'Salgın var'));
   if (g.day < s.raidedUntil) rows.push(el('div.neg', {}, 'Yağmalanmış'));
   const pk = g.playerKingdomId(); if (k && pk && g.atWar(pk, k.id)) rows.push(el('div.neg', {}, 'Düşman toprağı'));
-  const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, `Fiyatlar ${g.day - mem.day} gün önce görüldü`));
+  const mem = g.player.priceMemory[s.id]; if (mem) rows.push(el('div.muted', {}, Tt('Fiyatlar {p1} gün önce görüldü', { p1: g.day - mem.day })));
   const pp = playerParty(g);
   if (pp && !pp.inSettlement) { const d = Math.hypot(s.x - pp.x, s.y - pp.y) * 1.2, v = ctx.sim.partySpeed(pp) * 0.85; const hrs = d / Math.max(0.5, v); rows.push(el('div', {}, `Yol: ≈ ${hrs < 1 ? 'bir saatten az' : hrs < 30 ? Math.round(hrs) + ' saat' : dsep((hrs / 24).toFixed(1)) + ' gün'}`)); }
   rows.push(el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, 'Tıkla: git · Sağ tık: ansiklopedi'));
@@ -382,16 +383,16 @@ function partyTip(q) {
   const ratio = partyPower(q, g) / Math.max(1, partyPower(pp, g));
   const threat = ratio > 1.6 ? ['Ezici', 'neg'] : ratio > 1.05 ? ['Güçlü', 'neg'] : ratio > 0.6 ? ['Denk', ''] : ['Zayıf', 'pos'];
   const rows = [el('h4', {}, partyName(g, q)), el('div.muted', {}, k ? k.name : q.kind === 'bandit' ? 'Kanun kaçakları' : '')];
-  rows.push(el('div', {}, `${fmt(healthyCount(q))} sağlam / ${fmt(troopCount(q))} kişi`));
+  rows.push(el('div', {}, Tt('{p1} sağlam / {p2} kişi', { p1: fmt(healthyCount(q)), p2: fmt(troopCount(q)) })));
   rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0])));
   const vq = ctx.sim.partySpeed(q), vp = ctx.sim.partySpeed(pp);
   const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
-  rows.push(el('div', {}, `Hız ${dsep(vq.toFixed(1))} · `, el('span', { class: cmp[1] }, cmp[0])));
+  rows.push(el('div', {}, (Tt('Hız {p1} ·', { p1: dsep(vq.toFixed(1)) }) + ' '), el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
-  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: `Yurdundan göçüyor${g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : ''}` }[q.mode];
+  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: Tt('Yurdundan göçüyor{p1}', { p1: g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : '' }) }[q.mode];
   if (mode) rows.push(el('div.muted', {}, mode));
-  if (q.besieging) rows.push(el('div.neg', {}, `${g.settlements[q.besieging]?.name} kuşatmasında`));
-  if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, `İzcilerin: ${strainLine(st).toLocaleLowerCase('tr')}`)); }
+  if (q.besieging) rows.push(el('div.neg', {}, Tt('{p1} kuşatmasında', { p1: g.settlements[q.besieging]?.name })));
+  if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, Tt('İzcilerin: {p1}', { p1: strainLine(st).toLocaleLowerCase('tr') }))); }
   return el('div', {}, rows);
 }
 
@@ -419,21 +420,21 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', `<p>${dead.name} ${yrs} yaşında hayatını kaybetti. ${c.name} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">${st.days || 0} gün · ${st.won || 0} zafer · ${fmt(c.renown)} ün</p>`, [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
+    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: dead.name, p2: yrs, p3: c.name, p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
     return;
   }
-  const P = panel(`${dead.name} öldü`, { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
+  const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
   const skillsOf = h => Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => el('span.sk-heir__sk', {}, `${SKILL_INDEX[k]?.name || k} ${Math.round(v)}`));
   P.body.append(
     el('div.sk-heir__dead', {}, el('div.sk-heir__pt', {}, heroPortrait(dead, 120)),
-      el('div', {}, el('p.sk-heir__epi', {}, `${dead.name}, ${c.name} reisi, ${yrs} yaşında toprağa verildi.`),
-        el('p.muted', {}, `${st.days || 0} gün süren bir yol · ${st.battles || 0} savaş, ${st.won || 0} zafer · ${fmt(c.renown)} ün · ${c.fiefs?.length || 0} toprak`),
+      el('div', {}, el('p.sk-heir__epi', {}, Tt('{p1}, {p2} reisi, {p3} yaşında toprağa verildi.', { p1: dead.name, p2: c.name, p3: yrs })),
+        el('p.muted', {}, Tt('{p1} gün süren bir yol · {p2} savaş, {p3} zafer · {p4} ün · {p5} toprak', { p1: st.days || 0, p2: st.battles || 0, p3: st.won || 0, p4: fmt(c.renown), p5: c.fiefs?.length || 0 })),
         el('p', {}, 'Ama bir hanedan tek bir canla ölmez. Sancağı kim devralacak?'))),
     el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
       if (!succeed(g, ctx.sim, h)) return;
       P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
       toast(`${h.name} artık ${c.name} reisi.`, 'family'); hud.refresh(); autosave();
-    } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, `${word} · ${age} yaşında`), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
+    } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -580,8 +581,8 @@ const hud = {
     tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
     tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => FOOD_IDS.includes(k)).map(([k, n]) => el('div', {}, `${GOODS[k]?.name || k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.'), ...(() => { const p = playerParty(g), rows = foodRows(g, p, biomeHere(g, p)); return rows.length ? [el('div', { style: { marginTop: '.4rem' } }, el('b', {}, 'Bugünkü tüketim')), ...rows.map(([l, f]) => el('div', {}, `${l}: ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`))] : []; })()); });
-    tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, `Hanedan katmanı ${c.tier}`), el('div', {}, `Ün: ${fmt(c.renown)}${next ? ' / ' + fmt(next) : ''}`), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
-    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, `Hava: ${WEATHER_TR[r.weather] || r.weather}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün; sık arazide atlar yedekte yürür.`)); });
+    tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, Tt('Hanedan katmanı {p1}', { p1: c.tier })), el('div', {}, Tt('Ün: {p1}{p2}', { p1: fmt(c.renown), p2: next ? ' / ' + fmt(next) : '' })), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
+    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, Tt('Hava: {p1}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün; sık arazide atlar yedekte yürür.', { p1: WEATHER_TR[r.weather] || r.weather }))); });
     tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
     this.refresh();
   },
@@ -768,8 +769,8 @@ async function enlistedPanel() {
   const g = ctx.g, e = g.player.enlisted; if (!e) return;
   const h = g.heroes[e.lord]; const r = rankOf(g); const next = RANKS[e.rank + 1];
   const days = g.day - e.since;
-  const v = await choice(`${h?.name || 'Beyin'} sancağı altında`, `<p>${r.name} olarak ${days} gündür bu bölükle yürüyorsun. ${e.battles ? `${e.battles} savaşta saf tuttun.` : 'Henüz kılıç çekilmedi.'}</p>
-    <table class="sk-mini"><tr><td>Günlük ücret</td><td>${r.wage} altın</td></tr><tr><td>Şimdiye dek alınan</td><td>${fmt(e.paid)} altın</td></tr>${next ? `<tr><td>Sonraki rütbe</td><td>${next.name} (${e.xp}/${next.xp})</td></tr>` : ''}</table>`, [
+  const v = await choice(Tt('{p1} sancağı altında', { p1: h?.name || 'Beyin' }), `<p>${r.name} olarak ${days} gündür bu bölükle yürüyorsun. ${e.battles ? Tt('{p1} savaşta saf tuttun.', { p1: e.battles }) : 'Henüz kılıç çekilmedi.'}</p>
+    <table class="sk-mini"><tr><td>Günlük ücret</td><td>${r.wage} altın</td></tr><tr><td>Şimdiye dek alınan</td><td>${fmt(e.paid)} altın</td></tr>${next ? Tt('<tr><td>Sonraki rütbe</td><td>{p1} ({p2}/{p3})</td></tr>', { p1: next.name, p2: e.xp, p3: next.xp }) : ''}</table>`, [
     { label: 'Yürüyüşe devam', value: 'stay', primary: true },
     { label: 'İzin iste', value: 'leave', disabled: !canTakeLeave(g), tip: canTakeLeave(g) ? 'Onurlu bir ayrılık: bey seni hatırlar.' : `${LEAVE_AFTER} gün dolmadan izin verilmez (${days}/${LEAVE_AFTER}).` },
     { label: 'Gece karanlığında kaç', value: 'desert', danger: true, tip: 'Kaçak sayılırsın: bey sana düşman olur, diyarında adın kara listeye girer.' },

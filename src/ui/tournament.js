@@ -1,4 +1,5 @@
 // Tournaments: a 16-entrant bracket of duels with tactics, wagers, a cheering crowd and real prizes.
+import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dedicationOptions, dedicate } from '../sim/dedicate.js';
@@ -55,7 +56,7 @@ export function runTournament(ctx, s) {
   const pool = ITEM_IDS.filter(id => ['1h', '2h', 'polearm', 'body', 'head', 'horse', 'shield'].includes(ITEMS[id].type) && ITEMS[id].tier >= 4 && (!ITEMS[id].culture || ITEMS[id].culture === s.culture));
   const prizeItem = rng.pick(pool.length ? pool : ITEM_IDS);
   return new Promise(resolve => {
-    const pn = panel(`${s.name} Turnuvası`, { wide: true, cls: 'sk-tourney', onClose: resolve, sub: `${disc.name} · Ödül: ${fmt(prizeGold)} altın ve ${ITEMS[prizeItem].name}` });
+    const pn = panel(Tt('{p1} Turnuvası', { p1: s.name }), { wide: true, cls: 'sk-tourney', onClose: resolve, sub: Tt('{p1} · Ödül: {p2} altın ve {p3}', { p1: disc.name, p2: fmt(prizeGold), p3: ITEMS[prizeItem].name }) });
     const bracket = el('div.sk-br'), log = el('div.sk-tlog'), controls = el('div.sk-tctl');
     pn.body.append(el('div.sk-tourney__wrap', {}, bracket, el('div.sk-tourney__right', {}, el('div.sk-tourney__prize', {}, el('b', {}, ITEMS[prizeItem].name), el('div.muted', {}, ITEMS[prizeItem].desc || '')), log, controls)));
     let round = 0, alive = entrants.slice(), bet = 0, betOn = null, purse = 0;
@@ -90,11 +91,11 @@ export function runTournament(ctx, s) {
         if (betOn && !alive.includes(betOn)) { betOn = null; }
         return setTimeout(nextRound, 350);
       }
-      say(round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : `${round + 1}. tur başlıyor!`, 'big');
+      say(round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1}. tur başlıyor!', { p1: round + 1 }), 'big');
       const idx = alive.findIndex(e => e.isMe); const opp = alive[idx % 2 === 0 ? idx + 1 : idx - 1];
       const meE = alive.find(e => e.isMe); meE.power = skillPow(playerHero(g));
       const odds = Math.max(1.1, Math.min(6, opp.power / Math.max(20, meE.power) * 2));
-      controls.append(el('div.sk-tctl__opp', {}, `Rakibin: `, el('b', {}, opp.name), el('span.muted', {}, ` · ${disc.name.toLowerCase()} gücü ${opp.power} (sen ${meE.power})`)),
+      controls.append(el('div.sk-tctl__opp', {}, `Rakibin: `, el('b', {}, opp.name), el('span.muted', {}, (' ' + Tt('· {p1} gücü {p2} (sen {p3})', { p1: disc.name.toLowerCase(), p2: opp.power, p3: meE.power })))),
         el('div.sk-tctl__bet', {}, `Kendine bahis (oran ${odds.toFixed(1)}×): `,
           [0, 50, 150, 400].filter(x => x <= g.player.gold).map(x => el('button.sk-btn.small' + (bet === x ? '.primary' : ''), { onclick: e => { bet = x; controls.querySelectorAll('.sk-tctl__bet button').forEach(b => b.classList.remove('primary')); e.target.classList.add('primary'); } }, x ? fmt(x) : 'Yok'))),
         el('button.sk-btn.primary', { onclick: () => startDuel(meE, opp, odds) }, 'Meydana çık'));
@@ -120,7 +121,7 @@ export function runTournament(ctx, s) {
         const ratio = meE.power / Math.max(20, opp.power);
         const mine = Math.round(rng.float(16, 30) * Math.pow(ratio, 0.6) * edge), theirs = Math.round(rng.float(16, 30) * Math.pow(1 / ratio, 0.6) / edge);
         d.hp[1] -= mine; d.hp[0] -= theirs; d.ex++;
-        say(`${opp.name} ${B.name.toLowerCase()} karşıladı. ${edge > 1 ? 'Açığını yakaladın!' : edge < 1 ? 'Seni okudu!' : 'Kılıçlar birbirine kilitlendi.'}`, edge > 1 ? 'good' : edge < 1 ? 'bad' : 'muted');
+        say(Tt('{p1} {p2} karşıladı. {p3}', { p1: opp.name, p2: B.name.toLowerCase(), p3: edge > 1 ? 'Açığını yakaladın!' : edge < 1 ? 'Seni okudu!' : 'Kılıçlar birbirine kilitlendi.' }), edge > 1 ? 'good' : edge < 1 ? 'bad' : 'muted');
         if (rng.chance(0.5)) say(fill(rng.pick(TOURNAMENT_LINES.hit), { a: mine >= theirs ? opp.name : meE.name }));
         // an opponent who keeps getting caught changes his habits
         if (edge > 1) d.w[oppTac] *= 0.7;
@@ -131,7 +132,7 @@ export function runTournament(ctx, s) {
         clear(controls);
         say(won ? fill(rng.pick(TOURNAMENT_LINES.win), { a: meE.name }) : fill(rng.pick(TOURNAMENT_LINES.down), { a: meE.name }), won ? 'good' : 'bad');
         giveSkillXp(g, ['oneHanded', 'twoHanded', 'polearm'].sort((a, b) => me.skills[b] - me.skills[a])[0], 90); giveSkillXp(g, 'athletics', 40); giveSkillXp(g, 'tactics', 25);
-        if (stake) { if (won) { const pay = Math.round(stake * odds); g.player.gold += pay; purse += pay - stake; say(`Bahsini kazandın: +${fmt(pay)} altın`, 'good'); } else { purse -= stake; say(`Bahsin gitti: −${fmt(stake)} altın`, 'bad'); } }
+        if (stake) { if (won) { const pay = Math.round(stake * odds); g.player.gold += pay; purse += pay - stake; say(Tt('Bahsini kazandın: +{p1} altın', { p1: fmt(pay) }), 'good'); } else { purse -= stake; say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(stake) }), 'bad'); } }
         if (opp.hero && !won) changeRelation(g, opp.hero, 1);
         if (opp.hero && won && (opp.hero.traits?.valor || 0) > 0) { changeRelation(g, opp.hero, 2); remember(g, opp.hero, 'bested'); } // a brave man respects the one who beat him
         const winner = won ? meE : opp;
@@ -147,8 +148,8 @@ export function runTournament(ctx, s) {
       if (champ.isMe) {
         g.player.gold += prizeGold; addItem(g, prizeItem); addRenown(g, 25);
         g.player.stats.tournaments = (g.player.stats.tournaments || 0) + 1;
-        g.chronicle(`${me.name}, ${s.name} turnuvasını kazandı!`);
-        say(`Şampiyon: ${me.name}! ${fmt(prizeGold)} altın ve ${ITEMS[prizeItem].name} senin!`, 'big good');
+        g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı!', { p1: me.name, p2: s.name }));
+        say(Tt('Şampiyon: {p1}! {p2} altın ve {p3} senin!', { p1: me.name, p2: fmt(prizeGold), p3: ITEMS[prizeItem].name }), 'big good');
         for (const h of lords) changeRelation(g, h, 2);
         toast(`${s.name} turnuvasının şampiyonu oldun!`, 'good');
         const opts = dedicationOptions(g, s, lords);
@@ -159,7 +160,7 @@ export function runTournament(ctx, s) {
           controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
         });
         return;
-      } else { say(`Şampiyon: ${champ.name}!`, 'big'); g.chronicle(`${champ.name}, ${s.name} turnuvasını kazandı.`); }
+      } else { say(Tt('Şampiyon: {p1}!', { p1: champ.name }), 'big'); g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı.', { p1: champ.name, p2: s.name })); }
       rounds.push([champ]); drawBracket();
       controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
     }

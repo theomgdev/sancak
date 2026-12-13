@@ -1,6 +1,7 @@
 // Sancak — the forge. Three benches: the furnace (charcoal, smelting, refining), the melting pot
 // (break down weapons you carry, learning their parts) and the anvil (assemble a weapon part by
 // part, watch it take shape, name it). Each smith (you or a companion) has their own stamina.
+import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice, tabs, bar } from './ui.js';
 import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower } from '../data/items.js';
 import { playerHero, giveSkillXp, perkEffects, addItem, removeItem } from '../sim/player.js';
@@ -144,14 +145,14 @@ export function openSmithy(ctx, s) {
       const mx = maxStamina(g, h.id), cur = stamina(g, h.id);
       col.append(el('div.sk-sm__mat', { style: { cursor: 'pointer', opacity: smithId === h.id ? 1 : .6 }, onclick: () => { smithId = h.id; draw(); } },
         el('span', {}, (smithId === h.id ? '⚒ ' : '') + h.name), el('span.muted', {}, `Demircilik ${h.skills?.smithing || 0}`)));
-      if (smithId === h.id) col.append(el('div.sk-sm__stam', {}, el('div.lbl', {}, `Dayanıklılık ${Math.round(cur)}/${mx}`), bar(cur, mx)));
+      if (smithId === h.id) col.append(el('div.sk-sm__stam', {}, el('div.lbl', {}, Tt('Dayanıklılık {p1}/{p2}', { p1: Math.round(cur), p2: mx })), bar(cur, mx)));
     }
     col.append(el('div.sk-section', {}, 'Malzeme'));
     for (const id of Object.keys(MATERIALS)) {
       const n = st.mats[id] || 0, pr = matPrice(id);
       col.append(el('div.sk-sm__mat', { tip: MATERIALS[id].desc }, el('span', {}, MATERIALS[id].name, ' ', el('b', {}, '×' + n)),
-        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr ? true : null, onclick: () => { g.player.gold -= pr; st.mats[id] = n + 1; ctx.refresh(); draw(); }, tip: `${pr} altın` }, '+'),
-          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { g.player.gold += Math.round(pr * 0.6); st.mats[id] = n - 1; ctx.refresh(); draw(); }, tip: `${Math.round(pr * 0.6)} altına sat` }, '−'))));
+        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr ? true : null, onclick: () => { g.player.gold -= pr; st.mats[id] = n + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altın', { p1: pr }) }, '+'),
+          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { g.player.gold += Math.round(pr * 0.6); st.mats[id] = n - 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: Math.round(pr * 0.6) }) }, '−'))));
     }
     col.append(el('p.muted', { style: { fontSize: '.82rem' } }, 'Dayanıklılık günde 15 dolar. Yoldaşların da örsün başına geçebilir.'));
     return col;
@@ -166,7 +167,7 @@ export function openSmithy(ctx, s) {
       const lock = skill() < r.skill;
       box.append(el('div.sk-sm__recipe', {},
         el('div', {}, el('b', {}, r.name), el('div.io', {}, r.inputs.map(i => `${i.n}× ${MATERIALS[i.mat].name}`).join(' + '), ' ⟶ ', r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(' + '))),
-        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? `Demircilik ${r.skill} gerek` : `${sc} dayanıklılık`, onclick: () => {
+        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? `Demircilik ${r.skill} gerek` : Tt('{p1} dayanıklılık', { p1: sc }), onclick: () => {
           for (const i of r.inputs) st.mats[i.mat] -= i.n; for (const o of r.outputs) st.mats[o.mat] = (st.mats[o.mat] || 0) + o.n;
           spend(g, smithId, sc); giveSkillXp(g, 'smithing', 12 + r.skill * 0.3, smithId); ctx.audio?.sfx?.('hammer');
           toast(`${r.name}: ${r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(', ')}`); draw();
@@ -187,7 +188,7 @@ export function openSmithy(ctx, s) {
           removeItem(g, it.id, 1); for (const m of y) st.mats[m.mat] = (st.mats[m.mat] || 0) + m.n; spend(g, smithId, sc);
           giveSkillXp(g, 'smithing', 10, smithId);
           const learned = unlockFrom(item); ctx.audio?.sfx?.('hammer');
-          toast(`${item.name} eritildi.${learned ? ` Öğrendin: ${learned.name}` : ''}`, learned ? 'good' : 'info'); draw();
+          toast(`${item.name} eritildi.${learned ? (' ' + Tt('Öğrendin: {p1}', { p1: learned.name })) : ''}`, learned ? 'good' : 'info'); draw();
         } }, 'Erit')));
     }
     return box;

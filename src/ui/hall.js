@@ -1,10 +1,11 @@
 // Your own hall: the lords' feast and the divan.
+import { t as Tt } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
 import { addTrait } from '../sim/player.js';
 import { feastCost, invitees, comeChance, canHoldFeast, holdLordFeast, answerTable, canHoldDivan, openDivan, divanCases, judge, PETITIONS } from '../sim/feast.js';
 
 const pct = x => `%${Math.round(x * 100)}`;
-const hallSub = s => `${s.name} salonu, ocaklar yanıyor`;
+const hallSub = s => Tt('{p1} salonu, ocaklar yanıyor', { p1: s.name });
 export async function lordFeast(ctx, s) {
   const g = ctx.g, c = canHoldFeast(g, s);
   const list = invitees(g, s);
@@ -16,7 +17,7 @@ export async function lordFeast(ctx, s) {
   if (!go) return;
   const r = holdLordFeast(g, s); if (!r) return;
   const names = r.came.map(h => h.name).join(', '), miss = r.asked.length - r.came.length;
-  await choice('Ziyafet', `<p>${names} sofrana oturdu.${miss ? ` ${miss} bey bir bahane yolladı.` : ''} Ozanlar çalıyor, kadehler kalkıyor; salonun gece yarısına dek dolu.</p>`, [{ label: 'Sofraya otur', primary: true }], { cls: 'sk-enc', sub: hallSub(s) });
+  await choice('Ziyafet', `<p>${names} sofrana oturdu.${miss ? (' ' + Tt('{p1} bey bir bahane yolladı.', { p1: miss })) : ''} Ozanlar çalıyor, kadehler kalkıyor; salonun gece yarısına dek dolu.</p>`, [{ label: 'Sofraya otur', primary: true }], { cls: 'sk-enc', sub: hallSub(s) });
   const ev = r.event; if (!ev) return;
   if (ev.kind === 'match') {
     const v = await choice('Masada bir söz', `<p>${ev.h.name} kadehini sana kaldırıyor: <i>“Bizim ${ev.kin.name} de evlenme çağında. Senin gibi birine verilse, hanedanlarımız aynı sofrada bir daha otururdu.”</i></p>`, [{ label: 'Tanışmak isterim', value: 'yes', primary: true }, { label: 'Gülüp geç', value: 'no' }], { cls: 'sk-enc', sub: hallSub(s) });

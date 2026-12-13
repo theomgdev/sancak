@@ -1,4 +1,5 @@
 // Quests: offered by notables and lords, tracked in the journal, resolved on arrival or victory.
+import { t as Tt } from '../i18n/index.js';
 import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
 import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, findNotable } from '../sim/player.js';
 import { troopCount, healthyCount, addTroops, removeTroops } from '../sim/game.js';
@@ -133,9 +134,9 @@ export async function offerQuest(ctx, giver) {
   const art = giver.type === 'hero' ? ctx.heroPortrait(giver.hero, 140) : ctx.notablePortrait?.(giver.notable, 140);
   const extra = [];
   if (q.to) { const t = g.settlements[q.to]; if (t) extra.push(`Hedef: <b>${t.name}</b> (${Math.round(dist(t, playerParty(g)))} fersah)`); }
-  extra.push(`Süre: ${q.deadline - g.day} gün · Ödül: <b>${fmt(q.gold)}</b> altın`);
-  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? `${q.count} yük ${GOODS[q.good].name} sana teslim edilecek.` : `Malı kendin tedarik etmelisin.`);
-  if (q.kind === 'train_militia') extra.push(`${q.count} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.`);
+  extra.push(Tt('Süre: {p1} gün · Ödül: <b>{p2}</b> altın', { p1: q.deadline - g.day, p2: fmt(q.gold) }));
+  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: GOODS[q.good].name }) : `Malı kendin tedarik etmelisin.`);
+  if (q.kind === 'train_militia') extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
   const v = await choice(q.title, `<p><i>“${q.desc}”</i></p><p class="muted">${extra.join('<br>')}</p>`, [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }], { portrait: art, cls: 'sk-questoffer' });
   (g.player.offered ||= {})[q.offerKey] = true;
   if (v !== 'y') return null;
@@ -211,35 +212,35 @@ export async function questsOnArrive(ctx, s) {
     const giver = q.giverKind === 'hero' ? g.heroes[q.giver] : findNotable(g, q.giver);
     const gName = q.giverName;
     if (q.kind === 'deliver_goods' && q.to === s.id) {
-      if ((inv[q.good] || 0) >= q.count) { inv[q.good] -= q.count; await choice(q.title, `<p>${s.name} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Kesenin ağırlığı güzel', primary: true }]); finish(ctx, q, true); }
+      if ((inv[q.good] || 0) >= q.count) { inv[q.good] -= q.count; await choice(q.title, Tt('<p>{p1} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Kesenin ağırlığı güzel', primary: true }]); finish(ctx, q, true); }
       else toast(`${q.title}: Teslim için ${q.count} yük ${GOODS[q.good].name} gerekiyor, sende ${inv[q.good] || 0} var.`, 'war');
     }
     else if (q.kind === 'caravan_guard' && q.to === s.id) {
-      await choice(q.title, `<p>Kervan ${s.name} kapısından geçiyor. Develer çöküp denkler indiriliyor; kervanbaşı keseni sayıp eline bırakıyor.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Hayırlı kazançlar', primary: true }]);
+      await choice(q.title, Tt('<p>Kervan {p1} kapısından geçiyor. Develer çöküp denkler indiriliyor; kervanbaşı keseni sayıp eline bırakıyor.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Hayırlı kazançlar', primary: true }]);
       addTrait(g, 'honor', 2); finish(ctx, q, true);
     }
     else if (q.kind === 'deliver_message' && q.to === s.id) {
-      await choice(q.title, `<p>${q.person} mektubu aldı, mührü inceledi ve başını salladı.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Tamam', primary: true }]); finish(ctx, q, true);
+      await choice(q.title, Tt('<p>{p1} mektubu aldı, mührü inceledi ve başını salladı.</p><p><i>“{p2}”</i></p>', { p1: q.person, p2: q.successText }), [{ label: 'Tamam', primary: true }]); finish(ctx, q, true);
     }
     else if (q.kind === 'smuggle' && q.to === s.id) {
       const rog = h.skills.roguery || 0; const rng = new RNG(hash(hashStr(q.id), g.day));
-      const v = await choice(q.title, `<p>Kapıdaki muhafızlar arabaları tek tek arıyor. Sandık hâlâ yükün altında.</p>`, [{ label: `Gözlerinden kaçır (Hilekârlık ${rog})`, value: 'sneak', primary: true }, { label: 'Muhafıza 60 altın rüşvet ver', value: 'bribe', disabled: g.player.gold < 60 }, { label: 'Sandığı yol kenarına at', value: 'drop', danger: true }]);
-      if (v === 'sneak') { giveSkillXp(g, 'roguery', 60); if (rng.int(0, 100) < 40 + rog * 0.4) { await choice(q.title, `<p>Sandık kimsenin dikkatini çekmeden içeri girdi.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Tamam', primary: true }]); finish(ctx, q, true); addTrait(g, 'honor', -3); } else { g.player.gold = Math.max(0, g.player.gold - 150); g.player.crimes ||= {}; const kid = g.kingdomOfSettlement(s)?.id; if (kid) g.player.crimes[kid] = (g.player.crimes[kid] || 0) + 15; await choice(q.title, `<p>Muhafızlar sandığı buldu. 150 altın ceza ödedin ve adın kara listeye yazıldı.</p>`, [{ label: 'Lanet olsun', primary: true }]); finish(ctx, q, false); } }
+      const v = await choice(q.title, `<p>Kapıdaki muhafızlar arabaları tek tek arıyor. Sandık hâlâ yükün altında.</p>`, [{ label: Tt('Gözlerinden kaçır (Hilekârlık {p1})', { p1: rog }), value: 'sneak', primary: true }, { label: 'Muhafıza 60 altın rüşvet ver', value: 'bribe', disabled: g.player.gold < 60 }, { label: 'Sandığı yol kenarına at', value: 'drop', danger: true }]);
+      if (v === 'sneak') { giveSkillXp(g, 'roguery', 60); if (rng.int(0, 100) < 40 + rog * 0.4) { await choice(q.title, Tt('<p>Sandık kimsenin dikkatini çekmeden içeri girdi.</p><p><i>“{p1}”</i></p>', { p1: q.successText }), [{ label: 'Tamam', primary: true }]); finish(ctx, q, true); addTrait(g, 'honor', -3); } else { g.player.gold = Math.max(0, g.player.gold - 150); g.player.crimes ||= {}; const kid = g.kingdomOfSettlement(s)?.id; if (kid) g.player.crimes[kid] = (g.player.crimes[kid] || 0) + 15; await choice(q.title, `<p>Muhafızlar sandığı buldu. 150 altın ceza ödedin ve adın kara listeye yazıldı.</p>`, [{ label: 'Lanet olsun', primary: true }]); finish(ctx, q, false); } }
       else if (v === 'bribe') { g.player.gold -= 60; finish(ctx, q, true); addTrait(g, 'honor', -4); }
       else finish(ctx, q, false);
     }
     else if (q.kind === 'find_person' && q.to === s.id && q.stage === 'go') {
       const rng = new RNG(hash(hashStr(q.id), 5));
-      const v = await choice(q.title, `<p>Handaki yaşlı bir garson, tarifini verdiğin kişiyi tanıyor: <b>${q.person}</b> arka odalardan birinde kalıyormuş. Kapıyı açan yorgun bir yüz…</p><p><i>“Beni geri götürmeye mi geldin? Dönmek istemiyorum.”</i></p>`, [
-        { label: `İkna et (Hitabet ${h.skills.charm || 0})`, value: 'charm', primary: true }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
+      const v = await choice(q.title, Tt('<p>Handaki yaşlı bir garson, tarifini verdiğin kişiyi tanıyor: <b>{p1}</b> arka odalardan birinde kalıyormuş. Kapıyı açan yorgun bir yüz…</p><p><i>“Beni geri götürmeye mi geldin? Dönmek istemiyorum.”</i></p>', { p1: q.person }), [
+        { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
       if (v === 'charm') { giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4) { q.stage = 'return'; toast(`${q.person} seninle dönmeyi kabul etti. ${g.settlements[q.from].name} yoluna düş.`, 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
       else if (v === 'pay') { g.player.gold -= 100; q.stage = 'return'; toast(`${q.person} seninle geliyor.`, 'good'); }
       else if (v === 'force') { q.stage = 'return'; addTrait(g, 'mercy', -6); toast(`${q.person} arabaya bağlandı.`, 'war'); }
     }
     else if (q.kind === 'retrieve_debt' && q.to === s.id && q.stage === 'go') {
       const rng = new RNG(hash(hashStr(q.id), 6));
-      const v = await choice(q.title, `<p><b>${q.person}</b> seni görünce benzi atıyor. <i>“O parayı ödeyecektim, yemin ederim!”</i></p>`, [
-        { label: `Konuşarak ikna et (Hitabet ${h.skills.charm || 0})`, value: 'charm', primary: true }, { label: `Tehdit et (Hilekârlık ${h.skills.roguery || 0})`, value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }]);
+      const v = await choice(q.title, Tt('<p><b>{p1}</b> seni görünce benzi atıyor. <i>“O parayı ödeyecektim, yemin ederim!”</i></p>', { p1: q.person }), [
+        { label: Tt('Konuşarak ikna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: Tt('Tehdit et (Hilekârlık {p1})', { p1: h.skills.roguery || 0 }), value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }]);
       if (v === 'charm' || v === 'threat') {
         const sk = v === 'charm' ? 'charm' : 'roguery'; giveSkillXp(g, sk, 50);
         if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(`${fmt(q.debt)} altını tahsil ettin. ${g.settlements[q.from].name} şehrine götür.`, 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
@@ -248,7 +249,7 @@ export async function questsOnArrive(ctx, s) {
     }
     else if (q.from === s.id && q.stage === 'return') {
       if (q.kind === 'retrieve_debt') {
-        const v = await choice(q.title, `<p>${gName} tahsil ettiğin parayı bekliyor: ${fmt(q.carry)} altın.</p>`, [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }]);
+        const v = await choice(q.title, Tt('<p>{p1} tahsil ettiğin parayı bekliyor: {p2} altın.</p>', { p1: gName, p2: fmt(q.carry) }), [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }]);
         if (v === 'y') { g.player.gold -= q.carry; finish(ctx, q, true, { gold: Math.round(q.carry * 0.15) }); addTrait(g, 'honor', 2); }
         else { addTrait(g, 'honor', -12); finish(ctx, q, false); if (giver) changeRelation(g, giver, -25); }
       } else {
@@ -258,14 +259,14 @@ export async function questsOnArrive(ctx, s) {
     else if (q.from === s.id && q.kind === 'train_militia') {
       const ok = p.troops.filter(t => (TROOPS[t.id]?.tier || 1) >= 2).reduce((a, t) => a + t.count - t.wounded, 0);
       if (ok >= q.count) {
-        const v = await choice(q.title, `<p>${gName} eğittiğin gençleri görmek istiyor (${q.count} kişi, en az 2. kademe).</p>`, [{ label: 'Teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
+        const v = await choice(q.title, Tt('<p>{p1} eğittiğin gençleri görmek istiyor ({p2} kişi, en az 2. kademe).</p>', { p1: gName, p2: q.count }), [{ label: 'Teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
         if (v === 'y') { let left = q.count; for (const t of [...p.troops].sort((a, b) => (TROOPS[a.id]?.tier || 1) - (TROOPS[b.id]?.tier || 1))) { if (left <= 0) break; if ((TROOPS[t.id]?.tier || 1) < 2) continue; const m = Math.min(left, t.count - t.wounded); removeTroops(p, t.id, m); left -= m; } s.militia = (s.militia || 0) + q.count; finish(ctx, q, true); }
       }
     }
     else if (q.from === s.id && q.kind === 'recruit_troops') {
       const ok = p.troops.filter(t => (TROOPS[t.id]?.tier || 1) >= q.tier).reduce((a, t) => a + t.count - t.wounded, 0);
       if (ok >= q.count) {
-        const v = await choice(q.title, `<p>${gName} sancağına ${q.count} tecrübeli asker bekliyor.</p>`, [{ label: 'Askerleri teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
+        const v = await choice(q.title, Tt('<p>{p1} sancağına {p2} tecrübeli asker bekliyor.</p>', { p1: gName, p2: q.count }), [{ label: 'Askerleri teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
         if (v === 'y') { let left = q.count; for (const t of [...p.troops]) { if (left <= 0) break; if ((TROOPS[t.id]?.tier || 1) < q.tier) continue; const m = Math.min(left, t.count - t.wounded); removeTroops(p, t.id, m); left -= m; s.garrison && s.garrison.push({ id: t.id, count: m, wounded: 0, xp: 0 }); } finish(ctx, q, true); }
       }
     }
@@ -275,14 +276,14 @@ export async function questsOnArrive(ctx, s) {
 // actions inside the settlement menu (rival dispute etc.)
 export function questActionsAt(ctx, s) {
   const g = ctx.g;
-  return active(g).filter(q => q.kind === 'rival_dispute' && q.to === s.id && q.stage === 'go').map(q => ({ label: `${q.person} ile hesaplaş`, run: () => rivalDispute(ctx, q) }));
+  return active(g).filter(q => q.kind === 'rival_dispute' && q.to === s.id && q.stage === 'go').map(q => ({ label: Tt('{p1} ile hesaplaş', { p1: q.person }), run: () => rivalDispute(ctx, q) }));
 }
 async function rivalDispute(ctx, q) {
   const g = ctx.g, h = playerHero(g), p = playerParty(g);
   const rng = new RNG(hash(hashStr(q.id), g.day));
-  const v = await choice(q.title, `<p><b>${q.person}</b> konağının kapısında, iki iri uşağıyla seni karşılıyor. <i>“${q.giverName} seni mi gönderdi? Gülünç.”</i></p>`, [
-    { label: `Aklını başına getir (Hitabet ${h.skills.charm || 0})`, value: 'charm', primary: true },
-    { label: `Adamlarını göster (${healthyCount(p)} kişi)`, value: 'force' },
+  const v = await choice(q.title, Tt('<p><b>{p1}</b> konağının kapısında, iki iri uşağıyla seni karşılıyor. <i>“{p2} seni mi gönderdi? Gülünç.”</i></p>', { p1: q.person, p2: q.giverName }), [
+    { label: Tt('Aklını başına getir (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true },
+    { label: Tt('Adamlarını göster ({p1} kişi)', { p1: healthyCount(p) }), value: 'force' },
     { label: 'Ona 200 altın ver, meseleyi kapat', value: 'pay', disabled: g.player.gold < 200 },
     { label: 'Vazgeç', value: 'n' }]);
   if (v === 'charm') { giveSkillXp(g, 'charm', 60); if (rng.int(0, 100) < 30 + (h.skills.charm || 0) * 0.45) { finish(ctx, q, true); addTrait(g, 'calculating', 3); } else toast('Laf dinlemiyor. Başka bir gün yeniden dene.', 'war'); }
@@ -323,17 +324,17 @@ export function questsDaily(ctx) {
 function questProgress(g, q) {
   const to = q.to && g.settlements[q.to], from = g.settlements[q.from];
   switch (q.kind) {
-    case 'deliver_goods': return `${q.count} yük ${GOODS[q.good]?.name} → ${to?.name}. Elinde: ${g.player.inventory.goods[q.good] || 0}`;
-    case 'deliver_message': return `Mektubu ${to?.name} şehrine götür.`;
-    case 'smuggle': return `Sandığı ${to?.name} şehrine sok.`;
-    case 'caravan_guard': return `${q.camels} develik kervanı ${to?.name} şehrine sağ salim ulaştır. Kervanla yol daha yavaş.`;
-    case 'hunt_bandits': case 'protect_village': return q.stage === 'return' ? `Ödül için ${from?.name} yerleşimine dön.` : `${from?.name} çevresindeki haydutlar: ${q.done || 0}/${q.need}`;
-    case 'find_person': return q.stage === 'return' ? `${q.person} ile ${from?.name} yerleşimine dön.` : `${q.person} kişisini ${to?.name} şehrinde bul.`;
-    case 'retrieve_debt': return q.stage === 'return' ? `${fmt(q.carry)} altını ${from?.name} yerleşimine götür.` : `${q.person} kişisinden borcu ${to?.name} yerleşiminde tahsil et.`;
-    case 'relic_retrieval': return q.stage === 'return' ? `${q.item} eşyasını ${from?.name} yerleşimine götür.` : `${to?.name} sığınağını temizle.`;
-    case 'train_militia': return `${q.count} adamı 2. kademeye yükselt ve ${from?.name} yerleşimine getir.`;
-    case 'recruit_troops': return `${q.count} tecrübeli askeri ${from?.name} yerleşimine getir.`;
-    case 'rival_dispute': return `${q.person} ile ${from?.name} şehrinde hesaplaş.`;
+    case 'deliver_goods': return Tt('{p1} yük {p2} → {p3}. Elinde: {p4}', { p1: q.count, p2: GOODS[q.good]?.name, p3: to?.name, p4: g.player.inventory.goods[q.good] || 0 });
+    case 'deliver_message': return Tt('Mektubu {p1} şehrine götür.', { p1: to?.name });
+    case 'smuggle': return Tt('Sandığı {p1} şehrine sok.', { p1: to?.name });
+    case 'caravan_guard': return Tt('{p1} develik kervanı {p2} şehrine sağ salim ulaştır. Kervanla yol daha yavaş.', { p1: q.camels, p2: to?.name });
+    case 'hunt_bandits': case 'protect_village': return q.stage === 'return' ? Tt('Ödül için {p1} yerleşimine dön.', { p1: from?.name }) : Tt('{p1} çevresindeki haydutlar: {p2}/{p3}', { p1: from?.name, p2: q.done || 0, p3: q.need });
+    case 'find_person': return q.stage === 'return' ? Tt('{p1} ile {p2} yerleşimine dön.', { p1: q.person, p2: from?.name }) : Tt('{p1} kişisini {p2} şehrinde bul.', { p1: q.person, p2: to?.name });
+    case 'retrieve_debt': return q.stage === 'return' ? Tt('{p1} altını {p2} yerleşimine götür.', { p1: fmt(q.carry), p2: from?.name }) : Tt('{p1} kişisinden borcu {p2} yerleşiminde tahsil et.', { p1: q.person, p2: to?.name });
+    case 'relic_retrieval': return q.stage === 'return' ? Tt('{p1} eşyasını {p2} yerleşimine götür.', { p1: q.item, p2: from?.name }) : Tt('{p1} sığınağını temizle.', { p1: to?.name });
+    case 'train_militia': return Tt('{p1} adamı 2. kademeye yükselt ve {p2} yerleşimine getir.', { p1: q.count, p2: from?.name });
+    case 'recruit_troops': return Tt('{p1} tecrübeli askeri {p2} yerleşimine getir.', { p1: q.count, p2: from?.name });
+    case 'rival_dispute': return Tt('{p1} ile {p2} şehrinde hesaplaş.', { p1: q.person, p2: from?.name });
   }
   return '';
 }
@@ -345,7 +346,7 @@ function questTarget(g, q) {
 
 export function openQuests(ctx) {
   const g = ctx.g;
-  const pn = panel('Görev Defteri', { wide: true, cls: 'sk-quests', sub: `${active(g).length} etkin görev` });
+  const pn = panel('Görev Defteri', { wide: true, cls: 'sk-quests', sub: Tt('{p1} etkin görev', { p1: active(g).length }) });
   const draw = (which) => {
     const list = which === 'active' ? active(g) : g.player.quests.filter(q => q.status !== 'active').reverse();
     const box = el('div.sk-qlist');
@@ -354,8 +355,8 @@ export function openQuests(ctx) {
       const left = q.deadline - g.day;
       const tgt = questTarget(g, q);
       box.append(el('div.sk-card.sk-qcard', { class: q.status },
-        el('div.sk-qcard__head', {}, el('b', {}, q.title), el('span.sk-chip', { class: left <= 2 && q.status === 'active' ? 'red' : '' }, q.status === 'active' ? `${left} gün` : q.status === 'done' ? 'Tamamlandı' : 'Başarısız')),
-        el('div.muted', {}, `${q.giverName} · ${g.settlements[q.from]?.name || ''} · Ödül ${fmt(q.gold)} altın`),
+        el('div.sk-qcard__head', {}, el('b', {}, q.title), el('span.sk-chip', { class: left <= 2 && q.status === 'active' ? 'red' : '' }, q.status === 'active' ? Tt('{p1} gün', { p1: left }) : q.status === 'done' ? 'Tamamlandı' : 'Başarısız')),
+        el('div.muted', {}, Tt('{p1} · {p2} · Ödül {p3} altın', { p1: q.giverName, p2: g.settlements[q.from]?.name || '', p3: fmt(q.gold) })),
         el('p', {}, el('i', {}, `“${q.desc}”`)),
         q.status === 'active' ? el('div.sk-qcard__prog', {}, '➤ ', questProgress(g, q)) : null,
         q.status === 'active' && tgt ? el('button.sk-btn.small', { onclick: () => { pn.close(); ctx.focusMap(tgt.x, tgt.y); } }, 'Haritada göster') : null,
@@ -373,5 +374,5 @@ export function caravanLost(ctx, how = 'beaten') {
   const g = ctx.g; const q = active(g).find(x => x.id === g.player.escort); if (!q) return;
   if (how === 'toll') { q.gold = Math.round(q.gold * 0.5); toast(`${q.title}: haydutlar denklerin bir kısmını aldı. Ödülün yarıya indi.`, 'war'); return; }
   finish(ctx, q, false);
-  g.notify(`${q.title}: kervan yağmalandı.`, 'war');
+  g.notify(Tt('{p1}: kervan yağmalandı.', { p1: q.title }), 'war');
 }
