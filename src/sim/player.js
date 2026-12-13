@@ -15,6 +15,7 @@ import { difficultyOf } from './difficulty.js';
 import { cheerRows } from './tavern.js';
 import { crimeDaily } from './livelihood.js';
 import { enlistedDaily } from './enlist.js';
+import { liesDaily, missionsDaily, SECRETS, DOUBT_DAYS, LIES } from './intrigue.js';
 import { honorSlot, honorWageFactor, femaleNotableSlot, femaleCompanionMorale, honorOf } from './standing.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
@@ -344,6 +345,15 @@ export function moraleBreakdown(g, sim) {
 }
 export function playerDaily(g, sim) {
   crimeDaily(g);
+  for (const e of liesDaily(g)) {
+    if (e.type === 'doubt') g.notify(`${e.lord.name} anlattıklarını sorgulamaya başladı. ${DOUBT_DAYS} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.`, 'war', { type: 'hero', id: e.lord.id });
+    else { g.notify(`${e.lord.name} yalanını ortaya çıkardı. Adın lekelendi (ün ${e.renown}).`, 'war', { type: 'hero', id: e.lord.id }); addTrait(g, 'honor', -4); g.chronicle(`${playerHero(g).name} hakkındaki bir yalan, ${e.lord.name} sarayında ortaya çıktı.`); }
+  }
+  for (const m of missionsDaily(g)) {
+    if (m.none) g.notify(`${m.c.name} geri döndü: gönderdiğin bey artık hayatta değil.`, 'info');
+    else if (m.caught) g.notify(`${m.c.name} ${m.lord.name} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.`, 'war', { type: 'hero', id: m.lord.id });
+    else g.notify(`${m.c.name} döndü ve bir sır getirdi: ${m.lord.name}'in ${SECRETS[m.kind].name}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.`, 'good', { type: 'hero', id: m.lord.id });
+  }
   { const r = enlistedDaily(g); if (r?.promoted) g.notify(`Rütben yükseldi: ${r.promoted}. Ücretin arttı.`, 'good'); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;

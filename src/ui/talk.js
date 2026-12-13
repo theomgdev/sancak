@@ -7,6 +7,7 @@ import { lordGreeting, relationBand } from '../data/flavor.js';
 import { enlistCheck, enlist, RANKS, LEAVE_AFTER } from '../sim/enlist.js';
 import { oathTrustNeed, lordDoubt, prejudice, APPEALS, canPetition, petitionTurn, petitionResult } from '../sim/standing.js';
 import { TROOPS } from '../data/troops.js';
+import { LIES, canLie, tellLie, doubtFor, answerDoubt, secretsOn, useSecret, SECRETS } from '../sim/intrigue.js';
 import { defectionOffer, acceptDefection, playerRulesKingdom } from '../sim/sovereign.js';
 
 const tierOf = c => c.tier || 0;
@@ -47,6 +48,17 @@ export async function openLordTalk(ctx, h, opt = {}) {
   try { greet = lordGreeting(rng, h.relation || 0, topTrait(h), { name: me.name, lord: h.name, clan: clan.name }); } catch (e) { }
   const title = `${h.name}${ruler ? ` · ${k?.name} Hükümdarı` : k ? ` · ${g.clans[h.clan]?.name}` : ''}`;
   let first = true;
+  const doubt = doubtFor(g, h);
+  if (doubt) {
+    const L = LIES[doubt.kind];
+    const v = await choice(title, `<p><i>“Bana anlattıklarını düşündüm durdum. ${doubt.kind === 'lineage' ? 'Soyunu soruşturdum; o adı taşıyan kimseyi hatırlayan yok.' : doubt.kind === 'deeds' ? 'O zaferi kimse görmemiş. Türküsünü de kimse bilmiyor.' : 'Hükümdara selamını ilettim. Seni pek hatırlamadı.'}”</i></p><p class="muted">Yalanı yalanla örtebilir ya da itiraf edebilirsin. Zincir uzadıkça kopması kolaylaşır.</p>`, [
+      { label: 'Daha büyük bir yalanla ört', value: 'lie', tip: `Tutarsa yalan bir süre daha yaşar (zincir: ${doubt.chain}). Tutmazsa her şey ortaya çıkar.` },
+      { label: 'İtiraf et', value: 'confess', primary: true, tip: 'Biraz hatır kaybedersin ama yalan biter.' }], { portrait: ctx.heroPortrait(h, 140), locked: true });
+    const r = answerDoubt(g, doubt, v);
+    if (r.confessed) { addTrait(g, 'honor', 2); await choice(title, '<p><i>“En azından şimdi doğruyu söylüyorsun. Bunu unutmam, ama affederim.”</i></p>', [{ label: 'Sağ ol.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+    else if (r.holds) { addTrait(g, 'honor', -2); await choice(title, '<p><i>“Hm. Öyleyse ben yanlış kişilere sormuşum.”</i></p><p class="muted">Şimdilik inandı. Bu yalanın artık daha çok bekçiye ihtiyacı var.</p>', [{ label: 'Elbette.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+    else { addTrait(g, 'honor', -4); g.chronicle(`${me.name}, ${h.name} huzurunda yalanının üstüne yalan söylerken yakalandı.`); await choice(title, '<p><i>“Yeter! Yüzüme baka baka. Çık git ve bir daha karşıma çıkma.”</i></p><p class="neg">Yalanın ortaya çıktı. Bu söz onun diyarında dolaşacak.</p>', [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); ctx.refresh(); return; }
+  }
   while (true) {
     const lines = [];
     if (first && greet) lines.push(`<p><i>“${greet}”</i></p>`);
@@ -60,6 +72,10 @@ export async function openLordTalk(ctx, h, opt = {}) {
     if (ruler && pk === k.id && !g.player.mercenaryOf) opts.push({ label: 'Yeminimden çözülmek istiyorum.', value: 'leave', danger: true });
     if (pk && pk === k?.id && !g.player.mercenaryOf && ruler) opts.push({ label: 'Hizmetlerimin karşılığında bir tımar istiyorum.', value: 'fief' });
     opts.push({ label: 'Senin için yapabileceğim bir iş var mı?', value: 'quest' });
+    if ((h.relation || 0) > -10 && Object.keys(LIES).some(kd => canLie(g, h, kd))) opts.push({ label: 'Kendinden biraz söz et...', value: 'lie', tip: 'Gerçeği biraz eğip bükmek. İnanırsa yakınlaşırsınız; ama her yalan bir gün sorgulanır.' });
+    if (secretsOn(g, h).length) opts.push({ label: 'Senin hakkında bir şey biliyorum.', value: 'blackmail', danger: true, tip: 'Elindeki sırla ondan altın sızdır. Onurun ve aranızdaki her şey zarar görür.' });
+    const revealable = ruler ? (g.player.secrets || []).filter(x => { const o = g.heroes[x.lord]; return o && o.id !== h.id && g.kingdomOfClan(o.clan)?.id === k?.id; }) : [];
+    if (revealable.length) opts.push({ label: 'Beylerinden biri hakkında bilmeniz gereken bir şey var.', value: 'reveal', tip: 'Bir sırrı hükümdara anlat. O beyin hanedanı nüfuz kaybeder; senden duyduğunu öğrenirse sana düşman olur.' });
     if (h.alive && !h.prisonerOf && !(opt.party && g.hostile(playerParty(g), opt.party)) && (h.relation || 0) >= 0 && g.clans[h.clan]?.leader === h.id && !g.player.enlisted) opts.push({ label: 'Senden bir yardım isteyeceğim.', value: 'petition', tip: 'Zengin ve keyfi yerinde bir beyden altın ya da asker istemek. Sözünü iyi seç: her bey başka bir şeye kulak verir. Ne olursa olsun biraz hatırın gider.' });
     const theirMen = g.player.prisonerHeroes.map(id => g.heroes[id]).filter(x => x && g.kingdomOfClan(x.clan) === k && x.id !== h.id);
     if (theirMen.length) opts.push({ label: `Elimdeki esirleriniz için fidye konuşalım (${theirMen.length})`, value: 'ransom' });
@@ -116,6 +132,29 @@ export async function openLordTalk(ctx, h, opt = {}) {
       h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== h.id); changeRelation(g, h, 20); addTrait(g, 'mercy', 6); addTrait(g, 'honor', 3); toast(`${h.name} serbest. Bu iyiliği unutmayacak.`, 'good'); return;
     } else if (v === 'court') {
       await courtship(ctx, h);
+    } else if (v === 'lie') {
+      const kinds = Object.keys(LIES).filter(kd => canLie(g, h, kd));
+      const kd = await choice(title, '<p class="muted">Ne anlatacaksın?</p>', [...kinds.map(x => ({ label: LIES[x].label, value: x })), { label: 'Vazgeç', value: 'x' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (!kd || kd === 'x') continue;
+      const r = tellLie(g, h, kd); if (!r) continue;
+      addTrait(g, 'honor', -2); giveSkillXp(g, 'charm', 20);
+      await choice(title, `<p>“${LIES[kd].say}”</p>${r.believed ? '<p><i>“Bak sen! Bunu bilmiyordum. Otur, otur.”</i></p><p class="muted">İnandı. Aranız ısındı. Bir gün sorulursa cevabın hazır olsa iyi olur.</p>' : '<p><i>“Öyle mi?”</i> Kaşının biri havada kaldı.</p><p class="neg">İnanmadı. Aranız biraz soğudu.</p>'}`, [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      continue;
+    } else if (v === 'blackmail') {
+      const sec = secretsOn(g, h)[0];
+      const r = await choice(title, `<p>Sesini alçaltıyorsun ve ${SECRETS[sec.kind].name} hakkında bildiklerini sayıyorsun.</p><p><i>Yüzü bembeyaz.</i></p>`, [{ label: 'Susmamın bir bedeli var', value: 'y', danger: true }, { label: 'Boş ver, unut', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r !== 'y') continue;
+      const out = useSecret(g, sec, 'blackmail'); addTrait(g, 'honor', -5); addTrait(g, 'mercy', -2);
+      await choice(title, `<p><i>“Al şu altını ve bir daha gölgeni görmeyeyim.”</i></p><p class="good">${fmt(out.gold)} altın.</p><p class="neg">Bunu asla unutmayacak.</p>`, [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      ctx.refresh(); return;
+    } else if (v === 'reveal') {
+      const list = (g.player.secrets || []).filter(x => { const o = g.heroes[x.lord]; return o && o.id !== h.id && g.kingdomOfClan(o.clan)?.id === k?.id; });
+      const pick = await choice(title, '<p class="muted">Kimin sırrını anlatacaksın?</p>', [...list.map((x, i) => ({ label: `${g.heroes[x.lord].name}: ${SECRETS[x.kind].name}`, value: String(i) })), { label: 'Vazgeç', value: 'x' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (!pick || pick === 'x') continue;
+      const sec = list[+pick], o = g.heroes[sec.lord];
+      const out = useSecret(g, sec, 'reveal');
+      await choice(title, `<p><i>“${o.name} mi? ${SECRETS[sec.kind].blurb} Bunu öğrendiğim iyi oldu. Sana borçluyum.”</i></p><p class="muted">${o.name} hanedanı sarayda nüfuz kaybetti.${out.traced ? ` ${o.name} kimin konuştuğunu öğrendi ve sana kin bağladı.` : ''}</p>`, [{ label: 'Hizmetimdir.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      continue;
     } else if (v === 'petition') {
       await petition(ctx, h, opt, title); continue;
     } else if (v === 'enlist') {

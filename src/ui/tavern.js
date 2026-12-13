@@ -10,6 +10,8 @@ import {
   hasPleasureHouse, pleasureCost, sendMenToHouse, visitorsAt, sorcererTell, SORCERY, sorceryOutcome, swindleOutcome,
 } from '../sim/tavern.js';
 
+import { GOSSIP, gossipCost, spreadGossip, INTEL_COST, buyIntel, canSpy, sendSpy, spyOdds, SPY_DAYS } from '../sim/intrigue.js';
+
 const KIND_TR = { fraud: 'şarlatan', novice: 'acemi', renowned: 'namlı' };
 
 export async function innkeeperTalk(ctx, s, { rumor, rest }) {
@@ -21,6 +23,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       { label: `Bölüğe bir tur ısmarla (${fmt(roundCost(g))} altın)`, value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : `${men} adama bir kadeh. Moral birkaç gün yüksek kalır.` },
       s.kind === 'town' ? { label: `Şölen ver (${fmt(feastCost(g))} altın)`, value: 'feast', disabled: !f.ok, tip: f.wait ? `Son şölenin üstünden bir hafta geçmedi (${f.wait} gün kaldı).` : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
       hasPleasureHouse(s) ? { label: `Adamlara arka sokaktaki evin yolunu göster (${fmt(pleasureCost(g))} altın)`, value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
+      { label: 'Kulağına eğil...', value: 'whisper', tip: 'Para karşılığı dedikodu yaydırmak, bir beyin izini sürmek, birini bir sarayın içine sokmak.' },
       { label: 'Oda tut (20 altın)', value: 'rest', disabled: g.player.gold < 20 },
       { label: 'Hoşça kal', value: 'bye' },
     ].filter(Boolean);
@@ -54,7 +57,48 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       ctx.refresh(); continue;
     }
     if (v === 'rest') { await rest(); return; }
+    if (v === 'whisper') { await whisper(ctx, s); continue; }
     return;
+  }
+}
+
+// The innkeeper's quieter trade: tales for hire, what his guests let slip, and doors into great houses.
+function lordsAround(g, s) {
+  const k = g.kingdomOfSettlement(s); if (!k) return [];
+  return (k.clans || []).map(cid => g.heroes[g.clans[cid]?.leader]).filter(h => h?.alive && h.id !== g.player.heroId).slice(0, 8);
+}
+async function whisper(ctx, s) {
+  const g = ctx.g, lords = lordsAround(g, s);
+  const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive && c.wanderer);
+  const v = await choice('Hancı', '<p>Hancı bezini omzuna atıp sesini alçaltıyor: <i>“Ne lazım?”</i></p>', [
+    { label: `${GOSSIP.praise.label} (${fmt(gossipCost(g, 'praise'))} altın)`, value: 'praise', disabled: g.player.gold < gossipCost(g, 'praise'), tip: GOSSIP.praise.tip },
+    { label: `${GOSSIP.slander.label} (${fmt(gossipCost(g, 'slander'))} altın)`, value: 'slander', disabled: !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: GOSSIP.slander.tip },
+    { label: `Bir beyin nerede olduğunu sor (${INTEL_COST} altın)`, value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu ve yanında kaç adam olduğunu bilir. Bedava değil.' },
+    { label: 'Bir yoldaşını bir beyin hanesine sok', value: 'spy', disabled: !lords.length || !comps.length, tip: comps.length ? `Yoldaşın ${SPY_DAYS[0]}–${SPY_DAYS[1]} gün bölükten ayrılır. Dönerse bir sır getirebilir; yakalanırsa yaralı ve eli boş döner.` : 'Bunun için güvendiğin bir yoldaş gerek.' },
+    { label: 'Boş ver', value: 'x' }], { cls: 'sk-enc' });
+  if (!v || v === 'x') return;
+  const pickLord = async (q) => { const r = await choice('Hancı', `<p class="muted">${q}</p>`, [...lords.map(h => ({ label: h.name, value: h.id })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' }); return r && r !== 'x' ? g.heroes[r] : null; };
+  if (v === 'praise') {
+    const r = spreadGossip(g, s, 'praise'); if (!r) return;
+    if (r.soon) { toast(`Bu kasabada adın zaten dilden dile. ${r.soon} gün bekle.`, 'info'); return; }
+    await choice('Hancı', `<p>O akşam hanın her masasında senin adın geçiyor. Hancı her anlatışta düşmanların sayısını biraz daha artırıyor.</p><p class="muted">${fmt(r.cost)} altın. Ünün +${r.renown}. Adın bir süre çok anılacak; yalanların varsa daha çok sorgulanır.</p>`, [{ label: 'Güzel', primary: true }], { cls: 'sk-enc' });
+  } else if (v === 'slander') {
+    const t = await pickLord('Kimin adını karalayacaksın?'); if (!t) return;
+    const r = spreadGossip(g, s, 'slander', t); if (!r) return;
+    if (r.soon) { toast(`Hancı bir hafta dolmadan yeni bir söz yaymaz. ${r.soon} gün bekle.`, 'info'); return; }
+    addTrait(g, 'honor', -2);
+    await choice('Hancı', `<p>Birkaç gün içinde ${t.name} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">${t.name} hanedanı nüfuz kaybetti (−${r.loss}).</p>${r.traced ? `<p class="neg">Sözün kaynağı sana kadar izlendi. ${t.name} bunu öğrendi.</p>` : ''}`, [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
+  } else if (v === 'intel') {
+    const t = await pickLord('Kimi soruyorsun?'); if (!t) return;
+    const r = buyIntel(g, t); if (!r) return;
+    await choice('Hancı', `<p><i>“${t.name} mi? Son duyduğuma göre ${r.where}.${r.men ? ` Yanında aşağı yukarı ${Math.round(r.men / 10) * 10 || r.men} adam var${r.army ? ', bir ordunun parçası' : ''}.` : ''}”</i></p><p class="muted">${INTEL_COST} altın. Haberler birkaç günlük olabilir.</p>`, [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
+  } else if (v === 'spy') {
+    const t = await pickLord('Kimin hanesine?'); if (!t) return;
+    const cid = await choice('Hancı', '<p class="muted">Kimi göndereceksin? Hileye ve söze yatkın olanlar daha kolay sızar; bir kadın nedime ya da eğlence için çağrılan biri olarak kapıdan daha rahat geçer.</p>', [...comps.map(c => ({ label: `${c.name} (aşağı yukarı ${Math.round(spyOdds(g, c, t) * 100)}%)`, value: c.id, disabled: !canSpy(g, c, t).ok, tip: canSpy(g, c, t).why || '' })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' });
+    if (!cid || cid === 'x') return;
+    const c = g.heroes[cid]; const m = sendSpy(g, c, t); if (!m) return;
+    await choice('Hancı', `<p>${c.name} başka bir kılıkta, başka bir adla ${t.name} hanesinin kapısını çalacak. ${m.until - g.day} gün sonra dönmesi gerek.</p><p class="muted">O dönene dek bölükte değil.</p>`, [{ label: 'Kolay gelsin', primary: true }], { cls: 'sk-enc' });
+    ctx.refresh();
   }
 }
 function innLine(g, s) {
