@@ -4195,6 +4195,11 @@ export default {
   "Son alışın: {p1} · {p2}, {p3}": "Your last purchase: {p1} · {p2}, {p3}",
   // Canvas
   "kayıt yok": "no records",
+  // Settlement menu, sentence case
+  "Asker topla": "Recruit",
+  "Bölüğü yönet": "Manage party",
+  "Köyü yönet": "Manage village",
+  "♜ Tımar divanı": "♜ Fief council",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

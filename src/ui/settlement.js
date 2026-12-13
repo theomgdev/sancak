@@ -191,8 +191,8 @@ function inside(ctx, s) {
       rail.append(el('div.sk-town__sep'));
       const act = (label, fn, o = {}) => rail.append(el('button.sk-town__act', { onclick: fn, tip: o.tip || null, disabled: o.disabled ? true : null }, label));
       if (s.kind !== 'castle' || s.owner === g.player.clan) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
-      act('Asker Topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
-      act('Bölüğü Yönet', () => ctx.openParty());
+      act('Asker topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
+      act('Bölüğü yönet', () => ctx.openParty());
       act('Envanter', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
       if (s.kind !== 'castle') act('Ekmek parası', async () => { const r = await breadMoney(ctx, s, { wait, redraw: () => { drawSide(); drawHead(); } }); if (r === 'leave') close(); }, { tip: 'Tarlada çalışmak, dilenmek ya da gecenin karanlığında daha hızlı yollar' });
       if (s.kind === 'village' && s.owner !== g.player.clan) act('Köyü yağmala', async () => {
@@ -225,7 +225,7 @@ function inside(ctx, s) {
         act('Beylere ziyafet', async () => { const m = await import('./hall.js'); await m.lordFeast(ctx, s); drawSide(); drawHead(); }, { tip: 'Yakındaki beyleri salonuna davet et. Mevsimde bir.' });
         act('Divan kur', async () => { const m = await import('./hall.js'); await m.divan(ctx, s); drawSide(); drawHead(); }, { tip: 'Halkın dertlerini dinle ve hüküm ver. Haftada bir.' });
       }
-      if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü Yönet' : '♜ Tımar Divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
+      if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü yönet' : '♜ Tımar divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
     }
     function drawSide() {
