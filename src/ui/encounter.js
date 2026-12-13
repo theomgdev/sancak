@@ -5,7 +5,7 @@ import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, 
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
-import { battleWeather } from '../sim/combat.js';
+import { battleWeather, terrainEffects, terrainName } from '../sim/combat.js';
 import { ITEMS } from '../data/items.js';
 import { GOODS } from '../data/goods.js';
 import { renderShield } from '../gfx/heraldry.js';
@@ -25,7 +25,9 @@ function strengthLine(g, p, q) {
   const r = b / Math.max(1, a);
   const word = r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf';
   const mine = army ? `Ordunda ${army.parties} sancak altında <em>${fmt(army.men)}</em> kişi var.` : `Senin yanında <em>${fmt(healthyCount(p))}</em> kişi var.`;
-  return `<p class="sk-enc__str">Karşındaki birlik <em>${fmt(healthyCount(q))}</em> sağlam savaşçıdan oluşuyor ve ${word} görünüyor. ${mine}</p>`;
+  let ground = '';
+  try { const t = terrainFor(g.world.biome(p.x, p.y)), fx = terrainEffects(t, battleWeather(g.weatherAt(p.x, p.y))); if (fx.length) ground = `<p class="muted">${terrainName(t)}: ${fx.join(', ')}.</p>`; } catch (e) { }
+  return ground + `<p class="sk-enc__str">Karşındaki birlik <em>${fmt(healthyCount(q))}</em> sağlam savaşçıdan oluşuyor ve ${word} görünüyor. ${mine}</p>`;
 }
 
 const GOODS_NAME = id => GOODS[id]?.name || id;
@@ -40,6 +42,7 @@ export async function openEncounter(ctx, partyId, forced) {
   let text = '';
   const rng = new RNG(hash(g.day, g.hour | 0, partyId.length));
   if (q.kind === 'bandit') text = `<p>${forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'} ${name}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>`;
+  else if (q.kind === 'deserter') text = `<p>Yırtık pırtık sancaksız bir bölük. Zırhlar paslı, gözler aç. Birinin göğsünde sökülmüş bir arma izi var. <i>“Biz kimsenin askeri değiliz artık,”</i> diyor öndeki. <i>“Ama karnımız hâlâ doyacak.”</i></p>`;
   else if (q.kind === 'caravan') text = `<p>${name} yolda ilerliyor. Kervanbaşı seni görünce muhafızlarına işaret ediyor.</p>`;
   else if (q.kind === 'villager') text = `<p>${name} öküz arabalarıyla pazara mal taşıyor. Seni görünce tedirginleşiyorlar.</p>`;
   else if (h) {
@@ -53,6 +56,8 @@ export async function openEncounter(ctx, partyId, forced) {
   if (h) opts.push({ label: 'Konuş', value: 'talk' });
   if (q.kind === 'caravan' && !hostile) opts.push({ label: 'Kervandan haraç iste', value: 'extort', tip: 'Hilekârlık izi bırakır, kervanın krallığıyla aran bozulur.' });
   if (q.kind === 'villager' && !hostile) opts.push({ label: 'Köylülerin mallarına el koy', value: 'extort' });
+  if (q.kind === 'deserter') { const n = healthyCount(q), cost = n * 12, room = partyLimit(g, ctx.sim).total - troopCount(p);
+    opts.push({ label: `Onları bölüğüne al (${fmt(cost)} altın)`, value: 'hire', disabled: g.player.gold < cost || room < n, tip: room < n ? 'Bölüğünde bu kadar adama yer yok.' : 'Kaçak askerler eğitimli ve ucuzdur. Kaçtıkları diyarda bunu duyan beyler hoşlanmaz.' }); }
   const caught = forced && hostile;
   const toll = caught ? tributeFor(g, p, q) : null;
   if (caught && toll) opts.push({ label: `Haraç ver (${toll.label})`, value: 'tribute', tip: toll.tip });
@@ -70,6 +75,12 @@ export async function openEncounter(ctx, partyId, forced) {
     return fight(ctx, q, 'player');
   }
   if (v === 'demand') return demand(ctx, q, forced);
+  if (v === 'hire') {
+    const n = healthyCount(q), cost = n * 12; if (g.player.gold < cost) return;
+    g.player.gold -= cost; for (const t of q.troops) { const k = t.count - (t.wounded || 0); if (k > 0) addTroops(p, t.id, k); }
+    g.removeParty(q); addTrait(g, 'honor', -1);
+    toast(`${n} kaçak asker sancağının altına girdi. ${fmt(cost)} altın.`, 'good'); ctx.refresh(); return;
+  }
   if (v === 'talk') { await openLordTalk(ctx, h, { party: q }); if (g.parties[q.id] && g.hostile(p, q) && forced) return openEncounter(ctx, partyId, true); return; }
   if (v === 'extort') {
     const ratio = partyPower(p, g) / Math.max(1, partyPower(q, g));
@@ -99,7 +110,7 @@ export async function openEncounter(ctx, partyId, forced) {
 function tributeFor(g, p, q) {
   const mine = partyPower(p, g), theirs = partyPower(q, g);
   if (theirs < mine * 0.8) return null; // they would not dare ask, and you would not pay
-  const bandit = q.kind === 'bandit';
+  const bandit = q.kind === 'bandit' || q.kind === 'deserter';
   const want = Math.round((bandit ? 40 : 120) + g.player.gold * (bandit ? 0.22 : 0.3) + healthyCount(q) * (bandit ? 2 : 3));
   const gold = Math.min(g.player.gold, want);
   const short = want - gold;
@@ -197,7 +208,7 @@ async function demand(ctx, q, forced) {
 export function declareHostile(ctx, q) {
   const g = ctx.g;
   const kid = g.partyKingdomId(q);
-  if (q.kind === 'bandit') return;
+  if (q.kind === 'bandit' || q.kind === 'deserter') return;
   if (!g.player.hostileTo.includes(q.id)) g.player.hostileTo.push(q.id);
   const k = g.kingdoms[kid];
   if (k && !g.atWar(g.playerKingdomId(), kid)) {

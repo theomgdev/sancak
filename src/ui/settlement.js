@@ -14,6 +14,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile } from './encounter.js';
+import { warNote } from '../sim/warzone.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
@@ -143,9 +144,10 @@ function inside(ctx, s) {
         facts.push(['Garnizon', fmt(s.garrison.reduce((a, t) => a + t.count, 0)), 'Surları koruyan askerler.']);
         facts.push(['Erzak', fmt(Math.round(s.foodStock ?? 0)), 'Kuşatmaya dayanma süresi.']);
         facts.push(['Sur', '▮'.repeat(s.wallLevel || 1), 'Surların seviyesi.']);
+        { const wn = warNote(g, s); facts.push(wn ? ['Savaş', '⚔', wn] : ['Barış', '☘', 'Diyar barışta: refah yavaş yavaş artıyor, yollar daha güvenli.']); }
       } else if (s.kind === 'village') {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
-        facts.push(['Üretim', (s.produces || []).map(id => GOODS[id]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
+        facts.push(['Üretim', (s.produces || []).map(pr => GOODS[pr.good || pr]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
       }
       head.append(
         el('div.sk-town__crest', {}, sh),

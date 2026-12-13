@@ -12,6 +12,7 @@ import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.
 import { difficultyOf } from './difficulty.js';
 import { enlistedStep, enlistedBattle } from './enlist.js';
 import { banditBoldness } from './standing.js';
+import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzone.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -264,8 +265,24 @@ export class Sim {
     return false;
   }
 
+  // A camp at night means a fire, and a fire is seen from far off. Trees hide it somewhat.
+  campfireReach() {
+    const g = this.g, pp = g.parties[g.player?.partyId];
+    if (!pp || !g.isNight || !g.player.waiting || pp.inSettlement || g.player.enlisted) return 0;
+    const b = this.pf.biomeAt(pp.x, pp.y);
+    return 7 * (b === 'forest' || b === 'taiga' ? 1.5 : 2.6);
+  }
   thinkBandit(p) {
     if (this.dangerCheck(p)) return;
+    const fire = this.campfireReach();
+    if (fire) {
+      const pp = this.g.parties[this.g.player.partyId];
+      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) < partyPower(p, this.g) * 1.1) {
+        p.target = { type: 'party', id: pp.id }; p.tx = pp.x; p.ty = pp.y; p.path = [[pp.x, pp.y]]; p.mode = 'chase';
+        if (!this.g.player.fireSeenDay || this.g.player.fireSeenDay !== this.g.day) { this.g.player.fireSeenDay = this.g.day; this.g.notify('Karanlıkta kamp ateşinizi gören biri yaklaşıyor.', 'war'); }
+        return;
+      }
+    }
     if (this.chaseCheck(p, q => q.kind !== 'lord' || troopCount(q) < troopCount(p))) return;
     if (!p.path || !p.path.length || this.rng.chance(0.15)) {
       const home = this.g.settlements[p.home];
@@ -681,7 +698,7 @@ export class Sim {
   }
   price(s, gid) {
     const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;
-    return priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000);
+    return Math.max(1, Math.round(priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000) * warPriceMul(this.g, s, gid)));
   }
   marketTownFor(v) {
     const g = this.g;
@@ -734,6 +751,7 @@ export class Sim {
         }
         s.foodShortFrac = foodNeed > 0 ? foodShort / foodNeed : 0;
         fiefDay(this, s, { foodShort: Math.max(0, s.foodShortFrac - 0.35) * 12 });
+        s.prosperity = clamp(s.prosperity + prosperityDrift(g, s), 500, 14000);
         const c = g.clans[s.owner]; if (c && c.id !== g.player?.clan) c.gold += taxIncome(g, s).total;
       } else if (s.kind === 'castle') {
         fiefDay(this, s, { foodShort: 0 });
@@ -748,17 +766,18 @@ export class Sim {
     const active = Object.values(g.settlements).filter(s => !pp || (Math.abs(s.x - pp.x) < 1300 && Math.abs(s.y - pp.y) < 1300));
     let caravans = 0, villagers = 0, bandits = 0;
     const banditList = [];
-    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit') { bandits++; banditList.push(p); } }
+    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit' || p.kind === 'deserter') { bandits++; banditList.push(p); } }
     // homeless looters far behind the player scatter, so the cap keeps the roads ahead busy
     if (pp) for (const q of banditList.slice()) if (!q.home && (Math.abs(q.x - pp.x) > 1600 || Math.abs(q.y - pp.y) > 1600)) { g.removeParty(q); banditList.splice(banditList.indexOf(q), 1); bandits--; }
     const banditsNear = (x, y, r) => { let n = 0; for (const q of banditList) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) n++; return n; };
     for (const s of active) {
       // looters gather on the roads around villages, not only at hideouts (thinner where the land is well kept)
       const nearPlayer = pp && Math.abs(s.x - pp.x) < 450 && Math.abs(s.y - pp.y) < 450;
-      if (s.kind === 'village' && bandits < 170 && this.rng.chance((nearPlayer ? 0.05 : 0.01) + 0.04 * (1 - (s.security ?? 60) / 100)) && banditsNear(s.x, s.y, 120) < (nearPlayer ? 3 : 1)) {
+      if (s.kind === 'village' && bandits < 170 && this.rng.chance(((nearPlayer ? 0.05 : 0.01) + 0.04 * (1 - (s.security ?? 60) / 100)) * banditMul(g, s)) && banditsNear(s.x, s.y, 120) < (nearPlayer ? 3 : 1)) {
         const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(18, 45), x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r;
         if (this.pf.speedAt(x, y) > 0) { const p = this.spawnLooters(x, y); banditList.push(p); bandits++; }
       }
+      if (s.kind === 'town' && bandits < 170 && this.rng.chance(deserterChance(g, s) * (nearPlayer ? 4 : 1))) { const p = this.spawnDeserters(s); if (p) { banditList.push(p); bandits++; } }
       if (s.kind === 'village' && g.day >= s.raidedUntil) {
         const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
         if (val > 400 && s.boundTo && villagers < 140 && this.rng.chance(0.5)) {
@@ -784,6 +803,17 @@ export class Sim {
         }
       }
     }
+  }
+  // men who walked away from a war that went on too long: better armed than looters, hungrier than soldiers
+  spawnDeserters(s) {
+    const g = this.g;
+    const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(60, 140), x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r;
+    if (!(this.pf.speedAt(x, y) > 0)) return null;
+    const p = g.makeParty('deserter', x, y, { home: null, name: 'Asker kaçakları' });
+    p.haunt = { x, y };
+    g.addRandomTroops(p, troopTree(s.culture), this.rng.int(8, 22), this.rng, 2.4);
+    p.gold = this.rng.int(40, 220); p.morale = 35;
+    return p;
   }
   spawnLooters(x, y) {
     const g = this.g, bt = BANDIT_TYPES[0];

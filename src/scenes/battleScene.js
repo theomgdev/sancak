@@ -3,7 +3,7 @@
 // Imports in Node without touching the DOM; everything browser-only happens inside openBattleScene.
 import {
   createBattle, runPhase, aiChooseTactic, retreat, battleResult, availableTactics, TACTICS, CLASSES,
-  nightLevel, sideStrength, terrainName, timeName, WEATHER,
+  nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects,
 } from '../sim/combat.js';
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
@@ -742,6 +742,7 @@ export function openBattleScene(container, setup, opts = {}) {
   }
   const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(WEATHER[battle.weather] || WEATHER.clear).name}`;
   elCond.textContent = condText.charAt(0).toLocaleUpperCase('tr') + condText.slice(1);
+  { const fx = terrainEffects(battle.terrain, battle.weather); if (fx.length) elCond.title = fx.join('\n'); }
   function refreshTop() {
     for (const k of SIDES) {
       const d = disp[k], e = sideEls[k];

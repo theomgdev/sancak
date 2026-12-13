@@ -1050,5 +1050,14 @@ function openingLine(b) {
   const where = b.siege ? `${D.name} kalesinin surları önünde` : TERRAIN[b.terrain].gen;
   return `${where[0].toLocaleUpperCase('tr')}${where.slice(1)}, ${timeText(b.timeOfDay)}, ${A.leader.name} komutasındaki ${tA} kişilik ${A.name} ordusu ile ${D.leader.name} komutasındaki ${tD} kişilik ${D.name} karşı karşıya geldi.${WEATHER_LINE[b.weather]}`;
 }
+// What the ground and sky do to each arm, in plain words, for the player to plan around.
+export function terrainEffects(terrain, weather = 'clear') {
+  const t = TERRAIN[terrain] || TERRAIN.plains, w = WEATHER[weather] || WEATHER.clear, out = [];
+  const pct = (x, a, b) => { const d = Math.round((x - 1) * 100); if (Math.abs(d) >= 5) out.push(d > 0 ? `${a} %${d} güçlü` : `${b} %${-d} zayıf`); };
+  pct(t.mounted * w.mounted, 'Atlılar', 'Atlılar'); pct(t.ranged * w.bow, 'Okçular', 'Okçular'); pct(t.defBonus, 'Savunan taraf', 'Savunan taraf');
+  if (t.frontage < 0.9) out.push('Dar cephe: kalabalık ordu üstünlüğünü tam kullanamaz');
+  if (t.heavy) out.push('Ağır zırhlılar sıcakta çabuk yorulur');
+  return out;
+}
 export function terrainName(id) { return (TERRAIN[id] || TERRAIN.plains).name; }
 export function timeName(h) { return timeText(((num(h, 12) % 24) + 24) % 24); }
