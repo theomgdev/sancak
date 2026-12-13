@@ -243,6 +243,7 @@ export class VegetationManager {
     scene.add(this.group);
     for (let k = 0; k < VEG_KINDS.length; k++) this._alloc(k, 2048);
     this._sig = '';
+    this._rev = 0;
     this._frustum = new THREE.Frustum();
     this._m = new THREE.Matrix4();
     this._box = new THREE.Box3();
@@ -262,16 +263,16 @@ export class VegetationManager {
   }
   setExclude(fn) {
     this.exclude = fn;
-    // rebuild everything lazily (blocks are cheap-ish and re-scattered nearest first)
-    this.blocks.clear(); this.jobs.clear(); this._sig = '';
+    // rebuild everything lazily, nearest first; the old scatter stays on screen until its successor is ready
+    for (const b of this.blocks.values()) b.stale = true;
+    this.jobs.clear();
   }
   invalidateRect(x0, y0, x1, y1) {
     for (const [k, b] of this.blocks) {
       const bx = b.bi * VEG_BLOCK, by = b.bj * VEG_BLOCK;
       if (bx > x1 || bx + VEG_BLOCK < x0 || by > y1 || by + VEG_BLOCK < y0) continue;
-      this.blocks.delete(k);
+      b.stale = true; this.jobs.delete(k);
     }
-    this._sig = '';
   }
   // camera: THREE camera; target {x,y}; camDist zoom
   update(camera, target, camDist, deadline) {
@@ -291,13 +292,13 @@ export class VegetationManager {
       want.push({ key: i + ',' + j, i, j, d });
     }
     want.sort((a, b) => a.d - b.d);
-    // build missing blocks within budget
-    for (const w of want) {
-      if (this.blocks.has(w.key)) continue;
+    // build missing blocks within budget, then refresh outdated ones
+    const missing = want.filter((w) => !this.blocks.has(w.key)), stale = want.filter((w) => this.blocks.get(w.key)?.stale);
+    for (const w of missing.concat(stale)) {
       if (now() > deadline) break;
       let job = this.jobs.get(w.key);
       if (!job) { job = new VegJob(this.world, w.i, w.j, { heightScale: this.hs, exclude: this.exclude }); this.jobs.set(w.key, job); }
-      if (job.run(deadline)) { this.jobs.delete(w.key); this.blocks.set(w.key, { bi: w.i, bj: w.j, data: job.result, minY: job.minY, maxY: job.maxY, used: 0 }); }
+      if (job.run(deadline)) { this.jobs.delete(w.key); this.blocks.set(w.key, { bi: w.i, bj: w.j, data: job.result, minY: job.minY, maxY: job.maxY, rev: ++this._rev }); }
       else break;
     }
     // desired counts per block (frustum culled, distance-thinned, quantised to 1/8)
@@ -311,7 +312,7 @@ export class VegetationManager {
       const f = w.d <= near ? 1 : clamp(1 - (w.d - near) / Math.max(1, far - near), 0, 1);
       const q = Math.max(1, Math.ceil(f * f * 8 * this.densityMul)) / 8;
       plan.push([b, q]);
-      sig += w.key + ':' + q + ';';
+      sig += w.key + ':' + q + ':' + b.rev + ';';
     }
     for (const k of this.jobs.keys()) if (!want.some((w) => w.key === k)) this.jobs.delete(k);
     if (sig !== this._sig) { this._sig = sig; this._repack(plan); }

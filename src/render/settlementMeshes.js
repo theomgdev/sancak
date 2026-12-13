@@ -727,7 +727,7 @@ export function bannerGeometry(w, h) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function geomSig(d) {
-  return [d.kind, d.culture, (+d.size || 0).toFixed(2), (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0].join('|');
+  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0].join('|');
 }
 
 export class SettlementLayer {
