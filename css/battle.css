@@ -48,7 +48,7 @@
 }
 .battle-root .bt-right { justify-self: end; flex-direction: row-reverse; padding: 10px 10px 10px 14px; text-align: right; }
 .battle-root .bt-side.is-player .bt-name::after {
-  content: var(--b-yours, "Sizin sancağınız"); display: block; font-family: var(--b-display); font-size: 10px; letter-spacing: .16em;
+  content: attr(data-yours); display: block; font-family: var(--b-display); font-size: 10px; letter-spacing: .16em;
   color: var(--b-goldh); opacity: .8; margin-top: 1px;
 }
 .battle-root .bt-banner { flex: none; width: 40px; height: 52px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }

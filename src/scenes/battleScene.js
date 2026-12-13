@@ -479,7 +479,7 @@ export function openBattleScene(container, setup, opts = {}) {
         <button class="bt-btn bt-flee" type="button"><span>Geri Çekil</span></button>
       </div>
     </footer>
-    <div class="bt-results" hidden></div>`; trText(root); root.style.setProperty('--b-yours', JSON.stringify(TXb('Sizin sancağınız')));
+    <div class="bt-results" hidden></div>`; trText(root);
   container.appendChild(root);
   const $ = s => root.querySelector(s);
   const canvas = $('.bt-canvas');
@@ -722,7 +722,7 @@ export function openBattleScene(container, setup, opts = {}) {
     el.classList.add('is-' + k);
     if (k === playerKey) el.classList.add('is-player');
     const S = battle.sides[k];
-    el.querySelector('.bt-name').textContent = S.name;
+    el.querySelector('.bt-name').textContent = S.name; el.querySelector('.bt-name').dataset.yours = TXb('Sizin sancağınız');
     el.querySelector('.bt-leader').textContent = `${S.leader.name} · ${TXb(siege ? (k === 'defender' ? 'Savunan' : 'Kuşatan') : (k === 'attacker' ? 'Saldıran' : 'Savunan'))}`;
     el.style.setProperty('--side', S.color);
     const bc = mkCanvas(40, 52); bc.getContext('2d').drawImage(banners[k], 0, 0, 40, 52);
