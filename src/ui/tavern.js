@@ -112,7 +112,7 @@ async function whisper(ctx, s) {
     const st = lp ? strainsOf(g, lp, ctx.sim.partyLimit(lp)) : [];
     if (lp) noteIntel(g, t.id);
     const trouble = st.length ? (' ' + Tt('Adamları dertli ama: {p1}.', { p1: strainLine(st).toLocaleLowerCase('tr') })) : lp ? ' Ne aç ne açıkta, keyifleri yerinde.' : '';
-    await choice('Hancı', Tt('<p><i>“{p1} mi? Son duyduğuma göre {p2}.{p3}{p4}”</i></p><p class="muted">{p5} altın. Haberler birkaç günlük olabilir.</p>', { p1: t.name, p2: r.where, p3: r.men ? (' ' + Tt('Yanında aşağı yukarı {p1} adam var{p2}.', { p1: Math.round(r.men / 10) * 10 || r.men, p2: r.army ? ', bir ordunun parçası' : '' })) : '', p4: trouble, p5: INTEL_COST }), [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
+    await choice('Hancı', Tt('<p><i>“{p1} mi? Son duyduğuma göre {p2}.{p3}{p4}”</i></p><p class="muted">{p5} altın. Haberler birkaç günlük olabilir.</p>', { p1: t.name, p2: r.where, p3: r.men ? (' ' + Tt('Yanında aşağı yukarı {p1} adam var{p2}.', { p1: Math.round(r.men / 10) * 10 || r.men, p2: r.army ? Tt(', bir ordunun parçası') : '' })) : '', p4: trouble, p5: INTEL_COST }), [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'spy') {
     const t = await pickLord('Kimin hanesine?'); if (!t) return;
     const cid = await choice('Hancı', '<p class="muted">Kimi göndereceksin? Hileye ve söze yatkın olanlar daha kolay sızar; bir kadın nedime ya da eğlence için çağrılan biri olarak kapıdan daha rahat geçer.</p>', [...comps.map(c => ({ label: Tt('{p1} (aşağı yukarı {p2}%)', { p1: c.name, p2: Math.round(spyOdds(g, c, t) * 100) }), value: c.id, disabled: !canSpy(g, c, t).ok, tip: canSpy(g, c, t).why || '' })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' });
@@ -165,7 +165,7 @@ function songLines(g, song) {
   const rng = new RNG(hash(song.day, song.count, 55));
   const a = rng.pick([Tt('{p1} ovasında toz kalktı bir sabah,', { p1: song.place || 'Bozkır' }), Tt('Gün doğmadan yola düştü {p1},', { p1: h.name }), Tt('{p1} kıyısında borular öttü,', { p1: song.place || 'Yol' })]);
   const b = song.strong ? rng.pick([Tt('Karşısında {p1}, kalabalık, gözü dönmüş,', { p1: song.foe }), Tt('Az idi sancağı, çoktu {p1}', { p1: song.foe })]) : rng.pick([Tt('{p1} yolunu kesti, kılıçlar parladı,', { p1: song.foe }), Tt('{p1} geldi, geldiği gibi gitti,', { p1: song.foe })]);
-  const c = song.count > 30 ? Tt('{p1} kişi düştü, kargalar doydu akşamüstü,', { p1: song.count }) : 'Kısa sürdü kavga, uzun sürecek anısı,';
+  const c = song.count > 30 ? Tt('{p1} kişi düştü, kargalar doydu akşamüstü,', { p1: song.count }) : Tt('Kısa sürdü kavga, uzun sürecek anısı,');
   const d = rng.pick([`Türküsü kaldı ${h.name}'in, dillerde dolaşır.`, Tt('Bu türkü {p1} için, ufka dek yürür.', { p1: h.name }), Tt('Kadehler kalksın, {p1} geçti buradan.', { p1: h.name })]);
   return [a, b, c, d].join('<br>');
 }

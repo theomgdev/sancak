@@ -234,7 +234,7 @@ function inside(ctx, s) {
       const desc = describeSettlement(s.kind, culture, s.kind === 'village' ? s.hearth : s.prosperity, { name: s.name });
       side.append(el('p.sk-town__desc', {}, desc));
       { const near = featuresNear(g.world, s.x, s.y, 450).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
-        if (near) side.append(el('p.sk-town__desc.muted', { tip: near.legend }, Tt('{p1} {p2}, buranın insanlarının dilinden düşmez.', { p1: ({ river: 'Kıyısından geçen', mountain: 'Arkasında yükselen', forest: 'Kenarındaki', marsh: 'Yanı başındaki', desert: 'Kapısına dayanan' })[near.kind], p2: near.name }))); }
+        if (near) side.append(el('p.sk-town__desc.muted', { tip: near.legend }, Tt('{p1} {p2}, buranın insanlarının dilinden düşmez.', { p1: Tt(({ river: 'Kıyısından geçen', mountain: 'Arkasında yükselen', forest: 'Kenarındaki', marsh: 'Yanı başındaki', desert: 'Kapısına dayanan' })[near.kind]), p2: near.name }))); }
       // notables
       if (s.notables?.length) {
         side.append(el('div.sk-section', {}, 'İleri gelenler'));
