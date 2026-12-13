@@ -4,14 +4,15 @@
 // lists the strings the code wraps that a language still lacks.
 import EN from './en.js';
 
-export const LANGS = { tr: 'Türkçe', en: 'English' };
+export const LANGS = { tr: 'Türkçe', en: 'English (beta)' };
 const DICTS = { en: EN };
 const KEY = 'sancak.lang';
 
+// Turkish until the player picks another language: the English dictionary is still young, and a
+// half-translated game should be something one chooses, not something one lands in.
 function detect() {
   try { const s = globalThis.localStorage?.getItem(KEY); if (s && LANGS[s]) return s; } catch { /* private mode */ }
-  const nav = (globalThis.navigator?.language || 'tr').toLowerCase();
-  return nav.startsWith('tr') ? 'tr' : (DICTS[nav.slice(0, 2)] ? nav.slice(0, 2) : 'en');
+  return 'tr';
 }
 export let LANG = typeof document === 'undefined' ? 'tr' : detect();
 let dict = DICTS[LANG] || null;
