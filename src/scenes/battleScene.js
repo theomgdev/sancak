@@ -851,7 +851,7 @@ export function openBattleScene(container, setup, opts = {}) {
     fleeArm = 0; btnFlee.querySelector('span').textContent = TXb('Geri Çekil');
     setControls(false);
     const ph = phaseRes.phase;
-    const tName = k => TACTICS[phaseRes.tactics[k]].name;
+    const tName = k => TXb(TACTICS[phaseRes.tactics[k]].name);
     if (playerKey) herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) }));
     else herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), `${tName('attacker')} — ${tName('defender')}`);
     chronicle([phaseRes.log[0]], Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }));
