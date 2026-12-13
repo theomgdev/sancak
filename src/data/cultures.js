@@ -85,7 +85,8 @@ function tame(s) {
   }
   return s;
 }
-const cap = (s) => { s = tame(s.toLocaleLowerCase('tr')); return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1); };
+// Turkish casing only for steppe names: a northern 'ing' must never become 'İng'
+const cap = (s, culture) => { const L = culture === 'steppe' ? 'tr' : 'en'; s = tame(s.toLocaleLowerCase(L)); return s.charAt(0).toLocaleUpperCase(L) + s.slice(1); };
 export function makeName(rng, culture, female = false) {
   const c = CULTURES[culture];
   const n = rng.int(2, 3);
@@ -102,14 +103,14 @@ export function makeName(rng, culture, female = false) {
     let e = rng.pick(ends); for (let k = 0; k < 4 && stutters(s + e); k++) e = rng.pick(ends);
     s += e;
   }
-  return cap(polish(s));
+  return cap(polish(s), culture);
 }
 // a bare name for a river, a range or a forest: two or three syllables, no town ending
 export function makeFeatureName(rng, culture) {
   const c = CULTURES[culture];
   const a = rng.pick(c.syll); let b = rng.pick(c.syll); for (let i = 0; i < 6 && b === a; i++) b = rng.pick(c.syll);
   let s = a + b; if (s.length < 5) { const e = rng.pick(c.syll); if (e !== b) s += e; }
-  return cap(polish(s));
+  return cap(polish(s), culture);
 }
 export function makePlaceName(rng, culture) {
   const c = CULTURES[culture];
@@ -121,5 +122,5 @@ export function makePlaceName(rng, culture) {
   if (extra === b || extra === a) extra = '';
   const suf = rng.pick(suffix);
   if ((s + extra + suf).length <= 12) s += extra;
-  return cap(polish(s + suf));
+  return cap(polish(s + suf), culture);
 }

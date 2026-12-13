@@ -1,5 +1,6 @@
 // Sancak — party roster (troops, upgrades, prisoners, companions & roles) and recruitment from notables.
 // Pure helpers are exported for tests; the DOM is touched only inside open*().
+import { t as T } from '../i18n/index.js';
 import { TROOPS, TROOP_CLASSES, CLASS_NAMES } from '../data/troops.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
@@ -169,7 +170,7 @@ export function openParty(ctx) {
   ensureTradeCss();
   const { g, sim } = ctx;
   const p0 = playerParty(g), clan = playerClan(g);
-  const pan = panel('Bölük', { wide: true, cls: 'pt-panel', sub: clan ? `${clan.name} bayrağı altında` : '', onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
+  const pan = panel('Bölük', { wide: true, cls: 'pt-panel', sub: clan ? T('{c} bayrağı altında', { c: clan.name }) : '', onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
   pan.body.classList.add('pt-body');
   const head = el('div.pt-head'), main = el('div.pt-main'), side = el('div.pt-side');
   const troopsBox = el('div.pt-troops'), compBox = el('div.pt-comps'), prisBox = el('div.pt-pris');
