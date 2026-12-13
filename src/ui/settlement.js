@@ -56,7 +56,7 @@ function venueList(g, s) {
     { id: 'smithy', label: 'Demirhane', icon: '⚒' }, { id: 'dungeon', label: 'Zindan', icon: '⛓' },
   ];
   if (s.kind === 'castle') return [{ id: 'keep', label: 'Kale Burcu', icon: '♜' }, { id: 'court', label: 'Avlu', icon: '⚑' }, { id: 'dungeon', label: 'Zindan', icon: '⛓' }];
-  if (s.kind === 'village') return [{ id: 'village', label: 'Köy Meydanı', icon: '⌂' }];
+  if (s.kind === 'village') return [{ id: 'village', label: 'Köy Meydanı', icon: '⚘' }];
   return [];
 }
 
