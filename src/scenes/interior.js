@@ -14,6 +14,7 @@
 import { RNG, hash, hashStr, hash01, clamp, lerp, smooth } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
+import { tx } from '../i18n/index.js';
 
 export const SCENE_W = 1600, SCENE_H = 900, PAD_X = 260, PAD_Y = 70;
 const W = SCENE_W, H = SCENE_H, TAU = Math.PI * 2;
@@ -2895,9 +2896,9 @@ export function timeLabel(h) {
   h = ((((+h) || 0) % 24) + 24) % 24;
   const name = TOD_LABELS.find(e => h < e[0])[1];
   const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-  return `${name} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  return `${tx(name)} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
-export const WEATHER_LABELS = { clear: 'Açık', cloudy: 'Bulutlu', rain: 'Yağmurlu', storm: 'Fırtınalı', snow: 'Karlı', fog: 'Sisli' };
+export const WEATHER_LABELS = { clear: 'Açık hava', cloudy: 'Bulutlu', rain: 'Yağmurlu', storm: 'Fırtınalı', snow: 'Karlı', fog: 'Sisli' };
 export const SEASON_LABELS = { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' };
 
 function propBounds(p) {
@@ -3379,7 +3380,7 @@ export function openInterior(container, opts = {}) {
   } catch (e) { /* optional */ }
 
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = tx(text); return e; };
   const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   // --- DOM skeleton ---------------------------------------------------------------------------
@@ -3419,7 +3420,7 @@ export function openInterior(container, opts = {}) {
     onError: e => { if (typeof console !== 'undefined') console.warn('[interior]', e); },
   });
 
-  const setMeta = () => { tMeta.textContent = [timeLabel(L.timeOfDay), WEATHER_LABELS[L.weather], SEASON_LABELS[L.season]].filter(Boolean).join(' · '); };
+  const setMeta = () => { tMeta.textContent = [timeLabel(L.timeOfDay), WEATHER_LABELS[L.weather], SEASON_LABELS[L.season]].filter(Boolean).map(tx).join(' · '); };
   setMeta();
 
   // --- portraits --------------------------------------------------------------------------------
