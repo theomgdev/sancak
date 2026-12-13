@@ -6,7 +6,7 @@
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
 import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 const PL = (tr, en) => (TLANG === 'en' ? en : tr);
-import { locale, dsep } from '../i18n/index.js';
+import { locale, dsep, tx as TX } from '../i18n/index.js';
 import { CULTURES, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS, TROOP_IDS, troopTree, CLASS_NAMES, UPGRADE_SOURCES, troopPower, BANDIT_TYPES } from '../data/troops.js';
 import { ITEMS, ITEM_IDS, ITEM_TYPES, itemPower } from '../data/items.js';
@@ -58,7 +58,7 @@ export function dateParts(day) {
 }
 export function fmtDate(day, short = false) {
   const p = dateParts(day);
-  return short ? `${SEASON_NAMES[p.season]} ${p.year}` : Tt('{p1}. gün, {p2} {p3}', { p1: p.dos, p2: SEASON_NAMES[p.season], p3: p.year });
+  return short ? `${TX(SEASON_NAMES[p.season])} ${p.year}` : Tt('{p1}. gün, {p2} {p3}', { p1: p.dos, p2: TX(SEASON_NAMES[p.season]), p3: p.year });
 }
 export const KIND_NAMES = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Sığınak' };
 const KIND_PLURAL = { town: 'Şehirler', castle: 'Kaleler', village: 'Köyler', hideout: 'Sığınaklar' };
@@ -272,7 +272,7 @@ export function ornamentRule(cls = '') {
 }
 /** Illuminated page header: kicker, title with drop-cap initial, subtitle, ornament rule, optional art. */
 export function pageHead(title, { kicker = '', sub = null, art = null, cls = '' } = {}) {
-  const chars = Array.from(String(title || '—'));
+  const chars = Array.from(String(TX(title) || '—'));
   return E('header.cx-h' + (cls ? '.' + cls : ''), {},
     E('div.cx-h__t', {},
       kicker ? E('div.cx-kicker', {}, kicker) : null,
