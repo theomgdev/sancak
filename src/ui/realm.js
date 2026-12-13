@@ -3,7 +3,7 @@
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
 // Each open* returns the panel api — or a Promise of it the very first time ui.js loads.
 import { t as Tt } from '../i18n/index.js';
-import { locale, tx as TXr, cultTx as CXr, LANG as LANGr } from '../i18n/index.js';
+import { locale, tx as TXr, cultTx as CXr, sentTx as SXr, LANG as LANGr } from '../i18n/index.js';
 import {
   ensureUI, ensureCodexCss, codexLink, linkify, heroPortrait, shieldIcon, bannerArt, ornamentRule, kindIcon, relChip,
   fmtDate, dateParts, SEASON_NAMES, kingdomPower, clanStrength, heroAge, heroTitle, blazon, openEncyclopedia, KIND_NAMES, realmNoun,
@@ -577,8 +577,11 @@ function chronicleTab(ctx) {
   };
   const renderBook = () => {
     UI.clear(book);
-    const q = state.q.toLocaleLowerCase('tr');
-    const ents = g.log.filter(e => (state.kind === 'all' || chronicleKind(e.text) === state.kind) && (!q || e.text.toLocaleLowerCase('tr').includes(q))).slice().reverse();
+    const q = state.q.toLocaleLowerCase('tr'), qe = state.q.toLowerCase();
+    // search the line as written (Turkish) and, in English, as shown on screen too
+    const hit = e => { if (!q) return true; const raw = String(e.text ?? ''); if (raw.toLocaleLowerCase('tr').includes(q)) return true;
+      return LANGr === 'en' && SXr(raw).replace(/<[^>]*>/g, '').toLowerCase().includes(qe); };
+    const ents = g.log.filter(e => (state.kind === 'all' || chronicleKind(e.text) === state.kind) && hit(e)).slice().reverse();
     if (!ents.length) { book.append(E('p.rl-empty', {}, g.log.length ? 'Bu süzgeçle eşleşen kayıt yok.' : 'Kâtip henüz kalemini mürekkebe batırmadı.')); return; }
     let year = null, season = null, sbox = null, first = false;
     for (const e of ents) {

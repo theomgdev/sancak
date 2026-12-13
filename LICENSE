@@ -1,103 +1,183 @@
-Sancak Community License
-Version 0.1 — DRAFT
+Sancak License
+PolyForm Noncommercial License 1.0.0 with the Sancak Additional Terms, version 0.2 (DRAFT)
 
-Copyright (c) 2026 theomgdev. All rights not expressly granted are reserved.
+Required Notice: Copyright (c) 2026 theomgdev (https://github.com/theomgdev/sancak)
 
-DRAFT NOTICE: This is a first draft written to record the author's intended terms. It has not been
-reviewed by a lawyer. Until a reviewed version replaces it, the author may clarify or amend these terms
-for future versions of the Software. Versions you already received stay under the terms they came with.
+DRAFT NOTICE: This license is a draft that records the author's intended terms. It has not been
+reviewed by a lawyer, and it should be reviewed before it is relied on, in particular the revenue
+share in section A5 and how it would be collected. Until a reviewed version replaces it, the author
+may clarify or amend these terms for future versions of the Software. Versions you already received
+stay under the terms they came with.
 
--------------------------------------------------------------------------------------------------------
-1. Definitions
+Sancak is source-available. It is not open source in the sense of the Open Source Initiative's
+definition, because commercial use is restricted.
 
-"Software" means the Sancak source code, texts, data and generated-content code in this repository, in
-any version published by the Licensor.
+How this license is built: Part B below is the PolyForm Noncommercial License 1.0.0, copied without
+change. Part A adds the Sancak Additional Terms. Part A gives some people extra permission (commercial
+use in section A4) and attaches extra conditions to every license under these terms. Where Part A and
+Part B differ, Part A governs. Both parts are "these terms" for the purposes of Part B.
 
-"Licensor" means theomgdev, the copyright holder of the Software.
+=======================================================================================================
+PART A. SANCAK ADDITIONAL TERMS (version 0.2, draft)
+=======================================================================================================
 
-"You" means any person or organisation exercising rights under this License.
+A1. Definitions
 
-"Derivative Work" means any work based on the Software, in whole or in part, modified or not,
+"Software" means the Sancak source code, texts, data and content-generating code in this repository,
+in any version the Licensor publishes. "Licensor" means theomgdev, the copyright holder.
+
+"Derivative Work" means any work based on the Software, in whole or in part, changed or not,
 including forks, ports, translations, mods and games that include the Software's code or texts.
 
-"Commercial Use" means any use of the Software or a Derivative Work that is intended for, or directed
-towards, commercial advantage or money, including selling copies, charging for access or features,
-showing paid advertising, paid sponsorship, or including it in a commercial product or service.
+"Commercial Use" means any use of the Software or a Derivative Work that is not a permitted purpose
+under Part B, including selling copies, charging for access or features, showing paid advertising,
+taking paid sponsorship, or including it in a commercial product or service.
 
-"Gross Revenue" means all money and money's worth You receive that is connected to the Software or a
-Derivative Work, including sales, subscriptions, advertising, sponsorship, and donations or crowdfunding
-received for that work, before costs and taxes.
+"Gross Revenue" means all money and money's worth that You receive in connection with the Software
+or a Derivative Work, including sales, subscriptions, advertising, sponsorship, and donations or
+crowdfunding received for that work, before costs and taxes.
 
-"Supporter" means a person who has given the Licensor a cumulative total of at least USD 10 (or the
-equivalent in another currency) through a donation channel listed in the Software's README.
+"Supporter" means an individual who has given the Licensor a cumulative total of at least USD 10 (or
+its equivalent in another currency at the time of giving) through a donation channel listed in the
+Software's README.
 
--------------------------------------------------------------------------------------------------------
-2. Non-commercial grant
+A2. Attribution
 
-Subject to the conditions of this License, the Licensor grants You a worldwide, royalty-free,
-non-exclusive licence to use, run, copy, modify and distribute the Software and Derivative Works for
-any purpose other than Commercial Use.
+Every copy and every Derivative Work must keep the Required Notice above and must state clearly, in
+its README and in a place inside the game that players can reach (such as a credits or about screen):
+"Based on Sancak by theomgdev - https://github.com/theomgdev/sancak".
 
-3. Conditions that apply to every use
+A3. Forks stay open
 
-3.1 Attribution. Keep this License and all copyright notices in every copy. Every Derivative Work must
-    state clearly, in its README and in an in-game place players can reach (such as a credits or about
-    screen): "Based on Sancak by theomgdev — https://github.com/theomgdev/sancak".
+If You distribute a Derivative Work, or let others use it over a network, You must publish its
+complete corresponding source code, publicly and free of charge, under these same terms, and You may
+not add terms that restrict the rights these terms give. A Derivative Work must say that it was
+changed and must not be presented as the official Sancak or as endorsed by the Licensor.
 
-3.2 Forks stay open. If You distribute a Derivative Work, or let others use it over a network, You must
-    publish its complete corresponding source code, publicly and free of charge, under this same License,
-    and You may not add terms that restrict the rights this License gives.
+A4. Commercial Use
 
-3.3 Mark changes. A Derivative Work must say that it was changed and must not be presented as the
-    official Sancak or as endorsed by the Licensor.
-
-3.4 Third-party parts. Components by others that are included in the Software (listed in CREDITS.md)
-    remain under their own licences. Nothing in this License changes those licences.
-
-4. Commercial Use
-
-Commercial Use of the Software or of a Derivative Work is allowed only:
+In addition to the licenses in Part B, Commercial Use of the Software or of a Derivative Work is
+allowed only:
   (a) by the Licensor;
-  (b) by someone holding the Licensor's prior written permission, on the terms of that permission; or
-  (c) by a Supporter, who receives a personal, non-exclusive, non-transferable licence for Commercial
-      Use, subject to sections 3 and 5.
+  (b) by a person or entity holding the Licensor's prior written permission, on the terms of that
+      permission; or
+  (c) by a Supporter. A Supporter's commercial license is personal to that individual, non-exclusive
+      and non-transferable, cannot be sublicensed, and is proven by the record of the donation. It is
+      subject to sections A2, A3 and A5.
 
-5. Revenue share above USD 1,000
+A5. Revenue share above USD 1,000 a year
 
-If You receive Gross Revenue from the Software or a Derivative Work that exceeds USD 1,000 in total,
-You must pay the Licensor [__] percent of all Gross Revenue above that amount, unless a written
-agreement with the Licensor says otherwise. You must report that revenue to the Licensor at least once
-every three months and keep records that allow it to be checked. This applies whether the revenue comes
-from Commercial Use under section 4 or from donations to a non-commercial Derivative Work.
+If You receive Gross Revenue from the Software or a Derivative Work that exceeds USD 1,000 in a
+calendar year, You must pay the Licensor 5 percent (5%) of the part of that year's Gross Revenue that
+is above USD 1,000, unless a written agreement with the Licensor says otherwise. This applies whether
+the revenue comes from Commercial Use under section A4 or from donations to a noncommercial
+Derivative Work. You must report that revenue to the Licensor at least once a year, pay within 60
+days after the end of each calendar year, and keep records that allow the amount to be checked.
+Amounts already owed stay owed if Your licenses end.
 
-6. Contributions
+A6. Third-party parts
 
-Unless agreed otherwise in writing, contributions submitted to the Licensor's repository are licensed
-under this License, and the contributor also grants the Licensor a perpetual, worldwide, royalty-free,
-irrevocable right to use, modify, sublicense and relicense the contribution as part of the Software,
-including for Commercial Use.
+Components by others that are included in the Software (listed in CREDITS.md) remain under their own
+licenses. Nothing in these terms changes those licenses.
 
-7. Termination
+A7. Contributions
 
-Your rights under this License end automatically if You break its terms. If You fix the breach within
-30 days of noticing it or being told about it, and it was Your first breach, Your rights are restored.
-Revenue share already owed under section 5 stays owed after termination.
+Unless agreed otherwise in writing, contributions submitted to the Licensor's repository are
+licensed under these terms, and the contributor also grants the Licensor a perpetual, worldwide,
+royalty-free, irrevocable right to use, change, sublicense and relicense the contribution as part of
+the Software, including for Commercial Use.
 
-8. No warranty and limitation of liability
+=======================================================================================================
+PART B. POLYFORM NONCOMMERCIAL LICENSE 1.0.0 (unchanged)
+=======================================================================================================
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING THE
-WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR ITS USE.
+# PolyForm Noncommercial License 1.0.0
 
--------------------------------------------------------------------------------------------------------
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.
+
+=======================================================================================================
 Türkçe özet (bağlayıcı değildir; bağlayıcı olan yukarıdaki İngilizce metindir)
+=======================================================================================================
 
+- Sancak "kaynağı açık" bir projedir; ticari kullanım kısıtlı olduğu için OSI anlamında açık kaynak
+  değildir. Lisans, değiştirilmemiş PolyForm Noncommercial 1.0.0 ile Sancak Ek Koşulları'ndan oluşur.
 - Ticari olmayan her amaçla oyunu kullanabilir, kopyalayabilir, değiştirebilir ve dağıtabilirsin.
 - Her kopyada ve her türevde "Based on Sancak by theomgdev" atfı ve bağlantı bulunmalı; oyun içinde de.
-- Türevler (çatallamalar) bu lisansla, kaynak koduyla birlikte, herkese açık ve ücretsiz kalmalı.
-- Ticari kullanım yalnızca yazara, yazılı izni olanlara ve toplam en az 10 ABD doları destek verenlere açık.
-- Bir türevden ya da ticari kullanımdan elde edilen toplam gelir 1.000 ABD dolarını geçerse, aşan kısmın
-  [__] yüzdesi yazara ödenir (bağışlar dahil).
+- Türevler (çatallamalar) aynı lisansla, kaynak koduyla birlikte, herkese açık ve ücretsiz kalmalı.
+- Ticari kullanım yalnızca yazara, yazılı izni olanlara ve toplam en az 10 ABD doları bağış yapanlara
+  açık. Bağışçının izni kişiye özeldir, devredilemez ve bağış kaydıyla kanıtlanır.
+- Bir türevin bir takvim yılındaki geliri 1.000 ABD dolarını geçerse, aşan kısmın %5'i yazara ödenir
+  (bağışlar dahil). Gelir yılda en az bir kez bildirilir, ödeme yıl bitiminden sonraki 60 gün içinde yapılır.
 - Katkılar bu lisansla verilir; yazar katkıları ticari amaçlar dahil yeniden lisanslayabilir.
-- Bu bir TASLAKTIR; bir hukukçunun incelemesi gerekir.
+- Bu bir TASLAKTIR; yürürlüğe girmeden önce bir hukukçunun, özellikle gelir payının nasıl tahsil
+  edileceğini incelemesi gerekir.

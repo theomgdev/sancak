@@ -157,6 +157,8 @@ const ABOUT_EN = `
     <ul><li>three.js (MIT licence): 3D map engine</li>
     <li>IM Fell English SC and EB Garamond typefaces (SIL Open Font License), via Google Fonts</li>
     <li>Game design, code, art and music: the Sancak team</li></ul>
+    <h3>Licence</h3>
+    <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License (PolyForm Noncommercial 1.0.0 with additional terms; draft). Free for non-commercial use with attribution; forks stay open.</p>
     <h3>Shortcuts</h3>
     <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · J: chronicle · Q: quests · T: wait · F5: save</p>`;
 function showAbout() {
@@ -168,6 +170,8 @@ function showAbout() {
     <ul><li>three.js (MIT lisansı) — 3D harita motoru</li>
     <li>IM Fell English SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
     <li>Oyun tasarımı, kod, sanat ve müzik: Sancak ekibi</li></ul>
+    <h3>Lisans</h3>
+    <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve ek koşullar; taslak). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
     <h3>Kısayollar</h3>
     <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
 }
