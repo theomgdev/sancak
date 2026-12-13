@@ -2,10 +2,11 @@
 // Turkish text itself, so a string that has no translation yet simply shows in Turkish. Translating is
 // adding lines to a dictionary file: no code changes, no keys to invent. `node tools/i18n-missing.mjs en`
 // lists the strings the code wraps that a language still lacks.
-import EN from './en.js';
+import EN, { PATTERNS as EN_PATTERNS } from './en.js';
 
 export const LANGS = { tr: 'Türkçe', en: 'English (beta)' };
 const DICTS = { en: EN };
+const PATTERNS = { en: EN_PATTERNS };
 const KEY = 'sancak.lang';
 
 // Turkish until the player picks another language: the English dictionary is still young, and a
@@ -15,7 +16,7 @@ function detect() {
   return 'tr';
 }
 export let LANG = typeof document === 'undefined' ? 'tr' : detect();
-let dict = DICTS[LANG] || null;
+let dict = DICTS[LANG] || null, pats = PATTERNS[LANG] || [];
 if (typeof document !== 'undefined') { document.documentElement.lang = LANG; if (dict?.[document.title]) document.title = dict[document.title]; }
 
 /** The number format for the current language: thousands and decimals the way its readers write them. */
@@ -30,8 +31,19 @@ export function t(src, vars) {
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
   return s;
 }
-/** Only for exact matches of whole texts, used by the DOM helpers; quiet and cheap when Turkish. */
-export const tx = s => (dict && typeof s === 'string' && dict[s] != null ? dict[s] : s);
+/** Whole texts, used by the DOM helpers; quiet and cheap when Turkish. An exact dictionary match first, then
+ *  a number-and-unit pattern (12 altın), then a ' · '-joined line part by part (Silah I · 22 hasar). */
+export const tx = s => {
+  if (!dict || typeof s !== 'string') return s;
+  const d = dict[s];
+  if (d != null) return d;
+  const w = s.trim();
+  if (!w || w.length > 160) return s;
+  if (w !== s && dict[w] != null) return s.replace(w, dict[w]);
+  for (const [re, rep] of pats) if (re.test(w)) return s.replace(w, w.replace(re, rep));
+  if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
+  return s;
+};
 /** HTML text: the whole string if the dictionary has it, else each tag-free paragraph or list item on its own. */
 export const txHtml = s => {
   if (!dict || typeof s !== 'string') return s;
@@ -41,5 +53,5 @@ export const txHtml = s => {
 export function setLang(l) {
   if (!LANGS[l]) return;
   try { globalThis.localStorage?.setItem(KEY, l); } catch { /* ignore */ }
-  LANG = l; dict = DICTS[l] || null;
+  LANG = l; dict = DICTS[l] || null; pats = PATTERNS[l] || [];
 }
