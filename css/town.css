@@ -78,3 +78,4 @@
 @keyframes skt-line { from { opacity: 0; transform: translateY(-4px); } }
 .sk-tctl { display: flex; flex-direction: column; gap: 8px; }
 .sk-tctl__bet, .sk-tctl__tac { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sk-song { margin: 10px 0; padding: 10px 14px; border-left: 2px solid var(--gold); font-style: italic; line-height: 1.6; color: var(--vellum, #e8dcc0); background: rgba(184, 144, 62, 0.06); }

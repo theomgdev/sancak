@@ -14,6 +14,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile } from './encounter.js';
+import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
@@ -211,6 +212,7 @@ function inside(ctx, s) {
         const gang = notables.find(n => n.type === 'gang'); if (gang) add('n:' + gang.id, gang.name, NOTABLE_NAME.gang, 'notable', notablePortrait(g, gang, 96), { female: gang.female });
         add('x:bard', 'Ozan', 'Saz şairi', 'bard', null);
         add('x:gambler', 'Zarcı', 'Kumarbaz', 'gambler', null);
+        for (const vi of visitorPeople(g, s)) add('v:' + vi.v.id, vi.name, vi.title, vi.v.id === 'physician' ? 'merchant' : 'wanderer', null, { highlight: vi.v.id === 'sorcerer' });
         if (p.prisoners.length || g.player.prisonerHeroes.length) add('x:broker', 'Fidye Simsarı', 'Esir alır, fidye toplar', 'merchant', null, { highlight: true });
       } else if (v === 'hall' || v === 'keep' || v === 'court') {
         for (const { h } of lordsIn(g, s)) add('h:' + h.id, h.name, g.clans[h.clan]?.name || '', g.kingdomOfClan(h.clan)?.ruler === h.clan && g.clans[h.clan]?.leader === h.id ? 'ruler' : (h.female ? 'lady' : 'lord'), ctx.heroPortrait(h, 96), { female: h.female });
@@ -261,8 +263,9 @@ function inside(ctx, s) {
       if (t === 'n') { const n = s.notables.find(x => x.id === rid); if (n) await notableTalk(ctx, s, n); }
       else if (t === 'h' || t === 'p') { const h = g.heroes[rid]; if (h) await openLordTalk(ctx, h); }
       else if (t === 'w') { const h = g.heroes[rid]; if (h) await wandererTalk(ctx, s, h); }
-      else if (rid === 'innkeeper') await rumor(ctx, s);
-      else if (rid === 'bard') await bard(ctx, s);
+      else if (t === 'v') { const vi = visitorPeople(g, s).find(x => x.v.id === rid); if (vi) await visitorTalk(ctx, s, vi.v); }
+      else if (rid === 'innkeeper') await innkeeperTalk(ctx, s, { rumor: () => rumor(ctx, s), rest: () => hotspot('rest') });
+      else if (rid === 'bard') await bardTalk(ctx, s, { oldBard: () => bard(ctx, s) });
       else if (rid === 'gambler') await gamble(ctx, s);
       else if (rid === 'broker') await broker(ctx, s);
       else if (rid === 'merchant') ctx.openTrade(s);

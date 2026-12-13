@@ -12,6 +12,7 @@ import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName
 import { recruitCost } from './sim.js';
 import { foodFactor } from './realism.js';
 import { difficultyOf } from './difficulty.js';
+import { cheerRows } from './tavern.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -332,6 +333,7 @@ export function moraleBreakdown(g, sim) {
   if (g.player.recentWins) rows.push(['Son zaferler', Math.min(20, g.player.recentWins * 4)]);
   if (g.player.recentLosses) rows.push(['Son yenilgiler', -Math.min(25, g.player.recentLosses * 8)]);
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
+  rows.push(...cheerRows(g));
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }

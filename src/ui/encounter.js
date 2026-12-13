@@ -290,6 +290,10 @@ async function aftermath(ctx, q, result, side, extra) {
   const wskill = ['oneHanded', 'twoHanded', 'polearm', 'bow'].sort((a, b) => h.skills[b] - h.skills[a])[0]; giveSkillXp(g, wskill, xpHero * 0.9);
   if (won) {
     g.player.stats.won++; g.player.recentWins = (g.player.recentWins || 0) + 1;
+    // a deed the bards can sing: where, against whom, how many fell
+    { const near = g.settlementsNear(p.x, p.y, 60, ['town', 'castle', 'village'])[0];
+      (g.player.deeds ||= []).push({ day: g.day, kind: 'victory', place: near?.name || '', foe: partyName(g, q), count: (enemyTotals.killed || 0) + (enemyTotals.wounded || 0), strong: partyPower(q, g) > partyPower(p, g) });
+      if (g.player.deeds.length > 30) g.player.deeds.shift(); }
     addRenown(g, result.renown || 1);
     if (q.kind === 'bandit') {
       addTrait(g, 'valor', 4);
