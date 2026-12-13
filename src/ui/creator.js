@@ -524,8 +524,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   // ---------- chips ----------
   function bonusChips(o) {
     const out = [];
-    for (const [k, v] of Object.entries(o.attrs || {})) out.push(el('span.sk-chip.green.skc-chip--attr', { tip: ATTRIBUTE_INDEX[k]?.desc }, `+${v} ${ATTRIBUTE_INDEX[k]?.name || k}`));
-    for (const [k, v] of Object.entries(o.skills || {})) out.push(el('span.sk-chip', { tip: SKILL_INDEX[k]?.desc }, `+${v} ${SKILL_INDEX[k]?.name || k}`));
+    for (const [k, v] of Object.entries(o.attrs || {})) out.push(el('span.sk-chip.green.skc-chip--attr', { tip: ATTRIBUTE_INDEX[k]?.desc }, `+${v} ${TXk(ATTRIBUTE_INDEX[k]?.name || k)}`));
+    for (const [k, v] of Object.entries(o.skills || {})) out.push(el('span.sk-chip', { tip: SKILL_INDEX[k]?.desc }, `+${v} ${TXk(SKILL_INDEX[k]?.name || k)}`));
     if (o.gold) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} altın', { p1: fmt(o.gold) })));
     if (o.renown) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} şöhret', { p1: o.renown })));
     return el('div.skc-chips', {}, out);
@@ -627,7 +627,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const ageSl = el('input.skc-range', { type: 'range', min: 18, max: 40, step: 1, value: st.age });
     ageSl.oninput = () => { st.age = +ageSl.value; ageVal.textContent = st.age; queueFace(); };
     ageSl.onchange = queueAges;
-    const sexBtns = el('div.skc-seg', {}, [[false, 'Erkek'], [true, 'Kadın']].map(([f, lab]) => el('button' + (st.female === f ? '.on' : ''), {
+    const sexBtns = el('div.skc-seg', {}, [[false, LANGk === 'en' ? 'Male' : 'Erkek'], [true, LANGk === 'en' ? 'Female' : 'Kadın']].map(([f, lab]) => el('button' + (st.female === f ? '.on' : ''), {
       onclick: () => {
         if (st.female === f) return;
         const keep = { skin: st.genes.skin, skinHue: st.genes.skinHue, eyeColor: st.genes.eyeColor, hairColor: st.genes.hairColor, freckles: st.genes.freckles };
@@ -794,14 +794,14 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     clear(rail);
     STEPS.forEach((s, i) => {
       const reachable = i <= st.step || STEPS.slice(0, i).every((_, j) => stepValid(j));
-      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? Tt('{p1}/4 seçim', { p1: STAGE_IDS.slice(1).filter(id => st.picks[id]).length }) : i === 2 ? (st.female ? 'Kadın' : 'Erkek') + ', ' + st.age : i === 3 ? (BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
+      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? Tt('{p1}/4 seçim', { p1: STAGE_IDS.slice(1).filter(id => st.picks[id]).length }) : i === 2 ? (LANGk === 'en' ? (st.female ? 'Female' : 'Male') : (st.female ? 'Kadın' : 'Erkek')) + ', ' + st.age : i === 3 ? TXk(BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
       rail.append(el('li' + (i === st.step ? '.on' : '') + (i < st.step ? '.done' : ''), {},
         el('button', { disabled: reachable ? null : true, onclick: () => go(i) }, el('span.skc-steps__num', {}, el('span', {}, ROMAN[i])), el('span.skc-steps__lab', {}, s.label), el('span.skc-steps__sub', {}, sub))));
     });
   }
   function updateFoot() {
     const last = st.step === STEPS.length - 1;
-    clear(nextBtn); nextBtn.append(last ? 'Yolculuğa başla' : 'İleri', el('span.sk-key', {}, '↵'));
+    clear(nextBtn); nextBtn.append(TXk(last ? 'Yolculuğa başla' : 'İleri'), el('span.sk-key', {}, '↵'));
     nextBtn.classList.toggle('skc-go', last);
     nextBtn.disabled = st.step === 1 ? !(st.stage === 0 || st.picks[STAGE_IDS[st.stage]]) : !stepValid(st.step);
     backBtn.disabled = st.step === 0 && st.stage === 0;
