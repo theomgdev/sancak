@@ -3,6 +3,7 @@
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, addRenown, addTrait, giveSkillXp } from '../sim/player.js';
 import { troopCount } from '../sim/game.js';
+import { strainsOf, strainLine, noteIntel } from '../sim/strain.js';
 import { chiefRumors, bounty, famed, TEMPERS } from '../sim/chiefs.js';
 import { fill } from '../data/flavor.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
@@ -88,7 +89,7 @@ async function whisper(ctx, s) {
   const v = await choice('Hancı', '<p>Hancı bezini omzuna atıp sesini alçaltıyor: <i>“Ne lazım?”</i></p>', [
     { label: `${GOSSIP.praise.label} (${fmt(gossipCost(g, 'praise'))} altın)`, value: 'praise', disabled: g.player.gold < gossipCost(g, 'praise'), tip: GOSSIP.praise.tip },
     { label: `${GOSSIP.slander.label} (${fmt(gossipCost(g, 'slander'))} altın)`, value: 'slander', disabled: !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: GOSSIP.slander.tip },
-    { label: `Bir beyin nerede olduğunu sor (${INTEL_COST} altın)`, value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu ve yanında kaç adam olduğunu bilir. Bedava değil.' },
+    { label: `Bir beyin nerede olduğunu sor (${INTEL_COST} altın)`, value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu, yanında kaç adam olduğunu ve adamlarının derdini bilir. Bedava değil.' },
     { label: 'Bir yoldaşını bir beyin hanesine sok', value: 'spy', disabled: !lords.length || !comps.length, tip: comps.length ? `Yoldaşın ${SPY_DAYS[0]}–${SPY_DAYS[1]} gün bölükten ayrılır. Dönerse bir sır getirebilir; yakalanırsa yaralı ve eli boş döner.` : 'Bunun için güvendiğin bir yoldaş gerek.' },
     { label: 'Boş ver', value: 'x' }], { cls: 'sk-enc' });
   if (!v || v === 'x') return;
@@ -106,7 +107,11 @@ async function whisper(ctx, s) {
   } else if (v === 'intel') {
     const t = await pickLord('Kimi soruyorsun?'); if (!t) return;
     const r = buyIntel(g, t); if (!r) return;
-    await choice('Hancı', `<p><i>“${t.name} mi? Son duyduğuma göre ${r.where}.${r.men ? ` Yanında aşağı yukarı ${Math.round(r.men / 10) * 10 || r.men} adam var${r.army ? ', bir ordunun parçası' : ''}.` : ''}”</i></p><p class="muted">${INTEL_COST} altın. Haberler birkaç günlük olabilir.</p>`, [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
+    const lp = t.party && g.parties[t.party];
+    const st = lp ? strainsOf(g, lp, ctx.sim.partyLimit(lp)) : [];
+    if (lp) noteIntel(g, t.id);
+    const trouble = st.length ? ` Adamları dertli ama: ${strainLine(st).toLocaleLowerCase('tr')}.` : lp ? ' Ne aç ne açıkta, keyifleri yerinde.' : '';
+    await choice('Hancı', `<p><i>“${t.name} mi? Son duyduğuma göre ${r.where}.${r.men ? ` Yanında aşağı yukarı ${Math.round(r.men / 10) * 10 || r.men} adam var${r.army ? ', bir ordunun parçası' : ''}.` : ''}${trouble}”</i></p><p class="muted">${INTEL_COST} altın. Haberler birkaç günlük olabilir.</p>`, [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'spy') {
     const t = await pickLord('Kimin hanesine?'); if (!t) return;
     const cid = await choice('Hancı', '<p class="muted">Kimi göndereceksin? Hileye ve söze yatkın olanlar daha kolay sızar; bir kadın nedime ya da eğlence için çağrılan biri olarak kapıdan daha rahat geçer.</p>', [...comps.map(c => ({ label: `${c.name} (aşağı yukarı ${Math.round(spyOdds(g, c, t) * 100)}%)`, value: c.id, disabled: !canSpy(g, c, t).ok, tip: canSpy(g, c, t).why || '' })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' });

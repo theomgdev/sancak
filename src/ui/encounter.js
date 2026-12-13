@@ -4,6 +4,8 @@ import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dogAfterBattle } from '../sim/hunt.js';
 import { bountyOf, payBounty } from '../sim/bounty.js';
+import { strainsOf, strainSeen, strainLine, lureOffer, lureOdds, lure } from '../sim/strain.js';
+import { companionsJudge } from './livelihood.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
@@ -58,6 +60,12 @@ export async function openEncounter(ctx, partyId, forced) {
     try { text += `<p><i>“${lordGreeting(rng, h.relation || 0, Object.entries(h.traits).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]?.[0], { name: playerHero(g).name, lord: h.name })}”</i></p>`; } catch (e) { }
   }
   text += strengthLine(g, p, q);
+  // what your scouts or a hancı told you about his men's troubles
+  const seen = q.kind === 'lord' && strainSeen(g, q, p, ctx.sim.sight(p));
+  const strains = seen ? strainsOf(g, q, ctx.sim.partyLimit(q)) : [];
+  if (strains.length) text += `<p class="pos">Gözcülerin fısıldıyor: ${strainLine(strains).toLocaleLowerCase('tr')}.</p>`;
+  const lureRoom = partyLimit(g, ctx.sim).total - troopCount(p);
+  const offer = seen && h ? lureOffer(g, q, lureRoom) : null;
   const opts = [];
   if (hostile || q.kind !== 'lord') opts.push({ label: hostile ? 'Saldır!' : 'Saldır (düşmanlık ilan eder)', value: 'attack', primary: hostile, danger: !hostile });
   if (hostile) opts.push({ label: 'Teslim olmalarını iste', value: 'demand', tip: 'Ne kadar güçlü göründüğüne bakarlar. Zayıfsan alay ederler, tek başınaysan seni deli sanabilirler.' });
@@ -66,6 +74,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'villager' && !hostile) opts.push({ label: 'Köylülerin mallarına el koy', value: 'extort' });
   if (q.kind === 'deserter') { const n = healthyCount(q), cost = n * 12, room = partyLimit(g, ctx.sim).total - troopCount(p);
     opts.push({ label: `Onları bölüğüne al (${fmt(cost)} altın)`, value: 'hire', disabled: g.player.gold < cost || room < n, tip: room < n ? 'Bölüğünde bu kadar adama yer yok.' : 'Kaçak askerler eğitimli ve ucuzdur. Kaçtıkları diyarda bunu duyan beyler hoşlanmaz.' }); }
+  if (offer) opts.push({ label: `Maaşsız askerlerine el altından teklif götür (${fmt(offer.cost)} altın)`, value: 'lure', disabled: g.player.gold < offer.cost, tip: `${offer.men} kadar adam bir aylık parayı peşin görürse sancağını değiştirir. Tutma şansı aşağı yukarı %${Math.round(lureOdds(g) * 100)}. Duyulursa ${h.name} bunu unutmaz; şerefin de lekelenir.` });
   if (q.kind === 'hunter' && bountyOf(g, q.kingdom)) { const b = bountyOf(g, q.kingdom); opts.push({ label: `Ödülü öde (${fmt(b)} altın)`, value: 'paybounty', disabled: g.player.gold < b, tip: 'Diyardaki suç kaydın silinir, avcılar çekip gider.' }); }
   if (chief?.temper === 'proud' && hostile) opts.push({ label: `${chief.name} ile teke tek dövüş`, value: 'single', tip: `Kazanırsan reis düşer, çetesi dağılır. Kaybedersen yaralanır, kesenin üçte birini bırakırsın. Şansın aşağı yukarı %${Math.round(chiefDuelOdds(playerHero(g).power || 80, chief) * 100)}.` });
   const caught = forced && hostile;
@@ -82,6 +91,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (v === 'tribute') return payTribute(ctx, q, toll);
   if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(`${fmt(paid)} altın ödedin. Avcılar atlarını çevirip gidiyor; ${g.kingdoms[q.kingdom]?.name || 'diyar'} artık seni aramıyor.`, 'good'); ctx.refresh(); } return; }
   if (v === 'single') return singleCombat(ctx, q, chief);
+  if (v === 'lure') return lureMen(ctx, q, h, lureRoom, name, art);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
     return fight(ctx, q, 'player');
@@ -476,4 +486,19 @@ function vetNews(ctx, news) {
     else if (e.kind === 'scar') g.notify(`${t} ağır yaralandı ve kalıcı bir iz taşıyacak: ${SCARS[e.v.scar].name.toLowerCase()}.`, 'war');
     else g.notify(`Bölükte bir ad dolaşmaya başladı: ${t}, ${e.v.home} doğumlu. Savaştan savaşa sağ çıkıyor.`, 'good');
   }
+}
+
+// a month's pay in the hand of a man who has had none: some come, and word may reach his lord
+async function lureMen(ctx, q, h, room, name, art) {
+  const g = ctx.g, p = playerParty(g);
+  const r = lure(g, q, p, room); if (!r) return;
+  addTrait(g, 'honor', -1);
+  if (r.caught) { changeRelation(g, h, -15); remember(g, h, 'lured'); }
+  const say = r.ok
+    ? `<p>Gece, nöbet değişirken adamların ateşlerin arasında dolaşıyor. Sabah ${fmt(r.men)} asker sancağının altında duruyor; ellerinde ilk kez para var.</p><p class="pos">+${fmt(r.men)} asker · −${fmt(r.cost)} altın</p>`
+    : `<p>Teklif bir çavuşun kulağından beyinin kulağına gitti. Kimse gelmedi.</p>`;
+  const tail = r.caught ? `<p class="neg">${h.name} ne yaptığını öğrendi.</p>` : '<p class="muted">Kimse görmedi, kimse duymadı. Şimdilik.</p>';
+  await choice(name, say + tail, [{ label: 'Devam', primary: true }], { portrait: art, cls: 'sk-enc' });
+  await companionsJudge(ctx, 'lure');
+  ctx.refresh();
 }

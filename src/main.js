@@ -23,6 +23,7 @@ import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { companionsJudge } from './ui/livelihood.js';
 import { openHunt } from './ui/hunt.js';
+import { strainsOf, strainSeen, strainLine } from './sim/strain.js';
 import { runCampEvent } from './ui/camp.js';
 import { campState, campEventDue } from './sim/camp.js';
 import { RNG, hash } from './core/rng.js';
@@ -366,6 +367,7 @@ function partyTip(q) {
   const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor' }[q.mode];
   if (mode) rows.push(el('div.muted', {}, mode));
   if (q.besieging) rows.push(el('div.neg', {}, `${g.settlements[q.besieging]?.name} kuşatmasında`));
+  if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, `İzcilerin: ${strainLine(st).toLocaleLowerCase('tr')}`)); }
   return el('div', {}, rows);
 }
 

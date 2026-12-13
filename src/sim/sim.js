@@ -17,6 +17,7 @@ import { banditBoldness } from './standing.js';
 import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzone.js';
 import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
+import { lordBuysFood, lordPayday } from './strain.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -159,7 +160,7 @@ export class Sim {
     this.sieges();
     this.raids();
     // food
-    for (const p of parties) if (p.kind === 'lord' || (p.kind === 'player' && !g.player?.enlisted)) this.eat(p, 1 / 24);
+    for (const p of parties) if ((p.kind === 'lord' && this.isActive(p)) || (p.kind === 'player' && !g.player?.enlisted)) this.eat(p, 1 / 24); // far lords are frozen: they neither think nor eat
     g.emit('hour');
   }
   // The player stumbles on hidden bandit lairs that come within a few sight ranges.
@@ -348,6 +349,11 @@ export class Sim {
     const k = g.kingdoms[p.kingdom];
     if (p.army && g.parties[p.army]) { // follow army leader
       const a = g.parties[p.army];
+      // a hungry lord does not starve for the marshal: outside a siege he rides off for bread
+      if (!a.besieging && (p.starving || p.food < troopCount(p) * 0.05)) { p.army = null; p.mode = 'idle'; }
+    }
+    if (p.army && g.parties[p.army]) {
+      const a = g.parties[p.army];
       if (a.besieging) { p.besieging = a.besieging; p.x = a.x + this.rng.float(-3, 3); p.y = a.y + this.rng.float(-3, 3); p.path = null; return; }
       p.besieging = null;
       if (dist(p.x, p.y, a.x, a.y) > 4) { p.target = { type: 'party', id: a.id }; p.path = [[a.x, a.y]]; }
@@ -359,7 +365,7 @@ export class Sim {
     const n = healthyCount(p);
     const limit = this.partyLimit(p);
     // replenish
-    if ((n < limit * 0.45 || p.food < 3) && p.mode !== 'replenish') {
+    if ((n < limit * 0.45 || p.food < troopCount(p) * 0.05 * 2) && p.mode !== 'replenish') {
       const s = this.friendlyTownNear(p);
       if (s) { this.setDestination(p, s.x, s.y, { type: 'settlement', id: s.id }); p.mode = 'replenish'; return; }
     }
@@ -404,7 +410,7 @@ export class Sim {
   marshalThink(p, k) {
     const g = this.g;
     // gather army: nearby friendly lords
-    const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20);
+    const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20 && q.food >= troopCount(q) * 0.05 * 3);
     for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; }
     if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(`${g.heroes[p.leader].name}, ${k.name} için ordu topluyor.`); }
     // pick target: nearest enemy castle/town
@@ -455,8 +461,8 @@ export class Sim {
       if (p.target?.type === 'raid' || p.target?.type === 'siege') return;
       // replenish: recruit + buy food, stay a few hours
       p.inSettlement = s.id; p.leaveAt = g.day * 24 + g.hour + this.rng.int(6, 20);
+      lordBuysFood(g, p, 12); // bread before new mouths
       this.lordRecruit(p, s);
-      p.food = Math.max(p.food, troopCount(p) * 0.05 * 12);
       p.mode = 'resting'; p.target = null; p.path = null;
     }
   }
@@ -465,15 +471,17 @@ export class Sim {
     const limit = this.partyLimit(p);
     const clan = g.clans[p.clan];
     const places = [s, ...(s.villages || []).map(v => g.settlements[v])].filter(Boolean);
+    // a lord, like you, hires only men his clan can pay for a while: ten days of wages stay in the purse
+    const reserve = () => 10 * p.troops.reduce((a, t) => a + t.count * (TROOPS[t.id]?.wage || 1), 0);
     for (const pl of places) for (const n of pl.notables) for (let i = 0; i < n.slots.length; i++) {
       if (troopCount(p) >= limit) return;
       const id = n.slots[i]; if (!id) continue;
       const cost = recruitCost(id);
-      if (clan && clan.gold < cost) return;
+      if (clan && clan.gold < cost + reserve() + 10 * (TROOPS[id]?.wage || 1)) return;
       addTroops(p, id, 1); n.slots[i] = null; if (clan) clan.gold -= cost;
     }
     // garrison top-up: if party still small, draw some from wealthy clan gold as mercenaries-lite
-    if (troopCount(p) < limit * 0.5 && clan && clan.gold > 2000) {
+    if (troopCount(p) < limit * 0.5 && clan && clan.gold > 2000 + reserve()) {
       const tree = troopTree(s.culture);
       g.addRandomTroops(p, tree, Math.round(limit * 0.25), this.rng, 1.6); clan.gold -= 800;
     }
@@ -882,9 +890,14 @@ export class Sim {
       if (p.kind !== 'lord') continue;
       if (p.inSettlement && now >= (p.leaveAt || 0)) { p.inSettlement = null; p.mode = 'idle'; }
       // wages from clan
-      const c = g.clans[p.clan];
-      const wage = p.troops.reduce((a, t) => a + t.count * (TROOPS[t.id]?.wage || 1), 0);
-      if (c) { c.gold -= wage; if (c.gold < 0) { c.gold = 0; p.morale -= 3; } else p.morale = clamp(p.morale + 1, 0, 90); }
+      const c0 = g.clans[p.clan];
+      // wages from clan: same purse rules as the player; arrears are counted and bleed men
+      if (lordPayday(g, p, this.rng)) p.morale = clamp(p.morale + 1, 0, 90); else p.morale -= 3;
+      if (p.starving) p.morale -= 4; // hunger bites a lord's men as it bites yours
+      // a younger son whose men have gone a week unpaid sends them home and returns to the family hall
+      if ((p.unpaid || 0) >= 6 && c0 && c0.leader !== p.leader && !p.army && !p.besieging && !Object.values(g.parties).some(q => q.army === p.id)) {
+        const h = g.heroes[p.leader]; g.removeParty(p); if (h) h.location = c0.fiefs[0] || null; continue;
+      }
       // heal & train
       for (const t of p.troops) { t.wounded = Math.max(0, t.wounded - Math.ceil(t.wounded * 0.1)); t.xp += 1; this.upgradeStack(p, t); }
       if (p.leader) { const h = g.heroes[p.leader]; if (h) h.hp = Math.min(100, h.hp + 8); }
@@ -894,7 +907,7 @@ export class Sim {
     for (const h of Object.values(g.heroes)) {
       if (!h.alive || h.party || h.prisonerOf || !h.isLord || !h.clan || h.clan === g.player.clan) continue;
       const age = g.age(h); if (age < 18 || age > 64) continue;
-      const c = g.clans[h.clan]; if (!c || c.leader !== h.id && !(this.rng.chance(0.02))) continue;
+      const c = g.clans[h.clan]; if (!c || c.leader !== h.id && !(this.rng.chance(0.02) && c.gold > 3000)) continue;
       if (this.rng.chance(0.2) && c.fiefs.length) {
         const p = g.spawnLordParty(h, this.rng); if (p) { p.troops = p.troops.slice(0, 3); p.troops.forEach(t => t.count = Math.ceil(t.count * 0.4)); }
       }

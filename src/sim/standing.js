@@ -37,7 +37,7 @@ export function femaleNotableSlot(g, n) { return hero(g)?.female && n.female ? 1
 
 // ---- companions judge -----------------------------------------------------------------------------
 // Each deed weighs on their traits: an honest companion hates theft, a merciful one hates cruelty.
-const DEED = { theft: { honor: -1 }, robbery: { honor: -1, mercy: -1 }, raid: { mercy: -1, honor: -1 }, desert: { honor: -1 }, mercy: { mercy: 1 }, fairdeal: { honor: 1 }, company: { honor: -1 } };
+const DEED = { theft: { honor: -1 }, robbery: { honor: -1, mercy: -1 }, raid: { mercy: -1, honor: -1 }, desert: { honor: -1 }, mercy: { mercy: 1 }, fairdeal: { honor: 1 }, company: { honor: -1 }, lure: { honor: -1 } };
 export function companionsReact(g, deed) {
   const w = DEED[deed]; if (!w) return [];
   const out = [];

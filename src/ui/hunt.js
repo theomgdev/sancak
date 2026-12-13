@@ -39,7 +39,7 @@ export async function openHunt(ctx) {
   const got = Object.entries(r.goods).map(([gid, n]) => `${n} ${GOODS[gid]?.name.toLowerCase() || gid}`).join(', ');
   let text;
   if (r.ok) text = r.fish ? `<p>Ağlar dolu çıktı. Akşam ateşte balık kızarıyor.</p>` : `<p>Bir ${r.prey} vurdunuz. Adamlar sırığa bağlayıp ordugâha taşıyor.</p>`;
-  else text = r.fish ? '<p>Su durgun, balık nazlı. Eller boş döndünüz.</p>' : `<p>Bütün gün ${r.prey} izi sürdünüz ama av hep bir adım öndeydi. Eller boş döndünüz.</p>`;
+  else text = r.fish ? '<p>Su durgun, balık nazlı. Eller boş döndünüz.</p>' : `<p>Yarım gün ${r.prey} izi sürdünüz ama av hep bir adım öndeydi. Eller boş döndünüz.</p>`;
   if (got) text += `<p>Heybeye: <b>${got}</b>.</p>`;
   if (r.hurt) text += `<p class="muted">Köşeye sıkışan bir yaban hayvanı seni yaraladı (−${r.hurt} can).</p>`;
   if (r.dogHurt) text += `<p class="muted">${g.player.dog.name} önüne atıldı; bacağı sarılı ama kuyruğunu sallıyor.</p>`;
