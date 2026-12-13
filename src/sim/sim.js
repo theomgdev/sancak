@@ -1,5 +1,6 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
+import { isPitched, CAMP_GUARD } from './camp.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
@@ -279,7 +280,7 @@ export class Sim {
     const fire = this.campfireReach();
     if (fire) {
       const pp = this.g.parties[this.g.player.partyId];
-      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) < partyPower(p, this.g) * 1.1) {
+      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) * (isPitched(this.g) ? CAMP_GUARD : 1) < partyPower(p, this.g) * 1.1) {
         p.target = { type: 'party', id: pp.id }; p.tx = pp.x; p.ty = pp.y; p.path = [[pp.x, pp.y]]; p.mode = 'chase';
         if (!this.g.player.fireSeenDay || this.g.player.fireSeenDay !== this.g.day) { this.g.player.fireSeenDay = this.g.day; this.g.notify('Karanlıkta kamp ateşinizi gören biri yaklaşıyor.', 'war'); }
         return;

@@ -22,6 +22,9 @@ import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { companionsJudge } from './ui/livelihood.js';
+import { runCampEvent } from './ui/camp.js';
+import { campState, campEventDue } from './sim/camp.js';
+import { RNG, hash } from './core/rng.js';
 import { notablePortrait } from './ui/settlement.js';
 
 const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y), focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
@@ -237,6 +240,13 @@ function startGame(g) {
   g.on('notice', n => { if (n.kind !== 'info' || n.ref) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null); });
   g.on('realm', () => { settDirty = true; });
   g.on('owner', () => { settDirty = true; });
+  g.on('hour', () => {
+    const p = playerParty(g); if (!p) return;
+    const was = g.player.campPitched, st = campState(g, p);
+    g.player.campPitched = st === 'pitched';
+    if (st === 'pitched' && !was) g.notify('Ordugâh kuruldu: çadırlar dikildi, nöbetçiler yerinde, etrafa kazık çakıldı. Yaralar daha çabuk iyileşir.', 'good');
+    if (Math.floor(g.hour) === 21 && campEventDue(g, new RNG(hash(g.day, 21, 5)))) ctx.campPending = true;
+  });
   g.on('day', () => { playerDaily(g, ctx.sim); questsDaily(ctx); if (g.day % 1 === 0) autosave(); });
   g.on('playerDeath', () => playerDied());
   const p = playerParty(g);
@@ -421,6 +431,7 @@ function loop(t) {
         if (p.path && p.path.length) giveSkillXp(g, 'riding', hours * 0.6);
         if (g.day !== before && g.player.waitUntil && g.day * 24 + g.hour >= g.player.waitUntil) { g.player.waiting = false; g.player.waitUntil = 0; ctx.paused = true; }
         if (intr) handleInterrupt(intr);
+        else if (ctx.campPending) { ctx.campPending = false; ctx.paused = true; runCampEvent(ctx).finally(() => { ctx.paused = false; }); }
         else {
           // reached a chased party?
           if (p.target?.type === 'party') { const q = g.parties[p.target.id]; if (q && Math.hypot(q.x - p.x, q.y - p.y) < 1.8) { p.path = null; const id = q.id; p.target = null; encounter(id, false); } else if (!q) { p.target = null; p.path = null; } }

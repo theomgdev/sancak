@@ -1,0 +1,45 @@
+// One evening at the camp fire: a card, two or three answers, and what came of it.
+import { choice, toast, fmt } from './ui.js';
+import { playerHero, playerParty, addTrait, changeRelation, giveSkillXp } from '../sim/player.js';
+import { removeTroops, troopCount } from '../sim/game.js';
+import { RNG, hash } from '../core/rng.js';
+import { pickCampEvent, markCampEvent } from '../sim/camp.js';
+import { veteransOf, veteranTitle } from '../sim/veterans.js';
+import { FOOD_IDS } from '../data/goods.js';
+
+export async function runCampEvent(ctx) {
+  const g = ctx.g, p = playerParty(g), me = playerHero(g);
+  const rng = new RNG(hash(g.day, 77, troopCount(p)));
+  const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive !== false && c?.party !== 'away');
+  const vets = veteransOf(g);
+  const e = pickCampEvent(g, rng, { comps: comps.length, vets: vets.length });
+  markCampEvent(g, e);
+  const pair = rng.shuffle(comps.slice()).slice(0, 2);
+  const fill = t => t.replace('{a}', pair[0]?.name || '').replace('{b}', pair[1]?.name || '').replace('{v}', vets[0] ? veteranTitle(rng.pick(vets)) : '');
+  const opts = e.choices.map((c, i) => ({ label: c.label, value: i, disabled: (typeof c.fx.gold === 'number' && g.player.gold < -c.fx.gold) || (c.fx.troop && troopCount(p) < 3) }));
+  opts.push({ label: 'Çadırına çekil', value: -1, tip: 'Bu gece karışma.' });
+  const v = await choice(`Ateş başı · ${e.title}`, `<p>${fill(e.text)}</p>`, opts, { cls: 'sk-enc' });
+  if (v == null || v < 0) return;
+  const c = e.choices[v], fx = c.fx;
+  let after = c.after ? fill(c.after) : '';
+  if (fx.morale) (g.player.cheer ||= []).push({ label: `Ateş başı: ${e.title.toLowerCase()}`, v: fx.morale * 2, until: g.day + 3 });
+  for (const t of ['honor', 'mercy', 'generosity', 'valor']) if (fx[t]) addTrait(g, t, fx[t] * 2);
+  if (typeof fx.gold === 'number') g.player.gold = Math.max(0, g.player.gold + fx.gold);
+  if (fx.gold === 'dice') {
+    const bet = Math.min(g.player.gold, 20), win = rng.chance(0.5 + (me.skills.roguery || 0) / 600);
+    g.player.gold += win ? bet : -bet;
+    after = win ? `Zarlar senden yana döndü: +${fmt(bet)} altın. Adamlar beyin talihine kadeh kaldırıyor.` : `Kaybettin: −${fmt(bet)} altın. Adamlar gülüyor, sen de gülüyorsun.`;
+  }
+  if (fx.troop) { const t = rng.pick(p.troops.filter(x => x.count > x.wounded)); if (t) removeTroops(p, t.id, 1); }
+  if (fx.relComp) for (const x of pair) changeRelation(g, x, fx.relComp);
+  if (fx.xp) for (const t of p.troops) t.xp = (t.xp || 0) + fx.xp;
+  if (fx.food) { const f = FOOD_IDS.find(id => (g.player.inventory.goods[id] || 0) > 0); if (f) g.player.inventory.goods[f]--; }
+  if (fx.rumor) {
+    const lair = g.settlementsNear(p.x, p.y, 400, ['hideout']).find(s => !s.cleared && !g.player.known[s.id]);
+    if (lair) { g.player.known[lair.id] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); after = `Yolcu ekmeğini bitirince fısıldıyor: “Sabah yola çıkarken dikkat et. ${lair.name} denen yerde haydutlar yuvalanmış.” Haritana işaretledin.`; }
+    else after = 'Yolcu karnını doyurup ateşin yanında uyuyor. Sabah dua ederek yoluna gidiyor.';
+  }
+  giveSkillXp(g, 'leadership', 25);
+  if (after) await choice(e.title, `<p>${after}</p>`, [{ label: 'İyi geceler', primary: true }], { cls: 'sk-enc' });
+  ctx.refresh && ctx.refresh();
+}

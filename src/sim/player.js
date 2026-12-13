@@ -1,6 +1,7 @@
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { veteranMorale } from './veterans.js';
 import { attirePriceMul } from './attire.js';
+import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
 import { taxIncome } from './fief.js';
 import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
@@ -342,6 +343,7 @@ export function moraleBreakdown(g, sim) {
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
   rows.push(...cheerRows(g));
   const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
+  if (isPitched(g)) rows.push(['Ordugâh', CAMP_MORALE]);
   const vm = veteranMorale(g); if (vm) rows.push([vm < 0 ? 'Düşen kıdemlinin yası' : 'Adlı kıdemliler', vm]);
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
@@ -385,7 +387,7 @@ export function playerDaily(g, sim) {
   const surgeon = g.heroes[pl.roles.surgeon] || h;
   const med = surgeon.skills.medicine || 0;
   let healed = 0;
-  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
+  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
   if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
   h.hp = Math.min(100, h.hp + 6 + med / 25 + (p.inSettlement ? 6 : 0));
   for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) c.hp = Math.min(100, c.hp + 7); }
