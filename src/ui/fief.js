@@ -108,18 +108,18 @@ function header(g, s, rep) {
   for (const [k, name, desc] of STAT) {
     if (k === 'prosperity' && s.kind !== 'town') continue;
     const d = rep.totals[k] || 0;
-    const card = el('div.fv-stat', {}, el('span.fv-stat__n', {}, name), el('b', {}, fmt(vals[k] || 0)), el('span.fv-stat__d', { class: d > 0 ? 'pos' : d < 0 ? 'neg' : '' }, `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}/gün`));
+    const card = el('div.fv-stat', {}, el('span.fv-stat__n', {}, name), el('b', {}, fmt(vals[k] || 0)), el('span.fv-stat__d', { class: d > 0 ? 'pos' : d < 0 ? 'neg' : '' }, Tt('{p1}{p2}/gün', { p1: d >= 0 ? '+' : '−', p2: Math.abs(d).toFixed(1) })));
     if (k === 'loyalty' || k === 'security') card.append(bar(vals[k] || 0, 100, k === 'loyalty' && vals[k] < 30 ? 'red' : 'green'));
     if (k === 'militia') card.append(bar(vals[k] || 0, F.militiaCap(s)));
-    tip(card, () => el('div', {}, el('p.muted', { style: { margin: '0 0 .4rem', maxWidth: '18rem' } }, desc), breakdown(`${name}: günlük değişim`, rep[k], d)));
+    tip(card, () => el('div', {}, el('p.muted', { style: { margin: '0 0 .4rem', maxWidth: '18rem' } }, desc), breakdown(Tt('{p1}: günlük değişim', { p1: name }), rep[k], d)));
     wrap.append(card);
   }
   const fc = F.foodCap(s);
-  const fcard = el('div.fv-stat', {}, el('span.fv-stat__n', {}, 'Erzak deposu'), el('b', {}, `${fmt(s.foodStock || 0)} / ${fc}`), el('span.fv-stat__d', { class: rep.foodDelta > 0 ? 'pos' : rep.foodDelta < 0 ? 'neg' : '' }, `${rep.foodDelta >= 0 ? '+' : '−'}${Math.abs(rep.foodDelta).toFixed(1)}/gün`), bar(s.foodStock || 0, fc, rep.starving ? 'red' : ''));
+  const fcard = el('div.fv-stat', {}, el('span.fv-stat__n', {}, 'Erzak deposu'), el('b', {}, `${fmt(s.foodStock || 0)} / ${fc}`), el('span.fv-stat__d', { class: rep.foodDelta > 0 ? 'pos' : rep.foodDelta < 0 ? 'neg' : '' }, Tt('{p1}{p2}/gün', { p1: rep.foodDelta >= 0 ? '+' : '−', p2: Math.abs(rep.foodDelta).toFixed(1) })), bar(s.foodStock || 0, fc, rep.starving ? 'red' : ''));
   tip(fcard, () => el('div', {}, el('p.muted', { style: { margin: '0 0 .4rem', maxWidth: '18rem' } }, 'Ambarlarda kıtlık ve kuşatma için saklanan erzak. Boşalırsa halk aç kalır; kuşatmada garnizon erimeye başlar.'), breakdown('Erzak: günlük değişim', rep.food, rep.foodDelta)));
   wrap.append(fcard);
   const gc = F.garrisonCount(s), gcap = F.garrisonCap(s);
-  const gcard = el('div.fv-stat', {}, el('span.fv-stat__n', {}, 'Garnizon'), el('b', {}, `${fmt(gc)} / ${gcap}`), el('span.fv-stat__d', { class: rep.totals.garrison > 0 ? 'pos' : rep.totals.garrison < 0 ? 'neg' : '' }, rep.totals.garrison ? `${sign(rep.totals.garrison)}/gün` : 'sabit'), bar(gc, gcap));
+  const gcard = el('div.fv-stat', {}, el('span.fv-stat__n', {}, 'Garnizon'), el('b', {}, `${fmt(gc)} / ${gcap}`), el('span.fv-stat__d', { class: rep.totals.garrison > 0 ? 'pos' : rep.totals.garrison < 0 ? 'neg' : '' }, rep.totals.garrison ? Tt('{p1}/gün', { p1: sign(rep.totals.garrison) }) : 'sabit'), bar(gc, gcap));
   tip(gcard, () => breakdown('Garnizon: günlük değişim', rep.garrison.length ? rep.garrison : [['Kışla yok ya da tavan dolu', 0]], rep.totals.garrison));
   wrap.append(gcard);
   return wrap;
@@ -139,12 +139,12 @@ function buildTab(ctx, s, changed) {
     yard.append(
       el('div.fv-yard__ico', {}, F.BUILDINGS[cur].icon),
       el('div.fv-yard__main', {},
-        el('div', {}, el('b', {}, `${F.BUILDINGS[cur].name} → ${F.level(s, cur) + 1}. seviye`), el('span.muted', {}, `  ·  ${days} gün kaldı`)),
+        el('div', {}, el('b', {}, `${F.BUILDINGS[cur].name} → ${F.level(s, cur) + 1}. seviye`), el('span.muted', {}, ('  ' + Tt('·  {p1} gün kaldı', { p1: days })))),
         bar(s.build.progress, need),
-        el('div.muted.small', {}, `${fmt(s.build.progress)} / ${fmt(need)} iş · günde ${rate.total}`)),
-      el('button.sk-btn.small' + (g.player.gold >= rc ? '.primary' : ''), { disabled: g.player.gold < rc ? true : null, onclick: () => { const c = F.rush(g, s); if (c) { toast(`Ustalara ${fmt(c)} altın ödedin; iş yarın bitecek.`, 'good'); ctx.audio?.sfx?.('coins'); changed(); } } }, `Hızlandır · ${fmt(rc)} altın`));
+        el('div.muted.small', {}, Tt('{p1} / {p2} iş · günde {p3}', { p1: fmt(s.build.progress), p2: fmt(need), p3: rate.total }))),
+      el('button.sk-btn.small' + (g.player.gold >= rc ? '.primary' : ''), { disabled: g.player.gold < rc ? true : null, onclick: () => { const c = F.rush(g, s); if (c) { toast(`Ustalara ${fmt(c)} altın ödedin; iş yarın bitecek.`, 'good'); ctx.audio?.sfx?.('coins'); changed(); } } }, Tt('Hızlandır · {p1} altın', { p1: fmt(rc) })));
   } else {
-    yard.append(el('div.fv-yard__ico', {}, '☼'), el('div.fv-yard__main', {}, el('b', {}, 'Sırada inşaat yok'), el('div.muted', {}, `Ustalar gündelik işe bakıyor: ${F.DAILY[s.daily]?.name}. (${F.DAILY[s.daily]?.eff})`)));
+    yard.append(el('div.fv-yard__ico', {}, '☼'), el('div.fv-yard__main', {}, el('b', {}, 'Sırada inşaat yok'), el('div.muted', {}, Tt('Ustalar gündelik işe bakıyor: {p1}. ({p2})', { p1: F.DAILY[s.daily]?.name, p2: F.DAILY[s.daily]?.eff }))));
   }
   tip(yard, () => breakdown('İnşaat hızı (iş/gün)', rate.rows, rate.total));
   root.append(yard);
@@ -168,7 +168,7 @@ function buildTab(ctx, s, changed) {
     const card = el('div.fv-b' + (lv >= b.max ? '.max' : ''), {},
       el('div.fv-b__head', {}, el('span.fv-b__ico', {}, b.icon), el('b', {}, b.name), el('span.fv-pips', {}, Array.from({ length: b.max }, (_, i) => el('i', { class: i < lv ? 'on' : i < lv + queued ? 'q' : '' })))),
       el('div.fv-b__eff', {}, lv ? b.eff(lv) : 'Henüz yok'),
-      lv < b.max ? el('div.muted.small', {}, `Sonraki: ${b.eff(lv + 1)} · ~${days} gün`) : el('div.muted.small', {}, 'En üst seviyede'),
+      lv < b.max ? el('div.muted.small', {}, Tt('Sonraki: {p1} · ~{p2} gün', { p1: b.eff(lv + 1), p2: days })) : el('div.muted.small', {}, 'En üst seviyede'),
       el('button.sk-btn.small' + (maxed ? '' : '.green'), { disabled: maxed ? true : null, onclick: () => { if (F.queueBuilding(s, id)) { toast(`${b.name} sıraya alındı.`); ctx.audio?.sfx?.('hammer'); changed(); } } }, lv >= b.max ? 'Tamam' : queued ? 'Sırada' : cur ? 'Sıraya ekle' : 'İnşaata başla'));
     tip(card, b.desc);
     grid.append(card);
@@ -204,7 +204,7 @@ function garrisonTab(ctx, s, changed) {
         changed();
       };
       box.append(el('div.fv-tr', {},
-        el('span.fv-tr__t', {}, '◆'.repeat(tr.tier || 1)), el('span.fv-tr__n', {}, tr.name), el('b', {}, fmt(t.count)), t.wounded ? el('span.neg.small', {}, ` (${t.wounded} yaralı)`) : null,
+        el('span.fv-tr__t', {}, '◆'.repeat(tr.tier || 1)), el('span.fv-tr__n', {}, tr.name), el('b', {}, fmt(t.count)), t.wounded ? el('span.neg.small', {}, (' ' + Tt('({p1} yaralı)', { p1: t.wounded }))) : null,
         here ? el('span.fv-tr__b', {}, el('button.sk-btn.small', { onclick: () => move(1), disabled: free < 1 ? true : null }, dir === 'drop' ? '1 ⟶' : '⟵ 1'), el('button.sk-btn.small', { onclick: () => move(free), disabled: free < 1 ? true : null }, dir === 'drop' ? 'hepsi ⟶' : '⟵ hepsi')) : null));
     }
     return box;
@@ -212,7 +212,7 @@ function garrisonTab(ctx, s, changed) {
   cols.append(list(`Bölüğün (${fmt(healthyCount(p))} sağlam)`, p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${F.garrisonCap(s)})`, s.garrison, 'take'));
   root.append(cols);
   let wage = 0; for (const t of s.garrison) wage += t.count * (TROOPS[t.id]?.wage || 1) * 0.5;
-  root.append(el('p.muted', {}, `Garnizonun günlük ücreti: ${fmt(wage)} altın (sahra ücretinin yarısı). Kışla her gün yeni asker yazar; talim meydanı onları yükseltir.`));
+  root.append(el('p.muted', {}, Tt('Garnizonun günlük ücreti: {p1} altın (sahra ücretinin yarısı). Kışla her gün yeni asker yazar; talim meydanı onları yükseltir.', { p1: fmt(wage) })));
   return root;
 }
 function playerHereAt(g, s) { const p = playerParty(g); return p && (p.inSettlement === s.id || Math.hypot(p.x - s.x, p.y - s.y) < 3); }
@@ -245,7 +245,7 @@ function skillLine(h) {
 }
 function govEffects(h) {
   const sk = h.skills || {};
-  return [`inşaat +%${Math.round(Math.min(0.6, (sk.engineering || 0) / 250) * 100)}`, `refah +${Math.min(2, (sk.steward || 0) / 120).toFixed(1)}/gün`, `sadakat +${(0.5 + Math.min(1, (sk.leadership || 0) / 200)).toFixed(1)}/gün`].join(' · ');
+  return [Tt('inşaat +%{p1}', { p1: Math.round(Math.min(0.6, (sk.engineering || 0) / 250) * 100) }), Tt('refah +{p1}/gün', { p1: Math.min(2, (sk.steward || 0) / 120).toFixed(1) }), Tt('sadakat +{p1}/gün', { p1: (0.5 + Math.min(1, (sk.leadership || 0) / 200)).toFixed(1) })].join(' · ');
 }
 
 // ---- tax -------------------------------------------------------------------------------------
@@ -259,8 +259,8 @@ function taxTab(ctx, s, rep, changed) {
   for (const [id, t] of Object.entries(F.TAX)) {
     const pv = F.taxIncome(g, { ...s, tax: id, buildings: s.buildings, build: s.build }).total;
     row.append(el('button.fv-d' + (s.tax === id ? '.on' : ''), { onclick: () => { s.tax = id; changed(); } },
-      el('b', {}, t.name), el('span.muted', {}, t.desc), el('span.gold', {}, `${fmt(pv)} altın/gün`),
-      el('span.small', { class: t.loyalty < 0 ? 'neg' : t.loyalty > 0 ? 'pos' : 'muted' }, t.loyalty ? `Sadakat ${t.loyalty > 0 ? '+' : '−'}${Math.abs(t.loyalty)}/gün${s.kind === 'town' ? Tt(', refah {p1}{p2}/gün', { p1: t.prosperity > 0 ? '+' : '−', p2: Math.abs(t.prosperity) }) : ''}` : 'Ne artı ne eksi')));
+      el('b', {}, t.name), el('span.muted', {}, t.desc), el('span.gold', {}, Tt('{p1} altın/gün', { p1: fmt(pv) })),
+      el('span.small', { class: t.loyalty < 0 ? 'neg' : t.loyalty > 0 ? 'pos' : 'muted' }, t.loyalty ? Tt('Sadakat {p1}{p2}/gün{p3}', { p1: t.loyalty > 0 ? '+' : '−', p2: Math.abs(t.loyalty), p3: s.kind === 'town' ? Tt(', refah {p1}{p2}/gün', { p1: t.prosperity > 0 ? '+' : '−', p2: Math.abs(t.prosperity) }) : '' }) : 'Ne artı ne eksi')));
   }
   root.append(row);
   if (s.loyalty < 30) root.append(el('p.neg', {}, 'Halk huzursuz. Ağır vergi isyanı yakınlaştırır; şenlik ve divanhane sadakati toparlar.'));

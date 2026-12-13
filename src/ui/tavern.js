@@ -46,7 +46,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       const res = holdFeast(g, s, bard === 1); if (!res) continue;
       addRenown(g, res.renown); addTrait(g, 'generosity', 6);
       ctx.audio?.sfx?.('coin');
-      await choice('Şölen', `<p>Avluya uzun sofralar kuruluyor. Ateşin başında kuzular dönüyor, şarap testileri boşaldıkça doluyor.${bard === 1 ? ' Ozan sazını göğsüne bastırıp senin adını anıyor; kalabalık nakarata katılıyor.' : ''} Gece yarısı ${s.name} sokaklarında hâlâ senin sofrandan söz ediliyor.</p>${res.touched.length ? Tt('<p class="muted">{p1} sofrana uğradı.</p>', { p1: res.touched.join(', ') }) : ''}<p class="muted">${fmt(res.cost)} altın. Adamların bir hafta coşkulu, ünün +${res.renown}.</p>`, [{ label: 'Gece uzun olsun', primary: true }]);
+      await choice('Şölen', Tt('<p>Avluya uzun sofralar kuruluyor. Ateşin başında kuzular dönüyor, şarap testileri boşaldıkça doluyor.{p1} Gece yarısı {p2} sokaklarında hâlâ senin sofrandan söz ediliyor.</p>{p3}<p class="muted">{p4} altın. Adamların bir hafta coşkulu, ünün +{p5}.</p>', { p1: bard === 1 ? ' Ozan sazını göğsüne bastırıp senin adını anıyor; kalabalık nakarata katılıyor.' : '', p2: s.name, p3: res.touched.length ? Tt('<p class="muted">{p1} sofrana uğradı.</p>', { p1: res.touched.join(', ') }) : '', p4: fmt(res.cost), p5: res.renown }), [{ label: 'Gece uzun olsun', primary: true }]);
       ctx.refresh(); continue;
     }
     if (v === 'house') {
@@ -55,9 +55,9 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       if ((h.traits.honor || 0) > 0) addTrait(g, 'honor', -2);
       const lines = ['<p>Adamların fenerlerin söndüğü sokağa dağılıyor. Sen hanın önünde oturup gecenin sesini dinliyorsun.</p>', '<p>Sabah dönüyorlar: uykusuz, sırıtkan, keseleri hafif.</p>'];
       if (res.fight) lines.push('<p class="neg">Gece yarısı bir kavga çıktı; şehir bekçileri araya girdi. Kasabanın ileri gelenleri bunu duydu; adın biraz lekelendi.</p>');
-      if (res.sick) lines.push(`<p class="neg">${res.sick} adam halsiz döndü; birkaç gün sırt üstü yatacaklar.</p>`);
-      if (res.robbed) lines.push(`<p class="neg">Biri kesesini unuttu, biri de seninkinden ${fmt(res.robbed)} altın çaldırdı.</p>`);
-      await choice('Gece', lines.join('') + `<p class="muted">${fmt(res.cost)} altın. Moral birkaç gün yüksek.</p>`, [{ label: 'Yeni gün', primary: true }]);
+      if (res.sick) lines.push(Tt('<p class="neg">{p1} adam halsiz döndü; birkaç gün sırt üstü yatacaklar.</p>', { p1: res.sick }));
+      if (res.robbed) lines.push(Tt('<p class="neg">Biri kesesini unuttu, biri de seninkinden {p1} altın çaldırdı.</p>', { p1: fmt(res.robbed) }));
+      await choice('Gece', lines.join('') + Tt('<p class="muted">{p1} altın. Moral birkaç gün yüksek.</p>', { p1: fmt(res.cost) }), [{ label: 'Yeni gün', primary: true }]);
       ctx.refresh(); continue;
     }
     if (v === 'rest') { await rest(); return; }
@@ -73,10 +73,10 @@ async function heads(ctx, s) {
   const lines = chiefRumors(g, s.x, s.y).map(o => {
     const sure = !g.player.known[o.lair.id] && rng.next() < o.sure;
     if (sure) { g.player.known[o.lair.id] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
-    const where = g.player.known[o.lair.id] ? `yuvası ${o.lair.name}` : `${o.dir}, ${o.days} günlük yolda bir yerde saklanıyor`;
-    return `<p><b>${o.c.name}</b> · ${TEMPERS[o.c.temper].name.toLowerCase()}, ${famed(o.c)}. Başında <b>${fmt(bounty(o.c))}</b> altın. ${o.c.villages ? (Tt('{p1} köy bastı.', { p1: o.c.villages }) + ' ') : ''}Derler ki ${where}.${sure ? ' <span class="pos">(Haritana işaretledin.)</span>' : ''}</p>`;
+    const where = g.player.known[o.lair.id] ? Tt('yuvası {p1}', { p1: o.lair.name }) : Tt('{p1}, {p2} günlük yolda bir yerde saklanıyor', { p1: o.dir, p2: o.days });
+    return Tt('<p><b>{p1}</b> · {p2}, {p3}. Başında <b>{p4}</b> altın. {p5}Derler ki {p6}.{p7}</p>', { p1: o.c.name, p2: TEMPERS[o.c.temper].name.toLowerCase(), p3: famed(o.c), p4: fmt(bounty(o.c)), p5: o.c.villages ? (Tt('{p1} köy bastı.', { p1: o.c.villages }) + ' ') : '', p6: where, p7: sure ? ' <span class="pos">(Haritana işaretledin.)</span>' : '' });
   });
-  await choice('Ödüllü başlar', `<p>Hancı sesini alçaltıyor: <i>“Duvara asılı fermanları okuyamayanlar bana sorar.”</i></p>${lines.join('')}`, [{ label: 'Akılda tutarım', primary: true }], { cls: 'sk-enc' });
+  await choice('Ödüllü başlar', Tt('<p>Hancı sesini alçaltıyor: <i>“Duvara asılı fermanları okuyamayanlar bana sorar.”</i></p>{p1}', { p1: lines.join('') }), [{ label: 'Akılda tutarım', primary: true }], { cls: 'sk-enc' });
 }
 
 // The innkeeper's quieter trade: tales for hire, what his guests let slip, and doors into great houses.
@@ -88,37 +88,37 @@ async function whisper(ctx, s) {
   const g = ctx.g, lords = lordsAround(g, s);
   const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive && c.wanderer);
   const v = await choice('Hancı', '<p>Hancı bezini omzuna atıp sesini alçaltıyor: <i>“Ne lazım?”</i></p>', [
-    { label: `${GOSSIP.praise.label} (${fmt(gossipCost(g, 'praise'))} altın)`, value: 'praise', disabled: g.player.gold < gossipCost(g, 'praise'), tip: GOSSIP.praise.tip },
-    { label: `${GOSSIP.slander.label} (${fmt(gossipCost(g, 'slander'))} altın)`, value: 'slander', disabled: !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: GOSSIP.slander.tip },
-    { label: `Bir beyin nerede olduğunu sor (${INTEL_COST} altın)`, value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu, yanında kaç adam olduğunu ve adamlarının derdini bilir. Bedava değil.' },
-    { label: 'Bir yoldaşını bir beyin hanesine sok', value: 'spy', disabled: !lords.length || !comps.length, tip: comps.length ? `Yoldaşın ${SPY_DAYS[0]}–${SPY_DAYS[1]} gün bölükten ayrılır. Dönerse bir sır getirebilir; yakalanırsa yaralı ve eli boş döner.` : 'Bunun için güvendiğin bir yoldaş gerek.' },
+    { label: Tt('{p1} ({p2} altın)', { p1: GOSSIP.praise.label, p2: fmt(gossipCost(g, 'praise')) }), value: 'praise', disabled: g.player.gold < gossipCost(g, 'praise'), tip: GOSSIP.praise.tip },
+    { label: Tt('{p1} ({p2} altın)', { p1: GOSSIP.slander.label, p2: fmt(gossipCost(g, 'slander')) }), value: 'slander', disabled: !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: GOSSIP.slander.tip },
+    { label: Tt('Bir beyin nerede olduğunu sor ({p1} altın)', { p1: INTEL_COST }), value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu, yanında kaç adam olduğunu ve adamlarının derdini bilir. Bedava değil.' },
+    { label: 'Bir yoldaşını bir beyin hanesine sok', value: 'spy', disabled: !lords.length || !comps.length, tip: comps.length ? Tt('Yoldaşın {p1}–{p2} gün bölükten ayrılır. Dönerse bir sır getirebilir; yakalanırsa yaralı ve eli boş döner.', { p1: SPY_DAYS[0], p2: SPY_DAYS[1] }) : 'Bunun için güvendiğin bir yoldaş gerek.' },
     { label: 'Boş ver', value: 'x' }], { cls: 'sk-enc' });
   if (!v || v === 'x') return;
   const pickLord = async (q) => { const r = await choice('Hancı', `<p class="muted">${q}</p>`, [...lords.map(h => ({ label: h.name, value: h.id })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' }); return r && r !== 'x' ? g.heroes[r] : null; };
   if (v === 'praise') {
     const r = spreadGossip(g, s, 'praise'); if (!r) return;
     if (r.soon) { toast(`Bu kasabada adın zaten dilden dile. ${r.soon} gün bekle.`, 'info'); return; }
-    await choice('Hancı', `<p>O akşam hanın her masasında senin adın geçiyor. Hancı her anlatışta düşmanların sayısını biraz daha artırıyor.</p><p class="muted">${fmt(r.cost)} altın. Ünün +${r.renown}. Adın bir süre çok anılacak; yalanların varsa daha çok sorgulanır.</p>`, [{ label: 'Güzel', primary: true }], { cls: 'sk-enc' });
+    await choice('Hancı', Tt('<p>O akşam hanın her masasında senin adın geçiyor. Hancı her anlatışta düşmanların sayısını biraz daha artırıyor.</p><p class="muted">{p1} altın. Ünün +{p2}. Adın bir süre çok anılacak; yalanların varsa daha çok sorgulanır.</p>', { p1: fmt(r.cost), p2: r.renown }), [{ label: 'Güzel', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'slander') {
     const t = await pickLord('Kimin adını karalayacaksın?'); if (!t) return;
     const r = spreadGossip(g, s, 'slander', t); if (!r) return;
     if (r.soon) { toast(`Hancı bir hafta dolmadan yeni bir söz yaymaz. ${r.soon} gün bekle.`, 'info'); return; }
     addTrait(g, 'honor', -2);
-    await choice('Hancı', `<p>Birkaç gün içinde ${t.name} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">${t.name} hanedanı nüfuz kaybetti (−${r.loss}).</p>${r.traced ? Tt('<p class="neg">Sözün kaynağı sana kadar izlendi. {p1} bunu öğrendi.</p>', { p1: t.name }) : ''}`, [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
+    await choice('Hancı', Tt('<p>Birkaç gün içinde {p1} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">{p2} hanedanı nüfuz kaybetti (−{p3}).</p>{p4}', { p1: t.name, p2: t.name, p3: r.loss, p4: r.traced ? Tt('<p class="neg">Sözün kaynağı sana kadar izlendi. {p1} bunu öğrendi.</p>', { p1: t.name }) : '' }), [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'intel') {
     const t = await pickLord('Kimi soruyorsun?'); if (!t) return;
     const r = buyIntel(g, t); if (!r) return;
     const lp = t.party && g.parties[t.party];
     const st = lp ? strainsOf(g, lp, ctx.sim.partyLimit(lp)) : [];
     if (lp) noteIntel(g, t.id);
-    const trouble = st.length ? ` Adamları dertli ama: ${strainLine(st).toLocaleLowerCase('tr')}.` : lp ? ' Ne aç ne açıkta, keyifleri yerinde.' : '';
-    await choice('Hancı', `<p><i>“${t.name} mi? Son duyduğuma göre ${r.where}.${r.men ? (' ' + Tt('Yanında aşağı yukarı {p1} adam var{p2}.', { p1: Math.round(r.men / 10) * 10 || r.men, p2: r.army ? ', bir ordunun parçası' : '' })) : ''}${trouble}”</i></p><p class="muted">${INTEL_COST} altın. Haberler birkaç günlük olabilir.</p>`, [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
+    const trouble = st.length ? (' ' + Tt('Adamları dertli ama: {p1}.', { p1: strainLine(st).toLocaleLowerCase('tr') })) : lp ? ' Ne aç ne açıkta, keyifleri yerinde.' : '';
+    await choice('Hancı', Tt('<p><i>“{p1} mi? Son duyduğuma göre {p2}.{p3}{p4}”</i></p><p class="muted">{p5} altın. Haberler birkaç günlük olabilir.</p>', { p1: t.name, p2: r.where, p3: r.men ? (' ' + Tt('Yanında aşağı yukarı {p1} adam var{p2}.', { p1: Math.round(r.men / 10) * 10 || r.men, p2: r.army ? ', bir ordunun parçası' : '' })) : '', p4: trouble, p5: INTEL_COST }), [{ label: 'Sağ ol', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'spy') {
     const t = await pickLord('Kimin hanesine?'); if (!t) return;
-    const cid = await choice('Hancı', '<p class="muted">Kimi göndereceksin? Hileye ve söze yatkın olanlar daha kolay sızar; bir kadın nedime ya da eğlence için çağrılan biri olarak kapıdan daha rahat geçer.</p>', [...comps.map(c => ({ label: `${c.name} (aşağı yukarı ${Math.round(spyOdds(g, c, t) * 100)}%)`, value: c.id, disabled: !canSpy(g, c, t).ok, tip: canSpy(g, c, t).why || '' })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' });
+    const cid = await choice('Hancı', '<p class="muted">Kimi göndereceksin? Hileye ve söze yatkın olanlar daha kolay sızar; bir kadın nedime ya da eğlence için çağrılan biri olarak kapıdan daha rahat geçer.</p>', [...comps.map(c => ({ label: Tt('{p1} (aşağı yukarı {p2}%)', { p1: c.name, p2: Math.round(spyOdds(g, c, t) * 100) }), value: c.id, disabled: !canSpy(g, c, t).ok, tip: canSpy(g, c, t).why || '' })), { label: 'Vazgeç', value: 'x' }], { cls: 'sk-enc' });
     if (!cid || cid === 'x') return;
     const c = g.heroes[cid]; const m = sendSpy(g, c, t); if (!m) return;
-    await choice('Hancı', `<p>${c.name} başka bir kılıkta, başka bir adla ${t.name} hanesinin kapısını çalacak. ${m.until - g.day} gün sonra dönmesi gerek.</p><p class="muted">O dönene dek bölükte değil.</p>`, [{ label: 'Kolay gelsin', primary: true }], { cls: 'sk-enc' });
+    await choice('Hancı', Tt('<p>{p1} başka bir kılıkta, başka bir adla {p2} hanesinin kapısını çalacak. {p3} gün sonra dönmesi gerek.</p><p class="muted">O dönene dek bölükte değil.</p>', { p1: c.name, p2: t.name, p3: m.until - g.day }), [{ label: 'Kolay gelsin', primary: true }], { cls: 'sk-enc' });
     ctx.refresh();
   }
 }
@@ -147,7 +147,7 @@ export async function bardTalk(ctx, s, { oldBard }) {
   if (v === 'mine') {
     const lines = songLines(g, known);
     addRenown(g, 1);
-    await choice('Senin türkün', `<blockquote class="sk-song">${lines}</blockquote><p class="muted">Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.</p>`, [{ label: 'Bir altın da benden', primary: true, value: 'tip' }, { label: 'Dinledim', value: 'x' }])
+    await choice('Senin türkün', Tt('<blockquote class="sk-song">{p1}</blockquote><p class="muted">Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.</p>', { p1: lines }), [{ label: 'Bir altın da benden', primary: true, value: 'tip' }, { label: 'Dinledim', value: 'x' }])
       .then(r => { if (r === 'tip' && g.player.gold >= 1) g.player.gold -= 1; });
     return;
   }
@@ -155,18 +155,18 @@ export async function bardTalk(ctx, s, { oldBard }) {
     const res = commissionSong(g, s);
     if (!res) return;
     if (res.already) return choice('Ozan', '<p><i>“O zaferin türküsü zaten yazıldı. Yeni bir şey yap ki yeni bir şey yazayım.”</i></p>', [{ label: 'Haklısın', primary: true }]);
-    if (res.poor) return choice('Ozan', `<p><i>“Türkü ucuz değildir, yolcu. ${fmt(res.cost)} altın getir, ömür boyu söylensin.”</i></p>`, [{ label: 'Sonra', primary: true }]);
+    if (res.poor) return choice('Ozan', Tt('<p><i>“Türkü ucuz değildir, yolcu. {p1} altın getir, ömür boyu söylensin.”</i></p>', { p1: fmt(res.cost) }), [{ label: 'Sonra', primary: true }]);
     addRenown(g, 2); giveSkillXp(g, 'charm', 20);
-    await choice('Yeni bir türkü', `<p>Ozan bir gece boyunca seni dinliyor, sorular soruyor, sonra sabaha karşı sazını alıp ilk kez söylüyor:</p><blockquote class="sk-song">${songLines(g, res.song)}</blockquote><p class="muted">${fmt(res.cost)} altın. Türkü bu kasabadan başlayıp yollara düşecek.</p>`, [{ label: 'Güzel olmuş', primary: true }]);
+    await choice('Yeni bir türkü', Tt('<p>Ozan bir gece boyunca seni dinliyor, sorular soruyor, sonra sabaha karşı sazını alıp ilk kez söylüyor:</p><blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2} altın. Türkü bu kasabadan başlayıp yollara düşecek.</p>', { p1: songLines(g, res.song), p2: fmt(res.cost) }), [{ label: 'Güzel olmuş', primary: true }]);
   }
 }
 function songLines(g, song) {
   const h = playerHero(g);
   const rng = new RNG(hash(song.day, song.count, 55));
-  const a = rng.pick([`${song.place || 'Bozkır'} ovasında toz kalktı bir sabah,`, `Gün doğmadan yola düştü ${h.name},`, `${song.place || 'Yol'} kıyısında borular öttü,`]);
-  const b = song.strong ? rng.pick([`Karşısında ${song.foe}, kalabalık, gözü dönmüş,`, `Az idi sancağı, çoktu ${song.foe}`]) : rng.pick([`${song.foe} yolunu kesti, kılıçlar parladı,`, `${song.foe} geldi, geldiği gibi gitti,`]);
-  const c = song.count > 30 ? `${song.count} kişi düştü, kargalar doydu akşamüstü,` : 'Kısa sürdü kavga, uzun sürecek anısı,';
-  const d = rng.pick([`Türküsü kaldı ${h.name}'in, dillerde dolaşır.`, `Bu türkü ${h.name} için, ufka dek yürür.`, `Kadehler kalksın, ${h.name} geçti buradan.`]);
+  const a = rng.pick([Tt('{p1} ovasında toz kalktı bir sabah,', { p1: song.place || 'Bozkır' }), Tt('Gün doğmadan yola düştü {p1},', { p1: h.name }), Tt('{p1} kıyısında borular öttü,', { p1: song.place || 'Yol' })]);
+  const b = song.strong ? rng.pick([Tt('Karşısında {p1}, kalabalık, gözü dönmüş,', { p1: song.foe }), Tt('Az idi sancağı, çoktu {p1}', { p1: song.foe })]) : rng.pick([Tt('{p1} yolunu kesti, kılıçlar parladı,', { p1: song.foe }), Tt('{p1} geldi, geldiği gibi gitti,', { p1: song.foe })]);
+  const c = song.count > 30 ? Tt('{p1} kişi düştü, kargalar doydu akşamüstü,', { p1: song.count }) : 'Kısa sürdü kavga, uzun sürecek anısı,';
+  const d = rng.pick([`Türküsü kaldı ${h.name}'in, dillerde dolaşır.`, Tt('Bu türkü {p1} için, ufka dek yürür.', { p1: h.name }), Tt('Kadehler kalksın, {p1} geçti buradan.', { p1: h.name })]);
   return [a, b, c, d].join('<br>');
 }
 
@@ -183,9 +183,9 @@ export async function visitorTalk(ctx, s, v) {
   if (v.id === 'sorcerer') {
     const wits = Math.max(h.skills.roguery || 0, h.skills.charm || 0);
     const tell = sorcererTell(v, wits);
-    const opts = Object.entries(SORCERY).map(([id, sv]) => ({ label: `${sv.label} (${fmt(sv.cost)} altın)`, value: id, disabled: g.player.gold < sv.cost || met[key + ':' + id], tip: met[key + ':' + id] ? 'Bu hafta bunu zaten yaptırdın.' : sv.desc }));
+    const opts = Object.entries(SORCERY).map(([id, sv]) => ({ label: Tt('{p1} ({p2} altın)', { p1: sv.label, p2: fmt(sv.cost) }), value: id, disabled: g.player.gold < sv.cost || met[key + ':' + id], tip: met[key + ':' + id] ? 'Bu hafta bunu zaten yaptırdın.' : sv.desc }));
     opts.push({ label: 'Uzak dur', value: 'bye' });
-    const k = await choice('Büyücü', `<p>Köşedeki masada, tütsünün mavi dumanı arasında bir adam oturuyor. Önünde kum dolu bir tepsi, kemikler, küçük şişeler.</p><p class="muted"><i>${tell}</i></p>`, opts, { cls: 'sk-enc' });
+    const k = await choice('Büyücü', Tt('<p>Köşedeki masada, tütsünün mavi dumanı arasında bir adam oturuyor. Önünde kum dolu bir tepsi, kemikler, küçük şişeler.</p><p class="muted"><i>{p1}</i></p>', { p1: tell }), opts, { cls: 'sk-enc' });
     if (!SORCERY[k]) return;
     g.player.gold -= SORCERY[k].cost; met[key + ':' + k] = true;
     const rng = new RNG(v.seed + g.day + k.length);
@@ -193,19 +193,19 @@ export async function visitorTalk(ctx, s, v) {
     let text = '';
     if (k === 'amulet') text = out.real ? '<p>Muska boynunda ağır ve sıcak. Adamların sana bakarken daha az tedirgin.</p>' : '<p>Muska boynunda hafif. Adamların yine de ona dokunup dua ediyor; inanç da bir şeydir.</p>';
     if (k === 'healing') text = !out.real ? '<p>Tütsü yanıyor, fısıltılar uzuyor. Sabah yaralılar yine yaralı. Büyücü çoktan gitmiş.</p>'
-      : `<p>Yağ, tütsü, uzun bir gece. Sabah ${fmt(out.healed || 0)} yaralı ayağa kalkıyor.${out.backfire ? ' Ama tütsünün ağır kokusu başlara vurdu; adamlar homurdanıyor.' : ''}</p>`;
+      : Tt('<p>Yağ, tütsü, uzun bir gece. Sabah {p1} yaralı ayağa kalkıyor.{p2}</p>', { p1: fmt(out.healed || 0), p2: out.backfire ? ' Ama tütsünün ağır kokusu başlara vurdu; adamlar homurdanıyor.' : '' });
     if (k === 'fortune') text = fortuneText(ctx, s, out, rng);
     await choice('Büyücü', text, [{ label: 'Tamam', primary: true }]);
     ctx.refresh(); return;
   }
   if (v.id === 'swindler') {
     const price = 120;
-    const r = await choice('Gezgin satıcı', `<p>Adam bir rulo açıyor: mürekkep lekeli, köşeleri yanık bir harita. <i>“Eski bir beyin hazinesi. Ben gidemem, dizlerim tutmaz. Sana ${price} altına veririm.”</i></p><p class="muted"><i>Haritadaki yer adları tanıdık değil.</i></p>`,
-      [{ label: `Haritayı al (${price} altın)`, value: 1, disabled: g.player.gold < price || met[key] }, { label: 'Defol', value: 0, primary: true }], { cls: 'sk-enc' });
+    const r = await choice('Gezgin satıcı', Tt('<p>Adam bir rulo açıyor: mürekkep lekeli, köşeleri yanık bir harita. <i>“Eski bir beyin hazinesi. Ben gidemem, dizlerim tutmaz. Sana {p1} altına veririm.”</i></p><p class="muted"><i>Haritadaki yer adları tanıdık değil.</i></p>', { p1: price }),
+      [{ label: Tt('Haritayı al ({p1} altın)', { p1: price }), value: 1, disabled: g.player.gold < price || met[key] }, { label: 'Defol', value: 0, primary: true }], { cls: 'sk-enc' });
     if (!r) return;
     g.player.gold -= price; met[key] = true;
     const out = swindleOutcome(g, v);
-    if (out.real) { g.player.gold += out.gold; await choice('Harita', `<p>İnanılmaz ama doğru çıkıyor: yarım gün süren bir aramadan sonra yıkık bir duvarın dibinde ${fmt(out.gold)} altınlık bir çömlek buluyorsun.</p>`, [{ label: 'Şans', primary: true }]); }
+    if (out.real) { g.player.gold += out.gold; await choice('Harita', Tt('<p>İnanılmaz ama doğru çıkıyor: yarım gün süren bir aramadan sonra yıkık bir duvarın dibinde {p1} altınlık bir çömlek buluyorsun.</p>', { p1: fmt(out.gold) }), [{ label: 'Şans', primary: true }]); }
     else { addTrait(g, 'calculating', -2); await choice('Harita', '<p>Haritadaki dere yok, tepe yok, ağaç yok. Meyhaneye döndüğünde satıcı da yok.</p>', [{ label: 'Ders olsun', primary: true }]); }
     ctx.refresh(); return;
   }
@@ -221,25 +221,25 @@ export async function visitorTalk(ctx, s, v) {
   if (v.id === 'physician') {
     const p = playerParty(g), wounded = p.troops.reduce((a, t) => a + t.wounded, 0);
     const cost = 20 + wounded * 6;
-    const r = await choice('Gezgin hekim', `<p><i>“Yaralıların var. Kemik sararım, yara dikerim; büyü yapmam.”</i></p>`, [{ label: `Yaralılara baktır (${fmt(cost)} altın)`, value: 1, disabled: !wounded || g.player.gold < cost || met[key] }, { label: 'Sonra', value: 0, primary: true }], { cls: 'sk-enc' });
+    const r = await choice('Gezgin hekim', `<p><i>“Yaralıların var. Kemik sararım, yara dikerim; büyü yapmam.”</i></p>`, [{ label: Tt('Yaralılara baktır ({p1} altın)', { p1: fmt(cost) }), value: 1, disabled: !wounded || g.player.gold < cost || met[key] }, { label: 'Sonra', value: 0, primary: true }], { cls: 'sk-enc' });
     if (!r) return;
     g.player.gold -= cost; met[key] = true;
     let healed = 0; for (const t of p.troops) { const k = Math.ceil(t.wounded * 0.6); t.wounded -= k; healed += k; }
     giveSkillXp(g, 'medicine', 10);
-    await choice('Gezgin hekim', `<p>Hekim bütün gün çalışıyor. Akşama ${fmt(healed)} adam ayakta.</p>`, [{ label: 'Sağ ol', primary: true }]);
+    await choice('Gezgin hekim', Tt('<p>Hekim bütün gün çalışıyor. Akşama {p1} adam ayakta.</p>', { p1: fmt(healed) }), [{ label: 'Sağ ol', primary: true }]);
     ctx.refresh();
   }
 }
 function fortuneText(ctx, s, out, rng) {
   const g = ctx.g;
-  if (!out.real) return `<p>Büyücü kuma bakıp uzun uzun mırıldanıyor: <i>“${rng.pick(['Güneyde bir kapı açılacak.', 'Bir dost seni satacak, bir düşman seni kurtaracak.', 'Kırmızı bir atlı gördüm.'])}”</i></p><p class="muted">Pek bir şey anlamadın.</p>`;
+  if (!out.real) return Tt('<p>Büyücü kuma bakıp uzun uzun mırıldanıyor: <i>“{p1}”</i></p><p class="muted">Pek bir şey anlamadın.</p>', { p1: rng.pick(['Güneyde bir kapı açılacak.', 'Bir dost seni satacak, bir düşman seni kurtaracak.', 'Kırmızı bir atlı gördüm.']) });
   // a true sight: a hideout you do not know, if one is near
   const lair = (g.player.known ? g.settlementsNear(s.x, s.y, 260, ['hideout']) : []).filter(x => !x.cleared && !g.player.known[x.id])
     .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
   if (lair && (out.strength >= 1 || rng.next() < 0.5)) {
     g.player.known[lair.id] = true;
-    g.notify(`Falda görülen yer: ${lair.name}.`, 'war', { type: 'settlement', id: lair.id });
-    return `<p>Kum kendiliğinden kayıyor. Büyücü parmağıyla bir çizgi çekiyor: <i>“Şu yönde, taşların arasında, ateş başında silahlı adamlar.”</i></p><p class="muted">Haritanda bir haydut yuvası belirdi: ${lair.name}.</p>`;
+    g.notify(Tt('Falda görülen yer: {p1}.', { p1: lair.name }), 'war', { type: 'settlement', id: lair.id });
+    return Tt('<p>Kum kendiliğinden kayıyor. Büyücü parmağıyla bir çizgi çekiyor: <i>“Şu yönde, taşların arasında, ateş başında silahlı adamlar.”</i></p><p class="muted">Haritanda bir haydut yuvası belirdi: {p1}.</p>', { p1: lair.name });
   }
   return '<p>Büyücü kuma bakıyor, sonra sana. <i>“Yolun açık. Şimdilik.”</i></p>';
 }

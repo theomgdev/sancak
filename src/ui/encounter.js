@@ -456,7 +456,7 @@ async function ownCaravan(ctx, q) {
   const cargo = Object.entries(q.cargo || {}).map(([gid, n]) => `${n} ${GOODS_NAME(gid)}`).join(', ') || 'boş sandıklar';
   const text = `<p>${cap ? `<b>${cap.name}</b>` : 'Kervanbaşın'} atından inip selam veriyor. <i>“Efendim, ${dest ? dest.name + ' yolundayız' : 'mola veriyoruz'}. Yükümüz: ${cargo}. Bu sefer şimdiye dek ${fmt(q.earned || 0)} altın kazandırdık.”</i></p>`;
   const towns = g.settlementsNear(q.x, q.y, 500, ['town']).filter(s => !g.atWar(g.kingdomOfSettlement(s)?.id, g.playerKingdomId())).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y)).slice(0, 4);
-  const opts = towns.map(s => ({ label: `${s.name} yönüne gönder`, value: s.id }));
+  const opts = towns.map(s => ({ label: Tt('{p1} yönüne gönder', { p1: s.name }), value: s.id }));
   opts.push({ label: 'Yolunuza devam edin', value: null, primary: true });
   const v = await choice(q.name || 'Kervanın', text, opts, { portrait: cap ? ctx.heroPortrait(cap, 140) : shieldOf(g, g.player.clan, 120), cls: 'sk-enc' });
   if (v) { const s = g.settlements[v]; ctx.sim.setDestination(q, s.x, s.y, { type: 'settlement', id: s.id }); q.mode = 'trade'; toast(`${q.name} ${s.name} yoluna koyuldu.`); }
@@ -469,9 +469,9 @@ export async function chiefDown(ctx, c, how) {
   addRenown(g, 10 + Math.round(c.fame / 8)); addTrait(g, 'valor', 4);
   const pool = Object.keys(ITEMS).filter(id => ['1h', '2h', 'polearm'].includes(ITEMS[id].type) && ITEMS[id].tier >= 4);
   const blade = pool.length ? pool[(c.id.length * 7 + g.day) % pool.length] : null; if (blade) addItem(g, blade);
-  g.chronicle(`${h.name}, adı korkuyla anılan ${c.name} haydudunu ${how === 'duel' ? 'teke tek dövüşte' : how === 'lair' ? 'yuvasında' : 'yolda'} yere serdi.`);
+  g.chronicle(Tt('{p1}, adı korkuyla anılan {p2} haydudunu {p3} yere serdi.', { p1: h.name, p2: c.name, p3: how === 'duel' ? 'teke tek dövüşte' : how === 'lair' ? 'yuvasında' : 'yolda' }));
   (g.player.deeds ||= []).push({ day: g.day, kind: 'victory', place: '', foe: c.name, count: 1, strong: true });
-  await choice(`${c.name} düştü`, `<p>${how === 'duel' ? 'Kılıcı elinden kaydı, dizleri çözüldü.' : 'Reisleri düşünce çetenin kalanı dört bir yana dağıldı.'} Köylerde bu akşam ateşler daha rahat yanacak.</p><p class="pos">Başındaki ödül: +${fmt(gold)} altın${blade ? (' ' + Tt('· {p1} artık senin', { p1: ITEMS[blade].name })) : ''}</p>`, [{ label: 'Devam', primary: true }]);
+  await choice(Tt('{p1} düştü', { p1: c.name }), Tt('<p>{p1} Köylerde bu akşam ateşler daha rahat yanacak.</p><p class="pos">Başındaki ödül: +{p2} altın{p3}</p>', { p1: how === 'duel' ? 'Kılıcı elinden kaydı, dizleri çözüldü.' : 'Reisleri düşünce çetenin kalanı dört bir yana dağıldı.', p2: fmt(gold), p3: blade ? (' ' + Tt('· {p1} artık senin', { p1: ITEMS[blade].name })) : '' }), [{ label: 'Devam', primary: true }]);
 }
 async function singleCombat(ctx, q, c) {
   const g = ctx.g, h = playerHero(g);
@@ -485,7 +485,7 @@ async function singleCombat(ctx, q, c) {
     const take = Math.round(g.player.gold / 3); g.player.gold -= take; h.hp = Math.max(15, (h.hp || 100) - 40);
     c.fame = Math.min(100, c.fame + 6);
     g.player.safeUntil = g.day * 24 + g.hour + 6;
-    await choice('Yenildin', `<p>${c.name} kılıcının ucunu boğazına dayıyor, sonra gülerek çekiyor. <i>“Sözüm söz. Canın sende kalsın; keseni ben alayım.”</i></p><p class="neg">−${fmt(take)} altın. Yaralısın. Adın onun türküsünde geçecek.</p>`, [{ label: 'Devam', primary: true }]);
+    await choice('Yenildin', Tt('<p>{p1} kılıcının ucunu boğazına dayıyor, sonra gülerek çekiyor. <i>“Sözüm söz. Canın sende kalsın; keseni ben alayım.”</i></p><p class="neg">−{p2} altın. Yaralısın. Adın onun türküsünde geçecek.</p>', { p1: c.name, p2: fmt(take) }), [{ label: 'Devam', primary: true }]);
   }
   ctx.refresh();
 }
@@ -495,9 +495,9 @@ function vetNews(ctx, news) {
   const g = ctx.g;
   for (const e of news) {
     const t = veteranTitle(e.v);
-    if (e.kind === 'fell') { g.player.vetGriefUntil = g.day + 4; g.notify(`${t} düştü. ${e.v.battles} savaş görmüştü. Adamlar bu akşam onun için kadeh kaldıracak.`, 'war'); if (e.v.battles >= 8) g.chronicle(`${e.v.home} doğumlu ${t}, ${e.v.battles}. savaşında can verdi.`); }
-    else if (e.kind === 'scar') g.notify(`${t} ağır yaralandı ve kalıcı bir iz taşıyacak: ${SCARS[e.v.scar].name.toLowerCase()}.`, 'war');
-    else g.notify(`Bölükte bir ad dolaşmaya başladı: ${t}, ${e.v.home} doğumlu. Savaştan savaşa sağ çıkıyor.`, 'good');
+    if (e.kind === 'fell') { g.player.vetGriefUntil = g.day + 4; g.notify(Tt('{p1} düştü. {p2} savaş görmüştü. Adamlar bu akşam onun için kadeh kaldıracak.', { p1: t, p2: e.v.battles }), 'war'); if (e.v.battles >= 8) g.chronicle(Tt('{p1} doğumlu {p2}, {p3}. savaşında can verdi.', { p1: e.v.home, p2: t, p3: e.v.battles })); }
+    else if (e.kind === 'scar') g.notify(Tt('{p1} ağır yaralandı ve kalıcı bir iz taşıyacak: {p2}.', { p1: t, p2: SCARS[e.v.scar].name.toLowerCase() }), 'war');
+    else g.notify(Tt('Bölükte bir ad dolaşmaya başladı: {p1}, {p2} doğumlu. Savaştan savaşa sağ çıkıyor.', { p1: t, p2: e.v.home }), 'good');
   }
 }
 
@@ -508,9 +508,9 @@ async function lureMen(ctx, q, h, room, name, art) {
   addTrait(g, 'honor', -1);
   if (r.caught) { changeRelation(g, h, -15); remember(g, h, 'lured'); }
   const say = r.ok
-    ? `<p>Gece, nöbet değişirken adamların ateşlerin arasında dolaşıyor. Sabah ${fmt(r.men)} asker sancağının altında duruyor; ellerinde ilk kez para var.</p><p class="pos">+${fmt(r.men)} asker · −${fmt(r.cost)} altın</p>`
+    ? Tt('<p>Gece, nöbet değişirken adamların ateşlerin arasında dolaşıyor. Sabah {p1} asker sancağının altında duruyor; ellerinde ilk kez para var.</p><p class="pos">+{p2} asker · −{p3} altın</p>', { p1: fmt(r.men), p2: fmt(r.men), p3: fmt(r.cost) })
     : `<p>Teklif bir çavuşun kulağından beyinin kulağına gitti. Kimse gelmedi.</p>`;
-  const tail = r.caught ? `<p class="neg">${h.name} ne yaptığını öğrendi.</p>` : '<p class="muted">Kimse görmedi, kimse duymadı. Şimdilik.</p>';
+  const tail = r.caught ? Tt('<p class="neg">{p1} ne yaptığını öğrendi.</p>', { p1: h.name }) : '<p class="muted">Kimse görmedi, kimse duymadı. Şimdilik.</p>';
   await choice(name, say + tail, [{ label: 'Devam', primary: true }], { portrait: art, cls: 'sk-enc' });
   await companionsJudge(ctx, 'lure');
   ctx.refresh();
@@ -524,7 +524,7 @@ async function refugeeDeed(ctx, q, v, name, art) {
     if (!giveFood(g, feedNeed(q), FOOD_IDS, GOODS)) return;
     addTrait(g, 'mercy', 1); addRenown(g, 2);
     for (const n of home?.notables || []) changeRelation(g, n, 4);
-    say = `<p>Çuvallar açılıyor, ekmek elden ele dolaşıyor. Bir kadın elini öpmeye uzanıyor; çekiyorsun. Kafile bu gece aç yatmayacak.</p><p class="pos">Merhamet · ün +2 · ${home?.name || 'köy'} ileri gelenleri seni hayırla anacak</p>`;
+    say = Tt('<p>Çuvallar açılıyor, ekmek elden ele dolaşıyor. Bir kadın elini öpmeye uzanıyor; çekiyorsun. Kafile bu gece aç yatmayacak.</p><p class="pos">Merhamet · ün +2 · {p1} ileri gelenleri seni hayırla anacak</p>', { p1: home?.name || 'köy' });
     await companionsJudge(ctx, 'mercy');
   } else if (v === 'rf_settle') {
     const s = settleTargets(g, p)[0]; if (!s) return;
@@ -533,10 +533,10 @@ async function refugeeDeed(ctx, q, v, name, art) {
   } else if (v === 'rf_recruit') {
     const room = partyLimit(g, ctx.sim).total - troopCount(p);
     const k = takeVolunteers(g, q, p, room); if (!k) return;
-    say = `<p>${fmt(k)} genç anasına babasına sarılıp sancağının altına geçiyor. <i>“Köyümüzü yakanları bir gün biz de bulacağız.”</i></p><p class="pos">+${fmt(k)} acemi</p>`;
+    say = Tt('<p>{p1} genç anasına babasına sarılıp sancağının altına geçiyor. <i>“Köyümüzü yakanları bir gün biz de bulacağız.”</i></p><p class="pos">+{p2} acemi</p>', { p1: fmt(k), p2: fmt(k) });
   } else if (v === 'rf_rob') {
     const gold = robColumn(g, q); addTrait(g, 'honor', -2); addTrait(g, 'mercy', -2);
-    say = `<p>Bohçalar yere dökülüyor. Birkaç bakır, bir gümüş küpe, bir kaşık. Kimse karşı koymuyor; yalnızca bakıyorlar.</p><p class="neg">+${fmt(gold)} altın · şeref ve merhamet düştü · suç kaydın kabardı</p>`;
+    say = Tt('<p>Bohçalar yere dökülüyor. Birkaç bakır, bir gümüş küpe, bir kaşık. Kimse karşı koymuyor; yalnızca bakıyorlar.</p><p class="neg">+{p1} altın · şeref ve merhamet düştü · suç kaydın kabardı</p>', { p1: fmt(gold) });
     await companionsJudge(ctx, 'robbery');
   }
   await choice(name, say, [{ label: 'Devam', primary: true }], { portrait: art, cls: 'sk-enc' });

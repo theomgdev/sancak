@@ -126,13 +126,13 @@ export function openCaravanserai(ctx, s, onChange) {
     P.body.append(el('div.sk-section', {}, 'Yeni kervan donat'), kinds, el('div.sk-section', {}, 'Kervanbaşı'), capSel,
       el('div.sk-cv__go', {}, el('button.sk-btn.primary', { disabled: g.player.gold < k.cost || mine.length >= maxCaravans(g) ? true : null, onclick: async () => {
         const cap = captain ? g.heroes[captain] : null;
-        const v = await choice('Kervanı yola çıkar', `<p>${k.name} için <b>${fmt(k.cost)}</b> altın ödeyeceksin.${cap ? (' ' + Tt('{p1} kervanın başına geçecek ve bölüğünden ayrılacak.', { p1: cap.name })) : ''}</p>`, [{ label: 'Yola çıkar', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
+        const v = await choice('Kervanı yola çıkar', Tt('<p>{p1} için <b>{p2}</b> altın ödeyeceksin.{p3}</p>', { p1: k.name, p2: fmt(k.cost), p3: cap ? (' ' + Tt('{p1} kervanın başına geçecek ve bölüğünden ayrılacak.', { p1: cap.name })) : '' }), [{ label: 'Yola çıkar', value: 'y', primary: true }, { label: 'Vazgeç', value: 'n' }]);
         if (v !== 'y') return;
         const r = launchCaravan(g, sim, s, k.id, captain);
         if (!r.ok) return toast(r.why, 'war');
         captain = null;
         toast(`${r.party.name} develeri yükledi, ${s.name} kapısından çıktı.`, 'good'); ctx.audio?.sfx?.('coins'); ctx.refresh(); onChange && onChange(); draw();
-      } }, `Kervanı yola çıkar · ${fmt(k.cost)} altın`)));
+      } }, Tt('Kervanı yola çıkar · {p1} altın', { p1: fmt(k.cost) }))));
     if (mine.length) {
       P.body.append(el('div.sk-section', {}, 'Yoldaki kervanların'));
       for (const p of mine) {
@@ -142,18 +142,18 @@ export function openCaravanserai(ctx, s, onChange) {
         const cargoVal = Object.entries(p.cargo || {}).reduce((a, [gid, n]) => a + (GOODS[gid]?.basePrice || 0) * n, 0);
         P.body.append(el('div.sk-cv', {},
           el('div.sk-cv__main', {},
-            el('b', {}, p.name), el('span.muted', {}, ` · ${troopCount(p)} kişi · ${cap ? cap.name : 'kiralık kervanbaşı'} · kâr ×${caravanProfitMul(g, p).toFixed(2)}`),
+            el('b', {}, p.name), el('span.muted', {}, (' ' + Tt('· {p1} kişi · {p2} · kâr ×{p3}', { p1: troopCount(p), p2: cap ? cap.name : 'kiralık kervanbaşı', p3: caravanProfitMul(g, p).toFixed(2) }))),
             el('div', {}, dest ? `Yolda: ${dest.name}` : 'Mola veriyor', last ? el('span.muted', {}, ` · son durak ${last.name} (+${fmt(p.lastStop.n)})`) : null),
             el('div.muted', {}, `Yük: ${Object.entries(p.cargo || {}).map(([gid, n]) => `${GOODS[gid]?.name} ×${n}`).join(', ') || 'boş'} (~${fmt(cargoVal)} altın) · toplam kazanç ${fmt(p.earned || 0)}`)),
           el('div.sk-cv__acts', {},
             el('button.sk-btn.small', { onclick: () => { P.close(); ctx.closeTown?.(); ctx.focusParty?.(p.id); } }, 'Haritada göster'),
             el('button.sk-btn.small.danger', { onclick: async () => {
-              const v = await choice('Kervanı dağıt', `<p>${p.name} dağıtılacak. Develer ve arabalar satılır, sana ${fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3))} altın kalır.${cap ? (' ' + Tt('{p1} bölüğüne döner.', { p1: cap.name })) : ''}</p>`, [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
+              const v = await choice('Kervanı dağıt', Tt('<p>{p1} dağıtılacak. Develer ve arabalar satılır, sana {p2} altın kalır.{p3}</p>', { p1: p.name, p2: fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3)), p3: cap ? (' ' + Tt('{p1} bölüğüne döner.', { p1: cap.name })) : '' }), [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
               if (v === 'y') { const back = disbandCaravan(g, p); toast(`Kervan dağıtıldı: +${fmt(back)} altın.`); ctx.refresh(); onChange && onChange(); draw(); }
             } }, 'Dağıt'))));
       }
       const avg = recentIncome(g.player.cvLog, 7, g.day);
-      P.body.append(el('p.muted', {}, `Son yedi günde kervanlar günde ortalama ${fmt(avg)} altın getirdi.`));
+      P.body.append(el('p.muted', {}, Tt('Son yedi günde kervanlar günde ortalama {p1} altın getirdi.', { p1: fmt(avg) })));
     }
   }
   draw();

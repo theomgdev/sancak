@@ -311,7 +311,7 @@ export class Game {
     if (p.owner === 'player' && p.kind === 'caravan' && !p.disbanding) {
       const cap = p.captain && this.heroes[p.captain];
       if (cap) { cap.caravan = null; if (cap.alive && this.player && !this.player.companions.includes(cap.id)) { this.player.companions.push(cap.id); cap.party = this.player.partyId; } }
-      this.notify(`${p.name || 'Kervanın'} yolda dağıtıldı. Mallar ve muhafızlar kayıp${cap ? Tt('; {p1} sağ kurtulup bölüğüne döndü', { p1: cap.name }) : ''}.`, 'war');
+      this.notify(Tt('{p1} yolda dağıtıldı. Mallar ve muhafızlar kayıp{p2}.', { p1: p.name || 'Kervanın', p2: cap ? Tt('; {p1} sağ kurtulup bölüğüne döndü', { p1: cap.name }) : '' }), 'war');
     }
     delete this.parties[p.id];
     this.emit('partyRemoved', p);
@@ -376,8 +376,8 @@ export class Game {
 
 export function clanName(rng, culture) {
   const base = makeName(rng, culture, false);
-  const fmt = { steppe: n => `${n} Oğulları`, north: n => `${n}ingler`, west: n => `${n} Hanedanı`, desert: n => `Benî ${n}`,
-    empire: n => `${n}os Evi`, forest: n => `${n}viçler`, highland: n => `Mac${n.toLowerCase()} Klanı` }[culture] || (n => `${n} Hanedanı`);
+  const fmt = { steppe: n => Tt('{p1} Oğulları', { p1: n }), north: n => `${n}ingler`, west: n => Tt('{p1} Hanedanı', { p1: n }), desert: n => `Benî ${n}`,
+    empire: n => `${n}os Evi`, forest: n => Tt('{p1}viçler', { p1: n }), highland: n => Tt('Mac{p1} Klanı', { p1: n.toLowerCase() }) }[culture] || (n => Tt('{p1} Hanedanı', { p1: n }));
   return fmt(base);
 }
 

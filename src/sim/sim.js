@@ -584,7 +584,7 @@ export class Sim {
     if (e && (att.leader === e.lord || def.leader === e.lord)) {
       const mine = att.leader === e.lord ? att : def, foe = mine === att ? def : att;
       const r = enlistedBattle(g, w === mine, troopCount(foe));
-      if (r) g.notify(r.won ? `Beyin saflarında savaştın ve kazandınız. ${r.share} altın pay, ${r.hurt} yara.${r.promoted ? (' ' + Tt('Rütben yükseldi: {p1}.', { p1: r.promoted })) : ''}` : `Beyin bölüğü bozguna uğradı. ${r.hurt} yara aldın.`, r.won ? 'good' : 'war');
+      if (r) g.notify(r.won ? Tt('Beyin saflarında savaştın ve kazandınız. {p1} altın pay, {p2} yara.{p3}', { p1: r.share, p2: r.hurt, p3: r.promoted ? (' ' + Tt('Rütben yükseldi: {p1}.', { p1: r.promoted })) : '' }) : Tt('Beyin bölüğü bozguna uğradı. {p1} yara aldın.', { p1: r.hurt }), r.won ? 'good' : 'war');
     }
     g.emit('battle', { a: att.id, d: def.id, winner: w?.id, x: att.x, y: att.y });
   }
@@ -613,8 +613,8 @@ export class Sim {
       if (h && w.kind !== 'bandit') {
         if (w.kind === 'player') { g.player.prisonerHeroes.push(h.id); h.prisonerOf = 'player'; h.party = null; }
         else { h.prisonerOf = w.id; h.party = null; (w.heroPrisoners ||= []).push(h.id); }
-        g.chronicle(`${h.name}, ${partyName(g, w)} tarafından esir alındı.`);
-        if (l.kind !== 'player') { if (h.relation >= 10 || this.g.playerKingdomId() === l.kingdom) g.notify(`${h.name} esir düştü.`, 'war'); l.leader = null; }
+        g.chronicle(Tt('{p1}, {p2} tarafından esir alındı.', { p1: h.name, p2: partyName(g, w) }));
+        if (l.kind !== 'player') { if (h.relation >= 10 || this.g.playerKingdomId() === l.kingdom) g.notify(Tt('{p1} esir düştü.', { p1: h.name }), 'war'); l.leader = null; }
       } else if (h) { h.party = null; h.hp = 20; }
     }
     // prisoners: wounded of loser become prisoners for winner
@@ -646,10 +646,10 @@ export class Sim {
     p.besieging = s.id; p.path = null; p.target = null;
     for (const q of Object.values(g.parties)) if (q.army === p.id) q.besieging = s.id;
     const k = g.kingdoms[p.kingdom];
-    g.chronicle(`${k?.name || ''} ordusu ${s.name} kuşatmasına başladı.`);
+    g.chronicle(Tt('{p1} ordusu {p2} kuşatmasına başladı.', { p1: k?.name || '', p2: s.name }));
     const pk = g.playerKingdomId();
-    if (pk && g.kingdomOfSettlement(s)?.id === pk) g.notify(`${s.name} kuşatma altında!`, 'war', { type: 'settlement', id: s.id });
-    else g.notifyFrom(s.x, s.y, `${s.name} kuşatıldı.`, 'war', { type: 'settlement', id: s.id });
+    if (pk && g.kingdomOfSettlement(s)?.id === pk) g.notify(Tt('{p1} kuşatma altında!', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
+    else g.notifyFrom(s.x, s.y, Tt('{p1} kuşatıldı.', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
   }
   sieges() {
     const g = this.g;
@@ -680,7 +680,7 @@ export class Sim {
     s.garrison = s.garrison.filter(t => t.count > 0);
     if (cs.militia) s.militia = Math.max(0, s.militia - (cs.militia.killed || 0) - (cs.militia.wounded || 0));
     if (res.winner === 'attacker') this.captureSettlement(p, s);
-    else { g.chronicle(`${s.name} surları saldırıya dayandı.`); this.endSiege(s); }
+    else { g.chronicle(Tt('{p1} surları saldırıya dayandı.', { p1: s.name })); this.endSiege(s); }
   }
   captureSettlement(p, s, byPlayer = false) {
     const g = this.g;
@@ -699,8 +699,8 @@ export class Sim {
     const n = Math.min(40, Math.floor(troopCount(p) * 0.2));
     let left = n; for (const t of p.troops) { if (left <= 0) break; const m = Math.min(left, t.count - t.wounded); if (m > 0) { removeTroops(p, t.id, m); s.garrison.push({ id: t.id, count: m, wounded: 0, xp: 0 }); left -= m; } }
     const nk = g.kingdomOfClan(newClan.id);
-    g.chronicle(`${s.name}, ${nk ? nk.name : newClan.name} eline geçti.`);
-    { const pk = g.playerKingdomId(); g.notifyFrom(s.x, s.y, `${s.name} ${nk ? nk.short || nk.name : newClan.name} tarafından ele geçirildi.`, 'war', { type: 'settlement', id: s.id }, (pk && (oldK?.id === pk || nk?.id === pk)) || newClan.id === g.player.clan); }
+    g.chronicle(Tt('{p1}, {p2} eline geçti.', { p1: s.name, p2: nk ? nk.name : newClan.name }));
+    { const pk = g.playerKingdomId(); g.notifyFrom(s.x, s.y, Tt('{p1} {p2} tarafından ele geçirildi.', { p1: s.name, p2: nk ? nk.short || nk.name : newClan.name }), 'war', { type: 'settlement', id: s.id }, (pk && (oldK?.id === pk || nk?.id === pk)) || newClan.id === g.player.clan); }
     if (oldK) oldK.exhaustion[nk?.id] = (oldK.exhaustion[nk?.id] || 0) + 8;
     this.endSiege(s);
     // lords inside become prisoners or flee
@@ -724,9 +724,9 @@ export class Sim {
           v.raidedUntil = g.day + 14; v.hearth = Math.max(50, Math.round(v.hearth * 0.85));
           p.gold += Math.round(v.hearth * 1.5); p.food += 20;
           p.target = null; p.raidHours = 0; p.mode = 'idle';
-          g.chronicle(`${v.name} köyü yağmalandı.`);
+          g.chronicle(Tt('{p1} köyü yağmalandı.', { p1: v.name }));
           if (this.rng.chance(0.6)) spawnColumn(g, v); // some families take the road
-          const pk = g.playerKingdomId(); if (pk && g.kingdomOfSettlement(v)?.id === pk) g.notify(`${v.name} yağmalandı!`, 'war', { type: 'settlement', id: v.id });
+          const pk = g.playerKingdomId(); if (pk && g.kingdomOfSettlement(v)?.id === pk) g.notify(Tt('{p1} yağmalandı!', { p1: v.name }), 'war', { type: 'settlement', id: v.id });
           const vk = g.kingdomOfSettlement(v); if (vk) vk.exhaustion[p.kingdom] = (vk.exhaustion[p.kingdom] || 0) + 1.5;
         }
       }
@@ -739,8 +739,8 @@ export class Sim {
     if (!has && k.alive) {
       k.alive = false; k.wars = [];
       for (const ok of Object.values(g.kingdoms)) ok.wars = ok.wars.filter(w => w !== k.id);
-      g.chronicle(`${k.name} yıkıldı. Hanedanlar dağıldı.`);
-      g.notifyFrom(k.x, k.y, `${k.name} yıkıldı!`, 'war', null, g.playerKingdomId() === k.id);
+      g.chronicle(Tt('{p1} yıkıldı. Hanedanlar dağıldı.', { p1: k.name }));
+      g.notifyFrom(k.x, k.y, Tt('{p1} yıkıldı!', { p1: k.name }), 'war', null, g.playerKingdomId() === k.id);
       // clans join a neighbour
       const others = Object.values(g.kingdoms).filter(o => o.alive && o !== k).sort((a, b) => dist(a.x, a.y, k.x, k.y) - dist(b.x, b.y, k.x, k.y));
       if (k.clans.includes(g.player?.clan)) {
@@ -770,9 +770,9 @@ export class Sim {
     const out = plagueDay(g, this.rng, s => s.owner === pc);
     const pp = g.player && g.parties[g.player.partyId];
     const own = s => s.owner === pc || (pp && Math.hypot(s.x - pp.x, s.y - pp.y) < 300);
-    for (const s of out.started) { g.chronicle(`${s.name} şehrinde salgın başladı.`); g.notifyFrom(s.x, s.y, `${s.name} şehrinde salgın başladı${s.plague.quarantine ? '; kapılar kapandı' : ''}.`, 'war', { type: 'settlement', id: s.id }, own(s)); }
-    for (const [a, s] of out.spread) { g.chronicle(`Salgın ${a.name} şehrinden ${s.name} şehrine sıçradı.`); g.notifyFrom(s.x, s.y, `Salgın yollardan ${s.name} şehrine taşındı${s.plague.quarantine ? '; kapılar kapandı' : ''}.`, 'war', { type: 'settlement', id: s.id }, own(s)); }
-    for (const s of out.ended) g.notifyFrom(s.x, s.y, `${s.name} şehrinde salgın dindi.`, 'good', { type: 'settlement', id: s.id }, own(s));
+    for (const s of out.started) { g.chronicle(Tt('{p1} şehrinde salgın başladı.', { p1: s.name })); g.notifyFrom(s.x, s.y, Tt('{p1} şehrinde salgın başladı{p2}.', { p1: s.name, p2: s.plague.quarantine ? '; kapılar kapandı' : '' }), 'war', { type: 'settlement', id: s.id }, own(s)); }
+    for (const [a, s] of out.spread) { g.chronicle(Tt('Salgın {p1} şehrinden {p2} şehrine sıçradı.', { p1: a.name, p2: s.name })); g.notifyFrom(s.x, s.y, Tt('Salgın yollardan {p1} şehrine taşındı{p2}.', { p1: s.name, p2: s.plague.quarantine ? '; kapılar kapandı' : '' }), 'war', { type: 'settlement', id: s.id }, own(s)); }
+    for (const s of out.ended) g.notifyFrom(s.x, s.y, Tt('{p1} şehrinde salgın dindi.', { p1: s.name }), 'good', { type: 'settlement', id: s.id }, own(s));
   }
   price(s, gid) {
     const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;
@@ -824,7 +824,7 @@ export class Sim {
           (w.history ||= []).push(profit); if (w.history.length > 14) w.history.shift();
           if (w.owner === 'player') {
             g.player.gold += profit; g.player.workshopIncome = (g.player.workshopIncome || 0) + profit; logIncome(g, 'wsLog', profit);
-            if (g.day % 7 === 0 && w.history.length >= 7 && w.history.slice(-7).reduce((a, b) => a + b, 0) < 0) g.notify(`${s.name} şehrindeki ${WORKSHOP_INDEX[w.type]?.name || 'atölyen'} bu hafta zarar etti. Başka bir zanaata dönüştürmeyi düşünebilirsin.`, 'war', { type: 'settlement', id: s.id });
+            if (g.day % 7 === 0 && w.history.length >= 7 && w.history.slice(-7).reduce((a, b) => a + b, 0) < 0) g.notify(Tt('{p1} şehrindeki {p2} bu hafta zarar etti. Başka bir zanaata dönüştürmeyi düşünebilirsin.', { p1: s.name, p2: WORKSHOP_INDEX[w.type]?.name || 'atölyen' }), 'war', { type: 'settlement', id: s.id });
           } else if (g.day % 7 === (hashStr(s.id) % 7) && w.history.length >= 10 && w.history.reduce((a, b) => a + b, 0) < 0) aiRetoolWorkshop(this, s, w);
         }
         s.foodShortFrac = foodNeed > 0 ? foodShort / foodNeed : 0;
@@ -859,14 +859,14 @@ export class Sim {
       if (s.kind === 'village' && g.day >= s.raidedUntil) {
         const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
         if (val > 400 && s.boundTo && villagers < 140 && this.rng.chance(0.5)) {
-          const p = g.makeParty('villager', s.x + 1, s.y + 1, { home: s.id, name: `${s.name} Köylüleri` });
+          const p = g.makeParty('villager', s.x + 1, s.y + 1, { home: s.id, name: Tt('{p1} Köylüleri', { p1: s.name }) });
           addTroops(p, PEASANTS[2] || PEASANTS[0], this.rng.int(6, 16));
           for (const [gid, n] of Object.entries(s.store)) { const m = Math.floor(n); if (m > 0) p.cargo[gid] = m; }
           s.store = {}; villagers++;
           this.thinkVillager(p);
         }
       } else if (s.kind === 'town' && caravans < 60 && this.rng.chance(0.06)) {
-        const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name: `${s.name} Kervanı` });
+        const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name: Tt('{p1} Kervanı', { p1: s.name }) });
         addTroops(p, CARAVAN.master, 1); addTroops(p, CARAVAN.guard, this.rng.int(10, 24)); if (this.rng.chance(0.4)) addTroops(p, CARAVAN.veteran, this.rng.int(2, 8));
         p.gold = 800; caravans++;
         const cheap = GOOD_IDS.slice().sort(() => this.rng.next() - 0.5).slice(0, 3);
@@ -886,8 +886,8 @@ export class Sim {
     const g = this.g;
     for (const n of chiefsDaily(g, this.rng)) {
       const lair = g.settlements[n.chief.lair];
-      if (n.kind === 'rise') g.notify(`Yollarda yeni bir ad dolaşıyor: ${n.chief.name}. ${lair ? lair.name + ' civarında adam topluyormuş.' : ''}`, 'war');
-      else g.notify(`${n.chief.name} ${n.village.name} köyünü bastı. Köylüler korku içinde.`, 'war', { type: 'settlement', id: n.village.id });
+      if (n.kind === 'rise') g.notify(Tt('Yollarda yeni bir ad dolaşıyor: {p1}. {p2}', { p1: n.chief.name, p2: lair ? lair.name + ' civarında adam topluyormuş.' : '' }), 'war');
+      else g.notify(Tt('{p1} {p2} köyünü bastı. Köylüler korku içinde.', { p1: n.chief.name, p2: n.village.name }), 'war', { type: 'settlement', id: n.village.id });
     }
   }
   // men who walked away from a war that went on too long: better armed than looters, hungrier than soldiers
@@ -918,7 +918,7 @@ export class Sim {
     const chief = s.chief && g.chiefs?.[s.chief];
     const leads = chief && !chief.dead && !chiefParty(g, chief);
     let n = size || this.rng.int(bt.size[0], bt.size[1]);
-    if (leads) { n = chiefBandSize(chief, n); p.chief = chief.id; p.name = `${chief.name} çetesi`; }
+    if (leads) { n = chiefBandSize(chief, n); p.chief = chief.id; p.name = Tt('{p1} çetesi', { p1: chief.name }); }
     for (let i = 0; i < n; i++) addTroops(p, this.rng.pick(bt.troops), 1);
     if (leads) addTroops(p, bt.boss, 2 + Math.floor(chief.fame / 40));
     else if (this.rng.chance(0.15)) addTroops(p, bt.boss, 1);
@@ -1023,8 +1023,8 @@ export class Sim {
     const g = this.g;
     if (k.wars.includes(o.id)) return;
     k.wars.push(o.id); o.wars.push(k.id);
-    g.chronicle(`${k.name}, ${o.name} üzerine savaş ilan etti.`);
-    { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, `${k.short || k.name} ile ${o.short || o.name} arasında savaş başladı!`, 'war', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
+    g.chronicle(Tt('{p1}, {p2} üzerine savaş ilan etti.', { p1: k.name, p2: o.name }));
+    { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, Tt('{p1} ile {p2} arasında savaş başladı!', { p1: k.short || k.name, p2: o.short || o.name }), 'war', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
     g.emit('war', { a: k.id, b: o.id });
   }
   makePeace(k, o) {
@@ -1033,8 +1033,8 @@ export class Sim {
     k.truces[o.id] = g.day + 30; o.truces[k.id] = g.day + 30;
     k.exhaustion[o.id] = 0; o.exhaustion[k.id] = 0;
     for (const s of Object.values(g.settlements)) if (s.siege) { const p = g.parties[s.siege.by]; if (p && ((p.kingdom === k.id && g.kingdomOfSettlement(s) === o) || (p.kingdom === o.id && g.kingdomOfSettlement(s) === k))) this.endSiege(s); }
-    g.chronicle(`${k.name} ile ${o.name} barış yaptı.`);
-    { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, `${k.short || k.name} ile ${o.short || o.name} barış imzaladı.`, 'peace', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
+    g.chronicle(Tt('{p1} ile {p2} barış yaptı.', { p1: k.name, p2: o.name }));
+    { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, Tt('{p1} ile {p2} barış imzaladı.', { p1: k.short || k.name, p2: o.short || o.name }), 'peace', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
     g.emit('peace', { a: k.id, b: o.id });
   }
   life() {
@@ -1059,8 +1059,8 @@ export class Sim {
         kid.skills = Object.fromEntries(Object.keys(kid.skills).map(s => [s, 0]));
         h.children.push(kid.id); if (father) father.children.push(kid.id);
         const c = g.clans[kid.clan]; if (c) c.members.push(kid.id);
-        if (kid.clan === g.player.clan) g.notify(`${kid.name} dünyaya geldi! Hanedanın büyüyor.`, 'family', { type: 'hero', id: kid.id });
-        else if (h.relation > 10 || father?.relation > 10) g.notify(`${h.name} bir ${female ? 'kız' : 'oğul'} doğurdu: ${kid.name}.`, 'family', { type: 'hero', id: kid.id });
+        if (kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id });
+        else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }
       // AI marriages
       if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player.clan && h.id !== g.player.heroId && this.rng.chance(0.004)) {
@@ -1085,10 +1085,10 @@ export class Sim {
     if (c && c.leader === h.id) {
       const heirs = c.members.map(id => g.heroes[id]).filter(x => x && x.alive && g.age(x) >= 16).sort((a, b) => g.age(b) - g.age(a));
       const heir = heirs.find(x => x.father === h.id || x.mother === h.id) || heirs[0];
-      if (heir) { c.leader = heir.id; g.chronicle(`${h.name} ${cause} sebebiyle öldü. ${c.name} başına ${heir.name} geçti.`); }
-    } else g.chronicle(`${h.name} öldü (${cause}).`);
+      if (heir) { c.leader = heir.id; g.chronicle(Tt('{p1} {p2} sebebiyle öldü. {p3} başına {p4} geçti.', { p1: h.name, p2: cause, p3: c.name, p4: heir.name })); }
+    } else g.chronicle(Tt('{p1} öldü ({p2}).', { p1: h.name, p2: cause }));
     if (h.id === g.player.heroId) g.emit('playerDeath', h);
-    else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(`${h.name} hayatını kaybetti (${cause}).`, 'family', { type: 'hero', id: h.id });
+    else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(Tt('{p1} hayatını kaybetti ({p2}).', { p1: h.name, p2: cause }), 'family', { type: 'hero', id: h.id });
   }
 }
 
@@ -1102,6 +1102,6 @@ export function terrainFor(b) {
 }
 export function partyName(g, p) {
   if (p.kind === 'player') return g.heroes[g.player.heroId]?.name || 'Sen';
-  if (p.kind === 'lord') { const h = g.heroes[p.leader]; return h ? `${h.name} birliği` : 'Soylu birliği'; }
+  if (p.kind === 'lord') { const h = g.heroes[p.leader]; return h ? Tt('{p1} birliği', { p1: h.name }) : 'Soylu birliği'; }
   return p.name || { caravan: 'Kervan', villager: 'Köylüler', bandit: 'Haydutlar', deserter: 'Asker kaçakları', refugee: 'Göçmenler' }[p.kind] || 'Bölük';
 }

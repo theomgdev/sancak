@@ -210,12 +210,12 @@ export function openSmithy(ctx, s) {
     for (const p of list) {
       const known = st.unlocked.includes(p.id);
       const tooHard = (METAL_SKILL[p.material] ?? 0) > skill();
-      const stat = p.stats.swing != null ? `kesme ${p.stats.swing} · saplama ${p.stats.thrust}` : p.stats.reach != null ? `menzil +${p.stats.reach} · hız ${p.stats.speed >= 0 ? '+' : ''}${p.stats.speed}` : `hız ${p.stats.speed >= 0 ? '+' : ''}${p.stats.speed}${p.stats.block ? ' · savunma +' + p.stats.block : ''}`;
-      parts.append(el('button.sk-sm__part', { class: (sel[slot] === p.id ? 'on' : '') + (known ? '' : ' locked'), disabled: known ? null : true, tip: known ? (tooHard ? `Bu metal için Demircilik ${METAL_SKILL[p.material]} gerek (yine de deneyebilirsin, kalite düşer)` : null) : 'Henüz öğrenilmedi: silah eriterek ya da dövdükçe açılır', onclick: () => {
+      const stat = p.stats.swing != null ? `kesme ${p.stats.swing} · saplama ${p.stats.thrust}` : p.stats.reach != null ? Tt('menzil +{p1} · hız {p2}{p3}', { p1: p.stats.reach, p2: p.stats.speed >= 0 ? '+' : '', p3: p.stats.speed }) : Tt('hız {p1}{p2}{p3}', { p1: p.stats.speed >= 0 ? '+' : '', p2: p.stats.speed, p3: p.stats.block ? ' · savunma +' + p.stats.block : '' });
+      parts.append(el('button.sk-sm__part', { class: (sel[slot] === p.id ? 'on' : '') + (known ? '' : ' locked'), disabled: known ? null : true, tip: known ? (tooHard ? Tt('Bu metal için Demircilik {p1} gerek (yine de deneyebilirsin, kalite düşer)', { p1: METAL_SKILL[p.material] }) : null) : 'Henüz öğrenilmedi: silah eriterek ya da dövdükçe açılır', onclick: () => {
         sel[slot] = p.id; if (slot === 'blade' && p) sel.head = null; if (slot === 'head') sel.blade = null; draw();
       } }, known ? p.name : '???', el('span.t', {}, known ? stat : '')));
     }
-    box.append(parts, el('p.muted', { style: { fontSize: '.84rem', marginTop: '.6rem' } }, `${st.unlocked.length}/${Object.keys(CRAFT_PART_INDEX).length} parça biliniyor.`));
+    box.append(parts, el('p.muted', { style: { fontSize: '.84rem', marginTop: '.6rem' } }, Tt('{p1}/{p2} parça biliniyor.', { p1: st.unlocked.length, p2: Object.keys(CRAFT_PART_INDEX).length })));
     return box;
   }
 
@@ -264,7 +264,7 @@ export function openSmithy(ctx, s) {
     ctx.audio?.sfx?.('hammer');
     cv.classList.add('sk-sm__spark');
     const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
-    choice('Örsten çıktı', `<p><b>${item.name}</b>: ${qName} bir iş. Kesme ${item.stats.swing}, saplama ${item.stats.thrust}, hız ${item.stats.speed}.</p><p class="muted">Piyasa değeri yaklaşık ${fmt(item.price)} altın.${learned.length ? ' Dövdükçe öğrendin: ' + learned.map(p => p.name).join(', ') + '.' : ''}</p>`, [{ label: 'Envantere koy', primary: true }]).then(() => draw());
+    choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: item.name, p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' Dövdükçe öğrendin: ' + learned.map(p => p.name).join(', ') + '.' : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
     customName = '';
   }
 

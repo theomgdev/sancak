@@ -53,28 +53,28 @@ export async function openLordTalk(ctx, h, opt = {}) {
   const doubt = doubtFor(g, h);
   if (doubt) {
     const L = LIES[doubt.kind];
-    const v = await choice(title, `<p><i>“Bana anlattıklarını düşündüm durdum. ${doubt.kind === 'lineage' ? 'Soyunu soruşturdum; o adı taşıyan kimseyi hatırlayan yok.' : doubt.kind === 'deeds' ? 'O zaferi kimse görmemiş. Türküsünü de kimse bilmiyor.' : 'Hükümdara selamını ilettim. Seni pek hatırlamadı.'}”</i></p><p class="muted">Yalanı yalanla örtebilir ya da itiraf edebilirsin. Zincir uzadıkça kopması kolaylaşır.</p>`, [
-      { label: 'Daha büyük bir yalanla ört', value: 'lie', tip: `Tutarsa yalan bir süre daha yaşar (zincir: ${doubt.chain}). Tutmazsa her şey ortaya çıkar.` },
+    const v = await choice(title, Tt('<p><i>“Bana anlattıklarını düşündüm durdum. {p1}”</i></p><p class="muted">Yalanı yalanla örtebilir ya da itiraf edebilirsin. Zincir uzadıkça kopması kolaylaşır.</p>', { p1: doubt.kind === 'lineage' ? 'Soyunu soruşturdum; o adı taşıyan kimseyi hatırlayan yok.' : doubt.kind === 'deeds' ? 'O zaferi kimse görmemiş. Türküsünü de kimse bilmiyor.' : 'Hükümdara selamını ilettim. Seni pek hatırlamadı.' }), [
+      { label: 'Daha büyük bir yalanla ört', value: 'lie', tip: Tt('Tutarsa yalan bir süre daha yaşar (zincir: {p1}). Tutmazsa her şey ortaya çıkar.', { p1: doubt.chain }) },
       { label: 'İtiraf et', value: 'confess', primary: true, tip: 'Biraz hatır kaybedersin ama yalan biter.' }], { portrait: ctx.heroPortrait(h, 140), locked: true });
     const r = answerDoubt(g, doubt, v);
     if (r.confessed) { addTrait(g, 'honor', 2); await choice(title, '<p><i>“En azından şimdi doğruyu söylüyorsun. Bunu unutmam, ama affederim.”</i></p>', [{ label: 'Sağ ol.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
     else if (r.holds) { addTrait(g, 'honor', -2); await choice(title, '<p><i>“Hm. Öyleyse ben yanlış kişilere sormuşum.”</i></p><p class="muted">Şimdilik inandı. Bu yalanın artık daha çok bekçiye ihtiyacı var.</p>', [{ label: 'Elbette.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
-    else { addTrait(g, 'honor', -4); g.chronicle(`${me.name}, ${h.name} huzurunda yalanının üstüne yalan söylerken yakalandı.`); await choice(title, '<p><i>“Yeter! Yüzüme baka baka. Çık git ve bir daha karşıma çıkma.”</i></p><p class="neg">Yalanın ortaya çıktı. Bu söz onun diyarında dolaşacak.</p>', [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); ctx.refresh(); return; }
+    else { addTrait(g, 'honor', -4); g.chronicle(Tt('{p1}, {p2} huzurunda yalanının üstüne yalan söylerken yakalandı.', { p1: me.name, p2: h.name })); await choice(title, '<p><i>“Yeter! Yüzüme baka baka. Çık git ve bir daha karşıma çıkma.”</i></p><p class="neg">Yalanın ortaya çıktı. Bu söz onun diyarında dolaşacak.</p>', [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); ctx.refresh(); return; }
   }
   // a grudge answered with steel, if he is the kind of man who asks
   const grudge = !h.prisonerOf && wantsDuel(g, h);
   if (grudge) {
     const odds = duelOdds(me.power || 80, h.power || 80);
-    const dv = await choice(title, `<p><i>“${MEMORY_KINDS[grudge.kind].say(grudge.place)} Bunu sözle kapatamayız. Yarın şafakta, kılıçla.”</i></p><p class="muted">${h.name} seni düelloya çağırıyor. Kabul edersen kin kapanır, kim kazanırsa kazansın. Reddedersen herkes bunu konuşur.</p>`, [
-      { label: 'Kabul ediyorum', value: 'y', primary: true, tip: `Kazanma şansın aşağı yukarı %${Math.round(odds * 100)}. Kaybetsen de kin kapanır.` },
+    const dv = await choice(title, Tt('<p><i>“{p1} Bunu sözle kapatamayız. Yarın şafakta, kılıçla.”</i></p><p class="muted">{p2} seni düelloya çağırıyor. Kabul edersen kin kapanır, kim kazanırsa kazansın. Reddedersen herkes bunu konuşur.</p>', { p1: MEMORY_KINDS[grudge.kind].say(grudge.place), p2: h.name }), [
+      { label: 'Kabul ediyorum', value: 'y', primary: true, tip: Tt('Kazanma şansın aşağı yukarı %{p1}. Kaybetsen de kin kapanır.', { p1: Math.round(odds * 100) }) },
       { label: 'Kılıcımı senin için çekmem', value: 'n', tip: 'Ün −5, aranız biraz daha bozulur.' }], { portrait: ctx.heroPortrait(h, 140), locked: true });
     if (dv === 'y') {
       const won = rng.chance(odds); settleDuel(g, h, won);
       giveSkillXp(g, 'oneHanded', 60); giveSkillXp(g, 'athletics', 30);
-      if (won) { addRenown(g, 8); g.chronicle(`${me.name}, kan davası yüzünden ${h.name} ile düello etti ve kazandı.`); }
-      else { me.hp = Math.max(20, (me.hp || 100) - 30); g.chronicle(`${h.name}, ${me.name} ile düello etti ve onu yere serdi.`); }
-      await choice(title, won ? `<p>Şafak serinliğinde kılıçlar üç kez çarpıştı. Dördüncüde ${h.name} yere düştü. Elini uzattın; tuttu.</p><p><i>“Hesabımız kapandı.”</i></p>` : `<p>Kılıcı kılıcından hızlıydı. Toprağa düşerken onun sesini duydun:</p><p><i>“Kalk. Hesabımız kapandı.”</i></p>`, [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
-    } else { refuseDuel(g, h); addRenown(g, -5); g.chronicle(`${me.name}, ${h.name} düello çağrısını geri çevirdi.`); }
+      if (won) { addRenown(g, 8); g.chronicle(Tt('{p1}, kan davası yüzünden {p2} ile düello etti ve kazandı.', { p1: me.name, p2: h.name })); }
+      else { me.hp = Math.max(20, (me.hp || 100) - 30); g.chronicle(Tt('{p1}, {p2} ile düello etti ve onu yere serdi.', { p1: h.name, p2: me.name })); }
+      await choice(title, won ? Tt('<p>Şafak serinliğinde kılıçlar üç kez çarpıştı. Dördüncüde {p1} yere düştü. Elini uzattın; tuttu.</p><p><i>“Hesabımız kapandı.”</i></p>', { p1: h.name }) : `<p>Kılıcı kılıcından hızlıydı. Toprağa düşerken onun sesini duydun:</p><p><i>“Kalk. Hesabımız kapandı.”</i></p>`, [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+    } else { refuseDuel(g, h); addRenown(g, -5); g.chronicle(Tt('{p1}, {p2} düello çağrısını geri çevirdi.', { p1: me.name, p2: h.name })); }
   } else {
     const mg = memoryGreeting(g, h); if (mg) greet = mg;
   }
@@ -82,10 +82,10 @@ export async function openLordTalk(ctx, h, opt = {}) {
     const lines = [];
     if (first && greet) lines.push(`<p><i>“${greet}”</i></p>`);
     first = false;
-    lines.push(`<p class="muted">İlişki: ${h.relation || 0} (${relWord(h.relation || 0)}) · Yaş ${Math.floor(g.age(h))}${h.spouse ? (' ' + Tt('· Eşi {p1}', { p1: g.heroes[h.spouse]?.name || '—' })) : ''}</p>`);
+    lines.push(Tt('<p class="muted">İlişki: {p1} ({p2}) · Yaş {p3}{p4}</p>', { p1: h.relation || 0, p2: relWord(h.relation || 0), p3: Math.floor(g.age(h)), p4: h.spouse ? (' ' + Tt('· Eşi {p1}', { p1: g.heroes[h.spouse]?.name || '—' })) : '' }));
     const opts = [];
     opts.push({ label: 'Krallığın ahvali nasıl?', value: 'news' });
-    if (ruler && !pk && tierOf(clan) >= 1) opts.push({ label: 'Kılıcımı paralı asker olarak sunuyorum.', value: 'merc', tip: `Günlük ${fmt(mercenaryWage(g))} altın.` });
+    if (ruler && !pk && tierOf(clan) >= 1) opts.push({ label: 'Kılıcımı paralı asker olarak sunuyorum.', value: 'merc', tip: Tt('Günlük {p1} altın.', { p1: fmt(mercenaryWage(g)) }) });
     if (ruler && (!pk || g.player.mercenaryOf === k.id) && tierOf(clan) >= 2) opts.push({ label: 'Size sadakat yemini etmek istiyorum.', value: 'vassal', primary: (h.relation || 0) >= 0 });
     if (ruler && pk === k.id && g.player.mercenaryOf === k.id) opts.push({ label: 'Sözleşmemi bitirmek istiyorum.', value: 'endmerc' });
     if (ruler && pk === k.id && !g.player.mercenaryOf) opts.push({ label: 'Yeminimden çözülmek istiyorum.', value: 'leave', danger: true });
@@ -97,13 +97,13 @@ export async function openLordTalk(ctx, h, opt = {}) {
     if (revealable.length) opts.push({ label: 'Beylerinden biri hakkında bilmeniz gereken bir şey var.', value: 'reveal', tip: 'Bir sırrı hükümdara anlat. O beyin hanedanı nüfuz kaybeder; senden duyduğunu öğrenirse sana düşman olur.' });
     if (h.alive && !h.prisonerOf && !(opt.party && g.hostile(playerParty(g), opt.party)) && (h.relation || 0) >= 0 && g.clans[h.clan]?.leader === h.id && !g.player.enlisted) opts.push({ label: 'Senden bir yardım isteyeceğim.', value: 'petition', tip: 'Zengin ve keyfi yerinde bir beyden altın ya da asker istemek. Sözünü iyi seç: her bey başka bir şeye kulak verir. Ne olursa olsun biraz hatırın gider.' });
     const theirMen = g.player.prisonerHeroes.map(id => g.heroes[id]).filter(x => x && g.kingdomOfClan(x.clan) === k && x.id !== h.id);
-    if (theirMen.length) opts.push({ label: `Elimdeki esirleriniz için fidye konuşalım (${theirMen.length})`, value: 'ransom' });
+    if (theirMen.length) opts.push({ label: Tt('Elimdeki esirleriniz için fidye konuşalım ({p1})', { p1: theirMen.length }), value: 'ransom' });
     if (canCourt(g, me, h)) opts.push({ label: courtLabel(g, h), value: 'court' });
     if (h.prisonerOf === 'player') opts.push({ label: 'Seni serbest bırakıyorum.', value: 'free' });
     if (opt.party && !g.hostile(playerParty(g), opt.party) && opt.party.kind === 'lord') opts.push({ label: 'Bana katıl, birlikte sefere çıkalım.', value: 'follow', tip: 'İlişki 20 ve üzeri gerekir.' });
-    if (opt.party && opt.party.kind === 'lord' && opt.party.leader === h.id && !g.hostile(playerParty(g), opt.party) && !pk && !g.player.enlisted) opts.push({ label: 'Sancağının altında er olarak yürümek istiyorum.', value: 'enlist', tip: `Bölüğüne katılır, savaşlarında saf tutar, er ücreti alırsın. ${LEAVE_AFTER} gün sonra izin isteyebilirsin.` });
+    if (opt.party && opt.party.kind === 'lord' && opt.party.leader === h.id && !g.hostile(playerParty(g), opt.party) && !pk && !g.player.enlisted) opts.push({ label: 'Sancağının altında er olarak yürümek istiyorum.', value: 'enlist', tip: Tt('Bölüğüne katılır, savaşlarında saf tutar, er ücreti alırsın. {p1} gün sonra izin isteyebilirsin.', { p1: LEAVE_AFTER }) });
     const defo = defectionOffer(g, ctx.sim, h);
-    if (defo) opts.push({ label: `${playerRulesKingdom(g).short} sancağı altına gel.`, value: 'defect', tip: defo.landed ? 'Topraklarıyla gelir; eski krallığı sana savaş açar.' : 'Topraksız hanedanlar altın ve dostlukla kazanılır.' });
+    if (defo) opts.push({ label: Tt('{p1} sancağı altına gel.', { p1: playerRulesKingdom(g).short }), value: 'defect', tip: defo.landed ? 'Topraklarıyla gelir; eski krallığı sana savaş açar.' : 'Topraksız hanedanlar altın ve dostlukla kazanılır.' });
     if (canCallFavour(g, h) && g.clans[h.clan]?.leader === h.id && !(opt.party && g.hostile(playerParty(g), opt.party)) && !h.prisonerOf) opts.push({ label: 'Bana bir borcun var, hatırlatmak isterim.', value: 'favour', tip: 'Eski bir iyiliğin karşılığını iste. Bir kez olur; sonra ödeşmiş sayılırsınız.' });
     opts.push({ label: 'Hoşça kal.', value: 'bye' });
     const v = await choice(title, lines.join(''), opts, { portrait: ctx.heroPortrait(h, 140), cls: 'sk-talk' });
@@ -114,39 +114,39 @@ export async function openLordTalk(ctx, h, opt = {}) {
       await choice(title, `<p>${k ? Tt('{p1}, {p2} hanedan ve {p3} kale ile şehre hükmediyor.', { p1: k.name, p2: k.clans.length, p3: fiefs }) : 'Bir krallığa bağlı değilim.'} ${wars.length ? Tt('Şu an {p1} ile savaştayız.', { p1: wars.join(', ') }) : 'Şimdilik sınırlarımız sakin.'}</p>${k?.marshal ? Tt('<p>Ordumuzun başında {p1} var.</p>', { p1: g.heroes[g.clans[k.marshal]?.leader]?.name || 'bir mareşal' }) : ''}`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
     } else if (v === 'merc') {
       const w = mercenaryWage(g);
-      const r = await choice(title, `<p><i>“Kılıcın keskin, adın duyuluyor. Sana günde <b>${fmt(w)}</b> altın veririm. Otuz gün boyunca düşmanlarım senin de düşmanın olacak.”</i></p>`, [{ label: 'Anlaştık.', value: 'y', primary: true }, { label: 'Biraz düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
-      if (r === 'y') { joinKingdom(g, k, true); g.player.mercWage = w; g.player.mercUntil = g.day + 30; toast(`${k.name} hizmetine paralı asker olarak girdin.`, 'good'); g.chronicle(`${clan.name} hanedanı ${k.name} hizmetine paralı asker olarak girdi.`); changeRelation(g, h, 3); }
+      const r = await choice(title, Tt('<p><i>“Kılıcın keskin, adın duyuluyor. Sana günde <b>{p1}</b> altın veririm. Otuz gün boyunca düşmanlarım senin de düşmanın olacak.”</i></p>', { p1: fmt(w) }), [{ label: 'Anlaştık.', value: 'y', primary: true }, { label: 'Biraz düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r === 'y') { joinKingdom(g, k, true); g.player.mercWage = w; g.player.mercUntil = g.day + 30; toast(`${k.name} hizmetine paralı asker olarak girdin.`, 'good'); g.chronicle(Tt('{p1} hanedanı {p2} hizmetine paralı asker olarak girdi.', { p1: clan.name, p2: k.name })); changeRelation(g, h, 3); }
     } else if (v === 'endmerc') {
       leaveKingdom(g, false); toast('Sözleşmen sona erdi.');
     } else if (v === 'vassal') {
       const need = oathTrustNeed(g) + Math.round(lordDoubt(g, h) / 2);
-      if ((h.relation || 0) < need) { await choice(title, `<p><i>“${need > 10 ? 'Adın sözünü tutmayanlarla anılıyor. Yeminini neden ciddiye alayım?' : prejudice(g, h.culture) > 0.5 && need > -5 ? 'Bir kadının yemini... Önce kılıcının sözünü dinleyelim.' : 'Sana güvenmiyorum. Önce sadakatini kanıtla.'}”</i></p><p class="muted">Bu yemin için ilişkin en az ${need} olmalı (şimdi ${h.relation || 0}).</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
-      const r = await choice(title, `<p><i>“Diz çök ve yemin et: ${k.name} tacına sadık kalacak, savaşta yanımda duracak, barışta öğüdünü esirgemeyeceksin. Karşılığında hanedanın soyluların arasında yer alacak.”</i></p>`, [{ label: 'Yemin ediyorum.', value: 'y', primary: true }, { label: 'Henüz değil.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
-      if (r === 'y') { joinKingdom(g, k, false); clan.influence = (clan.influence || 0) + 20; changeRelation(g, h, 10); remember(g, h, 'oath'); addRenown(g, 25); toast(`Artık ${k.name} vasalısın.`, 'good'); g.chronicle(`${me.name}, ${h.name} huzurunda diz çöküp ${k.name} tacına yemin etti.`); g.emit('vassal', { kingdom: k.id }); }
+      if ((h.relation || 0) < need) { await choice(title, Tt('<p><i>“{p1}”</i></p><p class="muted">Bu yemin için ilişkin en az {p2} olmalı (şimdi {p3}).</p>', { p1: need > 10 ? 'Adın sözünü tutmayanlarla anılıyor. Yeminini neden ciddiye alayım?' : prejudice(g, h.culture) > 0.5 && need > -5 ? 'Bir kadının yemini... Önce kılıcının sözünü dinleyelim.' : 'Sana güvenmiyorum. Önce sadakatini kanıtla.', p2: need, p3: h.relation || 0 }), [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const r = await choice(title, Tt('<p><i>“Diz çök ve yemin et: {p1} tacına sadık kalacak, savaşta yanımda duracak, barışta öğüdünü esirgemeyeceksin. Karşılığında hanedanın soyluların arasında yer alacak.”</i></p>', { p1: k.name }), [{ label: 'Yemin ediyorum.', value: 'y', primary: true }, { label: 'Henüz değil.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r === 'y') { joinKingdom(g, k, false); clan.influence = (clan.influence || 0) + 20; changeRelation(g, h, 10); remember(g, h, 'oath'); addRenown(g, 25); toast(`Artık ${k.name} vasalısın.`, 'good'); g.chronicle(Tt('{p1}, {p2} huzurunda diz çöküp {p3} tacına yemin etti.', { p1: me.name, p2: h.name, p3: k.name })); g.emit('vassal', { kingdom: k.id }); }
     } else if (v === 'leave') {
       const r = await choice(title, `<p><i>“Demek gidiyorsun.”</i> ${clan.fiefs.length ? 'Tımarlarınla birlikte ayrılmak ihanet sayılır ve krallık sana savaş açar.' : ''}</p>`, [{ label: 'Yolumu ayırıyorum.', value: 'y', danger: true }, { label: 'Vazgeçtim.', value: 'n' }]);
       if (r === 'y') { const fiefs = clan.fiefs.length; leaveKingdom(g, fiefs > 0); if (fiefs) { const nk = { id: 'p_' + clan.id }; g.player.rebelFrom = k.id; } toast('Yeminini çözdün.'); }
     } else if (v === 'fief') {
       const avail = clan.influence || 0;
-      if (avail < 80 || (h.relation || 0) < 10) { await choice(title, `<p><i>“Toprak, sadakatin kanıtlandığında verilir.”</i> (Gerekli: 80 nüfuz ve 10 ilişki. Sende ${fmt(avail)} nüfuz var.)</p>`, [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      if (avail < 80 || (h.relation || 0) < 10) { await choice(title, Tt('<p><i>“Toprak, sadakatin kanıtlandığında verilir.”</i> (Gerekli: 80 nüfuz ve 10 ilişki. Sende {p1} nüfuz var.)</p>', { p1: fmt(avail) }), [{ label: 'Anladım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
       const rulerClan = g.clans[k.ruler];
       const cand = (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'castle')[0] || (rulerClan?.fiefs || []).map(id => g.settlements[id]).filter(s => s && s.kind === 'village')[0];
       if (!cand) { await choice(title, '<p><i>“Şu an verebileceğim boş bir toprak yok.”</i></p>', [{ label: 'Tamam.', primary: true }]); continue; }
-      clan.influence -= 80; g.setOwner(cand, clan); toast(`${cand.name} artık senin tımarın!`, 'good'); g.chronicle(`${h.name}, ${cand.name} tımarını ${clan.name} hanedanına bağışladı.`);
+      clan.influence -= 80; g.setOwner(cand, clan); toast(`${cand.name} artık senin tımarın!`, 'good'); g.chronicle(Tt('{p1}, {p2} tımarını {p3} hanedanına bağışladı.', { p1: h.name, p2: cand.name, p3: clan.name }));
     } else if (v === 'defect') {
       const o = defectionOffer(g, ctx.sim, h); const pk = playerRulesKingdom(g);
       if (!o) continue;
       if (o.atWarWithUs) { await choice(title, `<p><i>“Krallığımız seninle savaştayken mi? Kılıcımı arkadaşlarımın sırtına saplamam.”</i></p>`, [{ label: 'Anlaşıldı.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
-      if (!o.ok) { await choice(title, `<p><i>“${pk.name}? Seni daha yeterince tanımıyorum.”</i></p><p class="muted">İlişki ${o.rel}, en az ${o.need} gerekir.</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
-      const r = await choice(title, `<p><i>“${o.old ? o.old.name + ' bana hak ettiğimi vermedi. ' : ''}Sancağının altına gelirim; ama hanedanımın geleceği güvence ister: <b>${fmt(o.price)}</b> altın.”</i></p>${o.landed ? Tt('<p class="muted">{p1} toprağıyla birlikte gelir. {p2}</p>', { p1: o.clan.fiefs.length, p2: o.old ? o.old.name + ' sana savaş açacaktır.' : '' }) : ''}`,
-        [{ label: `Anlaştık (${fmt(o.price)} altın)`, value: 'y', primary: true, disabled: g.player.gold < o.price }, { label: 'Şimdi değil', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (!o.ok) { await choice(title, Tt('<p><i>“{p1}? Seni daha yeterince tanımıyorum.”</i></p><p class="muted">İlişki {p2}, en az {p3} gerekir.</p>', { p1: pk.name, p2: o.rel, p3: o.need }), [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const r = await choice(title, Tt('<p><i>“{p1}Sancağının altına gelirim; ama hanedanımın geleceği güvence ister: <b>{p2}</b> altın.”</i></p>{p3}', { p1: o.old ? o.old.name + ' bana hak ettiğimi vermedi. ' : '', p2: fmt(o.price), p3: o.landed ? Tt('<p class="muted">{p1} toprağıyla birlikte gelir. {p2}</p>', { p1: o.clan.fiefs.length, p2: o.old ? o.old.name + ' sana savaş açacaktır.' : '' }) : '' }),
+        [{ label: Tt('Anlaştık ({p1} altın)', { p1: fmt(o.price) }), value: 'y', primary: true, disabled: g.player.gold < o.price }, { label: 'Şimdi değil', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
       if (r === 'y' && acceptDefection(g, ctx.sim, h)) { giveSkillXp(g, 'charm', 80); toast(`${o.clan.name} sancağına katıldı.`, 'good'); return; }
     } else if (v === 'quest') {
       const q = ctx.offerQuest ? await ctx.offerQuest({ type: 'hero', hero: h }) : null;
       if (!q) await choice(title, '<p><i>“Şu an sana verebileceğim bir iş yok.”</i></p>', [{ label: 'Tamam.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
     } else if (v === 'ransom') {
       const total = theirMen.reduce((a, x) => a + ransomFor(g, x), 0);
-      const r = await choice(title, `<p>${theirMen.map(x => x.name).join(', ')} için <b>${fmt(total)}</b> altın fidye öneriyor.</p>`, [{ label: 'Kabul et', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
+      const r = await choice(title, Tt('<p>{p1} için <b>{p2}</b> altın fidye öneriyor.</p>', { p1: theirMen.map(x => x.name).join(', '), p2: fmt(total) }), [{ label: 'Kabul et', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
       if (r === 'y') { for (const x of theirMen) { x.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== x.id); changeRelation(g, x, 5); } g.player.gold += total; changeRelation(g, h, 4); toast(`${fmt(total)} altın fidye aldın.`, 'good'); }
     } else if (v === 'free') {
       h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== h.id); changeRelation(g, h, 20); remember(g, h, 'freed'); addTrait(g, 'mercy', 6); addTrait(g, 'honor', 3); toast(`${h.name} serbest. Bu iyiliği unutmayacak.`, 'good'); return;
@@ -162,10 +162,10 @@ export async function openLordTalk(ctx, h, opt = {}) {
       continue;
     } else if (v === 'blackmail') {
       const sec = secretsOn(g, h)[0];
-      const r = await choice(title, `<p>Sesini alçaltıyorsun ve ${SECRETS[sec.kind].name} hakkında bildiklerini sayıyorsun.</p><p><i>Yüzü bembeyaz.</i></p>`, [{ label: 'Susmamın bir bedeli var', value: 'y', danger: true }, { label: 'Boş ver, unut', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      const r = await choice(title, Tt('<p>Sesini alçaltıyorsun ve {p1} hakkında bildiklerini sayıyorsun.</p><p><i>Yüzü bembeyaz.</i></p>', { p1: SECRETS[sec.kind].name }), [{ label: 'Susmamın bir bedeli var', value: 'y', danger: true }, { label: 'Boş ver, unut', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
       if (r !== 'y') continue;
       const out = useSecret(g, sec, 'blackmail'); addTrait(g, 'honor', -5); addTrait(g, 'mercy', -2);
-      await choice(title, `<p><i>“Al şu altını ve bir daha gölgeni görmeyeyim.”</i></p><p class="good">${fmt(out.gold)} altın.</p><p class="neg">Bunu asla unutmayacak.</p>`, [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      await choice(title, Tt('<p><i>“Al şu altını ve bir daha gölgeni görmeyeyim.”</i></p><p class="good">{p1} altın.</p><p class="neg">Bunu asla unutmayacak.</p>', { p1: fmt(out.gold) }), [{ label: 'Çekil', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
       ctx.refresh(); return;
     } else if (v === 'reveal') {
       const list = (g.player.secrets || []).filter(x => { const o = g.heroes[x.lord]; return o && o.id !== h.id && g.kingdomOfClan(o.clan)?.id === k?.id; });
@@ -173,19 +173,19 @@ export async function openLordTalk(ctx, h, opt = {}) {
       if (!pick || pick === 'x') continue;
       const sec = list[+pick], o = g.heroes[sec.lord];
       const out = useSecret(g, sec, 'reveal');
-      await choice(title, `<p><i>“${o.name} mi? ${SECRETS[sec.kind].blurb} Bunu öğrendiğim iyi oldu. Sana borçluyum.”</i></p><p class="muted">${o.name} hanedanı sarayda nüfuz kaybetti.${out.traced ? (' ' + Tt('{p1} kimin konuştuğunu öğrendi ve sana kin bağladı.', { p1: o.name })) : ''}</p>`, [{ label: 'Hizmetimdir.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      await choice(title, Tt('<p><i>“{p1} mi? {p2} Bunu öğrendiğim iyi oldu. Sana borçluyum.”</i></p><p class="muted">{p3} hanedanı sarayda nüfuz kaybetti.{p4}</p>', { p1: o.name, p2: SECRETS[sec.kind].blurb, p3: o.name, p4: out.traced ? (' ' + Tt('{p1} kimin konuştuğunu öğrendi ve sana kin bağladı.', { p1: o.name })) : '' }), [{ label: 'Hizmetimdir.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
       continue;
     } else if (v === 'favour') {
       const f = callFavour(g, h, g.clans[h.clan]?.gold || 0); g.player.gold += f.gold;
       if (g.clans[h.clan]) g.clans[h.clan].gold = Math.max(0, (g.clans[h.clan].gold || 0) - f.gold);
-      g.chronicle(`${h.name}, ${me.name} ile eski bir hesabı kapattı.`);
-      await choice(title, `<p><i>“Haklısın. Borç borçtur.”</i> Kâhyasına işaret ediyor; ağır bir kese getiriliyor.</p><p class="pos">+${fmt(f.gold)} altın. Artık ödeştiniz.</p>`, [{ label: 'Sağ ol.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      g.chronicle(Tt('{p1}, {p2} ile eski bir hesabı kapattı.', { p1: h.name, p2: me.name }));
+      await choice(title, Tt('<p><i>“Haklısın. Borç borçtur.”</i> Kâhyasına işaret ediyor; ağır bir kese getiriliyor.</p><p class="pos">+{p1} altın. Artık ödeştiniz.</p>', { p1: fmt(f.gold) }), [{ label: 'Sağ ol.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
     } else if (v === 'petition') {
       await petition(ctx, h, opt, title); continue;
     } else if (v === 'enlist') {
       const c = enlistCheck(g, h);
       if (!c.ok) { await choice(title, `<p>${c.why.startsWith('“') ? `<i>${c.why}</i>` : c.why}</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
-      const r = await choice(title, `<p><i>“Kılıç tutan ele her zaman iş var. Günde ${RANKS[0].wage} altın, karnın doyar, ganimetten payın olur. Emrimden çıkmayacaksın; ${LEAVE_AFTER} gün dolmadan gidersen kaçak sayılırsın.”</i></p><p class="muted">Bölüğün yanında yürür. Haritada beyle birlikte hareket edersin; haritaya tıklayınca hizmet durumunu görürsün.</p>`, [{ label: 'Emrindeyim.', value: 'y', primary: true }, { label: 'Düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      const r = await choice(title, Tt('<p><i>“Kılıç tutan ele her zaman iş var. Günde {p1} altın, karnın doyar, ganimetten payın olur. Emrimden çıkmayacaksın; {p2} gün dolmadan gidersen kaçak sayılırsın.”</i></p><p class="muted">Bölüğün yanında yürür. Haritada beyle birlikte hareket edersin; haritaya tıklayınca hizmet durumunu görürsün.</p>', { p1: RANKS[0].wage, p2: LEAVE_AFTER }), [{ label: 'Emrindeyim.', value: 'y', primary: true }, { label: 'Düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
       if (r !== 'y') continue;
       enlist(g, h); toast(`${h.name} sancağının altındasın. Rütben: ${RANKS[0].name}.`, 'good'); ctx.refresh(); return;
     } else if (v === 'follow') {
@@ -201,7 +201,7 @@ async function petition(ctx, h, opt, title) {
   const c = canPetition(g, h);
   if (!c.ok) { await choice(title, `<p>${c.why.startsWith('“') ? `<i>${c.why}</i>` : c.why}</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); return; }
   const hisParty = opt.party && opt.party.leader === h.id;
-  const want = await choice(title, `<p><i>“Söyle bakalım, ne istiyorsun?”</i></p><p class="muted">Üç kez söz alacaksın. İkisi yerine oturursa ikna olur. Hangi sözün işleyeceği beyin huyuna bağlı: kimi onura, kimi şana, kimi kâra, kimi övgüye kulak verir.${prejudice(g, h.culture) > 0.5 ? ' Bu diyarda bir kadının ricası daha az ciddiye alınır.' : ''}</p>`, [
+  const want = await choice(title, Tt('<p><i>“Söyle bakalım, ne istiyorsun?”</i></p><p class="muted">Üç kez söz alacaksın. İkisi yerine oturursa ikna olur. Hangi sözün işleyeceği beyin huyuna bağlı: kimi onura, kimi şana, kimi kâra, kimi övgüye kulak verir.{p1}</p>', { p1: prejudice(g, h.culture) > 0.5 ? ' Bu diyarda bir kadının ricası daha az ciddiye alınır.' : '' }), [
     { label: 'Hazinenden biraz altın', value: 'gold', primary: true },
     { label: 'Askerlerinden birkaçını', value: 'troops', disabled: !hisParty, tip: hisParty ? '' : 'Yanında ordusu yok.' },
     { label: 'Vazgeçtim', value: 'x' }], { portrait: ctx.heroPortrait(h, 140) });
@@ -255,20 +255,20 @@ async function courtship(ctx, h) {
     ];
     const rng = new RNG(hash(h.id.length, g.day, st));
     const picks = rng.shuffle([...topics]).slice(0, 3);
-    const v = await choice(h.name, `<p>${h.name} seninle yürümeyi kabul ediyor. Ne hakkında konuşacaksın?</p>`, picks.map((t, i) => ({ label: t.label, value: i })), { portrait: ctx.heroPortrait(h, 140) });
+    const v = await choice(h.name, Tt('<p>{p1} seninle yürümeyi kabul ediyor. Ne hakkında konuşacaksın?</p>', { p1: h.name }), picks.map((t, i) => ({ label: t.label, value: i })), { portrait: ctx.heroPortrait(h, 140) });
     const t = picks[v]; if (!t) return;
     const lik = (h.traits?.[t.trait] || 0) * 18 + (me.skills[t.skill] || 0) * 0.35 + (h.relation || 0) * 0.3 + rng.int(-15, 30);
     giveSkillXp(g, 'charm', 25);
-    if (lik > 25) { cs[h.id] = st + 1; changeRelation(g, h, 6); await choice(h.name, `<p>${h.female ? 'Gözleri parlıyor' : 'Yüzünde bir gülümseme beliriyor'}. <i>“Seninle konuşmak hoşuma gidiyor.”</i></p>`, [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+    if (lik > 25) { cs[h.id] = st + 1; changeRelation(g, h, 6); await choice(h.name, Tt('<p>{p1}. <i>“Seninle konuşmak hoşuma gidiyor.”</i></p>', { p1: h.female ? 'Gözleri parlıyor' : 'Yüzünde bir gülümseme beliriyor' }), [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
     else { changeRelation(g, h, -2); await choice(h.name, '<p>Sohbet tatsız geçti. Belki başka bir zaman, başka bir konu.</p>', [{ label: 'Devam', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
     return;
   }
   // final: talk to clan leader, dowry/bride price
   const c = g.clans[h.clan]; const head = g.heroes[c?.leader];
   const price = Math.round(800 + (c?.tier || 1) * 600 - playerClan(g).renown * 0.5);
-  const r = await choice(head?.name || h.name, `<p><i>“${h.name} ile evlenmek istiyorsun, öyle mi? Hanedanımızın şanına yaraşır bir başlık parası isterim: <b>${fmt(Math.max(200, price))}</b> altın.”</i></p>`, [{ label: 'Kabul ediyorum', value: 'y', primary: true, disabled: g.player.gold < Math.max(200, price) }, { label: 'Pazarlık et (Hitabet)', value: 'b' }, { label: 'Şimdi değil', value: 'n' }], { portrait: head ? ctx.heroPortrait(head, 140) : null });
+  const r = await choice(head?.name || h.name, Tt('<p><i>“{p1} ile evlenmek istiyorsun, öyle mi? Hanedanımızın şanına yaraşır bir başlık parası isterim: <b>{p2}</b> altın.”</i></p>', { p1: h.name, p2: fmt(Math.max(200, price)) }), [{ label: 'Kabul ediyorum', value: 'y', primary: true, disabled: g.player.gold < Math.max(200, price) }, { label: 'Pazarlık et (Hitabet)', value: 'b' }, { label: 'Şimdi değil', value: 'n' }], { portrait: head ? ctx.heroPortrait(head, 140) : null });
   let pay = Math.max(200, price);
-  if (r === 'b') { const disc = Math.min(0.5, (me.skills.charm || 0) / 400); pay = Math.round(pay * (1 - disc)); giveSkillXp(g, 'charm', 40); const r2 = await choice(head?.name || h.name, `<p><i>“Peki, ${fmt(pay)} altın.”</i></p>`, [{ label: 'Anlaştık', value: 'y', primary: true, disabled: g.player.gold < pay }, { label: 'Vazgeç', value: 'n' }]); if (r2 !== 'y') return; }
+  if (r === 'b') { const disc = Math.min(0.5, (me.skills.charm || 0) / 400); pay = Math.round(pay * (1 - disc)); giveSkillXp(g, 'charm', 40); const r2 = await choice(head?.name || h.name, Tt('<p><i>“Peki, {p1} altın.”</i></p>', { p1: fmt(pay) }), [{ label: 'Anlaştık', value: 'y', primary: true, disabled: g.player.gold < pay }, { label: 'Vazgeç', value: 'n' }]); if (r2 !== 'y') return; }
   else if (r !== 'y') return;
   g.player.gold -= pay;
   marry(g, me, h);
@@ -280,6 +280,6 @@ export function marry(g, me, h) {
   if (h.party) { const p = g.parties[h.party]; if (p) { const home = g.settlements[p.home]; g.removeParty(p); } h.party = null; }
   h.companionOf = g.player.clan; g.player.companions.push(h.id); h.party = g.player.partyId; h.relation = 60;
   if (oc) { const head = g.heroes[oc.leader]; if (head) changeRelation(g, head, 15); }
-  g.chronicle(`${me.name} ile ${h.name} evlendi. Düğün şenlikleri günlerce sürdü.`);
+  g.chronicle(Tt('{p1} ile {p2} evlendi. Düğün şenlikleri günlerce sürdü.', { p1: me.name, p2: h.name }));
   addRenown(g, 20);
 }

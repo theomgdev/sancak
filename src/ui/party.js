@@ -288,7 +288,7 @@ export function openParty(ctx) {
         el('div.pt-comp__m', {},
           el('div.pt-comp__n', {}, el('b', {}, h.name), h.title ? el('span.muted', {}, ' · ' + h.title) : null),
           el('div.pt-comp__s', {}, `${h.level || 1}. seviye · `, top.map(([k, v]) => el('span.sk-chip', {}, `${SKILL_INDEX[k]?.name || k} ${v}`))),
-          el('div.pt-comp__r', {}, el('div.pt-hp', { tip: `Sağlık: ${Math.round(h.hp ?? 100)}/100` }, bar(h.hp ?? 100, 100, (h.hp ?? 100) < 35 ? 'red' : 'green')), sel))));
+          el('div.pt-comp__r', {}, el('div.pt-hp', { tip: Tt('Sağlık: {p1}/100', { p1: Math.round(h.hp ?? 100) }) }, bar(h.hp ?? 100, 100, (h.hp ?? 100) < 35 ? 'red' : 'green')), sel))));
     }
   }
 
@@ -299,10 +299,10 @@ export function openParty(ctx) {
     const here = p.inSettlement && g.settlements[p.inSettlement];
     prisBox.append(el('div.sk-section', {}, 'Tutsaklar'));
     const ph = (g.player.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
-    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('div.pt-ph', { tip: `${h.name}${g.clans[h.clan] ? ' · ' + g.clans[h.clan].name : ''}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.` }, portraitOf(g, h, 36), el('span', {}, h.name)))));
+    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('div.pt-ph', { tip: Tt('{p1}{p2}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.', { p1: h.name, p2: g.clans[h.clan] ? ' · ' + g.clans[h.clan].name : '' }) }, portraitOf(g, h, 36), el('span', {}, h.name)))));
     if (!p.prisoners.length) { prisBox.append(el('div.tr-empty', {}, 'Zincirde kimse yok.')); return; }
-    prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, `${fmt(p.prisoners.reduce((a, t) => a + t.count, 0))} tutsak · fidye değeri `), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
-      here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: `${here.name} fidyecilerine bütün tutsakları sat.`, onclick: () => {
+    prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, (Tt('{p1} tutsak · fidye değeri', { p1: fmt(p.prisoners.reduce((a, t) => a + t.count, 0)) }) + ' ')), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
+      here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: Tt('{p1} fidyecilerine bütün tutsakları sat.', { p1: here.name }), onclick: () => {
         const r = sellPrisoners(g); sfx('coins'); toast(`${fmt(r.n)} tutsak fidyecilere satıldı: +${fmt(r.total)} altın.`, 'good'); changed();
       } }, 'Fidyecilere sat') : el('span.muted.pt-pris__hint', {}, 'Bir şehirde fidyecilere satabilirsin.')));
     for (const st of p.prisoners.slice().sort((a, b) => (TROOPS[b.id]?.tier || 0) - (TROOPS[a.id]?.tier || 0))) {
@@ -312,7 +312,7 @@ export function openParty(ctx) {
         el('span.tr-icobox', { tip: () => troopTip(st.id) }, troopBadge(t, 28)),
         el('div.pt-row__name', {}, el('b', {}, t.name), el('span.pt-row__sub', {}, stars(t.tier || 1, 6))),
         el('div.pt-row__count', {}, el('b', {}, '×' + fmt(st.count))),
-        el('div.pt-row__ransom', { tip: `Kişi başı ${fmt(rv)} altın` }, el('span.tr-gold', {}, el('i.tr-coin'), fmt(rv * st.count))),
+        el('div.pt-row__ransom', { tip: Tt('Kişi başı {p1} altın', { p1: fmt(rv) }) }, el('span.tr-gold', {}, el('i.tr-coin'), fmt(rv * st.count))),
         el('button.sk-btn.small', { tip: 'Serbest bırak: tık 1 · Shift 5 · Ctrl hepsi. Merhamet yolunu seçenler bunu hatırlar.', onclick: ev => {
           dismiss(g, st.id, nOf(ev, st.count), true); sfx('door'); changed();
         } }, 'Salıver')));
@@ -327,7 +327,7 @@ export function openRecruit(ctx, settlement) {
   if (!HAS_DOM() || !settlement) return null;
   ensureTradeCss();
   const { g, sim } = ctx;
-  const pan = panel('Gönüllüler', { cls: 'rc-panel', sub: `${settlement.name} eşrafı`, onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
+  const pan = panel('Gönüllüler', { cls: 'rc-panel', sub: Tt('{p1} eşrafı', { p1: settlement.name }), onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
   pan.body.classList.add('rc-body');
   const head = el('div.rc-head'), grid = el('div.rc-grid');
   pan.body.append(head, grid);
@@ -344,7 +344,7 @@ export function openRecruit(ctx, settlement) {
       statCell('Asker', el('span', { class: men >= lim ? 'neg' : '' }, `${fmt(men)} / ${fmt(lim)}`), () => breakdown('Bölük sınırı', partyLimit(g, sim).rows, lim), men >= lim ? 'warn' : ''),
       statCell('Kese', el('span.tr-gold', {}, el('i.tr-coin'), fmt(g.player.gold)), 'Her gönüllüye bir defalık bağlanma akçesi ödenir.'),
       statCell('Hazır', fmt(avail), 'Sana açık sıralarda bekleyen gönüllüler. Eşraf her gün yeni gönüllü bulabilir; bekleyenler zamanla tecrübe kazanır.'),
-      el('div.pt-head__acts', {}, el('button.sk-btn.primary', { disabled: avail ? null : true, tip: `Açık sıralardaki bütün gönüllüleri al (yaklaşık ${fmt(allCost)} altın). Bölük sınırında durur.`, onclick: () => {
+      el('div.pt-head__acts', {}, el('button.sk-btn.primary', { disabled: avail ? null : true, tip: Tt('Açık sıralardaki bütün gönüllüleri al (yaklaşık {p1} altın). Bölük sınırında durur.', { p1: fmt(allCost) }), onclick: () => {
         const r = recruitAll(g, sim, notables);
         if (!r.n) { sfx('error'); toast(r.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor ya da gönüllü kalmadı.', 'war'); return; }
         sfx('drum'); toast(`${fmt(r.n)} gönüllü sancağına katıldı (${fmt(r.spent)} altın).${r.full ? ' Bölük sınırına ulaştın.' : ''}`, 'good'); changed();
@@ -382,10 +382,10 @@ export function openRecruit(ctx, settlement) {
         portraitOf(g, n, 72),
         el('div.rc-card__m', {},
           el('h3', {}, n.name),
-          el('div.muted', {}, notableTypeName(n.type), ` · nüfuz ${fmt(n.power || 0)}`),
+          el('div.muted', {}, notableTypeName(n.type), (' ' + Tt('· nüfuz {p1}', { p1: fmt(n.power || 0) }))),
           el('div.rc-rel', { tip: () => breakdown('Açık sıralar', slotFactors(g, n), open) },
             el('span', {}, 'İlişki'), el('div.rc-relbar', {}, el('i', { style: { left: relPct + '%' } })), el('b', { class: rel < 0 ? 'neg' : rel >= 10 ? 'pos' : '' }, `${rel > 0 ? '+' : ''}${rel}`), el('span.muted', {}, relationName(rel))),
-          el('div.rc-open', {}, `${open} / 6 sıra açık`))),
+          el('div.rc-open', {}, Tt('{p1} / 6 sıra açık', { p1: open })))),
       slots,
       mine.length > 1 ? el('button.sk-btn.small.block', { onclick: () => {
         const r = recruitAll(g, sim, [n]);

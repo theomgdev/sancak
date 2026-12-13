@@ -1,6 +1,7 @@
 // Sancak — the living battle map. A painterly 3/4 top-down canvas battlefield that plays back
 // the event timeline of each combat phase, wrapped in a chronicle-styled DOM interface.
 // Imports in Node without touching the DOM; everything browser-only happens inside openBattleScene.
+import { t as Tt } from '../i18n/index.js';
 import {
   createBattle, runPhase, aiChooseTactic, retreat, battleResult, availableTactics, TACTICS, CLASSES,
   nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects,
@@ -709,16 +710,7 @@ export function openBattleScene(container, setup, opts = {}) {
   // ---------------- top bar
   function sideHTML(k) {
     const S = battle.sides[k];
-    return `
-      <div class="bt-banner"></div>
-      <div class="bt-sidebody">
-        <div class="bt-name"></div>
-        <div class="bt-leader"></div>
-        <div class="bt-count"><b></b><span>savaşçı</span><i></i></div>
-        <div class="bt-bar bt-morale" title="Maneviyat"><label>Maneviyat</label><div><span></span></div></div>
-        <div class="bt-bar bt-str" title="Kuvvet"><label>Kuvvet</label><div><span></span></div></div>
-      </div>
-      ${setupSides[k].leader && setupSides[k].leader.portraitCanvas ? '<div class="bt-portrait"></div>' : ''}`;
+    return ('\n      ' + Tt('<div class="bt-banner"></div>\n      <div class="bt-sidebody">\n        <div class="bt-name"></div>\n        <div class="bt-leader"></div>\n        <div class="bt-count"><b></b><span>savaşçı</span><i></i></div>\n        <div class="bt-bar bt-morale" title="Maneviyat"><label>Maneviyat</label><div><span></span></div></div>\n        <div class="bt-bar bt-str" title="Kuvvet"><label>Kuvvet</label><div><span></span></div></div>\n      </div>\n      {p1}', { p1: setupSides[k].leader && setupSides[k].leader.portraitCanvas ? '<div class="bt-portrait"></div>' : '' }));
     void S;
   }
   const sideEls = {};
@@ -748,7 +740,7 @@ export function openBattleScene(container, setup, opts = {}) {
     for (const k of SIDES) {
       const d = disp[k], e = sideEls[k];
       e.count.textContent = String(Math.max(0, Math.round(d.fit)));
-      e.wounded.textContent = d.wounded > 0 ? `+${Math.round(d.wounded)} yaralı` : '';
+      e.wounded.textContent = d.wounded > 0 ? Tt('+{p1} yaralı', { p1: Math.round(d.wounded) }) : '';
       e.morale.style.width = clamp(d.morale, 0, 100) + '%';
       e.morale.parentElement.parentElement.classList.toggle('is-low', d.morale < 30);
       e.str.style.width = clamp(d.str * 100, 0, 100) + '%';
@@ -809,7 +801,7 @@ export function openBattleScene(container, setup, opts = {}) {
       b.type = 'button';
       b.className = 'bt-card' + (t.available ? '' : ' is-off') + (t.id === selected ? ' is-sel' : '') + (t.id === rec ? ' is-rec' : '');
       b.disabled = !t.available;
-      const hint = [t.beats.length ? `Üstün: ${t.beats.map(name).join(', ')}` : '', t.losesTo.length ? `Zayıf: ${t.losesTo.map(name).join(', ')}` : ''].filter(Boolean).join(' · ');
+      const hint = [t.beats.length ? Tt('Üstün: {p1}', { p1: t.beats.map(name).join(', ') }) : '', t.losesTo.length ? Tt('Zayıf: {p1}', { p1: t.losesTo.map(name).join(', ') }) : ''].filter(Boolean).join(' · ');
       b.innerHTML = `<span class="bt-key">${i + 1}</span><span class="bt-icon">${svgIcon(t.icon)}</span><span class="bt-cname"></span><span class="bt-cdesc"></span><span class="bt-chint"></span>${t.id === rec ? '<span class="bt-rec">Kumandanın tavsiyesi</span>' : ''}`;
       b.querySelector('.bt-cname').textContent = t.name;
       b.querySelector('.bt-cdesc').textContent = t.available ? t.desc : t.reason;
@@ -824,7 +816,7 @@ export function openBattleScene(container, setup, opts = {}) {
     const sk = battle.sides[playerKey].leader.tactics / 300;
     const guess = aiChooseTactic(battle, enemyKey);
     const roll = hash01(seed, battle.phase + 1, 0x5c);
-    if (roll < 0.15 + sk * 0.7) elIntel.textContent = `Öncüler, düşmanın ${name(guess)} hazırlığında olduğunu bildiriyor.`;
+    if (roll < 0.15 + sk * 0.7) elIntel.textContent = Tt('Öncüler, düşmanın {p1} hazırlığında olduğunu bildiriyor.', { p1: name(guess) });
     else elIntel.textContent = 'Öncüler düşmanın niyetini sezemedi.';
   }
   function selectTactic(id) {
@@ -858,7 +850,7 @@ export function openBattleScene(container, setup, opts = {}) {
     setControls(false);
     const ph = phaseRes.phase;
     const tName = k => TACTICS[phaseRes.tactics[k]].name;
-    if (playerKey) herald(`${ROMAN[ph - 1] || ph}. Safha`, `${tName(playerKey)} — düşman: ${tName(other(playerKey))}`);
+    if (playerKey) herald(`${ROMAN[ph - 1] || ph}. Safha`, Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) }));
     else herald(`${ROMAN[ph - 1] || ph}. Safha`, `${tName('attacker')} — ${tName('defender')}`);
     chronicle([phaseRes.log[0]], `${ROMAN[ph - 1] || ph}. Safha`);
     // movement / engagement orders

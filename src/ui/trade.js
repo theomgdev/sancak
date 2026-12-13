@@ -839,7 +839,7 @@ export function openTrade(ctx, settlement) {
         el('span.tr-icobox.t' + it.tier, {}, itemIcon(entry.id, 30)),
         el('span.tr-name', {}, el('b.t' + it.tier, {}, it.name), el('span.tr-sub', {}, stars(it.tier, 6), ' ', statLine(it))),
         el('span.tr-qty', {}, entry.count > 1 ? '×' + entry.count : ''),
-        el('span.tr-pw', { tip: eq ? `Kuşandığın ${eq.item.name} ile kıyas` : 'Bu yuva boş' }, deltaEl(dP, false, 1) || ''),
+        el('span.tr-pw', { tip: eq ? Tt('Kuşandığın {p1} ile kıyas', { p1: eq.item.name }) : 'Bu yuva boş' }, deltaEl(dP, false, 1) || ''),
         el('span.tr-price', { class: afford ? '' : 'neg' }, el('i.tr-coin'), fmt(pr)),
         side === 'L' ? el('button.tr-equip', { tip: 'Kuşan', onclick: ev => {
           ev.stopPropagation();
@@ -864,8 +864,8 @@ export function openTrade(ctx, settlement) {
       const mine = g.player.inventory.items.filter(e => e.count > 0 && pass(ITEMS[e.id])).slice().sort(sorter);
       const theirs = shop.stock.filter(e => e.count > 0 && pass(ITEMS[e.id])).slice().sort(sorter);
       const sc1 = ll.scrollTop, sc2 = rl.scrollTop;
-      clear(lh).append(el('h3', {}, horses ? 'Ahırın' : 'Cebeliğin'), el('span.muted', {}, `${mine.reduce((a, e) => a + e.count, 0)} parça`));
-      clear(rh).append(el('h3', {}, horses ? 'At Pazarı' : 'Silahçı Dükkânı'), el('span.muted', {}, `${theirs.length} çeşit · stok her hafta yenilenir`));
+      clear(lh).append(el('h3', {}, horses ? 'Ahırın' : 'Cebeliğin'), el('span.muted', {}, Tt('{p1} parça', { p1: mine.reduce((a, e) => a + e.count, 0) })));
+      clear(rh).append(el('h3', {}, horses ? 'At Pazarı' : 'Silahçı Dükkânı'), el('span.muted', {}, Tt('{p1} çeşit · stok her hafta yenilenir', { p1: theirs.length })));
       clear(ll).append(...(mine.length ? mine.map(e => row(e, 'L')) : [el('div.tr-empty', {}, horses ? 'Ahırında satacak hayvan yok.' : 'Satacak silahın ya da zırhın yok.')]));
       clear(rl).append(...(theirs.length ? theirs.map(e => row(e, 'R')) : [el('div.tr-empty', {}, 'Bu süzgece uyan mal yok.')]));
       ll.scrollTop = sc1; rl.scrollTop = sc2;
@@ -907,10 +907,10 @@ function goodTip(g, sim, v, gid) {
   const bl = g.player.buyLog?.[gid];
   const blS = bl && g.settlements[bl.town];
   return el('div.tr-gtip', {},
-    el('div.tr-gtip__h', {}, goodIcon(gid, 34), el('div', {}, el('h4', {}, G.name), el('div.muted', {}, `${CAT_NAMES[G.category]} · olağan ${fmt(G.basePrice)} altın`))),
+    el('div.tr-gtip__h', {}, goodIcon(gid, 34), el('div', {}, el('h4', {}, G.name), el('div.muted', {}, Tt('{p1} · olağan {p2} altın', { p1: CAT_NAMES[G.category], p2: fmt(G.basePrice) })))),
     el('div.tr-gtip__row', {}, el('span', {}, `Burada sat: `, el('b', {}, fmt(rec.sellHere))), el('span', {}, `Al: `, el('b', {}, rec.buyHere == null ? '—' : fmt(rec.buyHere)))),
     el('div.tr-gtip__row.muted', {}, el('span', {}, `Elinde ${fmt(have)}`), el('span', {}, `Pazarda ${fmt(st)}`)),
-    bl ? el('div.tr-gtip__row', {}, el('span.muted', {}, `Son alışın: ${fmt(bl.price)} · ${blS?.name || ''}, ${agoText(g.day - bl.day)}`)) : null,
+    bl ? el('div.tr-gtip__row', {}, el('span.muted', {}, Tt('Son alışın: {p1} · {p2}, {p3}', { p1: fmt(bl.price), p2: blS?.name || '', p3: agoText(g.day - bl.day) }))) : null,
     recallTable(rec, gid, 8));
 }
 function foodTip(g) {

@@ -769,17 +769,16 @@ async function enlistedPanel() {
   const g = ctx.g, e = g.player.enlisted; if (!e) return;
   const h = g.heroes[e.lord]; const r = rankOf(g); const next = RANKS[e.rank + 1];
   const days = g.day - e.since;
-  const v = await choice(Tt('{p1} sancağı altında', { p1: h?.name || 'Beyin' }), `<p>${r.name} olarak ${days} gündür bu bölükle yürüyorsun. ${e.battles ? Tt('{p1} savaşta saf tuttun.', { p1: e.battles }) : 'Henüz kılıç çekilmedi.'}</p>
-    <table class="sk-mini"><tr><td>Günlük ücret</td><td>${r.wage} altın</td></tr><tr><td>Şimdiye dek alınan</td><td>${fmt(e.paid)} altın</td></tr>${next ? Tt('<tr><td>Sonraki rütbe</td><td>{p1} ({p2}/{p3})</td></tr>', { p1: next.name, p2: e.xp, p3: next.xp }) : ''}</table>`, [
+  const v = await choice(Tt('{p1} sancağı altında', { p1: h?.name || 'Beyin' }), Tt('<p>{p1} olarak {p2} gündür bu bölükle yürüyorsun. {p3}</p>\n    <table class="sk-mini"><tr><td>Günlük ücret</td><td>{p4} altın</td></tr><tr><td>Şimdiye dek alınan</td><td>{p5} altın</td></tr>{p6}</table>', { p1: r.name, p2: days, p3: e.battles ? Tt('{p1} savaşta saf tuttun.', { p1: e.battles }) : 'Henüz kılıç çekilmedi.', p4: r.wage, p5: fmt(e.paid), p6: next ? Tt('<tr><td>Sonraki rütbe</td><td>{p1} ({p2}/{p3})</td></tr>', { p1: next.name, p2: e.xp, p3: next.xp }) : '' }), [
     { label: 'Yürüyüşe devam', value: 'stay', primary: true },
-    { label: 'İzin iste', value: 'leave', disabled: !canTakeLeave(g), tip: canTakeLeave(g) ? 'Onurlu bir ayrılık: bey seni hatırlar.' : `${LEAVE_AFTER} gün dolmadan izin verilmez (${days}/${LEAVE_AFTER}).` },
+    { label: 'İzin iste', value: 'leave', disabled: !canTakeLeave(g), tip: canTakeLeave(g) ? 'Onurlu bir ayrılık: bey seni hatırlar.' : Tt('{p1} gün dolmadan izin verilmez ({p2}/{p3}).', { p1: LEAVE_AFTER, p2: days, p3: LEAVE_AFTER }) },
     { label: 'Gece karanlığında kaç', value: 'desert', danger: true, tip: 'Kaçak sayılırsın: bey sana düşman olur, diyarında adın kara listeye girer.' },
   ]);
   if (v === 'leave' || v === 'desert') {
     const out = discharge(g, v);
     if (out.renown) addRenown(g, out.renown);
     if (v === 'desert') { addTrait(g, 'honor', -6); await companionsJudge(ctx, 'desert'); }
-    toast(v === 'leave' ? `${out.lord} seni ${out.rank} olarak uğurladı. ${out.days} gün, ${out.battles} savaş, ${fmt(out.paid)} altın.` : 'Gece karanlığında bölükten sıvıştın. Artık arkanı kollasan iyi olur.', v === 'leave' ? 'good' : 'war');
+    toast(v === 'leave' ? Tt('{p1} seni {p2} olarak uğurladı. {p3} gün, {p4} savaş, {p5} altın.', { p1: out.lord, p2: out.rank, p3: out.days, p4: out.battles, p5: fmt(out.paid) }) : 'Gece karanlığında bölükten sıvıştın. Artık arkanı kollasan iyi olur.', v === 'leave' ? 'good' : 'war');
     ctx.refresh();
   }
 }

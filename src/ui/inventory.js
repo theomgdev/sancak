@@ -66,8 +66,8 @@ export function openInventory(ctx) {
       if (r.category !== cat) { cat = r.category; col.append(el('div.skinv-cat', {}, CAT_NAME[cat] || cat)); }
       col.append(el('div.skinv-grow', {
         tip: () => el('div', {}, el('h4', {}, r.name), r.desc ? el('i.muted', {}, r.desc) : null,
-          el('div', { style: { marginTop: '.3rem' } }, `Birim ≈ ${fmt(r.unit)} altın ${r.seen ? Tt('({p1} pazarın ortalaması)', { p1: r.seen }) : '(olağan fiyat)'}`),
-          r.best ? el('div', {}, `En iyi fiyat: ${r.best.name}, ${fmt(r.best.price)} altın`) : null),
+          el('div', { style: { marginTop: '.3rem' } }, Tt('Birim ≈ {p1} altın {p2}', { p1: fmt(r.unit), p2: r.seen ? Tt('({p1} pazarın ortalaması)', { p1: r.seen }) : '(olağan fiyat)' })),
+          r.best ? el('div', {}, Tt('En iyi fiyat: {p1}, {p2} altın', { p1: r.best.name, p2: fmt(r.best.price) })) : null),
       },
         goodIcon(r.id, 26),
         el('div.skinv-grow__n', {}, el('b', {}, r.name), el('span', {}, `${fmt(r.weight)} kg`)),
@@ -75,9 +75,9 @@ export function openInventory(ctx) {
         el('div.skinv-grow__v', {}, `≈ ${fmt(r.value)}`),
         canButcher(r.id) ? el('button.skinv-cut', { title: 'Kes, etini ayır', onclick: async e => {
           e.stopPropagation();
-          const b = BUTCHER[r.id], gives = [`${b.meat} et`, b.hides ? `${b.hides} deri` : null, b.wool ? `${b.wool} yün` : null].filter(Boolean).join(', ');
+          const b = BUTCHER[r.id], gives = [`${b.meat} et`, b.hides ? `${b.hides} deri` : null, b.wool ? Tt('{p1} yün', { p1: b.wool }) : null].filter(Boolean).join(', ');
           const warn = b.morale && playerHero(g)?.culture !== 'steppe' ? '<p class="neg">Adamların at etine burun kıvırır; moral düşer.</p>' : '';
-          const v = await choice(`${r.name} kesilsin mi?`, `<p>Her biri ${gives} eder. Et tuzlanmazsa sıcakta çabuk bozulur.</p>${warn}`,
+          const v = await choice(`${r.name} kesilsin mi?`, Tt('<p>Her biri {p1} eder. Et tuzlanmazsa sıcakta çabuk bozulur.</p>{p2}', { p1: gives, p2: warn }),
             [{ label: 'Birini kes', value: 1, primary: true }, ...(r.count > 1 ? [{ label: r.count > 5 ? 'Beşini kes' : `Hepsini kes (${r.count})`, value: Math.min(5, r.count) }] : []), { label: 'Vazgeç', value: 0 }]);
           if (!v) return;
           const res = butcher(g, r.id, v, playerParty(g));
@@ -85,7 +85,7 @@ export function openInventory(ctx) {
         } }, 'Kes') : el('span'),
         el('button.skinv-drop', { title: 'Yere bırak', onclick: async e => {
           e.stopPropagation();
-          const v = await choice(`${r.name} bırakılsın mı?`, `<p>Elinde ${fmt(r.count)} birim var (${fmt(r.weight)} kg). Bıraktığın mal geri gelmez.</p>`,
+          const v = await choice(Tt('{p1} bırakılsın mı?', { p1: r.name }), Tt('<p>Elinde {p1} birim var ({p2} kg). Bıraktığın mal geri gelmez.</p>', { p1: fmt(r.count), p2: fmt(r.weight) }),
             [{ label: 'Hepsini bırak', value: r.count, danger: true }, ...(r.count > 10 ? [{ label: 'Yarısını bırak', value: Math.floor(r.count / 2) }] : []), { label: 'Vazgeç', value: 0, primary: true }]);
           if (v) { dropGood(g, r.id, v); toast(`${fmt(v)} ${r.name} yolda kaldı.`); changed(); }
         } }, '×')));
@@ -97,15 +97,15 @@ export function openInventory(ctx) {
     const FILTERS = [['all', 'Tümü', () => true], ['weapon', 'Silah', it => ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield'].includes(it.type)], ['armor', 'Zırh', it => ['head', 'body', 'hands', 'legs', 'cape'].includes(it.type)], ['mount', 'Binek', it => ['horse', 'harness'].includes(it.type)]];
     const fdef = FILTERS.find(f => f[0] === filter) || FILTERS[0];
     const shown = sum.items.filter(x => selSlot ? slotAccepts(selSlot, x.it) : fdef[2](x.it)).sort((a, b) => itemPower(b.it) - itemPower(a.it));
-    const col = el('section.skinv-col.bag', {}, el('div.skch-mini', {}, `Heybe · ≈ ${fmt(sum.itemsValue)} altın`),
-      selSlot ? el('div.skch-inv__slot', {}, el('span', {}, `${SLOT_NAMES[selSlot]} yuvasına uyanlar`), el('button.sk-btn.small', { onclick: () => { selSlot = null; render(); } }, 'Tümünü göster'))
+    const col = el('section.skinv-col.bag', {}, el('div.skch-mini', {}, Tt('Heybe · ≈ {p1} altın', { p1: fmt(sum.itemsValue) })),
+      selSlot ? el('div.skch-inv__slot', {}, el('span', {}, Tt('{p1} yuvasına uyanlar', { p1: SLOT_NAMES[selSlot] })), el('button.sk-btn.small', { onclick: () => { selSlot = null; render(); } }, 'Tümünü göster'))
         : el('div.skch-seg', {}, FILTERS.map(([id, lab]) => el('button' + (filter === id ? '.on' : ''), { onclick: () => { filter = id; render(); } }, lab))));
     if (!shown.length) col.append(el('div.muted.skinv-empty', {}, sum.items.length ? 'Buna uyan eşya yok.' : 'Heybende eşya yok. Demircilerden alabilir, savaşlardan toplayabilirsin.'));
     const eq = h.equip || {};
     for (const x of shown) {
       const target = slotFor(h, x.it, selSlot); const cur = target ? ITEMS[eq[target]] : null;
       const delta = cur ? +(itemPower(x.it) - itemPower(cur)).toFixed(1) : itemPower(x.it);
-      col.append(el('div.skch-irow.t' + Math.min(6, x.it.tier), { tip: () => el('div', {}, el('h4', {}, x.it.name), el('div.muted', {}, `${TYPE_LABEL[x.it.type] || x.it.type} · ${keyStat(x.it)}`), el('div', {}, `${x.it.weight} kg · ${fmt(x.it.price)} altın`), cur ? el('div.muted', {}, `Şu an: ${cur.name}`) : null) },
+      col.append(el('div.skch-irow.t' + Math.min(6, x.it.tier), { tip: () => el('div', {}, el('h4', {}, x.it.name), el('div.muted', {}, `${TYPE_LABEL[x.it.type] || x.it.type} · ${keyStat(x.it)}`), el('div', {}, Tt('{p1} kg · {p2} altın', { p1: x.it.weight, p2: fmt(x.it.price) })), cur ? el('div.muted', {}, Tt('Şu an: {p1}', { p1: cur.name })) : null) },
         el('div.skinv-ic', {}, itemIcon(x.id, 28)),
         el('div.skch-irow__n', {}, el('b', {}, x.it.name, x.count > 1 ? el('small', {}, ` ×${x.count}`) : null), el('span', {}, `${TYPE_LABEL[x.it.type] || ''} · ${keyStat(x.it)} · ${fmt(x.weight)} kg`)),
         el('div.skch-irow__d' + (delta > 0 ? '.pos' : delta < 0 ? '.neg' : ''), {}, delta ? (delta > 0 ? '▲ ' : '▼ ') + Math.abs(delta) : '='),
@@ -120,13 +120,13 @@ export function openInventory(ctx) {
     const col = el('section.skinv-col.gear', {},
       el('div.skch-mini', {}, 'Kuşam'),
       who.length > 1 ? el('div.skch-seg.skinv-who', {}, who.map(x => el('button' + (x.id === h.id ? '.on' : ''), { onclick: () => { heroId = x.id; selSlot = null; render(); } }, x.id === g.player.heroId ? 'Sen' : x.name.split(' ')[0]))) : null,
-      el('div.skinv-stats', {}, el('span', {}, `Zırh ${fmt(heroArmor(h))}`), el('span', {}, `Güç ${fmt(h.power || 0)}`),
+      el('div.skinv-stats', {}, el('span', {}, Tt('Zırh {p1}', { p1: fmt(heroArmor(h)) })), el('span', {}, Tt('Güç {p1}', { p1: fmt(h.power || 0) })),
         el('span', {}, `${SLOTS.reduce((a, s) => a + (ITEMS[eq[s]]?.weight || 0), 0).toFixed(1)} kg`)),
       h.id === g.player.heroId ? seenLine(g, h) : null);
     for (const s of SLOTS) {
       const it = ITEMS[eq[s]];
       col.append(el('div.skch-slot' + (it ? '.full' : '') + (selSlot === s ? '.on' : '') + '.t' + Math.min(6, it?.tier ?? 0), {
-        tip: it ? `${it.name} · ${keyStat(it)}` : `${SLOT_NAMES[s]}: tıklayınca heybede buna uyanlar listelenir`,
+        tip: it ? `${it.name} · ${keyStat(it)}` : Tt('{p1}: tıklayınca heybede buna uyanlar listelenir', { p1: SLOT_NAMES[s] }),
         onclick: () => { selSlot = selSlot === s ? null : s; render(); },
         oncontextmenu: e => { e.preventDefault(); if (it && unequip(g, h.id, s)) changed(); },
       },

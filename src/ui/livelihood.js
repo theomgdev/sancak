@@ -22,14 +22,14 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
       tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
     for (const what of [...herdsOf(s), 'grain']) {
       opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: GOODS[what]?.name?.toLowerCase() || what }), value: 'rustle:' + what, disabled: !night,
-        tip: !night ? 'Bunun için gece olmalı.' : `Başarı şansı aşağı yukarı ${pct(rustleOdds(g, s))}. Yakalanırsan köy ve diyarın sana düşman olur.${rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : ''}` });
+        tip: !night ? 'Bunun için gece olmalı.' : Tt('Başarı şansı aşağı yukarı {p1}. Yakalanırsan köy ve diyarın sana düşman olur.{p2}', { p1: pct(rustleOdds(g, s)), p2: rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : '' }) });
     }
   }
   if (s.kind === 'town') {
     for (const [id, j] of Object.entries(NIGHT_JOBS)) {
       const done = g.player.nightJobs?.[s.id] === g.day;
       opts.push({ label: j.label, value: 'night:' + id, disabled: !night || done,
-        tip: !night ? 'Bunun için gece olmalı.' : done ? 'Bu gece şansını zaten denedin.' : `Başarı şansı aşağı yukarı ${pct(nightOdds(g, s, id))}. Hilekâr yoldaşlar işini kolaylaştırır; yakalanırsan ceza, yara ve kara liste.` });
+        tip: !night ? 'Bunun için gece olmalı.' : done ? 'Bu gece şansını zaten denedin.' : Tt('Başarı şansı aşağı yukarı {p1}. Hilekâr yoldaşlar işini kolaylaştırır; yakalanırsan ceza, yara ve kara liste.', { p1: pct(nightOdds(g, s, id)) }) });
     }
   }
   if (canSellCompany(g, s)) {
@@ -44,7 +44,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   opts.push({ label: 'Vazgeç', value: 'x' });
   const lead = night ? '<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>' : '<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>';
   const crime = crimeIn(g, s);
-  const v = await choice('Ekmek parası', lead + (crime ? `<p class="muted">Bu diyarda adın ${crime > 30 ? 'kara listede' : 'şüpheli'} (${crime}).</p>` : ''), opts, { cls: 'sk-enc' });
+  const v = await choice('Ekmek parası', lead + (crime ? Tt('<p class="muted">Bu diyarda adın {p1} ({p2}).</p>', { p1: crime > 30 ? 'kara listede' : 'şüpheli', p2: crime }) : ''), opts, { cls: 'sk-enc' });
   if (!v || v === 'x') return;
 
   if (v === 'field') {
@@ -52,21 +52,21 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     await wait(r.hours);
     g.player.gold += r.gold; giveSkillXp(g, 'athletics', 20);
     if (r.lowly) addRenown(g, -1);
-    await choice('Tarla', `<p>Güneş tepeye çıkana dek orak salladınız.${r.hands ? (' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1: r.hands })) : ''} Akşamüstü köyün kâhyası ${fmt(r.gold)} altını avucuna sayıyor.</p>${r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : ''}`, [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
+    await choice('Tarla', Tt('<p>Güneş tepeye çıkana dek orak salladınız.{p1} Akşamüstü köyün kâhyası {p2} altını avucuna sayıyor.</p>{p3}', { p1: r.hands ? (' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1: r.hands })) : '', p2: fmt(r.gold), p3: r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : '' }), [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
   } else if (v.startsWith('rustle:')) {
     const what = v.slice(7);
     const r = rustle(g, s, what); giveSkillXp(g, 'roguery', 40);
     await wait(3);
     if (r.ok) {
       addTrait(g, 'honor', -2); await companionsJudge(ctx, 'theft');
-      await choice('Gece', `<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. ${r.n} ${GOODS[what]?.name?.toLowerCase() || what} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>`, [{ label: 'Sessizce uzaklaş', primary: true }]);
+      await choice('Gece', Tt('<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. {p1} {p2} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>', { p1: r.n, p2: GOODS[what]?.name?.toLowerCase() || what }), [{ label: 'Sessizce uzaklaş', primary: true }]);
     } else if (r.chase) {
       addTrait(g, 'honor', -3);
       await choice('Gece', '<p>Bir köpek havladı, sonra bir kapı açıldı. Meşaleler, tırpanlar, bağrışmalar. Eli boş kaçıyorsun.</p><p class="neg">Köy ve diyar adını not etti.</p>', [{ label: 'Kaç', primary: true }]);
       return 'leave';
     } else {
       addTrait(g, 'honor', -3);
-      await choice('Gece', `<p>Çitten atlarken yakalandın. Köylüler seni dövüp sopayla kovaladı.</p><p class="neg">${r.hurt} yara. Köy ve diyar adını not etti.</p>`, [{ label: 'Kalk', primary: true }]);
+      await choice('Gece', Tt('<p>Çitten atlarken yakalandın. Köylüler seni dövüp sopayla kovaladı.</p><p class="neg">{p1} yara. Köy ve diyar adını not etti.</p>', { p1: r.hurt }), [{ label: 'Kalk', primary: true }]);
       playerHero(g).hp = Math.max(10, (playerHero(g).hp ?? 100) - r.hurt);
       return 'leave';
     }
@@ -77,11 +77,11 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
       addTrait(g, 'honor', -3); addTrait(g, 'mercy', job === 'waylay' ? -2 : 0); await companionsJudge(ctx, 'robbery');
       const helpers = companionsWithYou(g).filter(c => (c.skills?.roguery || 0) > 40);
       await choice('Gece', job === 'waylay'
-        ? `<p>Kemerinde kesesi şişkin bir tüccar meyhaneden çıktı, sarhoş adımlarla dar sokağa saptı. Bir gölge, bir itiş, bir bıçak parıltısı. ${fmt(r.gold)} altın.${helpers.length ? (' ' + Tt('{p1} köşede gözcülük etti.', { p1: helpers[0].name })) : ''}</p>`
-        : `<p>Arka duvar alçak, köpek yaşlıydı. Sandığın kilidi ilk denemede açıldı: ${fmt(r.gold)} altın değerinde gümüş ve sikke.${helpers.length ? (' ' + Tt('{p1} kilitle uğraşırken sen pencerede bekledin.', { p1: helpers[0].name })) : ''}</p>`, [{ label: 'Gölgelerde kaybol', primary: true }]);
+        ? Tt('<p>Kemerinde kesesi şişkin bir tüccar meyhaneden çıktı, sarhoş adımlarla dar sokağa saptı. Bir gölge, bir itiş, bir bıçak parıltısı. {p1} altın.{p2}</p>', { p1: fmt(r.gold), p2: helpers.length ? (' ' + Tt('{p1} köşede gözcülük etti.', { p1: helpers[0].name })) : '' })
+        : Tt('<p>Arka duvar alçak, köpek yaşlıydı. Sandığın kilidi ilk denemede açıldı: {p1} altın değerinde gümüş ve sikke.{p2}</p>', { p1: fmt(r.gold), p2: helpers.length ? (' ' + Tt('{p1} kilitle uğraşırken sen pencerede bekledin.', { p1: helpers[0].name })) : '' }), [{ label: 'Gölgelerde kaybol', primary: true }]);
     } else {
       addTrait(g, 'honor', -3);
-      await choice('Gece', `<p>Bir bekçinin düdüğü, koşan ayak sesleri. Duvardan düşüp kaçtın ama gördüler.</p><p class="neg">${r.hurt} yara, ${fmt(r.fine)} altın ceza. Bu diyarda adın kötüye çıktı (${r.crime}).</p>`, [{ label: 'Kaç', primary: true }]);
+      await choice('Gece', Tt('<p>Bir bekçinin düdüğü, koşan ayak sesleri. Duvardan düşüp kaçtın ama gördüler.</p><p class="neg">{p1} yara, {p2} altın ceza. Bu diyarda adın kötüye çıktı ({p3}).</p>', { p1: r.hurt, p2: fmt(r.fine), p3: r.crime }), [{ label: 'Kaç', primary: true }]);
       if (r.crime > 40) return 'leave';
     }
   } else if (v === 'company') {
@@ -89,17 +89,17 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     await wait(4);
     addTrait(g, 'honor', -3); if (r.seen) addRenown(g, -3);
     await companionsJudge(ctx, 'company');
-    await choice('Gece', `<p>Meyhanenin arka odasında, mumun ışığında bir pazarlık. Kapı kapanır.</p><p class="muted">…</p><p>Şafak sökerken sokağa çıkıyorsun. ${r.robbed ? Tt('Adam keseni hafifletip sıvışmış; elinde kalan {p1} altın.', { p1: fmt(r.gold) }) : Tt('Avucunda {p1} altın.', { p1: fmt(r.gold) })}</p>${r.seen ? '<p class="neg">Biri seni tanıdı. Bu hikâye çarşıda dolaşacak.</p>' : ''}`, [{ label: 'Kimseye bir şey söyleme', primary: true }]);
+    await choice('Gece', Tt('<p>Meyhanenin arka odasında, mumun ışığında bir pazarlık. Kapı kapanır.</p><p class="muted">…</p><p>Şafak sökerken sokağa çıkıyorsun. {p1}</p>{p2}', { p1: r.robbed ? Tt('Adam keseni hafifletip sıvışmış; elinde kalan {p1} altın.', { p1: fmt(r.gold) }) : Tt('Avucunda {p1} altın.', { p1: fmt(r.gold) }), p2: r.seen ? '<p class="neg">Biri seni tanıdı. Bu hikâye çarşıda dolaşacak.</p>' : '' }), [{ label: 'Kimseye bir şey söyleme', primary: true }]);
   } else if (v === 'beg') {
     const r = beg(g, s); if (!r) return;
     await wait(6);
     g.player.gold += r.gold; if (r.shame) { addRenown(g, -1); }
-    await choice('Dilenmek', `<p>Kapıların önünde avuç açtın. Kimisi başını çevirdi, kimisi bir kuruş attı. Akşama ${fmt(r.gold)} altın.</p>${r.shame ? '<p class="muted">Seni tanıyanlar oldu. Ün kolay kazanılmaz, kolay kaybedilir.</p>' : ''}`, [{ label: 'Ekmek alınır', primary: true }]);
+    await choice('Dilenmek', Tt('<p>Kapıların önünde avuç açtın. Kimisi başını çevirdi, kimisi bir kuruş attı. Akşama {p1} altın.</p>{p2}', { p1: fmt(r.gold), p2: r.shame ? '<p class="muted">Seni tanıyanlar oldu. Ün kolay kazanılmaz, kolay kaybedilir.</p>' : '' }), [{ label: 'Ekmek alınır', primary: true }]);
   } else if (v === 'kin') {
     const r = sendKinToBeg(g, s, kin[0]);
     await wait(6);
     g.player.gold += r.gold; addTrait(g, 'honor', -2); addRenown(g, -1);
-    await choice('Dilenmek', `<p>${r.name} akşama ${fmt(r.gold)} altınla döndü. Gözlerini senden kaçırıyor; o gün ders yerine kapı önlerinde geçti.</p><p class="muted">${r.name} sana biraz küstü. Hanedanının adı da biraz zarar gördü.</p>`, [{ label: 'Bir daha olmayacak', primary: true }]);
+    await choice('Dilenmek', Tt('<p>{p1} akşama {p2} altınla döndü. Gözlerini senden kaçırıyor; o gün ders yerine kapı önlerinde geçti.</p><p class="muted">{p3} sana biraz küstü. Hanedanının adı da biraz zarar gördü.</p>', { p1: r.name, p2: fmt(r.gold), p3: r.name }), [{ label: 'Bir daha olmayacak', primary: true }]);
   }
   redraw && redraw(); ctx.refresh();
 }
@@ -118,10 +118,10 @@ export async function companionsJudge(ctx, deed) {
   for (const o of sour.filter(o => !o.leaves).slice(0, 2)) { const l = SAID[deed] || SAID.theft; toast(`${o.c.name} ${l[(o.c.id.length + g.day) % l.length]}`, 'info'); }
   if (glad.length) toast(`${glad.map(o => o.c.name).join(', ')} bundan hoşlandı.`, 'good');
   for (const o of out.filter(o => o.warn)) {
-    await choice(o.c.name, `<p>${o.c.name} seni ateşten uzağa çekiyor. <i>“Bunu bir kez söyleyeceğim. Seninle yola bu işler için çıkmadım. Bir daha olursa yollarımız ayrılır.”</i></p><p class="muted">Bir daha böyle bir şey yaparsan ${o.c.name} bölükten ayrılabilir.</p>`, [{ label: 'Anlıyorum', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
+    await choice(o.c.name, Tt('<p>{p1} seni ateşten uzağa çekiyor. <i>“Bunu bir kez söyleyeceğim. Seninle yola bu işler için çıkmadım. Bir daha olursa yollarımız ayrılır.”</i></p><p class="muted">Bir daha böyle bir şey yaparsan {p2} bölükten ayrılabilir.</p>', { p1: o.c.name, p2: o.c.name }), [{ label: 'Anlıyorum', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
   }
   for (const o of out.filter(o => o.leaves)) {
-    await choice(o.c.name, `<p><i>“Seninle yola düşerken başka biri sanmıştım seni. Bu son oldu.”</i></p><p class="muted">${o.c.name} eşyasını toplayıp bölükten ayrıldı.</p>`, [{ label: 'Yolun açık olsun', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
+    await choice(o.c.name, Tt('<p><i>“Seninle yola düşerken başka biri sanmıştım seni. Bu son oldu.”</i></p><p class="muted">{p1} eşyasını toplayıp bölükten ayrıldı.</p>', { p1: o.c.name }), [{ label: 'Yolun açık olsun', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });
     companionLeaves(g, o.c);
   }
 }
@@ -131,9 +131,9 @@ export async function maybeStreetAmbush(ctx, s) {
   const g = ctx.g;
   const a = rollStreetAmbush(g, s); if (!a) return true;
   const comps = companionsWithYou(g);
-  const v = await choice('Karanlık sokak', `<p>Hanlara giden dar sokakta önünü ${a.thugs} kişi kesiyor; ellerinde sopa ve bıçak. Biri sırıtıyor: <i>“Kesen ağır görünüyor, yolcu. ${fmt(a.want)} altın bırak, yoluna devam et.”</i></p>${comps.length ? Tt('<p class="muted">Yanında {p1} var.</p>', { p1: comps.map(c => c.name).join(', ') }) : '<p class="muted">Yanında yoldaşın yok; adamların kapının dışında, ordugâhta.</p>'}`, [
+  const v = await choice('Karanlık sokak', Tt('<p>Hanlara giden dar sokakta önünü {p1} kişi kesiyor; ellerinde sopa ve bıçak. Biri sırıtıyor: <i>“Kesen ağır görünüyor, yolcu. {p2} altın bırak, yoluna devam et.”</i></p>{p3}', { p1: a.thugs, p2: fmt(a.want), p3: comps.length ? Tt('<p class="muted">Yanında {p1} var.</p>', { p1: comps.map(c => c.name).join(', ') }) : '<p class="muted">Yanında yoldaşın yok; adamların kapının dışında, ordugâhta.</p>' }), [
     { label: comps.length ? 'Yoldaşlarınla göğüs ger' : 'Kılıcını çek', value: 'fight', primary: true },
-    { label: `${fmt(a.want)} altını ver`, value: 'pay', disabled: g.player.gold < a.want },
+    { label: Tt('{p1} altını ver', { p1: fmt(a.want) }), value: 'pay', disabled: g.player.gold < a.want },
     { label: 'Geri dönüp koş', value: 'run' },
   ], { cls: 'sk-enc', locked: true });
   if (v === 'pay') { g.player.gold -= a.want; addTrait(g, 'valor', -1); toast('Keseni hafiflettiler. Sokak yine sessiz.', 'war'); ctx.refresh(); return true; }
@@ -141,8 +141,8 @@ export async function maybeStreetAmbush(ctx, s) {
   const r = fightThugs(g, s, a);
   giveSkillXp(g, 'oneHanded', 40);
   for (const c of comps) changeRelation(g, c, 2);
-  if (r.win) { addTrait(g, 'valor', 2); await choice('Karanlık sokak', `<p>Kısa ve pis bir kavga. ${r.helpers ? 'Yoldaşların sırtını kolladı; ' : ''}haydutlar kanlı burunlarla dağıldı. Birinin düşürdüğü kesede ${fmt(r.purse)} altın vardı.</p>${r.hurt ? Tt('<p class="muted">{p1} yara aldın.</p>', { p1: r.hurt }) : ''}`, [{ label: 'Yoluna devam et', primary: true }]); }
-  else await choice('Karanlık sokak', `<p>Fazlaydılar. Yere serildin; kendine geldiğinde kesen ${fmt(r.lost)} altın hafiflemişti.</p><p class="neg">${r.hurt} yara.</p>`, [{ label: 'Doğrul', primary: true }]);
+  if (r.win) { addTrait(g, 'valor', 2); await choice('Karanlık sokak', Tt('<p>Kısa ve pis bir kavga. {p1}haydutlar kanlı burunlarla dağıldı. Birinin düşürdüğü kesede {p2} altın vardı.</p>{p3}', { p1: r.helpers ? 'Yoldaşların sırtını kolladı; ' : '', p2: fmt(r.purse), p3: r.hurt ? Tt('<p class="muted">{p1} yara aldın.</p>', { p1: r.hurt }) : '' }), [{ label: 'Yoluna devam et', primary: true }]); }
+  else await choice('Karanlık sokak', Tt('<p>Fazlaydılar. Yere serildin; kendine geldiğinde kesen {p1} altın hafiflemişti.</p><p class="neg">{p2} yara.</p>', { p1: fmt(r.lost), p2: r.hurt }), [{ label: 'Doğrul', primary: true }]);
   ctx.refresh();
   return true;
 }
