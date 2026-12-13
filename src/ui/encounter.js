@@ -2,6 +2,7 @@
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
+import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
@@ -295,7 +296,11 @@ async function aftermath(ctx, q, result, side, extra) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
   const enemySide = side === 'attacker' ? 'defender' : 'attacker';
   const won = result.winner === side;
+  const pre = Object.fromEntries(p.troops.map(t => [t.id, t.count]));
+  const cas = JSON.parse(JSON.stringify(result.casualties?.[side] || {}));
   const lost = applyToParty(p, result, side);
+  vetNews(ctx, veteransAfterBattle(g, new RNG(hash(g.day, g.hour | 0, 313)), { pre, cas, won, medicine: h.skills?.medicine || 0, battles: g.player.stats.battles || 0 }));
+  syncVeterans(g, p);
   for (const id of extra.allies || []) { const a = g.parties[id]; if (a) applyToParty(a, result, side); if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
   if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
   const enemyTotals = result.totals?.[enemySide] || {};
@@ -454,4 +459,15 @@ async function singleCombat(ctx, q, c) {
     await choice('Yenildin', `<p>${c.name} kılıcının ucunu boğazına dayıyor, sonra gülerek çekiyor. <i>“Sözüm söz. Canın sende kalsın; keseni ben alayım.”</i></p><p class="neg">−${fmt(take)} altın. Yaralısın. Adın onun türküsünde geçecek.</p>`, [{ label: 'Devam', primary: true }]);
   }
   ctx.refresh();
+}
+
+// What the battle did to the men with names.
+function vetNews(ctx, news) {
+  const g = ctx.g;
+  for (const e of news) {
+    const t = veteranTitle(e.v);
+    if (e.kind === 'fell') { g.player.vetGriefUntil = g.day + 4; g.notify(`${t} düştü. ${e.v.battles} savaş görmüştü. Adamlar bu akşam onun için kadeh kaldıracak.`, 'war'); if (e.v.battles >= 8) g.chronicle(`${e.v.home} doğumlu ${t}, ${e.v.battles}. savaşında can verdi.`); }
+    else if (e.kind === 'scar') g.notify(`${t} ağır yaralandı ve kalıcı bir iz taşıyacak: ${SCARS[e.v.scar].name.toLowerCase()}.`, 'war');
+    else g.notify(`Bölükte bir ad dolaşmaya başladı: ${t}, ${e.v.home} doğumlu. Savaştan savaşa sağ çıkıyor.`, 'good');
+  }
 }

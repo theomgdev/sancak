@@ -1,4 +1,5 @@
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
+import { veteranMorale } from './veterans.js';
 import { taxIncome } from './fief.js';
 import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
@@ -340,6 +341,7 @@ export function moraleBreakdown(g, sim) {
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
   rows.push(...cheerRows(g));
   const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
+  const vm = veteranMorale(g); if (vm) rows.push([vm < 0 ? 'Düşen kıdemlinin yası' : 'Adlı kıdemliler', vm]);
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }
