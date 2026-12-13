@@ -42,7 +42,7 @@ export function openWorkshops(ctx, s, onChange) {
     clear(P.body);
     const mine = playerWorkshops(g);
     P.body.append(el('p.sk-ws__lead', {},
-      `Bir atölye ham maddeyi pazardan alır, işler ve ürünü yine aynı pazara satar. Kârı, girdilerin bu şehirde ucuz, ürünün pahalı olmasına bağlıdır. `,
+      Tt('Bir atölye ham maddeyi pazardan alır, işler ve ürünü yine aynı pazara satar. Kârı, girdilerin bu şehirde ucuz, ürünün pahalı olmasına bağlıdır.') + ' ',
       el('b', {}, `${mine.length}/${maxWorkshops(g)}`), ' atölyen var (hanedan katmanınla artar).'));
     const grid = el('div.sk-ws__grid');
     for (const w of s.workshops) {

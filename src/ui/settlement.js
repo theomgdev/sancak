@@ -428,14 +428,14 @@ async function guardTalk(ctx, s, venue) {
     const r = tryBribe(g, s);
     giveSkillXp(g, 'roguery', 30);
     if (r.ok) { s.lastGarrisonSeen = (s.garrison || []).reduce((a, t) => a + t.count, 0); return choice('Muhafız', Tt('<p>Keseyi tartıp kemerine sokuyor. <i>“Kim gelir kim gider, bilirsin. Garnizonda {p1} kişi var. Bir şey olursa sana haber uçururum.”</i></p>', { p1: fmt(s.lastGarrisonSeen) }), [{ label: 'Güzel', primary: true }]); }
-    if (r.caught) { if (owner) changeRelation(g, owner, -4); await choice('Muhafız', `<p><i>“Beni satın alabileceğini mi sandın?”</i> Parayı alıyor, sonra arkadaşlarını çağırıyor.${owner ? ` ${owner.name} bunu duyacak.` : ''}</p>`, [{ label: 'Eyvah', primary: true }]); return 'out'; }
+    if (r.caught) { if (owner) changeRelation(g, owner, -4); await choice('Muhafız', Tt('<p><i>“Beni satın alabileceğini mi sandın?”</i> Parayı alıyor, sonra arkadaşlarını çağırıyor.{p1}</p>', { p1: owner ? ' ' + Tt('{p1} bunu duyacak.', { p1: owner.name }) : '' }), [{ label: 'Eyvah', primary: true }]); return 'out'; }
     return choice('Muhafız', '<p>Parayı alıyor, başını sallıyor ama gözleri kaçamak. Ondan haber geleceğe benzemiyor.</p>', [{ label: 'Tamam', primary: true }]);
   }
   if (v === 'desert') {
     const r = tryDesert(g, p, s);
     giveSkillXp(g, 'charm', 30);
     if (r.ok) { addTrait(g, 'honor', -2); return choice('Muhafız', Tt('<p>Uzun uzun düşünüyor. <i>“Üç aydır ulufe yok... Peki. Akşam nöbet değişirken arka kapıda ol.”</i></p><p>Bir {p1} saflarına katıldı.</p>', { p1: TROOPS[r.troop]?.name || 'asker' }), [{ label: 'Hoş geldin', primary: true }]); }
-    if (r.caught) { if (owner) changeRelation(g, owner, -6); await choice('Muhafız', `<p><i>“Bana ihaneti mi teklif ediyorsun?”</i> Mızrağının dibini yere vuruyor; nöbetçiler koşuyor.${owner ? ` ${owner.name} bunu unutmayacak.` : ''}</p>`, [{ label: 'Kaç', primary: true }]); return 'out'; }
+    if (r.caught) { if (owner) changeRelation(g, owner, -6); await choice('Muhafız', Tt('<p><i>“Bana ihaneti mi teklif ediyorsun?”</i> Mızrağının dibini yere vuruyor; nöbetçiler koşuyor.{p1}</p>', { p1: owner ? ' ' + Tt('{p1} bunu unutmayacak.', { p1: owner.name }) : '' }), [{ label: 'Kaç', primary: true }]); return 'out'; }
     return choice('Muhafız', '<p><i>“Karnım tok, efendim sağlam. Sen yoluna bak.”</i></p>', [{ label: 'Tamam', primary: true }]);
   }
 }
@@ -546,9 +546,9 @@ async function raidVillage(ctx, s) {
   s.raided = g.day; s.raidedUntil = g.day + 14; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
   addTrait(g, 'mercy', -5); await companionsJudge(ctx, 'raid');
   g.chronicle(Tt('{p1}, {p2} köyünü yağmaladı.', { p1: playerHero(g).name, p2: s.name }));
-  if (spawnColumn(g, s)) toast(`Yanmış evlerden kalanlar bohçalarını sırtlanıp yola düşüyor.`, 'info');
+  if (spawnColumn(g, s)) toast(Tt('Yanmış evlerden kalanlar bohçalarını sırtlanıp yola düşüyor.'), 'info');
   const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) { changeRelation(g, r, -10); remember(g, r, 'raided', s.name + ' köyümü'); } }
-  await choice(Tt('{p1} yağmalandı', { p1: s.name }), `<p>Ambarlar boşaltıldı, ahırlar yandı. ${fmt(gold)} altın ve ${Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || 'birkaç parça eşya'} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>`, [{ label: 'Devam', primary: true }]);
+  await choice(Tt('{p1} yağmalandı', { p1: s.name }), Tt('<p>Ambarlar boşaltıldı, ahırlar yandı. {p1} altın ve {p2} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>', { p1: fmt(gold), p2: Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || Tt('birkaç parça eşya') }), [{ label: 'Devam', primary: true }]);
   ctx.refresh();
 }
 

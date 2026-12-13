@@ -135,7 +135,7 @@ export async function offerQuest(ctx, giver) {
   const extra = [];
   if (q.to) { const t = g.settlements[q.to]; if (t) extra.push(`Hedef: <b>${t.name}</b> (${Math.round(dist(t, playerParty(g)))} fersah)`); }
   extra.push(Tt('Süre: {p1} gün · Ödül: <b>{p2}</b> altın', { p1: q.deadline - g.day, p2: fmt(q.gold) }));
-  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: GOODS[q.good].name }) : `Malı kendin tedarik etmelisin.`);
+  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: GOODS[q.good].name }) : Tt('Malı kendin tedarik etmelisin.'));
   if (q.kind === 'train_militia') extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
   const v = await choice(q.title, `<p><i>“${q.desc}”</i></p><p class="muted">${extra.join('<br>')}</p>`, [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }], { portrait: art, cls: 'sk-questoffer' });
   (g.player.offered ||= {})[q.offerKey] = true;

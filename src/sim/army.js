@@ -110,7 +110,7 @@ export function boost(g) {
   const c = playerClanOf(g); const st = armyState(g);
   if ((c.influence || 0) < BOOST_COST) return false;
   c.influence -= BOOST_COST; st.cohesion = Math.min(100, st.cohesion + BOOST_GAIN);
-  st.log.unshift({ day: g.day, text: `Beylere ziyafet ve hil'at: birlik +${BOOST_GAIN} (−${BOOST_COST} nüfuz).` });
+  st.log.unshift({ day: g.day, text: Tt('Beylere ziyafet ve hil\'at: birlik +{p1} (−{p2} nüfuz).', { p1: BOOST_GAIN, p2: BOOST_COST }) });
   return true;
 }
 

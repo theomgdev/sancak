@@ -365,7 +365,7 @@ export function playerDaily(g, sim) {
   for (const m of missionsDaily(g)) {
     if (m.none) g.notify(Tt('{p1} geri döndü: gönderdiğin bey artık hayatta değil.', { p1: m.c.name }), 'info');
     else if (m.caught) g.notify(Tt('{p1} {p2} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.', { p1: m.c.name, p2: m.lord.name }), 'war', { type: 'hero', id: m.lord.id });
-    else g.notify(`${m.c.name} döndü ve bir sır getirdi: ${m.lord.name}'in ${SECRETS[m.kind].name}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.`, 'good', { type: 'hero', id: m.lord.id });
+    else g.notify(Tt('{p1} döndü ve bir sır getirdi: {p2}\'in {p3}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.', { p1: m.c.name, p2: m.lord.name, p3: SECRETS[m.kind].name }), 'good', { type: 'hero', id: m.lord.id });
   }
   { const r = enlistedDaily(g); if (r?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: r.promoted }), 'good'); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);

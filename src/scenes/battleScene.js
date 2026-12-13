@@ -6,7 +6,9 @@ import {
   createBattle, runPhase, aiChooseTactic, retreat, battleResult, availableTactics, TACTICS, CLASSES,
   nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects,
 } from '../sim/combat.js';
-import { locale as Tloc } from '../i18n/index.js';
+import { locale as Tloc, tx as TXb } from '../i18n/index.js';
+/** Translates the plain text nodes of a block built from a static HTML template. */
+function trText(node) { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const v = n.nodeValue; if (v.trim()) { const r = TXb(v); if (r !== v) n.nodeValue = r; } } }
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
@@ -477,7 +479,7 @@ export function openBattleScene(container, setup, opts = {}) {
         <button class="bt-btn bt-flee" type="button"><span>Geri Çekil</span></button>
       </div>
     </footer>
-    <div class="bt-results" hidden></div>`;
+    <div class="bt-results" hidden></div>`; trText(root);
   container.appendChild(root);
   const $ = s => root.querySelector(s);
   const canvas = $('.bt-canvas');
@@ -750,7 +752,7 @@ export function openBattleScene(container, setup, opts = {}) {
     elPhase.innerHTML = (battle.over && state !== 'play') ? '<span>Savaş sona erdi</span>' : `<small>Safha</small> <b>${ROMAN[pi] || pi + 1}</b> <small>/ ${ROMAN[maxP - 1] || maxP}</small>`;
     if (siege) {
       const sg = battle.siege;
-      elSiege.innerHTML = `<span>Sur <b>${Math.round(sg.wallHp * 100)}</b></span><span>Kapı <b>${sg.gateBroken ? 'yıkık' : Math.round(sg.gateHp * 100)}</b></span><span>Merdiven <b>${sg.engines.ladders}</b></span><span>Kule <b>${sg.engines.towers}</b></span>${sg.engines.ram ? '<span>Koç</span>' : ''}${sg.engines.trebuchets ? `<span>Mancınık <b>${sg.engines.trebuchets}</b></span>` : ''}`;
+      elSiege.innerHTML = `<span>Sur <b>${Math.round(sg.wallHp * 100)}</b></span><span>Kapı <b>${sg.gateBroken ? Tt('yıkık') : Math.round(sg.gateHp * 100)}</b></span><span>Merdiven <b>${sg.engines.ladders}</b></span><span>Kule <b>${sg.engines.towers}</b></span>${sg.engines.ram ? '<span>Koç</span>' : ''}${sg.engines.trebuchets ? `<span>Mancınık <b>${sg.engines.trebuchets}</b></span>` : ''}`; trText(elSiege);
     }
   }
   function strFrac(k) { const S = battle.sides[k]; return S.str0 > 0 ? sideStrength(battle, k) / S.str0 : 0; }
@@ -1747,7 +1749,7 @@ export function openBattleScene(container, setup, opts = {}) {
         </div>
         ${heroes.length ? `<div class="bt-rheroes"><label>Yaralanan yiğitler</label> ${heroes.join(' · ')}</div>` : ''}
         <button class="bt-btn bt-continue" type="button"><span>Devam</span><kbd>Enter</kbd></button>
-      </div>`;
+      </div>`; trText(elResults);
     elResults.hidden = false;
     requestAnimationFrame(() => elResults.classList.add('is-on'));
     elResults.querySelector('.bt-continue').addEventListener('click', done);

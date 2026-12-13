@@ -454,7 +454,7 @@ async function ownCaravan(ctx, q) {
   const cap = q.captain && g.heroes[q.captain];
   const dest = q.target?.type === 'settlement' ? g.settlements[q.target.id] : null;
   const cargo = Object.entries(q.cargo || {}).map(([gid, n]) => `${n} ${GOODS_NAME(gid)}`).join(', ') || 'boş sandıklar';
-  const text = `<p>${cap ? `<b>${cap.name}</b>` : 'Kervanbaşın'} atından inip selam veriyor. <i>“Efendim, ${dest ? dest.name + ' yolundayız' : 'mola veriyoruz'}. Yükümüz: ${cargo}. Bu sefer şimdiye dek ${fmt(q.earned || 0)} altın kazandırdık.”</i></p>`;
+  const text = Tt('<p>{p1} atından inip selam veriyor. <i>“Efendim, {p2}. Yükümüz: {p3}. Bu sefer şimdiye dek {p4} altın kazandırdık.”</i></p>', { p1: cap ? `<b>${cap.name}</b>` : Tt('Kervanbaşın'), p2: dest ? Tt('{p1} yolundayız', { p1: dest.name }) : Tt('mola veriyoruz'), p3: cargo, p4: fmt(q.earned || 0) });
   const towns = g.settlementsNear(q.x, q.y, 500, ['town']).filter(s => !g.atWar(g.kingdomOfSettlement(s)?.id, g.playerKingdomId())).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y)).slice(0, 4);
   const opts = towns.map(s => ({ label: Tt('{p1} yönüne gönder', { p1: s.name }), value: s.id }));
   opts.push({ label: 'Yolunuza devam edin', value: null, primary: true });

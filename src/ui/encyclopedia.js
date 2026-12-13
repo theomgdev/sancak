@@ -705,7 +705,7 @@ PAGES.kingdom = (ctx, r, L, nav) => {
         wars.length ? E('div.cx-vsbars', {}, wars.map(o => { const op = kingdomPower(ctx, o); const tot = pw + op || 1; return E('div.cx-vsbar', { tip: `${k.short}: ${fmt(pw)} — ${o.short}: ${fmt(op)}` }, E('span', {}, k.short || k.name), E('div.cx-vsbar__t', {}, E('i', { style: { width: (pw / tot * 100) + '%' } })), E('span', {}, o.short || o.name)); })) : null)),
     sec('Diplomasi', E('div.cx-dip', {},
       E('div', {}, E('h4.cx-h4', {}, 'Savaşta'), wars.length ? E('ul.cx-list2', {}, wars.map(o => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }),
-        E('div.cx-exh', { tip: `Savaş yorgunluğu — ${k.short}: ${Math.round(k.exhaustion?.[o.id] || 0)}, ${o.short}: ${Math.round(o.exhaustion?.[k.id] || 0)}. 30'u aşınca barış olasılığı doğar.` }, UI.bar(k.exhaustion?.[o.id] || 0, 40, 'red'), E('small', {}, `yorgunluk ${Math.round(k.exhaustion?.[o.id] || 0)}`))))) : empty('Kimseyle savaşta değil.')),
+        E('div.cx-exh', { tip: Tt('Savaş yorgunluğu — {p1}: {p2}, {p3}: {p4}. 30\'u aşınca barış olasılığı doğar.', { p1: k.short, p2: Math.round(k.exhaustion?.[o.id] || 0), p3: o.short, p4: Math.round(o.exhaustion?.[k.id] || 0) }) }, UI.bar(k.exhaustion?.[o.id] || 0, 40, 'red'), E('small', {}, `yorgunluk ${Math.round(k.exhaustion?.[o.id] || 0)}`))))) : empty('Kimseyle savaşta değil.')),
       E('div', {}, E('h4.cx-h4', {}, 'Ateşkes'), truces.length ? E('ul.cx-list2', {}, truces.map(([o, until]) => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }), E('small.muted', {}, (' ' + Tt('{p1} gün daha', { p1: Math.ceil(until - g.day) })))))) : empty('Yürürlükte ateşkes yok.')))),
     sec(`Hanedanlar (${clans.length})`, E('div.cx-clangrid', {}, clans.map(c => {
       const L0 = g.heroes[c.leader];
@@ -762,7 +762,7 @@ PAGES.clan = (ctx, r, L, nav) => {
       deadM.length ? E('details.cx-details', {}, E('summary', {}, Tt('Atalar ve kayıplar ({p1})', { p1: deadM.length })), E('div.cx-memgrid', {}, deadM.map(memberCard))) : null),
     sec('Topraklar', fiefs.length ? E('div', {},
       E('div.cx-fiefs', {}, big.map(s => E('div.cx-fief', {}, kindIcon(s.kind), L({ type: 'settlement', id: s.id }), E('small.muted', {}, s.kind === 'town' ? `refah ${fmt(s.prosperity)}` : `${(s.garrison || []).reduce((a, t) => a + t.count, 0)} asker`)))),
-      vills.length ? E('p.cx-small', {}, `Köyler: `, ...vills.flatMap((v, i) => [i ? ', ' : '', L({ type: 'settlement', id: v.id })])) : null) : empty('Toprağı yok; kılıcıyla ve itibarıyla geçinir.')),
+      vills.length ? E('p.cx-small', {}, Tt('Köyler: '), ...vills.flatMap((v, i) => [i ? ', ' : '', L({ type: 'settlement', id: v.id })])) : null) : empty('Toprağı yok; kılıcıyla ve itibarıyla geçinir.')),
     parties.length ? sec('Sahadaki Birlikler', E('ul.cx-list2', {}, parties.map(p => { const h = g.heroes[p.leader]; return E('li', {}, kindIcon('troop'), h ? L({ type: 'hero', id: h.id }) : 'Birlik', E('small.muted', {}, ` ${fmt(troopCount(p))} asker${p.besieging ? ' · kuşatmada' : ''}`), mapBtn(ctx, p.x, p.y)); }))) : null,
     chronicleFor(ctx, [c.name], nav));
 };

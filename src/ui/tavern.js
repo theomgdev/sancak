@@ -166,7 +166,7 @@ function songLines(g, song) {
   const a = rng.pick([Tt('{p1} ovasında toz kalktı bir sabah,', { p1: song.place || 'Bozkır' }), Tt('Gün doğmadan yola düştü {p1},', { p1: h.name }), Tt('{p1} kıyısında borular öttü,', { p1: song.place || 'Yol' })]);
   const b = song.strong ? rng.pick([Tt('Karşısında {p1}, kalabalık, gözü dönmüş,', { p1: song.foe }), Tt('Az idi sancağı, çoktu {p1}', { p1: song.foe })]) : rng.pick([Tt('{p1} yolunu kesti, kılıçlar parladı,', { p1: song.foe }), Tt('{p1} geldi, geldiği gibi gitti,', { p1: song.foe })]);
   const c = song.count > 30 ? Tt('{p1} kişi düştü, kargalar doydu akşamüstü,', { p1: song.count }) : Tt('Kısa sürdü kavga, uzun sürecek anısı,');
-  const d = rng.pick([`Türküsü kaldı ${h.name}'in, dillerde dolaşır.`, Tt('Bu türkü {p1} için, ufka dek yürür.', { p1: h.name }), Tt('Kadehler kalksın, {p1} geçti buradan.', { p1: h.name })]);
+  const d = rng.pick([Tt('Türküsü kaldı {p1}\'in, dillerde dolaşır.', { p1: h.name }), Tt('Bu türkü {p1} için, ufka dek yürür.', { p1: h.name }), Tt('Kadehler kalksın, {p1} geçti buradan.', { p1: h.name })]);
   return [a, b, c, d].join('<br>');
 }
 

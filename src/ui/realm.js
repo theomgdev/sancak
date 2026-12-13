@@ -405,7 +405,7 @@ function kingdomWars(ctx, k) {
     const ex1 = k.exhaustion?.[o.id] || 0, ex2 = o.exhaustion?.[k.id] || 0;
     const sieges = vals(g.settlements).filter(s => s.siege && ((s.siege.kingdom === k.id && g.kingdomOfSettlement(s)?.id === o.id) || (s.siege.kingdom === o.id && g.kingdomOfSettlement(s)?.id === k.id)));
     const lines = g.log.filter(e => e.text.includes(o.name) && e.text.includes(k.name)).slice(-3).reverse();
-    const exBar = (v, label) => E('div.rl-exh', { tip: `Savaş yorgunluğu: <b>${Math.round(v)}</b>. 30'u aşınca barış masası kurulabilir.` }, E('span', {}, label), E('div.rl-exh__t', {}, E('i', { style: { width: clamp(v / 40 * 100, 0, 100) + '%' } }), E('b.rl-exh__mark', { style: { left: (30 / 40 * 100) + '%' } })), E('small', {}, Math.round(v)));
+    const exBar = (v, label) => E('div.rl-exh', { tip: Tt('Savaş yorgunluğu: <b>{p1}</b>. 30\'u aşınca barış masası kurulabilir.', { p1: Math.round(v) }) }, E('span', {}, label), E('div.rl-exh__t', {}, E('i', { style: { width: clamp(v / 40 * 100, 0, 100) + '%' } }), E('b.rl-exh__mark', { style: { left: (30 / 40 * 100) + '%' } })), E('small', {}, Math.round(v)));
     return E('div.rl-war', {},
       E('div.rl-war__head', {}, shieldIcon(k.banner, 34), E('div.rl-war__names', {}, E('b', {}, k.short || k.name), E('span.rl-war__vs', {}, 'karşı'), codexLink(ctx, { type: 'kingdom', id: o.id }, o.short || o.name)), shieldIcon(o.banner, 34)),
       E('div.rl-split', { tip: `${k.short}: ${fmt(pw)} · ${o.short}: ${fmt(op)}` }, E('i.us', { style: { width: (pw / tot * 100) + '%' } }, fmt(pw)), E('i.them', { style: { width: (op / tot * 100) + '%' } }, fmt(op))),

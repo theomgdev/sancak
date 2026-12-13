@@ -785,7 +785,7 @@ export function openTrade(ctx, settlement) {
         const r = provision(g, v, 10);
         if (!r.got) { sfx('error'); toast(foodDays(g) >= 10 ? 'Erzağın zaten on günü aşıyor.' : 'Erzak alınamadı: pazar boş ya da kese hafif.', 'war'); return; }
         session.spent += r.spent; sfx('buy');
-        toast(`${fmt(r.got)} çuval erzak alındı (${fmt(r.spent)} altın). ${Object.entries(r.bought).map(([k, n]) => `${GOODS[k].name} ${n}`).join(', ')}.`, 'good');
+        toast(Tt('{p1} çuval erzak alındı ({p2} altın). {p3}.', { p1: fmt(r.got), p2: fmt(r.spent), p3: Object.entries(r.bought).map(([k, n]) => `${GOODS[k].name} ${n}`).join(', ') }), 'good');
         sync(); after();
       } }, '10 günlük erzak'),
       el('button.sk-btn.small', { tip: 'Yiyecek ve yük atları dışında heybendeki her şeyi bu pazarda sat.', onclick: () => {

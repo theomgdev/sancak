@@ -208,7 +208,7 @@ async function petition(ctx, h, opt, title) {
   if (!want || want === 'x') return;
   let wins = 0; const log = [];
   for (let turn = 0; turn < 3; turn++) {
-    const a = await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p class="muted">${turn + 1}. söz (${wins} yerine oturdu)</p>`, APPEALS.map(x => ({ label: x.label, value: x.id })), { portrait: ctx.heroPortrait(h, 140), locked: true });
+    const a = await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p class="muted">${Tt('{p1}. söz ({p2} yerine oturdu)', { p1: turn + 1, p2: wins })}</p>`, APPEALS.map(x => ({ label: x.label, value: x.id })), { portrait: ctx.heroPortrait(h, 140), locked: true });
     const r = petitionTurn(g, h, a, turn);
     if (r.win) wins++;
     const pool = r.win ? NODS.win : NODS.lose;
@@ -217,10 +217,10 @@ async function petition(ctx, h, opt, title) {
     if (wins >= 2 || (turn + 1 - wins) >= 2) break;
   }
   const out = petitionResult(g, h, wins, want);
-  if (out.ok && out.gold) { await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p><i>“Peki. Al şunu, ama unutma: bu bir borçtur.”</i></p><p class="good">${fmt(out.gold)} altın aldın.</p>`, [{ label: 'Minnettarım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
+  if (out.ok && out.gold) { await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p><i>“Peki. Al şunu, ama unutma: bu bir borçtur.”</i></p><p class="good">${Tt('{p1} altın aldın.', { p1: fmt(out.gold) })}</p>`, [{ label: 'Minnettarım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
   else if (out.ok && out.troops) {
     const p = playerParty(g); let n = 0; for (const [id, k] of out.troops) { addTroops(p, id, k); n += k; }
-    await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p><i>“Şu adamları al. İyi bak onlara.”</i></p><p class="good">${n} asker sana katıldı: ${out.troops.map(([id, k]) => `${k} ${TROOPS[id]?.name || id}`).join(', ')}.</p>`, [{ label: 'Minnettarım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+    await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p><i>“Şu adamları al. İyi bak onlara.”</i></p><p class="good">${Tt('{p1} asker sana katıldı: {p2}.', { p1: n, p2: out.troops.map(([id, k]) => `${k} ${TROOPS[id]?.name || id}`).join(', ') })}</p>`, [{ label: 'Minnettarım.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
   } else { await choice(title, `${log.map(l => `<p>${l}</p>`).join('')}<p><i>“Hayır. Bu konuyu bir daha açma.”</i></p><p class="muted">Hatırın biraz zedelendi. Bir ay geçmeden yeniden isteyemezsin.</p>`, [{ label: 'Anlaşıldı.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); }
   ctx.refresh();
 }
