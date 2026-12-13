@@ -33,12 +33,16 @@ export function t(src, vars) {
 }
 /** Whole texts, used by the DOM helpers; quiet and cheap when Turkish. An exact dictionary match first, then
  *  a number-and-unit pattern (12 altın), then a ' · '-joined line part by part (Silah I · 22 hasar). */
+/** Generated proper names (people, places, rivers). A name that happens to spell a Turkish word (Kara, Kama) is never translated. */
+export const PROPER = new Set();
+export const proper = s => { if (s) PROPER.add(s); return s; };
 export const tx = s => {
   if (!dict || typeof s !== 'string') return s;
+  if (PROPER.has(s)) return s;
   const d = dict[s];
   if (d != null) return d;
   const w = s.trim();
-  if (!w || w.length > 160) return s;
+  if (!w || w.length > 160 || PROPER.has(w)) return s;
   if (w !== s && dict[w] != null) return s.replace(w, dict[w]);
   for (const [re, rep] of pats) if (re.test(w)) return s.replace(w, w.replace(re, rep));
   const n = /^(.*\S) ([−+\-]?[\d.,]+(?: ?\/ ?[\d.,]+)?%?)$/.exec(w);

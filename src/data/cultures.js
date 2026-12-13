@@ -1,3 +1,4 @@
+import { proper } from '../i18n/index.js';
 // Seven original culture archetypes. Kingdoms in the infinite world draw one of these.
 // Names, words and looks are Sancak's own.
 export const CULTURES = {
@@ -86,7 +87,7 @@ function tame(s) {
   return s;
 }
 // Turkish casing only for steppe names: a northern 'ing' must never become 'İng'
-const cap = (s, culture) => { const L = culture === 'steppe' ? 'tr' : 'en'; s = tame(s.toLocaleLowerCase(L)); return s.charAt(0).toLocaleUpperCase(L) + s.slice(1); };
+const cap = (s, culture) => { const L = culture === 'steppe' ? 'tr' : 'en'; s = tame(s.toLocaleLowerCase(L)); return proper(s.charAt(0).toLocaleUpperCase(L) + s.slice(1)); };
 export function makeName(rng, culture, female = false) {
   const c = CULTURES[culture];
   const n = rng.int(2, 3);

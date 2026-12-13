@@ -1,3 +1,4 @@
+import { proper } from '../i18n/index.js';
 // Save / load through IndexedDB (falls back to localStorage). The world itself regenerates from the seed.
 import { Game } from './game.js';
 import { ITEMS } from '../data/items.js';
@@ -27,6 +28,7 @@ export function deserialize(json) {
   g.activeRealms = new Set(o.activeRealms || []);
   if (o.rng) g.rng.s = o.rng;
   for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; // smithed weapons
+  for (const k of ['heroes', 'settlements']) for (const x of Object.values(g[k] || {})) proper(x?.name); for (const x of Object.values(g.kingdoms || {})) proper(x?.short); // saved names stay names in every language
   return g;
 }
 // ---- one save per character -----------------------------------------------------------------
