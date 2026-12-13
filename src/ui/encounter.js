@@ -1,5 +1,5 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx as TXe } from '../i18n/index.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
 import { remember } from '../sim/memory.js';
@@ -50,7 +50,7 @@ export async function openEncounter(ctx, partyId, forced) {
   const name = partyName(g, q);
   let text = '';
   const rng = new RNG(hash(g.day, g.hour | 0, partyId.length));
-  if (q.kind === 'bandit') text = Tt('<p>{p1} {p2}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>', { p1: Tt(forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'), p2: name });
+  if (q.kind === 'bandit') text = Tt('<p>{p1} {p2}, silahlarını çekmiş bekliyor. Başlarındaki iri adam sırıtıyor: <i>“Keseni bırak, canını al git.”</i></p>', { p1: Tt(forced ? 'Yol kenarındaki çalılıklardan çıkan' : 'Yaklaştığın'), p2: TXe(name) });
   const chief = chiefOfParty(g, q);
   if (chief) text = Tt('<p>{p1} kalabalığın önünde biri var: <b>{p2}</b>. {p3}; başına {p4} altın ödül konmuş.</p><p class="muted">{p5}</p>', { p1: forced ? 'Yolu kesen' : 'Yaklaştığın', p2: chief.name, p3: famed(chief), p4: fmt(bounty(chief)), p5: TEMPERS[chief.temper].hint });
   else if (q.kind === 'hunter') text = Tt('<p>Tozlu pelerinli atlılar yolu tutmuş. Öndeki bir kâğıt açıyor; üstünde senin eşkâlin var. <i>“{p1} başına {p2} altın koydu. İstersen o parayı sen öde, biz de işimize bakalım. İstemezsen, kolay ya da zor, bizimle geleceksin.”</i></p>', { p1: g.kingdoms[q.kingdom]?.name || 'Diyar', p2: fmt(bountyOf(g, q.kingdom)) });
