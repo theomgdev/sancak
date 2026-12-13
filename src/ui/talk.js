@@ -4,6 +4,7 @@ import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSki
 import { troopCount, partyPower } from '../sim/game.js';
 import { RNG, hash } from '../core/rng.js';
 import { lordGreeting, relationBand } from '../data/flavor.js';
+import { enlistCheck, enlist, RANKS, LEAVE_AFTER } from '../sim/enlist.js';
 import { defectionOffer, acceptDefection, playerRulesKingdom } from '../sim/sovereign.js';
 
 const tierOf = c => c.tier || 0;
@@ -62,6 +63,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
     if (canCourt(g, me, h)) opts.push({ label: courtLabel(g, h), value: 'court' });
     if (h.prisonerOf === 'player') opts.push({ label: 'Seni serbest bırakıyorum.', value: 'free' });
     if (opt.party && !g.hostile(playerParty(g), opt.party) && opt.party.kind === 'lord') opts.push({ label: 'Bana katıl, birlikte sefere çıkalım.', value: 'follow', tip: 'İlişki 20 ve üzeri gerekir.' });
+    if (opt.party && opt.party.kind === 'lord' && opt.party.leader === h.id && !g.hostile(playerParty(g), opt.party) && !pk && !g.player.enlisted) opts.push({ label: 'Sancağının altında er olarak yürümek istiyorum.', value: 'enlist', tip: `Bölüğüne katılır, savaşlarında saf tutar, er ücreti alırsın. ${LEAVE_AFTER} gün sonra izin isteyebilirsin.` });
     const defo = defectionOffer(g, ctx.sim, h);
     if (defo) opts.push({ label: `${playerRulesKingdom(g).short} sancağı altına gel.`, value: 'defect', tip: defo.landed ? 'Topraklarıyla gelir; eski krallığı sana savaş açar.' : 'Topraksız hanedanlar altın ve dostlukla kazanılır.' });
     opts.push({ label: 'Hoşça kal.', value: 'bye' });
@@ -110,6 +112,12 @@ export async function openLordTalk(ctx, h, opt = {}) {
       h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== h.id); changeRelation(g, h, 20); addTrait(g, 'mercy', 6); addTrait(g, 'honor', 3); toast(`${h.name} serbest. Bu iyiliği unutmayacak.`, 'good'); return;
     } else if (v === 'court') {
       await courtship(ctx, h);
+    } else if (v === 'enlist') {
+      const c = enlistCheck(g, h);
+      if (!c.ok) { await choice(title, `<p>${c.why.startsWith('“') ? `<i>${c.why}</i>` : c.why}</p>`, [{ label: 'Peki.', primary: true }], { portrait: ctx.heroPortrait(h, 140) }); continue; }
+      const r = await choice(title, `<p><i>“Kılıç tutan ele her zaman iş var. Günde ${RANKS[0].wage} altın, karnın doyar, ganimetten payın olur. Emrimden çıkmayacaksın; ${LEAVE_AFTER} gün dolmadan gidersen kaçak sayılırsın.”</i></p><p class="muted">Bölüğün yanında yürür. Haritada beyle birlikte hareket edersin; haritaya tıklayınca hizmet durumunu görürsün.</p>`, [{ label: 'Emrindeyim.', value: 'y', primary: true }, { label: 'Düşüneyim.', value: 'n' }], { portrait: ctx.heroPortrait(h, 140) });
+      if (r !== 'y') continue;
+      enlist(g, h); toast(`${h.name} sancağının altındasın. Rütben: ${RANKS[0].name}.`, 'good'); ctx.refresh(); return;
     } else if (v === 'follow') {
       if ((h.relation || 0) < 20 || (pk !== g.partyKingdomId(opt.party))) { await choice(title, '<p><i>“Kendi işlerim var. Belki başka zaman.”</i></p>', [{ label: 'Peki.', primary: true }]); continue; }
       opt.party.army = g.player.partyId; opt.party.follow = g.player.partyId; toast(`${h.name} birliğine katıldı.`, 'good'); g.player.army = (g.player.army || []); g.player.army.push(opt.party.id); return;

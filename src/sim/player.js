@@ -14,6 +14,7 @@ import { foodFactor } from './realism.js';
 import { difficultyOf } from './difficulty.js';
 import { cheerRows } from './tavern.js';
 import { crimeDaily } from './livelihood.js';
+import { enlistedDaily } from './enlist.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -340,6 +341,7 @@ export function moraleBreakdown(g, sim) {
 }
 export function playerDaily(g, sim) {
   crimeDaily(g);
+  { const r = enlistedDaily(g); if (r?.promoted) g.notify(`Rütben yükseldi: ${r.promoted}. Ücretin arttı.`, 'good'); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;
   pl.stats.days++;

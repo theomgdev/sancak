@@ -10,6 +10,7 @@ import { armyDay, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
 import { difficultyOf } from './difficulty.js';
+import { enlistedStep, enlistedBattle } from './enlist.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -118,6 +119,7 @@ export class Sim {
       p.moving = true;
       if (!p.path.length) { p.moving = false; this.arrived(p); }
     }
+    if (g.player?.enlisted) { const d = enlistedStep(g); if (d) g.notify(`${d.lord || 'Beyin'} bölüğü dağıldı; sancağın altından çözüldün. ${d.days} gün hizmet ettin.`, 'war'); }
   }
   arrived(p) {
     const g = this.g;
@@ -149,7 +151,7 @@ export class Sim {
     this.sieges();
     this.raids();
     // food
-    for (const p of parties) if (p.kind === 'lord' || p.kind === 'player') this.eat(p, 1 / 24);
+    for (const p of parties) if (p.kind === 'lord' || (p.kind === 'player' && !g.player?.enlisted)) this.eat(p, 1 / 24);
     g.emit('hour');
   }
   // The player stumbles on hidden bandit lairs that come within a few sight ranges.
@@ -493,6 +495,12 @@ export class Sim {
     const w = res.winner === 'attacker' ? att : res.winner === 'defender' ? def : null;
     const l = w === att ? def : w === def ? att : null;
     if (w && l) this.afterVictory(w, l);
+    const e = g.player?.enlisted;
+    if (e && (att.leader === e.lord || def.leader === e.lord)) {
+      const mine = att.leader === e.lord ? att : def, foe = mine === att ? def : att;
+      const r = enlistedBattle(g, w === mine, troopCount(foe));
+      if (r) g.notify(r.won ? `Beyin saflarında savaştın ve kazandınız. ${r.share} altın pay, ${r.hurt} yara.${r.promoted ? ` Rütben yükseldi: ${r.promoted}.` : ''}` : `Beyin bölüğü bozguna uğradı. ${r.hurt} yara aldın.`, r.won ? 'good' : 'war');
+    }
     g.emit('battle', { a: att.id, d: def.id, winner: w?.id, x: att.x, y: att.y });
   }
   applyResult(p, res, side) {

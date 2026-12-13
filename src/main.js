@@ -2,7 +2,7 @@
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
-import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, foodDaysText, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed } from './sim/player.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, foodDaysText, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed, addTrait } from './sim/player.js';
 import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
@@ -11,6 +11,7 @@ import { overloadFactor } from './sim/load.js';
 import { foodRows } from './sim/realism.js';
 import { GOODS, FOOD_IDS } from './data/goods.js';
 import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar } from './ui/ui.js';
+import { rankOf, RANKS, LEAVE_AFTER, canTakeLeave, discharge } from './sim/enlist.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
 import { REALM_CELL } from './world/worldgen.js';
@@ -270,6 +271,7 @@ ctx.save = autosave;
 function onMapClick(pick, ev, right = false) {
   const g = ctx.g; if (!g?.player || anyPanel()) return;
   audio.init();
+  if (g.player.enlisted && !right) { enlistedPanel(); return; }
   const p = playerParty(g);
   if (!pick) return;
   if (pick.type === 'entity') {
@@ -706,3 +708,23 @@ addEventListener('keydown', e => {
 addEventListener('pointerdown', () => audio.init(), { once: true });
 
 boot().catch(e => { console.error(e); document.body.append(el('pre.sk-fatal', {}, 'Başlatma hatası: ' + (e && e.stack || e))); });
+
+// while serving under a lord, a click on the map asks how the service goes and offers the way out
+async function enlistedPanel() {
+  const g = ctx.g, e = g.player.enlisted; if (!e) return;
+  const h = g.heroes[e.lord]; const r = rankOf(g); const next = RANKS[e.rank + 1];
+  const days = g.day - e.since;
+  const v = await choice(`${h?.name || 'Beyin'} sancağı altında`, `<p>${r.name} olarak ${days} gündür bu bölükle yürüyorsun. ${e.battles ? `${e.battles} savaşta saf tuttun.` : 'Henüz kılıç çekilmedi.'}</p>
+    <table class="sk-mini"><tr><td>Günlük ücret</td><td>${r.wage} altın</td></tr><tr><td>Şimdiye dek alınan</td><td>${fmt(e.paid)} altın</td></tr>${next ? `<tr><td>Sonraki rütbe</td><td>${next.name} (${e.xp}/${next.xp})</td></tr>` : ''}</table>`, [
+    { label: 'Yürüyüşe devam', value: 'stay', primary: true },
+    { label: 'İzin iste', value: 'leave', disabled: !canTakeLeave(g), tip: canTakeLeave(g) ? 'Onurlu bir ayrılık: bey seni hatırlar.' : `${LEAVE_AFTER} gün dolmadan izin verilmez (${days}/${LEAVE_AFTER}).` },
+    { label: 'Gece karanlığında kaç', value: 'desert', danger: true, tip: 'Kaçak sayılırsın: bey sana düşman olur, diyarında adın kara listeye girer.' },
+  ]);
+  if (v === 'leave' || v === 'desert') {
+    const out = discharge(g, v);
+    if (out.renown) addRenown(g, out.renown);
+    if (v === 'desert') addTrait(g, 'honor', -6);
+    toast(v === 'leave' ? `${out.lord} seni ${out.rank} olarak uğurladı. ${out.days} gün, ${out.battles} savaş, ${fmt(out.paid)} altın.` : 'Gece karanlığında bölükten sıvıştın. Artık arkanı kollasan iyi olur.', v === 'leave' ? 'good' : 'war');
+    ctx.refresh();
+  }
+}
