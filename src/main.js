@@ -747,6 +747,7 @@ addEventListener('keydown', e => {
     e.preventDefault();
     const pp = g.parties[g.player.partyId]; let best = null, bd = Infinity;
     for (const q of Object.values(g.parties)) if (q.kind === 'bandit') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d < bd) { bd = d; best = q; } }
+    if (!best && ctx.sim?.spawnLooters) best = ctx.sim.spawnLooters(pp.x + 1, pp.y + 1);
     if (best) { pp.x = best.x; pp.y = best.y; encounter(best.id, true); }
     return;
   }
