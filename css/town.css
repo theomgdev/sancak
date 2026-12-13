@@ -82,3 +82,11 @@
 .sk-mini { border-collapse: collapse; margin: 8px 0; min-width: 260px; }
 .sk-mini td { padding: 3px 10px 3px 0; border-bottom: 1px solid rgba(184, 144, 62, 0.18); }
 .sk-mini td:first-child { color: var(--vellum-faint); }
+/* tournament duel: two health bars, one per fighter */
+.sk-duel { display: grid; gap: 4px; margin: 4px 0 8px; }
+.sk-duel__hp { display: grid; grid-template-columns: 9em 1fr 2.4em; align-items: center; gap: 8px; font-size: 12.5px; }
+.sk-duel__hp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-duel__hp i { display: block; height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); overflow: hidden; border: 1px solid rgba(255,255,255,.12); }
+.sk-duel__hp i b { display: block; height: 100%; background: linear-gradient(90deg, #8f2f22, #c9763a); transition: width .35s ease; }
+.sk-duel__hp:first-child i b { background: linear-gradient(90deg, #3f6b3a, #8fae5c); }
+.sk-duel__hp em { font-style: normal; text-align: right; opacity: .8; }
