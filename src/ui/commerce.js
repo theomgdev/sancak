@@ -10,7 +10,7 @@ import {
 import { troopCount } from '../sim/game.js';
 
 let cssDone = false;
-function css() { if (cssDone) return; cssDone = true; document.head.append(el('link', { rel: 'stylesheet', href: 'css/commerce.css' })); }
+function css() { if (cssDone) return; cssDone = true; if (document.querySelector('link[data-sk="commerce"]')) return; document.head.append(el('link', { rel: 'stylesheet', href: 'css/commerce.css' })); }
 
 const WS_ICON = { brewery: '🍺', winery: '🍷', tannery: '🜚', wool_weaver: '🧶', velvet_weaver: '🧵', linen_weaver: '❋', pottery: '⚱', smithy: '⚒', wood_workshop: '🪵', olive_press: '🫒', silversmith: '💍', meadery: '🍯' };
 const goodsLine = list => list.map(x => `${x.n}× ${GOODS[x.good]?.name || x.good}`).join(' + ');

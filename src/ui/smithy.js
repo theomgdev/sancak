@@ -7,7 +7,7 @@ import { playerHero, giveSkillXp, perkEffects, addItem, removeItem } from '../si
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 
 let cssDone = false;
-function css() { if (cssDone) return; cssDone = true; document.head.append(el('link', { rel: 'stylesheet', href: 'css/commerce.css' })); }
+function css() { if (cssDone) return; cssDone = true; if (document.querySelector('link[data-sk="commerce"]')) return; document.head.append(el('link', { rel: 'stylesheet', href: 'css/commerce.css' })); }
 
 const STARTER = ['blade_straight_wrought_iron', 'blade_short_wrought_iron', 'head_bearded_wrought_iron', 'head_leaf_wrought_iron', 'head_flanged_wrought_iron',
   'guard_bar_wrought_iron', 'pommel_round_wrought_iron', 'grip_short', 'haft_short', 'pole'];

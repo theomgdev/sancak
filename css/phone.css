@@ -2,33 +2,33 @@
    stack into one scrolling column so nothing is squeezed into a sliver. */
 @media (max-width: 760px) {
   /* character window */
-  .skch-wrap { grid-template-columns: 1fr; overflow: auto; }
-  .skch-side { border-right: 0; border-bottom: 1px solid rgba(184,144,62,.22); overflow: visible; }
-  .skch-side__face { width: 150px; height: 150px; }
-  .skch-wrap > :last-child { overflow: visible; }
-  .skch-agrid, .skch-perks, .skch-gear, .skch-persona { grid-template-columns: 1fr !important; }
-  .skch-doll { grid-template-columns: 1fr 1fr; }
-  .skch-trait { grid-template-columns: 1fr; }
+  html .skch-wrap { grid-template-columns: 1fr; overflow: auto; }
+  html .skch-side { border-right: 0; border-bottom: 1px solid rgba(184,144,62,.22); overflow: visible; }
+  html .skch-side__face { width: 150px; height: 150px; }
+  html .skch-wrap > :last-child { overflow: visible; }
+  html .skch-agrid, html .skch-perks, html .skch-gear, html .skch-persona { grid-template-columns: 1fr !important; }
+  html .skch-doll { grid-template-columns: 1fr 1fr; }
+  html .skch-trait { grid-template-columns: 1fr; }
   /* inventory, market, town, codex */
-  .skinv-grid { grid-template-columns: 1fr; overflow: auto; }
-  .sk-sm { grid-template-columns: 1fr; min-height: 0; }
-  .sk-town__body { grid-template-columns: 1fr; overflow: auto; }
-  .cx-wrap { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .cx-wrap > :first-child { max-height: 32vh; overflow: auto; border-right: 0; }
-  .cx-hero__top { grid-template-columns: 1fr; }
-  .sk-set { grid-template-columns: 1fr 1fr 32px; }
+  html .skinv-grid { grid-template-columns: 1fr; overflow: auto; }
+  html .sk-sm { grid-template-columns: 1fr; min-height: 0; }
+  html .sk-town__body { grid-template-columns: 1fr; overflow: auto; }
+  html .cx-wrap { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  html .cx-wrap > :first-child { max-height: 32vh; overflow: auto; border-right: 0; }
+  html .cx-hero__top { grid-template-columns: 1fr; }
+  html .sk-set { grid-template-columns: 1fr 1fr 32px; }
   /* character creator: the step rail becomes a strip on top */
-  .skc-frame { inset: 0; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .skc-rail { padding: .5rem .6rem; border-right: 0; border-bottom: 1px solid rgba(184,144,62,.3); }
-  .skc-rail::after, .skc-brand, .skc-steps::before, .skc-steps__sub, .skc-railfoot { display: none; }
-  .skc-steps { flex-direction: row; overflow-x: auto; gap: 2px; }
-  .skc-steps li button { grid-template-columns: 30px auto; padding: .3rem .4rem; white-space: nowrap; }
-  .skc-steps__num { width: 22px; height: 22px; margin-left: 2px; font-size: .7rem; }
-  .skc-steps__lab { font-size: .92rem; }
-  .skc-cultures { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .skc-pane-face, .skc-pane-arms, .skc-pane-sum, .skc-pane-bg, .skc-cdetail, .skc-cdetail__row, .skc-fields { grid-template-columns: 1fr; }
-  .skc-sumattrs { grid-template-columns: repeat(3, 1fr); }
-  .skc-sumskills { grid-template-columns: 1fr 1fr; }
-  .skc-slider { grid-template-columns: 96px 1fr 34px; }
-  .skc-sliders { grid-template-columns: 1fr; }
+  html .skc-frame { inset: 0; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  html .skc-rail { padding: .5rem .6rem; border-right: 0; border-bottom: 1px solid rgba(184,144,62,.3); }
+  html .skc-rail::after, html .skc-brand, html .skc-steps::before, html .skc-steps__sub, html .skc-railfoot { display: none; }
+  html .skc-steps { flex-direction: row; overflow-x: auto; gap: 2px; }
+  html .skc-steps li button { grid-template-columns: 30px auto; padding: .3rem .4rem; white-space: nowrap; }
+  html .skc-steps__num { width: 22px; height: 22px; margin-left: 2px; font-size: .7rem; }
+  html .skc-steps__lab { font-size: .92rem; }
+  html .skc-cultures { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html .skc-pane-face, html .skc-pane-arms, html .skc-pane-sum, html .skc-pane-bg, html .skc-cdetail, html .skc-cdetail__row, html .skc-fields { grid-template-columns: 1fr; }
+  html .skc-sumattrs { grid-template-columns: repeat(3, 1fr); }
+  html .skc-sumskills { grid-template-columns: 1fr 1fr; }
+  html .skc-slider { grid-template-columns: 96px 1fr 34px; }
+  html .skc-sliders { grid-template-columns: 1fr; }
 }
