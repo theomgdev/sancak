@@ -2,6 +2,7 @@
 // bands of riders come looking. You can pay the price in one of the realm's towns and walk clean, or meet
 // the riders and send them home. They only ride while there is a price; they shadow you when you are too
 // strong and strike when you look weak.
+import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 import { troopCount, addTroops } from './game.js';
 
@@ -34,7 +35,7 @@ export function hunterDue(g, rng, near) {
 }
 export function makeHunters(g, b, x, y, rng) {
   const pp = g.parties[g.player.partyId];
-  const p = g.makeParty('hunter', x, y, { home: null, name: `${b.k.short || b.k.name} ödül avcıları` });
+  const p = g.makeParty('hunter', x, y, { home: null, name: Tt('{p1} ödül avcıları', { p1: b.k.short || b.k.name }) });
   p.kingdom = b.kid; p.morale = 70; p.gold = rng.int(60, 200);
   for (const [id, n] of hunterBand(troopCount(pp), rng)) addTroops(p, id, n);
   return p;

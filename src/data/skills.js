@@ -1,4 +1,5 @@
 // Sancak — attributes, skills, perks and progression curves.
+import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 
 export const MAX_ATTR = 10, MAX_FOCUS = 5, MAX_SKILL = 300, MAX_LEVEL = 62;
@@ -28,7 +29,7 @@ const CLS_GENITIVE = { inf: 'Piyadelerin', spear: 'Mızrakçıların', shield: '
 
 export function describeEffect(e) {
   if (!e) return '';
-  const label = e.key === 'battlePowerCls' ? `${CLS_GENITIVE[e.cls] || 'Birliklerin'} savaş gücü` : EFFECT_LABEL[e.key] || e.key;
+  const label = e.key === 'battlePowerCls' ? Tt('{p1} savaş gücü', { p1: CLS_GENITIVE[e.cls] || 'Birliklerin' }) : EFFECT_LABEL[e.key] || e.key;
   const v = e.value;
   const amount = Math.abs(v) < 1 ? `%${Math.round(Math.abs(v) * 100)}` : `${Math.abs(v)}`;
   return `${label} ${amount} ${v >= 0 ? 'artar' : 'azalır'}.`;

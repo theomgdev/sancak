@@ -1,5 +1,6 @@
 // Sancak — item catalogue, smith stock and weapon crafting.
 // Pure data + pure functions. Deterministic; no DOM.
+import { t as Tt } from '../i18n/index.js';
 import { RNG, hashStr, hash01, clamp } from '../core/rng.js';
 
 export const ITEM_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -572,7 +573,7 @@ export function craftWeapon(parts, opts = {}) {
     parts: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.id])),
     cost: cc.materials,
     weight: +weight.toFixed(2), stats,
-    desc: `${Object.values(P).map(p => p.name).join(', ')}. Ocakta senin ellerinle dövüldü.`,
+    desc: Tt('{p1}. Ocakta senin ellerinle dövüldü.', { p1: Object.values(P).map(p => p.name).join(', ') }),
   };
   const matValue = Object.entries(cc.materials).reduce((a, [m, k]) => a + (MATERIALS[m] ? MATERIALS[m].price * k : 0), 0);
   item.price = Math.max(10, Math.round(matValue * 1.4 + itemPower(item) ** 1.5 * 0.9));

@@ -1,5 +1,6 @@
 // Kingdom council (Divan): laws with real effects, proposals by clans, influence-weighted votes,
 // the ruler's right to overrule. The player votes as a vassal and decides as a ruler.
+import { t as Tt } from '../i18n/index.js';
 import { clamp, hashStr, dist } from '../core/rng.js';
 
 // Each law: who tends to like it (ruler / lords / commons, -1..1) and what it changes.
@@ -55,10 +56,10 @@ function leaderRelation(g, a, b) { const ha = g.heroes[a.leader], hb = g.heroes[
 
 export function describeDecision(g, d) {
   const o = g.kingdoms[d.target];
-  if (d.type === 'enact') return `${LAWS[d.law]?.name} yürürlüğe girsin mi?`;
-  if (d.type === 'repeal') return `${LAWS[d.law]?.name} kaldırılsın mı?`;
-  if (d.type === 'war') return `${o?.name || '?'} üzerine savaş ilan edilsin mi?`;
-  if (d.type === 'peace') return `${o?.name || '?'} ile barış yapılsın mı?`;
+  if (d.type === 'enact') return Tt('{p1} yürürlüğe girsin mi?', { p1: LAWS[d.law]?.name });
+  if (d.type === 'repeal') return Tt('{p1} kaldırılsın mı?', { p1: LAWS[d.law]?.name });
+  if (d.type === 'war') return Tt('{p1} üzerine savaş ilan edilsin mi?', { p1: o?.name || '?' });
+  if (d.type === 'peace') return Tt('{p1} ile barış yapılsın mı?', { p1: o?.name || '?' });
   return '?';
 }
 
@@ -77,7 +78,7 @@ export function propose(g, sim, k, clan, d, { free = false } = {}) {
     dec.votes[cid] = { yes: st >= 0, w: (Math.abs(st) < 8 ? 0.5 : 1) * VOTE_LEVELS[spend].w * (1 + Math.log10(1 + (c.tier || 1))), stance: Math.round(st) };
   }
   const youIn = g.player && k.clans.includes(g.player.clan);
-  if (youIn) g.notify(`Divan toplandı: ${describeDecision(g, dec)} Oyunu iki gün içinde ver.`, 'info', { type: 'council', id: k.id });
+  if (youIn) g.notify(Tt('Divan toplandı: {p1} Oyunu iki gün içinde ver.', { p1: describeDecision(g, dec) }), 'info', { type: 'council', id: k.id });
   return dec;
 }
 export function playerVote(g, k, yes, level = 0) {
@@ -114,7 +115,7 @@ export function resolve(g, sim, k, overrule = null) {
   k.pending = null;
   if (g.player && k.clans.includes(g.player.clan)) {
     const mine = d.votes[g.player.clan];
-    g.notify(`Divan kararı: ${rec.text.replace(/ mi\?$| mı\?$/, '')} — ${passes ? 'KABUL' : 'RED'}${rec.overruled ? ' (hükümdar iradesiyle)' : ''}.${mine ? (mine.yes === passes ? ' Senin dediğin oldu.' : ' Sesin bu kez duyulmadı.') : ''}`, passes ? 'good' : 'info', { type: 'council', id: k.id });
+    g.notify(Tt('Divan kararı: {p1} — {p2}{p3}.{p4}', { p1: rec.text.replace(/ mi\?$| mı\?$/, ''), p2: passes ? 'KABUL' : 'RED', p3: rec.overruled ? ' (hükümdar iradesiyle)' : '', p4: mine ? (mine.yes === passes ? ' Senin dediğin oldu.' : ' Sesin bu kez duyulmadı.') : '' }), passes ? 'good' : 'info', { type: 'council', id: k.id });
   }
   return rec;
 }
@@ -128,10 +129,10 @@ function apply(g, sim, k, d) {
   if (d.type === 'enact') {
     k.policies = lawsOf(k).filter(id => !conflictsWith(d.law).includes(id));
     if (!k.policies.includes(d.law)) k.policies.push(d.law);
-    g.chronicle(`${k.name} divanı ${LAWS[d.law].name} kanununu kabul etti.`);
+    g.chronicle(Tt('{p1} divanı {p2} kanununu kabul etti.', { p1: k.name, p2: LAWS[d.law].name }));
   } else if (d.type === 'repeal') {
     k.policies = lawsOf(k).filter(id => id !== d.law);
-    g.chronicle(`${k.name} divanı ${LAWS[d.law].name} kanununu kaldırdı.`);
+    g.chronicle(Tt('{p1} divanı {p2} kanununu kaldırdı.', { p1: k.name, p2: LAWS[d.law].name }));
   } else if (d.type === 'war') { const o = g.kingdoms[d.target]; if (o && !k.wars.includes(o.id)) sim.declareWar(k, o); }
   else if (d.type === 'peace') { const o = g.kingdoms[d.target]; if (o && k.wars.includes(o.id)) sim.makePeace(k, o); }
 }
@@ -158,7 +159,7 @@ export function councilDay(g, sim, k) {
   if (k.pending) {
     if (g.day >= k.pending.until) {
       const playerRuler = k.ruler === g.player?.clan;
-      if (playerRuler && !k.pending.awaitingRuler) { k.pending.awaitingRuler = true; g.notify(`Divan oyunu verdi: ${describeDecision(g, k.pending)} Son söz senin.`, 'info', { type: 'council', id: k.id }); }
+      if (playerRuler && !k.pending.awaitingRuler) { k.pending.awaitingRuler = true; g.notify(Tt('Divan oyunu verdi: {p1} Son söz senin.', { p1: describeDecision(g, k.pending) }), 'info', { type: 'council', id: k.id }); }
       else if (!playerRuler || g.day >= k.pending.until + 3) resolve(g, sim, k);
     }
     return;

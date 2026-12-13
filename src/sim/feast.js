@@ -2,6 +2,7 @@
 // a match to talk about, a drunk guest's secret, a pledge, or a quarrel to settle) and the divan,
 // where your town's people bring their troubles and you judge. Feasts are costly and once a season;
 // the divan is a few short cases, once a week.
+import { t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { recruitsFor } from '../data/troops.js';
 import { addTroops } from './game.js';
@@ -33,7 +34,7 @@ export function comeChance(g, h) {
 export function canHoldFeast(g, s) {
   if (!isHall(g, s)) return { ok: false, why: '' };
   const wait = Math.max(0, FEAST_GAP - (g.day - (g.player.lastLordFeast ?? -99)));
-  if (wait) return { ok: false, why: `Son ziyafetin üstünden bir mevsim geçmedi (${wait} gün kaldı).` };
+  if (wait) return { ok: false, why: Tt('Son ziyafetin üstünden bir mevsim geçmedi ({p1} gün kaldı).', { p1: wait }) };
   if (g.player.gold < feastCost(g)) return { ok: false, why: 'Kesen bu sofraya yetmiyor.' };
   if (!invitees(g, s).length) return { ok: false, why: 'Davetine gelecek bir bey yok yakında.' };
   return { ok: true };
@@ -129,7 +130,7 @@ export const PETITIONS = {
 export function canHoldDivan(g, s) {
   if (!isHall(g, s)) return { ok: false, why: '' };
   const last = (s.lastDivan ?? -99), wait = Math.max(0, DIVAN_GAP - (g.day - last));
-  return wait ? { ok: false, why: `Divan bu hafta toplandı (${wait} gün kaldı).` } : { ok: true };
+  return wait ? { ok: false, why: Tt('Divan bu hafta toplandı ({p1} gün kaldı).', { p1: wait }) } : { ok: true };
 }
 export function divanCases(g, s) {
   const rng = roll(g, s.id, 31), ids = Object.keys(PETITIONS);

@@ -1,3 +1,4 @@
+import { t as Tt } from '../i18n/index.js';
 import { t as T, locale } from '../i18n/index.js';
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { catchSickness, healMul, SICK_DAYS } from './plague.js';
@@ -89,9 +90,9 @@ export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
     const old = h.skills[skill]; h.skills[skill] = nl;
     h.xp = (h.xp || 0) + (nl - old) * 40;
     if (h.isPlayer) {
-      if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(`${sk.name} becerin ${nl} oldu. Yeni bir yetenek seçebilirsin.`, 'good', { type: 'character' });
+      if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(Tt('{p1} becerin {p2} oldu. Yeni bir yetenek seçebilirsin.', { p1: sk.name, p2: nl }), 'good', { type: 'character' });
       const lv = characterLevelFromXp(h.xp);
-      if (lv > h.level) { const gained = lv - h.level; h.level = lv; h.unspentFocus += gained; if (lv % 3 === 0) h.unspentAttr++; g.notify(`Seviye atladın: ${lv}. Odak puanı kazandın.`, 'good', { type: 'character' }); }
+      if (lv > h.level) { const gained = lv - h.level; h.level = lv; h.unspentFocus += gained; if (lv % 3 === 0) h.unspentAttr++; g.notify(Tt('Seviye atladın: {p1}. Odak puanı kazandın.', { p1: lv }), 'good', { type: 'character' }); }
     }
   }
 }
@@ -201,7 +202,7 @@ export function playerRecruitCost(g, id) {
 }
 export function partyLimit(g, sim) {
   const p = playerParty(g), h = playerHero(g), c = playerClan(g);
-  const rows = [['Taban', 20], [`Hanedan katmanı ${c.tier}`, 15 * c.tier], ['Liderlik', Math.floor(h.skills.leadership * 0.25)], ['Kâhyalık', Math.floor(h.skills.steward * 0.1 * 2.5)]];
+  const rows = [['Taban', 20], [Tt('Hanedan katmanı {p1}', { p1: c.tier }), 15 * c.tier], ['Liderlik', Math.floor(h.skills.leadership * 0.25)], ['Kâhyalık', Math.floor(h.skills.steward * 0.1 * 2.5)]];
   if (c.kingdom && g.kingdoms[c.kingdom]?.ruler === c.id) rows.push(['Hükümdar', 60]);
   if (c.kingdom && !g.player.mercenaryOf) rows.push(['Vasallık', 10]);
   return { total: rows.reduce((a, r) => a + r[1], 0), rows };
@@ -285,8 +286,8 @@ export function addRenown(g, n, why) {
   const c = playerClan(g); c.renown += n;
   while (c.tier < 6 && c.renown >= TIER_RENOWN[c.tier + 1]) {
     c.tier++;
-    g.notify(`Hanedanın ${c.tier}. katmana yükseldi! Bölük sınırın arttı, yeni kapılar açılıyor.`, 'good', { type: 'clan' });
-    g.chronicle(`${c.name} hanedanı ün kazanarak ${c.tier}. katmana yükseldi.`);
+    g.notify(Tt('Hanedanın {p1}. katmana yükseldi! Bölük sınırın arttı, yeni kapılar açılıyor.', { p1: c.tier }), 'good', { type: 'clan' });
+    g.chronicle(Tt('{p1} hanedanı ün kazanarak {p2}. katmana yükseldi.', { p1: c.name, p2: c.tier }));
   }
 }
 export function changeRelation(g, heroOrNotable, d) {
@@ -300,7 +301,7 @@ export function addTrait(g, trait, d, why) {
   if (lvl !== h.traits[trait]) {
     h.traits[trait] = lvl;
     const N = { honor: ['Hilekâr', 'Sözüne Sadık'], mercy: ['Acımasız', 'Merhametli'], valor: ['Temkinli', 'Yiğit'], generosity: ['Cimri', 'Cömert'], calculating: ['Fevri', 'Hesapçı'] }[trait];
-    g.notify(lvl === 0 ? `Halk artık seni ${N[1].toLowerCase()} ya da ${N[0].toLowerCase()} biri olarak anmıyor.` : `Adın yayılıyor: ${lvl > 0 ? N[1] : N[0]}.`, 'info', { type: 'character' });
+    g.notify(lvl === 0 ? Tt('Halk artık seni {p1} ya da {p2} biri olarak anmıyor.', { p1: N[1].toLowerCase(), p2: N[0].toLowerCase() }) : Tt('Adın yayılıyor: {p1}.', { p1: lvl > 0 ? N[1] : N[0] }), 'info', { type: 'character' });
   }
 }
 
@@ -326,10 +327,10 @@ export function incomeBreakdown(g, sim) {
   let tax = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (!s) continue; if (s.kind === 'town' || s.kind === 'castle') tax += taxIncome(g, s).total; else tax += s.hearth * 0.05; }
   if (tax) rows.push(['Vergiler', Math.round(tax)]);
   let ws = 0, wn = 0; for (const s of Object.values(g.settlements)) if (s.kind === 'town') for (const w of s.workshops || []) if (w.owner === 'player') { ws += w.lastProfit || 0; wn++; }
-  if (wn) rows.push([`Atölyeler (${wn})`, Math.round(ws), true]);
+  if (wn) rows.push([Tt('Atölyeler ({p1})', { p1: wn }), Math.round(ws), true]);
   const cv = Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player').length;
-  if (cv || g.player.cvLog?.length) { let s7 = 0; for (const e of g.player.cvLog || []) if (e.day > g.day - 7) s7 += e.n; rows.push([`Kervanlar (${cv}, haftalık ort.)`, Math.round(s7 / 7), true]); }
-  if (holdings(g).length) rows.push([`Çiftlik, kovan, değirmen (${holdings(g).length})`, holdingsIncome(g)]);
+  if (cv || g.player.cvLog?.length) { let s7 = 0; for (const e of g.player.cvLog || []) if (e.day > g.day - 7) s7 += e.n; rows.push([Tt('Kervanlar ({p1}, haftalık ort.)', { p1: cv }), Math.round(s7 / 7), true]); }
+  if (holdings(g).length) rows.push([Tt('Çiftlik, kovan, değirmen ({p1})', { p1: holdings(g).length }), holdingsIncome(g)]);
   if (g.player.mercenaryOf) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
   return rows;
 }
@@ -349,24 +350,24 @@ export function moraleBreakdown(g, sim) {
   rows.push(...cheerRows(g));
   const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
   if (isPitched(g)) rows.push(['Ordugâh', CAMP_MORALE]);
-  if (hasDog(g)) rows.push([`Köpeğin ${g.player.dog.name}`, DOG_MORALE]);
+  if (hasDog(g)) rows.push([Tt('Köpeğin {p1}', { p1: g.player.dog.name }), DOG_MORALE]);
   const vm = veteranMorale(g); if (vm) rows.push([vm < 0 ? 'Düşen kıdemlinin yası' : 'Adlı kıdemliler', vm]);
   for (const r of rows) r[1] = Math.round(r[1]);
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }
 export function playerDaily(g, sim) {
   crimeDaily(g);
-  for (const { h, v } of holdingsDaily(g, new RNG(hash(g.day, 9091)))) g.notify(`${v.name} yağmalandı; oradaki ${HOLDINGS[h.kind].name.toLowerCase()} yandı. Köye uğrayıp onartabilirsin.`, 'war', { type: 'settlement', id: v.id });
+  for (const { h, v } of holdingsDaily(g, new RNG(hash(g.day, 9091)))) g.notify(Tt('{p1} yağmalandı; oradaki {p2} yandı. Köye uğrayıp onartabilirsin.', { p1: v.name, p2: HOLDINGS[h.kind].name.toLowerCase() }), 'war', { type: 'settlement', id: v.id });
   for (const e of liesDaily(g)) {
-    if (e.type === 'doubt') g.notify(`${e.lord.name} anlattıklarını sorgulamaya başladı. ${DOUBT_DAYS} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.`, 'war', { type: 'hero', id: e.lord.id });
-    else { g.notify(`${e.lord.name} yalanını ortaya çıkardı. Adın lekelendi (ün ${e.renown}).`, 'war', { type: 'hero', id: e.lord.id }); addTrait(g, 'honor', -4); g.chronicle(`${playerHero(g).name} hakkındaki bir yalan, ${e.lord.name} sarayında ortaya çıktı.`); }
+    if (e.type === 'doubt') g.notify(Tt('{p1} anlattıklarını sorgulamaya başladı. {p2} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.', { p1: e.lord.name, p2: DOUBT_DAYS }), 'war', { type: 'hero', id: e.lord.id });
+    else { g.notify(Tt('{p1} yalanını ortaya çıkardı. Adın lekelendi (ün {p2}).', { p1: e.lord.name, p2: e.renown }), 'war', { type: 'hero', id: e.lord.id }); addTrait(g, 'honor', -4); g.chronicle(Tt('{p1} hakkındaki bir yalan, {p2} sarayında ortaya çıktı.', { p1: playerHero(g).name, p2: e.lord.name })); }
   }
   for (const m of missionsDaily(g)) {
-    if (m.none) g.notify(`${m.c.name} geri döndü: gönderdiğin bey artık hayatta değil.`, 'info');
-    else if (m.caught) g.notify(`${m.c.name} ${m.lord.name} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.`, 'war', { type: 'hero', id: m.lord.id });
+    if (m.none) g.notify(Tt('{p1} geri döndü: gönderdiğin bey artık hayatta değil.', { p1: m.c.name }), 'info');
+    else if (m.caught) g.notify(Tt('{p1} {p2} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.', { p1: m.c.name, p2: m.lord.name }), 'war', { type: 'hero', id: m.lord.id });
     else g.notify(`${m.c.name} döndü ve bir sır getirdi: ${m.lord.name}'in ${SECRETS[m.kind].name}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.`, 'good', { type: 'hero', id: m.lord.id });
   }
-  { const r = enlistedDaily(g); if (r?.promoted) g.notify(`Rütben yükseldi: ${r.promoted}. Ücretin arttı.`, 'good'); }
+  { const r = enlistedDaily(g); if (r?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: r.promoted }), 'good'); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;
   pl.stats.days++;
@@ -388,14 +389,14 @@ export function playerDaily(g, sim) {
   pl.recentWins = Math.max(0, (pl.recentWins || 0) - 0.15); pl.recentLosses = Math.max(0, (pl.recentLosses || 0) - 0.15);
   if (p.morale < 20 && troopCount(p) > 5) {
     const n = Math.ceil(troopCount(p) * 0.04); for (let i = 0; i < n; i++) { const t = p.troops[Math.floor(Math.random() * p.troops.length)]; if (t) removeTroops(p, t.id, 1); }
-    g.notify(`Moral çöktü: ${n} asker gece karanlığında firar etti.`, 'war');
+    g.notify(Tt('Moral çöktü: {p1} asker gece karanlığında firar etti.', { p1: n }), 'war');
   }
   // healing (surgeon = player or role)
   const surgeon = g.heroes[pl.roles.surgeon] || h;
   const med = surgeon.skills.medicine || 0;
   let healed = 0;
   const sick = catchSickness(g, p, med, new RNG(hash(g.day, 4711)));
-  if (sick) g.notify(`${sick.town.name} yakınında salgın bölüğüne bulaştı: ${sick.hit} adam yatağa düştü. ${SICK_DAYS} gün boyunca yaralar yavaş iyileşir.${med < 60 ? ' İyi bir cerrah riski yarıya indirir.' : ''}`, 'war', { type: 'settlement', id: sick.town.id });
+  if (sick) g.notify(Tt('{p1} yakınında salgın bölüğüne bulaştı: {p2} adam yatağa düştü. {p3} gün boyunca yaralar yavaş iyileşir.{p4}', { p1: sick.town.name, p2: sick.hit, p3: SICK_DAYS, p4: med < 60 ? ' İyi bir cerrah riski yarıya indirir.' : '' }), 'war', { type: 'settlement', id: sick.town.id });
   for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) * healMul(g) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
   if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
   h.hp = Math.min(100, h.hp + 6 + med / 25 + (p.inSettlement ? 6 : 0));
@@ -408,10 +409,10 @@ export function playerDaily(g, sim) {
   // food warnings
   const food = FOOD_IDS.reduce((a, f) => a + (pl.inventory.goods[f] || 0), 0);
   const perDay = (troopCount(p) + 1) * 0.05;
-  if (food / perDay < 2 && food > 0) g.notify(`Erzak azalıyor: yaklaşık ${Math.floor(food / perDay)} günlük yiyecek kaldı.`, 'war');
+  if (food / perDay < 2 && food > 0) g.notify(Tt('Erzak azalıyor: yaklaşık {p1} günlük yiyecek kaldı.', { p1: Math.floor(food / perDay) }), 'war');
   if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
   // quests expiring
-  for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(`Görev başarısız: ${q.title}`, 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
+  for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
   // companions' xp
   for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) giveSkillXp(g, 'athletics', 4, cid); }
 }
@@ -478,7 +479,7 @@ export function succeed(g, sim, heir) {
   g.player.heroId = heir.id; c.leader = heir.id; p.leader = heir.id;
   g.player.army = []; // the host was sworn to the dead
   g.player.heirs = (g.player.heirs || 0) + 1;
-  g.chronicle(`${dead?.name || 'Hanedan reisi'} öldü. ${c.name} sancağını ${heir.name} devraldı.`);
+  g.chronicle(Tt('{p1} öldü. {p2} sancağını {p3} devraldı.', { p1: dead?.name || 'Hanedan reisi', p2: c.name, p3: heir.name }));
   return true;
 }
 

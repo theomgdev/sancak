@@ -1,5 +1,6 @@
 // Player sovereignty: founding a kingdom, ruling it (war, peace, tribute) and winning
 // other clans over to the player's banner.
+import { t as Tt } from '../i18n/index.js';
 import { CULTURES } from '../data/cultures.js';
 import { playerClan, playerHero, playerParty, changeRelation, addRenown } from './player.js';
 import { troopCount } from './game.js';
@@ -21,9 +22,9 @@ export function foundRequirements(g) {
   const fiefs = (c.fiefs || []).map(id => g.settlements[id]).filter(s => s && (s.kind === 'town' || s.kind === 'castle'));
   return [
     { ok: !c.kingdom, text: 'Hiçbir taca bağlı olmamak', have: c.kingdom ? 'Bir krallığa bağlısın' : 'Bağımsızsın' },
-    { ok: (c.tier || 0) >= FOUND_TIER, text: `Hanedanın en az ${FOUND_TIER}. katmanda olması`, have: `${c.tier || 0}. katman` },
-    { ok: fiefs.length >= 1, text: 'En az bir kale ya da şehre sahip olmak', have: `${fiefs.length} tımar` },
-    { ok: troopCount(p) >= FOUND_TROOPS, text: `Bölükte en az ${FOUND_TROOPS} asker`, have: `${troopCount(p)} asker` },
+    { ok: (c.tier || 0) >= FOUND_TIER, text: Tt('Hanedanın en az {p1}. katmanda olması', { p1: FOUND_TIER }), have: `${c.tier || 0}. katman` },
+    { ok: fiefs.length >= 1, text: 'En az bir kale ya da şehre sahip olmak', have: Tt('{p1} tımar', { p1: fiefs.length }) },
+    { ok: troopCount(p) >= FOUND_TROOPS, text: Tt('Bölükte en az {p1} asker', { p1: FOUND_TROOPS }), have: `${troopCount(p)} asker` },
   ];
 }
 export function canFound(g) { return foundRequirements(g).every(r => r.ok); }
@@ -59,8 +60,8 @@ export function foundKingdom(g, sim, name, short) {
   for (const o of grudges) sim.declareWar(o, k);
   c.influence = (c.influence || 0) + 50;
   addRenown(g, 100);
-  g.chronicle(`${h.name}, ${k.name} adıyla yeni bir taç ilan etti. ${cult.rulerTitle} ${h.name} çok yaşa!`);
-  g.notify(`${k.name} kuruldu. Artık ${cult.rulerTitle} sensin.`, 'good', { type: 'kingdom', id });
+  g.chronicle(Tt('{p1}, {p2} adıyla yeni bir taç ilan etti. {p3} {p4} çok yaşa!', { p1: h.name, p2: k.name, p3: cult.rulerTitle, p4: h.name }));
+  g.notify(Tt('{p1} kuruldu. Artık {p2} sensin.', { p1: k.name, p2: cult.rulerTitle }), 'good', { type: 'kingdom', id });
   g.emit('realm', k);
   g.emit('owner', {});
   return k;
@@ -74,8 +75,8 @@ export function neighbours(g, k, r = 2600) {
 export function warCheck(g, k, o) {
   const c = playerClan(g);
   if (k.wars.includes(o.id)) return { ok: false, why: 'Zaten savaştasınız.' };
-  if ((k.truces[o.id] || -1) >= g.day) return { ok: false, why: `Ateşkes ${k.truces[o.id] - g.day} gün daha sürüyor.` };
-  if ((c.influence || 0) < WAR_INFLUENCE) return { ok: false, why: `${WAR_INFLUENCE} nüfuz gerekir.` };
+  if ((k.truces[o.id] || -1) >= g.day) return { ok: false, why: Tt('Ateşkes {p1} gün daha sürüyor.', { p1: k.truces[o.id] - g.day }) };
+  if ((c.influence || 0) < WAR_INFLUENCE) return { ok: false, why: Tt('{p1} nüfuz gerekir.', { p1: WAR_INFLUENCE }) };
   return { ok: true };
 }
 export function playerDeclareWar(g, sim, k, o) {
@@ -125,8 +126,8 @@ export function acceptDefection(g, sim, h) {
   c.kingdom = pk.id; pk.clans.push(c.id);
   for (const q of Object.values(g.parties)) if (q.clan === c.id) { q.kingdom = pk.id; q.army = null; }
   changeRelation(g, h, 10);
-  g.chronicle(`${c.name}, ${old ? old.name + ' tacını bırakıp ' : ''}${pk.name} sancağı altına girdi.`);
-  g.notify(`${c.name} krallığına katıldı.`, 'good', { type: 'clan', id: c.id });
+  g.chronicle(Tt('{p1}, {p2}{p3} sancağı altına girdi.', { p1: c.name, p2: old ? old.name + ' tacını bırakıp ' : '', p3: pk.name }));
+  g.notify(Tt('{p1} krallığına katıldı.', { p1: c.name }), 'good', { type: 'clan', id: c.id });
   if (old && off.landed && !old.wars.includes(pk.id)) sim.declareWar(old, pk);
   if (old) sim.checkKingdomDeath(old);
   g.emit('owner', {});

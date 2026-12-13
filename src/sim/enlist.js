@@ -1,5 +1,6 @@
 // Serving under another's banner: you and your few men march in a lord's company, draw a soldier's pay,
 // fight his battles and climb the ranks. You can ask for leave once you have served a while, or run.
+import { t as Tt } from '../i18n/index.js';
 import { clamp, RNG, hash } from '../core/rng.js';
 import { troopCount, healthyCount } from './game.js';
 
@@ -23,7 +24,7 @@ export function enlistCheck(g, h) {
   if (g.player.mercenaryOf || g.playerKingdomId?.()) return { ok: false, why: 'Bir krallığa bağlıyken başka bir beyin eri olamazsın.' };
   if ((g.player.army || []).length) return { ok: false, why: 'Önce kendi ordunu dağıt.' };
   if ((h.relation || 0) < -10) return { ok: false, why: '“Sana güvenmem.”' };
-  if (healthyCount(party(g)) > MAX_OWN_MEN) return { ok: false, why: `“Bu kadar adamla gelen er olmaz, bey olur.” (En çok ${MAX_OWN_MEN} adamla yazılabilirsin.)` };
+  if (healthyCount(party(g)) > MAX_OWN_MEN) return { ok: false, why: Tt('“Bu kadar adamla gelen er olmaz, bey olur.” (En çok {p1} adamla yazılabilirsin.)', { p1: MAX_OWN_MEN }) };
   const k = g.kingdomOfClan?.(h.clan); const crime = k ? (g.player.crimes || {})[k.id] || 0 : 0;
   if (crime > 30) return { ok: false, why: '“Adın bu topraklarda kötüye çıkmış.”' };
   return { ok: true };

@@ -4,6 +4,7 @@
 //
 // Stack convention: `count` is the total number of men in a stack INCLUDING its `wounded`.
 // Only `count - wounded` men fight. Survivors keep the same convention.
+import { t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
@@ -292,7 +293,7 @@ export function createBattle(setup) {
   for (const k of SIDES) {
     if (fitTotal(b.sides[k]) <= 0) {
       b.over = true; b.winner = fitTotal(b.sides[other(k)]) > 0 ? other(k) : null; b.endReason = 'empty';
-      b.log.push(`${b.sides[k].name} savaşacak asker bulamadı.`);
+      b.log.push(Tt('{p1} savaşacak asker bulamadı.', { p1: b.sides[k].name }));
       break;
     }
   }
@@ -310,7 +311,7 @@ function checkReq(battle, sideKey, id) {
   const c = composition(S);
   if (c.total <= 0) return 'Savaşacak asker kalmadı';
   if (!r) return null;
-  if (r.minMen && c.total < r.minMen) return `En az ${r.minMen} savaşçı gerekir`;
+  if (r.minMen && c.total < r.minMen) return Tt('En az {p1} savaşçı gerekir', { p1: r.minMen });
   if (r.ranged && c.rangedAll < Math.max(5, c.total * r.ranged)) return 'Yeterli okçu yok';
   if (r.mounted && c.mounted < Math.max(5, c.total * r.mounted)) return 'Yeterli atlı yok';
   if (r.feint && !(c.mounted + c.ranged * 0.5 >= Math.max(5, c.total * 0.15) || S.leader.tactics >= 75)) return 'Atlı birlik ya da usta bir kumandan gerekir';
@@ -580,7 +581,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       // stones crush men on the walls
       const crush = sg.engines.trebuchets * 2.2 * (tac.defender === 'man_walls' ? 1.6 : tac.defender === 'sally' ? 0.3 : 1) * luck.attacker;
       for (const s of D.troops) if (s.fit > 0) loss.defender[s.id].r += crush * (s.fit / Math.max(1, fitStart.defender));
-      siegeNotes.push(`Mancınık taşları burçları sarstı; surların ${Math.round(sg.wallHp * 100)} hissesi ayakta kaldı.`);
+      siegeNotes.push(Tt('Mancınık taşları burçları sarstı; surların {p1} hissesi ayakta kaldı.', { p1: Math.round(sg.wallHp * 100) }));
       if (sg.wallHp < 0.35 && sg.wallHp + dmgWall >= 0.35) { ev(0.75, 'breach', { side: 'attacker', kind: 'wall' }); siegeNotes.push('Surda bir gedik açıldı!'); }
     }
     if (tac.attacker === 'gate' && sg.engines.ram && !sg.gateBroken) {
@@ -592,7 +593,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       }
       sg.gateHp = clamp(sg.gateHp - d, 0, 1);
       if (sg.gateHp <= 0.001) { sg.gateBroken = true; sg.gateHp = 0; ev(0.82, 'breach', { side: 'attacker', kind: 'gate' }); siegeNotes.push('Koçun son darbesiyle kapı kanatları parçalandı!'); }
-      else siegeNotes.push(`Koç kapıyı dövdü; kapı ${Math.round(sg.gateHp * 100)} hisse dayanıyor.`);
+      else siegeNotes.push(Tt('Koç kapıyı dövdü; kapı {p1} hisse dayanıyor.', { p1: Math.round(sg.gateHp * 100) }));
       // fire arrows from the walls can set the ram alight
       if (tac.defender === 'volley' || tac.defender === 'man_walls') {
         const p = (tac.defender === 'volley' ? 0.22 : 0.1) * (battle.weather === 'rain' ? 0.4 : 1);
@@ -848,20 +849,20 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     const wk = adv > 0 ? 'attacker' : 'defender';
     const key = adv > 0 ? `${tac.attacker}>${tac.defender}` : `${tac.defender}>${tac.attacker}`;
     const fl = FLAVOR[key] || 'Tedbir onların lehine işledi.';
-    log.push(`${battle.sides[wk].leader.name} düşmanın niyetini sezmişti. ${fl}`);
+    log.push(Tt('{p1} düşmanın niyetini sezmişti. {p2}', { p1: battle.sides[wk].leader.name, p2: fl }));
   }
   for (const n of siegeNotes) log.push(n);
   if (duel) {
     const w = duel.winner === 'attacker' ? duel.a : duel.d, l = duel.winner === 'attacker' ? duel.d : duel.a;
-    log.push(`${duel.a.name} ile ${duel.d.name} safların önünde kılıç kılıca geldi; ${w.name} galip çıktı, ${l.name} kanlar içinde geri çekildi.`);
+    log.push(Tt('{p1} ile {p2} safların önünde kılıç kılıca geldi; {p3} galip çıktı, {p4} kanlar içinde geri çekildi.', { p1: duel.a.name, p2: duel.d.name, p3: w.name, p4: l.name }));
   }
   const sum = k => { let kd = 0, wd = 0; for (const id in cas[k]) { kd += cas[k][id].killed; wd += cas[k][id].wounded; } return [kd, wd]; };
   {
     const [ka, wa] = sum('attacker'), [kd, wd] = sum('defender');
-    if (ka + wa + kd + wd > 0) log.push(`Bu çarpışmada ${Sa} ${ka} ölü, ${wa} yaralı; ${Sd} ${kd} ölü, ${wd} yaralı verdi.`);
+    if (ka + wa + kd + wd > 0) log.push(Tt('Bu çarpışmada {p1} {p2} ölü, {p3} yaralı; {p4} {p5} ölü, {p6} yaralı verdi.', { p1: Sa, p2: ka, p3: wa, p4: Sd, p5: kd, p6: wd }));
     else log.push('Saflar birbirini kolladı; kan dökülmedi.');
   }
-  for (const k of SIDES) if (moraleDelta[k] <= -12 && !(loser === k)) log.push(`${battle.sides[k].name} saflarında yüreklere korku düştü.`);
+  for (const k of SIDES) if (moraleDelta[k] <= -12 && !(loser === k)) log.push(Tt('{p1} saflarında yüreklere korku düştü.', { p1: battle.sides[k].name }));
 
   // ---- endings
   if (loser) {
@@ -885,16 +886,16 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     ev(0.95, 'cheer', { side: winner });
     battle.over = true; battle.winner = winner;
     battle.endReason = fitTotal(Lz) <= 0 ? 'annihilated' : 'rout';
-    if (sg && winner === 'attacker') log.push(`${Lz.name} surları terk etti; kale ${Wn.name} eline geçti.`);
-    else if (sg) log.push(`${Lz.name} kuşatmayı kaldırıp perişan halde geri çekildi.`);
-    else log.push(`${Lz.name} safları çözüldü; askerler canını kurtarmak için kaçışmaya başladı.`);
-    log.push(`Gün ${Wn.name} tarafının oldu.`);
+    if (sg && winner === 'attacker') log.push(Tt('{p1} surları terk etti; kale {p2} eline geçti.', { p1: Lz.name, p2: Wn.name }));
+    else if (sg) log.push(Tt('{p1} kuşatmayı kaldırıp perişan halde geri çekildi.', { p1: Lz.name }));
+    else log.push(Tt('{p1} safları çözüldü; askerler canını kurtarmak için kaçışmaya başladı.', { p1: Lz.name }));
+    log.push(Tt('Gün {p1} tarafının oldu.', { p1: Wn.name }));
   } else if (ph >= battle.maxPhases) {
     ev(0.9, 'withdraw', { side: 'attacker' });
     ev(0.95, 'cheer', { side: 'defender' });
     battle.over = true; battle.winner = 'defender'; battle.endReason = 'timeout';
-    log.push(sg ? `Günler süren kuşatmadan sonra ${Sa} yorgun düştü ve çekildi; ${Sd} kaleyi korudu.`
-      : `Akşam çökerken ${Sa} saldırıdan vazgeçti; ${Sd} mevzisini korudu.`);
+    log.push(sg ? Tt('Günler süren kuşatmadan sonra {p1} yorgun düştü ve çekildi; {p2} kaleyi korudu.', { p1: Sa, p2: Sd })
+      : Tt('Akşam çökerken {p1} saldırıdan vazgeçti; {p2} mevzisini korudu.', { p1: Sa, p2: Sd }));
   }
   if (battle.over) battle.decisive = computeDecisive(battle);
 
@@ -968,8 +969,8 @@ export function retreat(battle, sideKey) {
   }
   battle.over = true; battle.winner = other(sideKey); battle.endReason = 'retreat'; battle.decisive = false;
   battle.retreated = sideKey;
-  battle.log.push(`${S.name} geri çekilme emri verdi. Artçılar ${E.name} önünde kalkan oldu; geri kalanlar kurtuldu.`);
-  battle.log.push(`Meydan ${E.name} tarafına kaldı.`);
+  battle.log.push(Tt('{p1} geri çekilme emri verdi. Artçılar {p2} önünde kalkan oldu; geri kalanlar kurtuldu.', { p1: S.name, p2: E.name }));
+  battle.log.push(Tt('Meydan {p1} tarafına kaldı.', { p1: E.name }));
   return battleResult(battle);
 }
 
@@ -1047,13 +1048,13 @@ const WEATHER_LINE = {
 function openingLine(b) {
   const A = b.sides.attacker, D = b.sides.defender;
   const tA = A.troops.reduce((a, s) => a + s.fit, 0), tD = D.troops.reduce((a, s) => a + s.fit, 0);
-  const where = b.siege ? `${D.name} kalesinin surları önünde` : TERRAIN[b.terrain].gen;
-  return `${where[0].toLocaleUpperCase('tr')}${where.slice(1)}, ${timeText(b.timeOfDay)}, ${A.leader.name} komutasındaki ${tA} kişilik ${A.name} ordusu ile ${D.leader.name} komutasındaki ${tD} kişilik ${D.name} karşı karşıya geldi.${WEATHER_LINE[b.weather]}`;
+  const where = b.siege ? Tt('{p1} kalesinin surları önünde', { p1: D.name }) : TERRAIN[b.terrain].gen;
+  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase('tr'), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: WEATHER_LINE[b.weather] });
 }
 // What the ground and sky do to each arm, in plain words, for the player to plan around.
 export function terrainEffects(terrain, weather = 'clear') {
   const t = TERRAIN[terrain] || TERRAIN.plains, w = WEATHER[weather] || WEATHER.clear, out = [];
-  const pct = (x, a, b) => { const d = Math.round((x - 1) * 100); if (Math.abs(d) >= 5) out.push(d > 0 ? `${a} %${d} güçlü` : `${b} %${-d} zayıf`); };
+  const pct = (x, a, b) => { const d = Math.round((x - 1) * 100); if (Math.abs(d) >= 5) out.push(d > 0 ? Tt('{p1} %{p2} güçlü', { p1: a, p2: d }) : Tt('{p1} %{p2} zayıf', { p1: b, p2: -d })); };
   pct(t.mounted * w.mounted, 'Atlılar', 'Atlılar'); pct(t.ranged * w.bow, 'Okçular', 'Okçular'); pct(t.defBonus, 'Savunan taraf', 'Savunan taraf');
   if (t.frontage < 0.9) out.push('Dar cephe: kalabalık ordu üstünlüğünü tam kullanamaz');
   if (t.heavy) out.push('Ağır zırhlılar sıcakta çabuk yorulur');

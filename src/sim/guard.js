@@ -1,5 +1,6 @@
 // Guards at a lord's gate: a bribe can buy a pair of eyes inside for a while, and a sweet tongue can talk
 // one into deserting. Both are long shots on purpose, so they spice the game without bending it.
+import { t as Tt } from '../i18n/index.js';
 import { TROOPS } from '../data/troops.js';
 import { healthyCount, addTroops } from './game.js';
 
@@ -73,7 +74,7 @@ export function informantReports(g) {
     const s = g.settlements[sid];
     if (!s || g.day > until || s.owner === g.player.clan) {
       delete inf[sid];
-      if (s && s.owner !== g.player.clan) g.notify(`${s.name} içindeki muhafızdan artık haber gelmiyor.`, 'info', { type: 'settlement', id: s.id });
+      if (s && s.owner !== g.player.clan) g.notify(Tt('{p1} içindeki muhafızdan artık haber gelmiyor.', { p1: s.name }), 'info', { type: 'settlement', id: s.id });
       continue;
     }
     const gar = (s.garrison || []).reduce((a, t) => a + t.count, 0);
@@ -84,10 +85,10 @@ export function informantReports(g) {
       if (q.kind !== 'lord' || !q.leader || Math.hypot(q.x - s.x, q.y - s.y) > 90) continue;
       const n = healthyCount(q); if (n > men) { men = n; army = q; }
     }
-    if (army && men >= 40) lines.push(`${g.heroes[army.leader]?.name || 'bir bey'} ${men} kişiyle yakınlarda`);
+    if (army && men >= 40) lines.push(Tt('{p1} {p2} kişiyle yakınlarda', { p1: g.heroes[army.leader]?.name || 'bir bey', p2: men }));
     const last = s.lastGarrisonSeen;
-    if (last != null && Math.abs(gar - last) >= Math.max(15, last * 0.25)) lines.push(`garnizon ${last} kişiden ${gar} kişiye ${gar > last ? 'çıktı' : 'düştü'}`);
+    if (last != null && Math.abs(gar - last) >= Math.max(15, last * 0.25)) lines.push(Tt('garnizon {p1} kişiden {p2} kişiye {p3}', { p1: last, p2: gar, p3: gar > last ? 'çıktı' : 'düştü' }));
     s.lastGarrisonSeen = gar;
-    if (lines.length) g.notify(`${s.name} muhafızından haber: ${lines.join(', ')}.`, 'info', { type: 'settlement', id: s.id });
+    if (lines.length) g.notify(Tt('{p1} muhafızından haber: {p2}.', { p1: s.name, p2: lines.join(', ') }), 'info', { type: 'settlement', id: s.id });
   }
 }

@@ -1,6 +1,7 @@
 // Player-led armies: summon vassal lords of your realm with influence, keep the host together
 // (cohesion), march as one, fight as one. Followers already know how to trail a leader (sim.js);
 // this module owns who may be called, what it costs, and how the host frays.
+import { t as Tt } from '../i18n/index.js';
 import { clamp, dist } from '../core/rng.js';
 import { healthyCount, partyPower, troopCount } from './game.js';
 
@@ -54,7 +55,7 @@ export function summonInfo(g, q) {
   const own = q.clan === g.player.clan ? 0.5 : 1;
   const k = g.kingdoms[kid]; const ruler = k && k.ruler === g.player.clan ? 0.8 : 1;
   out.rows = [['Temel çağrı', base], ['Askerleri', +men.toFixed(1)], ['Uzaklık', +far.toFixed(1)]];
-  if (rel !== 1) out.rows.push([rel < 1 ? `İlişki (${h.relation})` : `Soğukluk (${h.relation})`, +((base + men + far) * (rel - 1)).toFixed(1)]);
+  if (rel !== 1) out.rows.push([rel < 1 ? Tt('İlişki ({p1})', { p1: h.relation }) : Tt('Soğukluk ({p1})', { p1: h.relation }), +((base + men + far) * (rel - 1)).toFixed(1)]);
   if (own !== 1) out.rows.push(['Kendi hanedanın', +(-(base + men + far) * rel * 0.5).toFixed(1)]);
   if (ruler !== 1) out.rows.push(['Hükümdar buyruğu', +(-(base + men + far) * rel * own * 0.2).toFixed(1)]);
   out.cost = Math.max(4, Math.round((base + men + far) * rel * own * ruler));
@@ -79,14 +80,14 @@ export function candidates(g) {
 export function summon(g, q) {
   const info = summonInfo(g, q); const c = playerClanOf(g);
   if (!info.ok) return { ok: false, reason: info.reason };
-  if ((c.influence || 0) < info.cost) return { ok: false, reason: `${info.cost} nüfuz gerekir.` };
+  if ((c.influence || 0) < info.cost) return { ok: false, reason: Tt('{p1} nüfuz gerekir.', { p1: info.cost }) };
   c.influence -= info.cost;
   const st = armyState(g);
-  if (!hasArmy(g)) { st.cohesion = 100; st.formed = g.day; st.log = []; g.chronicle(`${g.heroes[g.player.heroId]?.name} sancağının altında bir ordu toplamaya başladı.`); }
+  if (!hasArmy(g)) { st.cohesion = 100; st.formed = g.day; st.log = []; g.chronicle(Tt('{p1} sancağının altında bir ordu toplamaya başladı.', { p1: g.heroes[g.player.heroId]?.name })); }
   q.army = g.player.partyId; q.follow = g.player.partyId; q.mode = 'army'; q.besieging = null;
   (g.player.army ||= []).push(q.id);
   const h = g.heroes[q.leader]; if (h) h.relation = (h.relation || 0) + 1;
-  st.log.unshift({ day: g.day, text: `${h?.name || 'Bir soylu'} çağrıya uydu (−${info.cost} nüfuz).` });
+  st.log.unshift({ day: g.day, text: Tt('{p1} çağrıya uydu (−{p2} nüfuz).', { p1: h?.name || 'Bir soylu', p2: info.cost }) });
   return { ok: true, cost: info.cost };
 }
 
@@ -95,7 +96,7 @@ export function release(g, q, why = 'serbest bırakıldı') {
   q.army = null; q.follow = null; q.mode = 'idle'; q.path = null; q.target = null;
   g.player.army = (g.player.army || []).filter(id => id !== q.id);
   const st = armyState(g); const h = g.heroes[q.leader];
-  st.log.unshift({ day: g.day, text: `${h?.name || 'Bir soylu'} ordudan ayrıldı: ${why}.` });
+  st.log.unshift({ day: g.day, text: Tt('{p1} ordudan ayrıldı: {p2}.', { p1: h?.name || 'Bir soylu', p2: why }) });
 }
 
 export function disband(g, why = 'Ordu dağıtıldı.') {
@@ -118,15 +119,15 @@ export function cohesionRows(g) {
   const ms = armyMembers(g); const rows = [];
   if (!ms.length) return rows;
   rows.push(['Her günün yorgunluğu', -2]);
-  if (ms.length > 3) rows.push([`Kalabalık ordu (${ms.length} bey)`, -0.5 * (ms.length - 3)]);
+  if (ms.length > 3) rows.push([Tt('Kalabalık ordu ({p1} bey)', { p1: ms.length }), -0.5 * (ms.length - 3)]);
   const starving = ms.filter(q => q.starving || (q.food != null && q.food <= 0)).length;
-  if (starving) rows.push([`Aç kalan birlikler (${starving})`, -1.5 * starving]);
+  if (starving) rows.push([Tt('Aç kalan birlikler ({p1})', { p1: starving }), -1.5 * starving]);
   const p = P(g); if (p.starving) rows.push(['Senin bölüğün aç', -2]);
   const kid = g.playerKingdomId(); const k = g.kingdoms[kid];
   const atWar = k && Object.values(g.kingdoms).some(o => o !== k && g.atWar(kid, o.id));
   if (!atWar) rows.push(['Barış zamanı: beyler evlerini özlüyor', -1.5]);
   const lead = g.heroes[g.player.heroId]?.skills?.leadership || 0;
-  if (lead > 40) rows.push([`Önderlik (${lead})`, +Math.min(1.5, (lead - 40) / 80).toFixed(2)]);
+  if (lead > 40) rows.push([Tt('Önderlik ({p1})', { p1: lead }), +Math.min(1.5, (lead - 40) / 80).toFixed(2)]);
   if (k && k.ruler === g.player.clan) rows.push(['Hükümdarın ordusu', +0.5]);
   return rows;
 }
@@ -135,7 +136,7 @@ export function armyDay(g) {
   const ms = armyMembers(g); const st = armyState(g);
   if (!ms.length) { if (st.formed != null) { st.formed = null; st.cohesion = 100; } return; }
   // a lord whose men are spent goes home to recover
-  for (const q of ms) if (healthyCount(q) < 8) { release(g, q, 'adamları tükendi'); g.notify(`${g.heroes[q.leader]?.name || 'Bir bey'} adamları tükendiği için ordudan ayrıldı.`, 'war'); }
+  for (const q of ms) if (healthyCount(q) < 8) { release(g, q, 'adamları tükendi'); g.notify(Tt('{p1} adamları tükendiği için ordudan ayrıldı.', { p1: g.heroes[q.leader]?.name || 'Bir bey' }), 'war'); }
   // if the realm changed under us, everyone leaves
   if (!g.playerKingdomId()) return disband(g, 'Krallıktan ayrıldığın için ordun dağıldı.');
   const d = cohesionRows(g).reduce((a, r) => a + r[1], 0);

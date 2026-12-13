@@ -1,4 +1,5 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
+import { t as Tt } from '../i18n/index.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
@@ -132,7 +133,7 @@ export class Sim {
       p.moving = true;
       if (!p.path.length) { p.moving = false; this.arrived(p); }
     }
-    if (g.player?.enlisted) { const d = enlistedStep(g); if (d) g.notify(`${d.lord || 'Beyin'} bölüğü dağıldı; sancağın altından çözüldün. ${d.days} gün hizmet ettin.`, 'war'); }
+    if (g.player?.enlisted) { const d = enlistedStep(g); if (d) g.notify(Tt('{p1} bölüğü dağıldı; sancağın altından çözüldün. {p2} gün hizmet ettin.', { p1: d.lord || 'Beyin', p2: d.days }), 'war'); }
   }
   arrived(p) {
     const g = this.g;
@@ -177,10 +178,10 @@ export class Sim {
     g.player.lastBridge = s.id;
     if (s.owner === g.player.clan) return;
     const k = g.kingdomOfSettlement(s), pk = g.playerKingdomId();
-    if (k && pk && g.atWar(pk, k.id)) { g.notify(`${s.name} köprüsündeki bekçiler sancağını görünce kaçtı.`, 'info'); return; }
+    if (k && pk && g.atWar(pk, k.id)) { g.notify(Tt('{p1} köprüsündeki bekçiler sancağını görünce kaçtı.', { p1: s.name }), 'info'); return; }
     const toll = 2 + Math.ceil(troopCount(pp) / 8);
-    if (g.player.gold >= toll) { g.player.gold -= toll; g.notify(`${s.name} köprüsünden geçtin: ${toll} altın köprü parası.`, 'info', { type: 'settlement', id: s.id }); }
-    else g.notify(`${s.name} köprüsünün bekçisi kesene bakıp seni parasız geçirdi.`, 'info');
+    if (g.player.gold >= toll) { g.player.gold -= toll; g.notify(Tt('{p1} köprüsünden geçtin: {p2} altın köprü parası.', { p1: s.name, p2: toll }), 'info', { type: 'settlement', id: s.id }); }
+    else g.notify(Tt('{p1} köprüsünün bekçisi kesene bakıp seni parasız geçirdi.', { p1: s.name }), 'info');
   }
   // The player stumbles on hidden bandit lairs that come within a few sight ranges.
   scoutHideouts() {
@@ -189,7 +190,7 @@ export class Sim {
     for (const s of g.settlementsNear(pp.x, pp.y, r, ['hideout'])) {
       if (s.cleared || g.player.known[s.id]) continue;
       g.player.known[s.id] = true;
-      g.notify(`İzcilerin ${s.name} buldu: dumanı ağaçların arasından yükseliyor.`, 'war', { type: 'settlement', id: s.id });
+      g.notify(Tt('İzcilerin {p1} buldu: dumanı ağaçların arasından yükseliyor.', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
     }
   }
   // fresh food rots a little in the heat; a word now and then, not every day
@@ -201,7 +202,7 @@ export class Sim {
     if (g.player.spoiledSince >= 3 && g.day - (g.player.spoilNoteDay ?? -99) >= 4) {
       const salty = (g.player.inventory.goods.salt || 0) > 0;
       const hint = !salty && lost.some(l => l[0] === 'fish' || l[0] === 'meat') ? ' Yanında tuz olsa balık ve et daha uzun dayanır.' : '';
-      g.notify(`Sıcakta erzakın bir kısmı bozuldu${total ? ': ' + spoilText(lost) : ''}.${hint}`, 'info');
+      g.notify(Tt('Sıcakta erzakın bir kısmı bozuldu{p1}.{p2}', { p1: total ? ': ' + spoilText(lost) : '', p2: hint }), 'info');
       g.player.spoilNoteDay = g.day; g.player.spoiledSince = 0;
     }
   }
@@ -340,7 +341,7 @@ export class Sim {
     const b = hunterDue(g, this.rng, near); if (!b) return;
     for (let t = 0; t < 6; t++) {
       const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(90, 160), x = pp.x + Math.cos(a) * r, y = pp.y + Math.sin(a) * r;
-      if (this.pf.speedAt(x, y) > 0) { makeHunters(g, b, x, y, this.rng); g.notify(`${b.k.name} başına ${b.gold} altın ödül koydu. Atlı ödül avcıları izini sürüyor; ödülü diyarın bir şehrinde ödeyip kurtulabilirsin.`, 'war'); return; }
+      if (this.pf.speedAt(x, y) > 0) { makeHunters(g, b, x, y, this.rng); g.notify(Tt('{p1} başına {p2} altın ödül koydu. Atlı ödül avcıları izini sürüyor; ödülü diyarın bir şehrinde ödeyip kurtulabilirsin.', { p1: b.k.name, p2: b.gold }), 'war'); return; }
     }
   }
   thinkCaravan(p) {
@@ -440,7 +441,7 @@ export class Sim {
     // gather army: nearby friendly lords
     const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20 && q.food >= troopCount(q) * 0.05 * 3);
     for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; }
-    if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(`${g.heroes[p.leader].name}, ${k.name} için ordu topluyor.`); }
+    if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(Tt('{p1}, {p2} için ordu topluyor.', { p1: g.heroes[p.leader].name, p2: k.name })); }
     // pick target: nearest enemy castle/town
     let best = null, bs = -Infinity;
     for (const s of g.settlementsNear(p.x, p.y, 420, ['castle', 'town'])) {
@@ -583,7 +584,7 @@ export class Sim {
     if (e && (att.leader === e.lord || def.leader === e.lord)) {
       const mine = att.leader === e.lord ? att : def, foe = mine === att ? def : att;
       const r = enlistedBattle(g, w === mine, troopCount(foe));
-      if (r) g.notify(r.won ? `Beyin saflarında savaştın ve kazandınız. ${r.share} altın pay, ${r.hurt} yara.${r.promoted ? ` Rütben yükseldi: ${r.promoted}.` : ''}` : `Beyin bölüğü bozguna uğradı. ${r.hurt} yara aldın.`, r.won ? 'good' : 'war');
+      if (r) g.notify(r.won ? `Beyin saflarında savaştın ve kazandınız. ${r.share} altın pay, ${r.hurt} yara.${r.promoted ? (' ' + Tt('Rütben yükseldi: {p1}.', { p1: r.promoted })) : ''}` : `Beyin bölüğü bozguna uğradı. ${r.hurt} yara aldın.`, r.won ? 'good' : 'war');
     }
     g.emit('battle', { a: att.id, d: def.id, winner: w?.id, x: att.x, y: att.y });
   }

@@ -1,6 +1,7 @@
 // Refugee columns: after a village burns, some of its families take the road to the nearest town of
 // their realm. They are slow, hungry and unarmed. You can feed them, settle them on your own land,
 // take volunteers from their young men, or strip them of the little they carried. Bandits see them too.
+import { t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { PEASANTS, recruitsFor } from '../data/troops.js';
 import { addTroops, removeTroops, troopCount } from './game.js';
@@ -27,7 +28,7 @@ export function spawnColumn(g, v) {
   const to = refugeTown(g, v); if (!to) return null;
   const rng = new RNG(hash(g.day, hashStr(v.id), 41));
   const n = Math.max(6, Math.min(36, Math.round(v.hearth / 25) + rng.int(0, 6)));
-  const p = g.makeParty('refugee', v.x + 1.5, v.y + 1.5, { home: v.id, name: `${v.name} göçmenleri` });
+  const p = g.makeParty('refugee', v.x + 1.5, v.y + 1.5, { home: v.id, name: Tt('{p1} göçmenleri', { p1: v.name }) });
   addTroops(p, PEASANTS[0], Math.ceil(n * 0.5)); addTroops(p, PEASANTS[1] || PEASANTS[0], Math.floor(n * 0.5));
   p.dest = to.id; p.left = g.day; p.mode = 'refugee'; p.gold = n * 2; p.culture = v.culture;
   return p;

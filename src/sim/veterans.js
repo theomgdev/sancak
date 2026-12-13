@@ -1,6 +1,7 @@
 // Named veterans: once your company has seen a few fights, the men who keep coming back get a name, a
 // home and a nickname. They stand on their own row, follow their stack through promotions, lift the
 // company's spirits, and may carry a lasting wound. When one falls, the company feels it.
+import { t as Tt } from '../i18n/index.js';
 import { makeName, makePlaceName, CULTURE_IDS } from '../data/cultures.js';
 import { TROOPS } from '../data/troops.js';
 
@@ -68,5 +69,5 @@ export function veteranMorale(g) {
 export function veteranTitle(v) { return `${v.nick} ${v.name}`; }
 export function veteranTip(v) {
   const t = TROOPS[v.troop];
-  return `${v.home} doğumlu ${t?.name || 'asker'}. ${v.battles} savaş gördü${v.kills ? `, ${v.kills} düşman devirdi` : ''}${v.promoted ? `, ${v.promoted} kez terfi etti` : ''}.${v.scar ? ` ${SCARS[v.scar].name}: ${SCARS[v.scar].desc}` : ''}`;
+  return `${v.home} doğumlu ${t?.name || 'asker'}. ${v.battles} savaş gördü${v.kills ? Tt(', {p1} düşman devirdi', { p1: v.kills }) : ''}${v.promoted ? `, ${v.promoted} kez terfi etti` : ''}.${v.scar ? ` ${SCARS[v.scar].name}: ${SCARS[v.scar].desc}` : ''}`;
 }

@@ -1,4 +1,5 @@
 // Core game state: realms activate as the player explores an infinite world.
+import { t as Tt } from '../i18n/index.js';
 import { World, REALM_CELL } from '../world/worldgen.js';
 import { LANG, t as T } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
@@ -51,7 +52,7 @@ export class Game {
     return 'clear';
   }
   get isNight() { return this.hour < 5 || this.hour >= 20; }
-  dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : `${SEASON_TR[this.season]}, ${this.dayOfSeason}. gün, ${this.year}`; }
+  dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : Tt('{p1}, {p2}. gün, {p3}', { p1: SEASON_TR[this.season], p2: this.dayOfSeason, p3: this.year }); }
   age(h) { return (this.day - h.birthDay) / DAYS_PER_YEAR; }
 
   notify(text, kind = 'info', ref = null) {
@@ -72,7 +73,7 @@ export class Game {
     const keep = [], out = [];
     for (const n of q) (pred(n) ? out : keep).push(n);
     this.player.news = keep;
-    for (const n of out) { const ago = this.day - n.day; this.notify(ago > 0 ? `${n.text} (${ago} gün önceki haber)` : n.text, n.kind, n.ref); }
+    for (const n of out) { const ago = this.day - n.day; this.notify(ago > 0 ? Tt('{p1} ({p2} gün önceki haber)', { p1: n.text, p2: ago }) : n.text, n.kind, n.ref); }
     return out.length;
   }
   chronicle(text) { this.log.push({ day: this.day, text }); if (this.log.length > 400) this.log.shift(); }
@@ -143,7 +144,7 @@ export class Game {
       }
     }
     k.marshal = clans[0].leader;
-    this.chronicle(`${k.name} tarih sahnesine çıktı.`);
+    this.chronicle(Tt('{p1} tarih sahnesine çıktı.', { p1: k.name }));
     this.emit('realm', k);
     return k;
   }
@@ -172,7 +173,7 @@ export class Game {
       if (r.chance(0.5)) base.notables.push(this.makeNotable(r, s.culture, 'landowner', base));
     } else if (s.kind === 'hideout') {
       const bt = BANDIT_TYPES.find(b => b.biomes.includes(s.b)) || BANDIT_TYPES[0];
-      Object.assign(base, { banditType: bt.id, cleared: false, hidden: true, spawnTimer: r.int(0, 5), name: `${s.name} Sığınağı` });
+      Object.assign(base, { banditType: bt.id, cleared: false, hidden: true, spawnTimer: r.int(0, 5), name: Tt('{p1} Sığınağı', { p1: s.name }) });
     }
     return base;
   }
@@ -310,7 +311,7 @@ export class Game {
     if (p.owner === 'player' && p.kind === 'caravan' && !p.disbanding) {
       const cap = p.captain && this.heroes[p.captain];
       if (cap) { cap.caravan = null; if (cap.alive && this.player && !this.player.companions.includes(cap.id)) { this.player.companions.push(cap.id); cap.party = this.player.partyId; } }
-      this.notify(`${p.name || 'Kervanın'} yolda dağıtıldı. Mallar ve muhafızlar kayıp${cap ? `; ${cap.name} sağ kurtulup bölüğüne döndü` : ''}.`, 'war');
+      this.notify(`${p.name || 'Kervanın'} yolda dağıtıldı. Mallar ve muhafızlar kayıp${cap ? Tt('; {p1} sağ kurtulup bölüğüne döndü', { p1: cap.name }) : ''}.`, 'war');
     }
     delete this.parties[p.id];
     this.emit('partyRemoved', p);

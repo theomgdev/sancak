@@ -1,5 +1,6 @@
 // Sancak — ownership economy: town workshops and player caravans.
 // Pure functions over the game state; UI lives in src/ui/commerce.js.
+import { t as Tt } from '../i18n/index.js';
 import { WORKSHOPS, WORKSHOP_INDEX, GOODS, GOOD_IDS } from '../data/goods.js';
 import { CARAVAN } from '../data/troops.js';
 import { RNG, hash, clamp } from '../core/rng.js';
@@ -79,8 +80,8 @@ export function convertCost(g, s, w, to) { return Math.round(WORKSHOP_INDEX[to].
 
 export function buyWorkshop(g, s, w) {
   const price = workshopPrice(g, s, w);
-  if (g.player.gold < price) return { ok: false, why: `${price} altın gerek.` };
-  if (playerWorkshops(g).length >= maxWorkshops(g)) return { ok: false, why: `Hanedan katmanın en çok ${maxWorkshops(g)} atölyeye yetiyor.` };
+  if (g.player.gold < price) return { ok: false, why: Tt('{p1} altın gerek.', { p1: price }) };
+  if (playerWorkshops(g).length >= maxWorkshops(g)) return { ok: false, why: Tt('Hanedan katmanın en çok {p1} atölyeye yetiyor.', { p1: maxWorkshops(g) }) };
   const seller = (s.notables || []).find(n => n.id === w.owner);
   g.player.gold -= price;
   if (seller) { seller.gold = (seller.gold || 0) + price; seller.relation = (seller.relation || 0) + 2; }
@@ -97,7 +98,7 @@ export function sellWorkshop(g, s, w) {
 export function upgradeWorkshop(g, s, w) {
   if ((w.level || 1) >= MAX_WS_LEVEL) return { ok: false, why: 'En üst seviyede.' };
   const c = upgradeCost(g, s, w);
-  if (g.player.gold < c) return { ok: false, why: `${c} altın gerek.` };
+  if (g.player.gold < c) return { ok: false, why: Tt('{p1} altın gerek.', { p1: c }) };
   g.player.gold -= c; w.level = (w.level || 1) + 1;
   return { ok: true, price: c };
 }
@@ -105,7 +106,7 @@ export function convertWorkshop(g, s, w, to) {
   if (to === w.type) return { ok: false, why: 'Zaten bu atölye.' };
   if ((s.workshops || []).some(x => x !== w && x.type === to)) return { ok: false, why: 'Şehirde bu türden bir atölye zaten var.' };
   const c = convertCost(g, s, w, to);
-  if (g.player.gold < c) return { ok: false, why: `${c} altın gerek.` };
+  if (g.player.gold < c) return { ok: false, why: Tt('{p1} altın gerek.', { p1: c }) };
   g.player.gold -= c; w.type = to; w.level = 1; w.history = [];
   return { ok: true, price: c };
 }
@@ -119,11 +120,11 @@ export function playerCaravans(g) { return Object.values(g.parties).filter(p => 
 
 export function launchCaravan(g, sim, s, kindId, leaderId = null) {
   const kind = CARAVAN_KINDS.find(k => k.id === kindId) || CARAVAN_KINDS[0];
-  if (playerCaravans(g).length >= maxCaravans(g)) return { ok: false, why: `Hanedan katmanın en çok ${maxCaravans(g)} kervana yetiyor.` };
-  if (g.player.gold < kind.cost) return { ok: false, why: `${kind.cost} altın gerek.` };
+  if (playerCaravans(g).length >= maxCaravans(g)) return { ok: false, why: Tt('Hanedan katmanın en çok {p1} kervana yetiyor.', { p1: maxCaravans(g) }) };
+  if (g.player.gold < kind.cost) return { ok: false, why: Tt('{p1} altın gerek.', { p1: kind.cost }) };
   g.player.gold -= kind.cost;
   const leader = leaderId ? g.heroes[leaderId] : null;
-  const name = leader ? `${leader.name.split(' ')[0]} Kervanı` : `${s.name} Kervanı (senin)`;
+  const name = leader ? Tt('{p1} Kervanı', { p1: leader.name.split(' ')[0] }) : Tt('{p1} Kervanı (senin)', { p1: s.name });
   const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name });
   p.owner = 'player'; p.clan = g.player.clan; p.caravanKind = kind.id; p.launched = g.day; p.earned = 0;
   if (leader) {

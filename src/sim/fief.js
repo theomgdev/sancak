@@ -2,21 +2,22 @@
 // garrison growth and the itemised daily change of prosperity, loyalty, security, militia and food.
 // Every number the player sees in the "Tımar Divanı" comes from fiefReport(), and the simulation
 // applies exactly the same report each day, so the tooltips never lie.
+import { t as Tt } from '../i18n/index.js';
 import { clamp, hashStr } from '../core/rng.js';
 import { TROOPS, recruitsFor } from '../data/troops.js';
 import { lawRows, lawMod } from './council.js';
 
 export const BUILDINGS = {
   walls:    { name: 'Surlar',          icon: '♜', kinds: ['town', 'castle'], cost: 160, max: 3, desc: 'Kuşatmada savunmanın en büyük dayanağı. Her seviye kuşatanların işini zorlaştırır.', eff: lv => `Sur seviyesi ${lv}` },
-  barracks: { name: 'Kışla',           icon: '⚑', kinds: ['town', 'castle'], cost: 110, max: 3, desc: 'Her gün garnizona yerli gençlerden asker yazılır; garnizon tavanı yükselir.', eff: lv => `+${lv} asker/gün, tavan +${lv * 60}` },
-  drill:    { name: 'Talim Meydanı',   icon: '⚔', kinds: ['town', 'castle'], cost: 120, max: 3, desc: 'Garnizon her gün tecrübe kazanır; zamanla daha yüksek kademelere yükselir.', eff: lv => `+${lv * 3} tecrübe/gün` },
+  barracks: { name: 'Kışla',           icon: '⚑', kinds: ['town', 'castle'], cost: 110, max: 3, desc: 'Her gün garnizona yerli gençlerden asker yazılır; garnizon tavanı yükselir.', eff: lv => Tt('+{p1} asker/gün, tavan +{p2}', { p1: lv, p2: lv * 60 }) },
+  drill:    { name: 'Talim Meydanı',   icon: '⚔', kinds: ['town', 'castle'], cost: 120, max: 3, desc: 'Garnizon her gün tecrübe kazanır; zamanla daha yüksek kademelere yükselir.', eff: lv => Tt('+{p1} tecrübe/gün', { p1: lv * 3 }) },
   granary:  { name: 'Ambar',           icon: '⛁', kinds: ['town', 'castle'], cost: 90,  max: 3, desc: 'Bolluk günlerinde erzak biriktirir, kıtlıkta ve kuşatmada halkı doyurur.', eff: lv => `Erzak deposu ${foodCap({ buildings: { granary: lv } })}` },
-  gardens:  { name: 'Bağ ve Bostanlar', icon: '❦', kinds: ['town', 'castle'], cost: 80,  max: 3, desc: 'Sur içi bahçeler ve meyve bağları; günlük erzak ve az da olsa refah getirir.', eff: lv => `+${lv * 2} erzak/gün` },
+  gardens:  { name: 'Bağ ve Bostanlar', icon: '❦', kinds: ['town', 'castle'], cost: 80,  max: 3, desc: 'Sur içi bahçeler ve meyve bağları; günlük erzak ve az da olsa refah getirir.', eff: lv => Tt('+{p1} erzak/gün', { p1: lv * 2 }) },
   market:   { name: 'Kapalı Çarşı',    icon: '⚖', kinds: ['town'],           cost: 130, max: 3, desc: 'Tüccarlar ve loncalar. Vergi gelirini artırır.', eff: lv => `Vergi +%${lv * 10}` },
-  forum:    { name: 'Divanhane',       icon: '⚜', kinds: ['town'],           cost: 120, max: 3, desc: 'Halkın derdini dinlediğin, ileri gelenlerin toplandığı salon. Sadakat ve nüfuz getirir.', eff: lv => `Sadakat +${(lv * 0.3).toFixed(1)}/gün, nüfuz +${(lv * 0.2).toFixed(1)}/gün` },
-  aqueduct: { name: 'Su Kemerleri',    icon: '⌒', kinds: ['town'],           cost: 140, max: 3, desc: 'Çeşmeler, hamamlar, temiz su. Refah her gün biraz daha artar.', eff: lv => `Refah +${(lv * 0.8).toFixed(1)}/gün` },
-  kilns:    { name: 'Kireç Ocakları',  icon: '♨', kinds: ['town', 'castle'], cost: 70,  max: 3, desc: 'Harç, tuğla, kireç. Bütün inşaatlar daha hızlı ilerler.', eff: lv => `İnşaat +%${lv * 25}` },
-  militia:  { name: 'Milis Ocağı',     icon: '⛨', kinds: ['town', 'castle'], cost: 90,  max: 3, desc: 'Kent halkından yedek savunucular. Kuşatmada surlara çıkarlar.', eff: lv => `Milis tavanı +${lv * 20}, artış +${(lv * 0.5).toFixed(1)}/gün` },
+  forum:    { name: 'Divanhane',       icon: '⚜', kinds: ['town'],           cost: 120, max: 3, desc: 'Halkın derdini dinlediğin, ileri gelenlerin toplandığı salon. Sadakat ve nüfuz getirir.', eff: lv => Tt('Sadakat +{p1}/gün, nüfuz +{p2}/gün', { p1: (lv * 0.3).toFixed(1), p2: (lv * 0.2).toFixed(1) }) },
+  aqueduct: { name: 'Su Kemerleri',    icon: '⌒', kinds: ['town'],           cost: 140, max: 3, desc: 'Çeşmeler, hamamlar, temiz su. Refah her gün biraz daha artar.', eff: lv => Tt('Refah +{p1}/gün', { p1: (lv * 0.8).toFixed(1) }) },
+  kilns:    { name: 'Kireç Ocakları',  icon: '♨', kinds: ['town', 'castle'], cost: 70,  max: 3, desc: 'Harç, tuğla, kireç. Bütün inşaatlar daha hızlı ilerler.', eff: lv => Tt('İnşaat +%{p1}', { p1: lv * 25 }) },
+  militia:  { name: 'Milis Ocağı',     icon: '⛨', kinds: ['town', 'castle'], cost: 90,  max: 3, desc: 'Kent halkından yedek savunucular. Kuşatmada surlara çıkarlar.', eff: lv => Tt('Milis tavanı +{p1}, artış +{p2}/gün', { p1: lv * 20, p2: (lv * 0.5).toFixed(1) }) },
 };
 export const BUILDING_IDS = Object.keys(BUILDINGS);
 
@@ -62,8 +63,8 @@ export function buildRate(g, s) {
   rows.push(['Ustalar', s.kind === 'castle' ? 5 : 6]);
   if (s.kind === 'town') rows.push(['Refah', Math.round((s.prosperity || 1000) / 1000 * 10) / 10]);
   const base = rows.reduce((a, r) => a + r[1], 0);
-  const k = level(s, 'kilns'); if (k) rows.push([`Kireç ocakları (${k})`, Math.round(base * 0.25 * k * 10) / 10]);
-  const gov = governorOf(g, s); if (gov) { const e = Math.round(base * Math.min(0.6, (gov.skills.engineering || 0) / 250) * 10) / 10; if (e) rows.push([`Vali: ${gov.name} (Mühendislik)`, e]); }
+  const k = level(s, 'kilns'); if (k) rows.push([Tt('Kireç ocakları ({p1})', { p1: k }), Math.round(base * 0.25 * k * 10) / 10]);
+  const gov = governorOf(g, s); if (gov) { const e = Math.round(base * Math.min(0.6, (gov.skills.engineering || 0) / 250) * 10) / 10; if (e) rows.push([Tt('Vali: {p1} (Mühendislik)', { p1: gov.name }), e]); }
   { const K = g.kingdomOfSettlement ? g.kingdomOfSettlement(s) : null; const bm = lawMod(g, K, 'build'); if (bm) rows.push(['Kanunlar', Math.round(base * bm * 10) / 10]); }
   if (s.siege) rows.push(['Kuşatma altında', -Math.round(rows.reduce((a, r) => a + r[1], 0) * 0.8 * 10) / 10]);
   return { rows, total: Math.max(0, Math.round(rows.reduce((a, r) => a + r[1], 0) * 10) / 10) };
@@ -75,9 +76,9 @@ export function taxIncome(g, s) {
   if (s.kind === 'town') rows.push(['Şehir vergisi', s.prosperity * 0.04 * (0.5 + s.loyalty / 100)]);
   else rows.push(['Kale gelirleri', 40]);
   const base = rows[0][1];
-  const m = level(s, 'market'); if (m && s.kind === 'town') rows.push([`Kapalı çarşı (${m})`, base * 0.1 * m]);
-  const t = TAX[s.tax] || TAX.normal; if (t.mul !== 1) rows.push([`Vergi oranı: ${t.name}`, (base + (rows[1]?.[1] || 0)) * (t.mul - 1)]);
-  const gov = governorOf(g, s); if (gov && (gov.skills.steward || 0) > 20) rows.push([`Vali: ${gov.name} (Kâhyalık)`, base * Math.min(0.25, gov.skills.steward / 800)]);
+  const m = level(s, 'market'); if (m && s.kind === 'town') rows.push([Tt('Kapalı çarşı ({p1})', { p1: m }), base * 0.1 * m]);
+  const t = TAX[s.tax] || TAX.normal; if (t.mul !== 1) rows.push([Tt('Vergi oranı: {p1}', { p1: t.name }), (base + (rows[1]?.[1] || 0)) * (t.mul - 1)]);
+  const gov = governorOf(g, s); if (gov && (gov.skills.steward || 0) > 20) rows.push([Tt('Vali: {p1} (Kâhyalık)', { p1: gov.name }), base * Math.min(0.25, gov.skills.steward / 800)]);
   for (const [l, v] of lawRows(g, g.kingdomOfSettlement ? g.kingdomOfSettlement(s) : null, 'tax', base)) rows.push([l, v]);
   if (s.siege) rows.push(['Kuşatma', -base * 0.6]);
   const out = rows.map(([a, b]) => [a, Math.round(b)]);
@@ -100,7 +101,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   const gardens = level(s, 'gardens');
   if (isTown) add('food', foodShort > 0.5 ? 'Pazarda erzak az' : 'Pazar halkı doyuruyor', foodShort > 0.5 ? -foodShort : 2);
   else { add('food', 'Bağlı köylerin teslimatı', 2); add('food', 'Garnizonun yediği', -garrisonCount(s) / 60); }
-  if (gardens) add('food', `Bağ ve bostanlar (${gardens})`, gardens * 2);
+  if (gardens) add('food', Tt('Bağ ve bostanlar ({p1})', { p1: gardens }), gardens * 2);
   if (s.siege) add('food', 'Kuşatma: yollar kesik', isTown ? -3 : -2);
   const foodDelta = r.food.reduce((a, x) => a + x[1], 0);
   const starving = (s.foodStock || 0) + foodDelta < 0;
@@ -113,7 +114,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
     if (gardens) add('prosperity', 'Bağ ve bostanlar', gardens * 0.3);
     if (s.daily === 'housing' && !s.build.queue.length) add('prosperity', 'Mahalle inşası', 1);
     add('prosperity', `Vergi: ${tax.name}`, tax.prosperity);
-    if (gov) add('prosperity', `Vali: ${gov.name} (Kâhyalık)`, Math.min(2, (gov.skills.steward || 0) / 120));
+    if (gov) add('prosperity', Tt('Vali: {p1} (Kâhyalık)', { p1: gov.name }), Math.min(2, (gov.skills.steward || 0) / 120));
     for (const [l, v] of lawRows(g, K, 'prosperity')) add('prosperity', l, v);
     if (s.loyalty < 25) add('prosperity', 'Huzursuz halk', -2);
     if ((s.security || 50) < 20) add('prosperity', 'Sokaklarda haydutlar', -1);
@@ -145,7 +146,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   const cap = militiaCap(s), mil = s.militia || 0;
   if (mil < cap) {
     add('militia', 'Gönüllüler', isTown ? s.prosperity / 3000 : 0.5);
-    const ml = level(s, 'militia'); if (ml) add('militia', `Milis ocağı (${ml})`, ml * 0.5);
+    const ml = level(s, 'militia'); if (ml) add('militia', Tt('Milis ocağı ({p1})', { p1: ml }), ml * 0.5);
     if (s.daily === 'drills' && !s.build.queue.length) add('militia', 'Milis talimi', 1);
     if (gov) add('militia', `Vali: ${gov.name}`, Math.min(1, (gov.skills.leadership || 0) / 250));
     for (const [l, v] of lawRows(g, K, 'militia')) add('militia', l, v);
@@ -154,7 +155,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
 
   // ---- garrison
   const bl = level(s, 'barracks');
-  if (bl && garrisonCount(s) < garrisonCap(s) && !s.siege) add('garrison', `Kışla (${bl})`, bl);
+  if (bl && garrisonCount(s) < garrisonCap(s) && !s.siege) add('garrison', Tt('Kışla ({p1})', { p1: bl }), bl);
   if (starving && s.siege) add('garrison', 'Kuşatmada açlık', -Math.ceil(garrisonCount(s) * 0.02));
 
   const sum = k => Math.round(r[k].reduce((a, x) => a + x[1], 0) * 10) / 10;
@@ -212,7 +213,7 @@ export function fiefDay(sim, s, { foodShort = 0 } = {}) {
       if (s.build.progress >= need) {
         s.build.progress -= need; s.buildings[cur] = level(s, cur) + 1; s.build.queue.shift();
         if (cur === 'walls') s.wallLevel = s.buildings.walls;
-        if (owner && owner.id === g.player?.clan) g.notify(`${s.name}: ${BUILDINGS[cur].name} ${s.buildings[cur]}. seviyeye ulaştı.`, 'good', { type: 'settlement', id: s.id });
+        if (owner && owner.id === g.player?.clan) g.notify(Tt('{p1}: {p2} {p3}. seviyeye ulaştı.', { p1: s.name, p2: BUILDINGS[cur].name, p3: s.buildings[cur] }), 'good', { type: 'settlement', id: s.id });
         if (!s.build.queue.length) s.build.progress = 0;
       }
     }
@@ -254,7 +255,7 @@ export function releaseGovernor(g, s) {
   h.governorOf = null;
   if (h.alive && h.clan === g.player?.clan && !g.player.companions.includes(h.id)) {
     g.player.companions.push(h.id); h.party = g.player.partyId; h.location = null;
-    g.notify(`${h.name} valilikten ayrıldı ve bölüğüne döndü.`, 'info');
+    g.notify(Tt('{p1} valilikten ayrıldı ve bölüğüne döndü.', { p1: h.name }), 'info');
   }
 }
 export function governorCandidates(g) {

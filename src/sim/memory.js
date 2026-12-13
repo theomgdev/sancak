@@ -2,8 +2,10 @@
 // The strongest memory colours the first line of every talk, fades with time (slower in a vengeful
 // man), can turn into a duel challenge (a grudge) or a favour (gratitude), and shows in the encyclopedia.
 
+import { t as Tt } from '../i18n/index.js';
+
 export const MEMORY_KINDS = {
-  raided: { w: -3, say: p => `${p || 'Köyümü'} yaktın. Dumanını hâlâ görüyorum.`, line: p => `${p || 'Köyünü'} yaktın` },
+  raided: { w: -3, say: p => Tt('{p1} yaktın. Dumanını hâlâ görüyorum.', { p1: p || 'Köyümü' }), line: p => Tt('{p1} yaktın', { p1: p || 'Köyünü' }) },
   captured: { w: -2, say: () => 'Beni zincire vurduğun günü unutmadım.', line: () => 'Onu esir aldın' },
   defeated: { w: -1, say: () => 'Meydanda beni yendin. Bir daha olmayacak.', line: () => 'Onu savaşta yendin' },
   blackmail: { w: -3, say: () => 'Bana şantaj yapan adamla aynı sofraya oturuyorum. Ne günlere kaldık.', line: () => 'Ona şantaj yaptın' },
@@ -54,7 +56,7 @@ export function memoryGreeting(g, h) {
 }
 export function memoryLine(m) {
   const k = MEMORY_KINDS[m.kind]; const ago = m.ago != null ? m.ago : null;
-  return k.line(m.place) + (m.n > 1 ? ` (${m.n} kez)` : '') + (ago != null ? ` · ${ago} gün önce` : '');
+  return k.line(m.place) + (m.n > 1 ? ` (${m.n} kez)` : '') + (ago != null ? (' ' + Tt('· {p1} gün önce', { p1: ago })) : '');
 }
 
 // A brave man with a deep grudge throws down the gauntlet, once a season.

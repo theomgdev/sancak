@@ -1,4 +1,5 @@
 // Intrigue: lies that need more lies, tales you pay to spread, and secrets someone had to go and fetch.
+import { t as Tt } from '../i18n/index.js';
 import { remember } from './memory.js';
 // Nothing here is free and nothing is certain. A lie buys goodwill now and a debt later; a secret costs a
 // companion's days and a little of your soul when you use it.
@@ -118,7 +119,7 @@ export function buyIntel(g, lord) {
   g.player.gold -= INTEL_COST;
   const p = lord.party ? g.parties[lord.party] : null;
   const near = p ? (g.settlementsNear(p.x, p.y, 160) || []).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] : null;
-  const where = lord.prisonerOf ? 'zindanda' : p ? (near ? `${near.name} yakınlarında` : 'yollarda') : (g.settlements[lord.location]?.name || 'sarayında');
+  const where = lord.prisonerOf ? 'zindanda' : p ? (near ? Tt('{p1} yakınlarında', { p1: near.name }) : 'yollarda') : (g.settlements[lord.location]?.name || 'sarayında');
   return { where, men: p ? troopCount(p) : 0, army: !!p?.army };
 }
 export const SECRETS = {

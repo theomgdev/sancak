@@ -1,6 +1,7 @@
 // Settled life: a small farm, a mill or a few hives beside a village. Small, steady money that follows
 // the seasons and can burn when the village is raided. A way to get by without a lordship; no screen
 // to manage, one card at the village.
+import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 
 export const HOLDINGS = {
@@ -19,7 +20,7 @@ export const holdingAt = (g, v) => holdings(g).find(h => h.village === v.id) || 
 export function canHold(g, v, kind) {
   const k = HOLDINGS[kind]; if (!k || v.kind !== 'village') return { ok: false, why: '' };
   if (holdingAt(g, v)) return { ok: false, why: 'Bu köyde zaten bir mülkün var.' };
-  if (holdings(g).length >= maxHoldings(g)) return { ok: false, why: `En fazla ${maxHoldings(g)} mülke göz kulak olabilirsin.` };
+  if (holdings(g).length >= maxHoldings(g)) return { ok: false, why: Tt('En fazla {p1} mülke göz kulak olabilirsin.', { p1: maxHoldings(g) }) };
   if (k.needs && !(v.produces || []).some(p => (p.good || p) === k.needs)) return { ok: false, why: 'Bu köyde değirmene gelecek kadar buğday yetişmiyor.' };
   if (g.day < (v.raidedUntil || 0)) return { ok: false, why: 'Köy yeni yağmalanmış; kimse toprak satacak halde değil.' };
   if (g.player.gold < k.cost) return { ok: false, why: 'Kesen yetmiyor.' };
