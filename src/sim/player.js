@@ -47,7 +47,7 @@ export function createPlayer(g, o) {
   const p = g.makeParty('player', o.x, o.y, { leader: h.id, clan: clanId });
   p.morale = 65; h.party = p.id;
   g.player = {
-    heroId: h.id, partyId: p.id, clan: clanId, gold: o.gold ?? 1000, inventory: { goods: { grain: 12, meat: 3 }, items: [] },
+    heroId: h.id, partyId: p.id, clan: clanId, gold: o.gold ?? 1000, inventory: { goods: { grain: 8, meat: 3, horses: 1 }, items: [] },
     companions: [], prisonerHeroes: [], hostileTo: [], quests: [], doneQuests: 0, safeUntil: 0, waiting: false,
     priceMemory: {}, known: {}, roles: { quartermaster: null, scout: null, surgeon: null, engineer: null },
     mercenaryOf: null, stats: { battles: 0, won: 0, killed: 0, days: 0, traded: 0 }, foodSave: 0,

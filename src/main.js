@@ -104,7 +104,8 @@ async function showTitle() {
 }
 // the road's weight is chosen once, at the start, and stays with the character
 async function pickDifficulty() {
-  const v = await choice('Hangi yoldan?', '<p>Bu seçim sefer boyunca değişmez. Her karakterin tek bir kaydı vardır ve geri dönülmez anlarda kendiliğinden yazılır: kaybedilen savaş kaybedilmiş kalır.</p>',
+  const v = await choice('Hangi yoldan?', '<p>Bu seçim sefer boyunca değişmez. Her karakterin tek bir kaydı vardır ve geri dönülmez anlarda kendiliğinden yazılır: kaybedilen savaş kaybedilmiş kalır.</p>'
+    + DIFFICULTY.map(d => `<p class="sk-diff"><b>${d.name}.</b> ${d.desc}</p>`).join(''),
     DIFFICULTY.map(d => ({ label: `${d.name}: ${d.sub}`, value: d.id, primary: d.id === 1, tip: d.desc })));
   return v == null ? null : v;
 }

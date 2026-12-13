@@ -95,3 +95,4 @@
 .sk-camp__who b { color: var(--vellum); font-size: 1.05rem; }
 .sk-camp__acts { display: flex; gap: .4rem; }
 .sk-center { font-size: 1.15rem; line-height: 1; padding: .2rem .5rem; }
+.sk-diff { margin: .3rem 0; font-size: .92rem; color: var(--vellum-dim); } .sk-diff b { color: var(--gold-hi); font-weight: 600; }
