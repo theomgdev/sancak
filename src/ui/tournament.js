@@ -1,6 +1,7 @@
 // Tournaments: a 16-entrant bracket of duels with tactics, wagers, a cheering crowd and real prizes.
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { remember } from '../sim/memory.js';
+import { dedicationOptions, dedicate } from '../sim/dedicate.js';
 import { playerHero, playerClan, addRenown, giveSkillXp, addItem, changeRelation } from '../sim/player.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { TOURNAMENT_LINES, fill, pickLine } from '../data/flavor.js';
@@ -150,6 +151,14 @@ export function runTournament(ctx, s) {
         say(`Şampiyon: ${me.name}! ${fmt(prizeGold)} altın ve ${ITEMS[prizeItem].name} senin!`, 'big good');
         for (const h of lords) changeRelation(g, h, 2);
         toast(`${s.name} turnuvasının şampiyonu oldun!`, 'good');
+        const opts = dedicationOptions(g, s, lords);
+        rounds.push([champ]); drawBracket();
+        choice('Zaferini kime adarsın?', '<p>Kalabalık susup bekliyor. Şampiyon, zaferini birine adayabilir.</p>', opts.map((o, i) => ({ label: o.label, value: i, primary: i === 0 })), { locked: true }).then(i => {
+          const o = opts[i] ?? opts[opts.length - 1];
+          say(dedicate(g, s, o, lords), 'good');
+          controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
+        });
+        return;
       } else { say(`Şampiyon: ${champ.name}!`, 'big'); g.chronicle(`${champ.name}, ${s.name} turnuvasını kazandı.`); }
       rounds.push([champ]); drawBracket();
       controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));

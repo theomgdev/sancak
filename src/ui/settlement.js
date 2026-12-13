@@ -18,6 +18,7 @@ import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
+import { greetingHere } from '../sim/address.js';
 import { hasDog, adoptDog, DOG_PRICE } from '../sim/hunt.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
@@ -123,7 +124,7 @@ function inside(ctx, s) {
   return new Promise(resolve => {
     p.inSettlement = s.id;
     rememberPrices(g, ctx.sim, s);
-    if (s.kind !== 'village') { const gl = gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next()); if (gl) toast(gl); }
+    { const gl = s.kind !== 'village' ? gateLine(g, me, new RNG(hash(g.day, hashStr(s.id), 31)).next()) : null; const gr = gl ? null : greetingHere(g, s); if (gl || gr) toast(gl || gr); }
     const culture = s.culture || me.culture;
     const root = el('div.sk-town', { dataset: { kind: s.kind, culture } });
     const rail = el('nav.sk-town__rail');
