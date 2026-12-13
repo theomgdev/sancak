@@ -437,6 +437,7 @@ function siegeTower(b, P, x, z, gy, ang) {
 // ----------------------------------------------------------------- layouts
 // desc: {id, kind, x, y, culture, size, underSiege, raided, ownerColor}
 // heightFn(wx, wy) -> height units. Returns {arrays, emitters, banners, radius, top, baseY}
+const MAX_DROP = 4; // world units below the town centre
 export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const kind = desc.kind || 'village';
   const culture = CULTURES[desc.culture] ? desc.culture : 'west';
@@ -449,6 +450,13 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const H = (wx, wy) => { const h = heightFn ? heightFn(wx, wy) : 0; return Number.isFinite(h) ? Math.max(h, 0) : 0; };
   const baseY = H(sx, sy) * hs;
   const ground = (lx, lz) => H(sx + lx, sy + lz) * hs - baseY;
+  // a site can sit on a river bank or a gorge: nothing is built over water or far down a drop, so the
+  // river itself closes that side of the town instead of walls hanging down the cliff
+  const unbuildable = (lx, lz) => !!heightFn && (!(heightFn(sx + lx, sy + lz) >= 0.5) || ground(lx, lz) < -MAX_DROP);
+  const onLand = (a, r) => { // the nearest bearing to `a` with firm ground at distance r
+    for (let i = 0; i < 16; i++) { const t = a + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * TAU / 16; if (!unbuildable(Math.cos(t) * r, Math.sin(t) * r)) return t; }
+    return a;
+  };
   const b = new MeshBuilder();
   const emitters = [], banners = [];
   const out = {
@@ -462,6 +470,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     const gc = ground(lx, lz);
     const ca = Math.cos(ang), sa = Math.sin(ang);
     let gmin = gc;
+    if ([[0, 0], [-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].some(([ox, oz]) => unbuildable(lx + ox * ca + oz * sa, lz - ox * sa + oz * ca))) return 0;
     for (const [ox, oz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) gmin = Math.min(gmin, ground(lx + ox * ca + oz * sa, lz - ox * sa + oz * ca));
     const below = gc - gmin + 0.25;
     const localOut = {
@@ -496,6 +505,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     for (let k = 0; k < nSeg; k++) { const a = gateA + (k / nSeg) * TAU; const r = R * (0.93 + rng.next() * 0.12); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
     for (let k = 0; k < nSeg; k++) {
       const [x0, z0] = pts[k], [x1, z1] = pts[(k + 1) % nSeg];
+      if (unbuildable(x0, z0) || unbuildable(x1, z1) || unbuildable((x0 + x1) / 2, (z0 + z1) / 2)) continue;
       if (k === 0) { // gatehouse between pts[0] and pts[1]
         const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ang = Math.atan2(z1 - z0, x1 - x0);
         const g = ground(mx, mz);
@@ -516,6 +526,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     yield 0;
     for (let k = 0; k < nSeg; k++) {
       const [x, z] = pts[k];
+      if (unbuildable(x, z)) continue;
       top = Math.max(top, tower(b, P, S, x, z, ground(x, z), wallH + 0.8, 0.62 + size * 0.12, 1.2, out, true));
     }
     // central plaza
@@ -531,7 +542,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     }
     if (S.house === 'flat' || S.house === 'hip') { well(b, P, 0, 0, ground(0, 0), 0.6); }
     // keep (back side, opposite the gate)
-    const ka = gateA + Math.PI + (rng.next() - 0.5) * 0.6, kr = R * 0.48;
+    const kr = R * 0.48, ka = onLand(gateA + Math.PI + (rng.next() - 0.5) * 0.6, kr);
     const kx = Math.cos(ka) * kr, kz = Math.sin(ka) * kr;
     const kScale = 0.85 + size * 0.35;
     yield 0;
@@ -540,7 +551,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     banner(kx, kz, ktop - 0.1, 1.5, 1.0, 0.65);
     top = Math.max(top, ktop + 1.6);
     // temple
-    const ta = ka + (rng.chance(0.5) ? 1 : -1) * (1.3 + rng.next() * 0.6), tr = R * 0.45;
+    const tr = R * 0.45, ta = onLand(ka + (rng.chance(0.5) ? 1 : -1) * (1.3 + rng.next() * 0.6), tr);
     const tx = Math.cos(ta) * tr, tz = Math.sin(ta) * tr;
     top = Math.max(top, temple(b, P, S, rng, tx, tz, ground(tx, tz), 0.85 + size * 0.25, 1.0, -ta, out));
     occupy(tx, tz, 2.2);

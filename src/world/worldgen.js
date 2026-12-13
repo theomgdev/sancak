@@ -8,6 +8,8 @@ export const CHUNK = 128;          // render/terrain chunk size (world units)
 export const REALM_CELL = 900;     // one kingdom seed per cell
 export const TOWN_CELL = 300, CASTLE_CELL = 230, VILLAGE_CELL = 88, HIDEOUT_CELL = 240;
 export const SEA_LEVEL = 0;
+// river banks are levelled around a settlement: [kind, grid cell, grid offset, flat radius, fade-out radius]
+const LEVELLED = [['town', TOWN_CELL, 0, 15, 22], ['castle', CASTLE_CELL, 0.5, 10, 15], ['village', VILLAGE_CELL, 0, 10, 15]];
 
 export const BIOMES = {
   sea: { name: 'Deniz', color: [0.12, 0.22, 0.30], speed: 0 },
@@ -63,12 +65,36 @@ export class World {
     return Math.abs(this.nR.fbm(wx / 1700, wy / 1700, 3));
   }
   height(x, y) {
+    const h = this.naturalHeight(x, y);
+    // only land the river has cut into; the water itself stays where it is
+    if (h <= 0.3 || !this._carved) return h;
+    return this.levelled(x, y, h);
+  }
+  levelled(x, y, h) {
+    let out = h;
+    for (const [kind, cell, off, flat, fade] of LEVELLED) {
+      for (let ci = Math.floor((x - fade) / cell - off); ci <= Math.floor((x + fade) / cell - off); ci++)
+        for (let cj = Math.floor((y - fade) / cell - off); cj <= Math.floor((y + fade) / cell - off); cj++) {
+          const st = this.siteInCell(kind, ci, cj);
+          if (!st || st.h <= out) continue;
+          const d = Math.hypot(st.x - x, st.y - y);
+          if (d < fade) out += (st.h - out) * smooth(fade, flat, d);
+        }
+    }
+    return out;
+  }
+  // the land as the rivers leave it; settlement sites are chosen on this
+  // Carving fades out as the river climbs into high ground (a hard cut-off left sheer walls there).
+  // `siting` keeps the old hard cut-off, so towns, bridges and saved games stay where they were.
+  naturalHeight(x, y, siting = false) {
     let h = this.rawHeight(x, y);
-    if (h > 0 && h < 34) {
+    this._carved = false;
+    if (h > 0 && h < (siting ? 34 : 48)) {
       const r = this.riverValue(x, y);
       const width = 0.010;
       if (r < width * 2.2) {
-        const t = smooth(width * 2.2, width * 0.5, r); // 0 outside, 1 at center
+        this._carved = true;
+        const t = smooth(width * 2.2, width * 0.5, r) * (siting ? 1 : smooth(48, 28, h)); // 0 outside, 1 at center
         const bed = -1.6;
         h = h * (1 - t * 0.98) + bed * t;
         if (r < width * 2.2 && r >= width) h = Math.max(h, 0.4 * (1 - t) + h * t);
@@ -76,7 +102,7 @@ export class World {
     }
     return h;
   }
-  isRiver(x, y) { const h = this.rawHeight(x, y); return h > 0 && h < 34 && this.riverValue(x, y) < 0.0105; }
+  isRiver(x, y) { const h = this.rawHeight(x, y); return h > 0 && h < 48 && this.riverValue(x, y) < 0.0105; }
   climate(x, y) {
     const temp = this.nClim.fbm(x / 6000, y / 6000, 3) * 1.1 + this.nClim.n(x / 900, y / 900) * 0.12;
     const moist = this.nMoist.fbm(x / 3200, y / 3200, 4) + this.nMoist.n(x / 500, y / 500) * 0.1;
@@ -143,11 +169,11 @@ export class World {
     let best = null;
     for (let t = 0; t < 8; t++) {
       const x = (ci + 0.15 + rng.next() * 0.7) * REALM_CELL, y = (cj + 0.15 + rng.next() * 0.7) * REALM_CELL;
-      const h = this.height(x, y);
+      const h = this.naturalHeight(x, y, true);
       if (h > 2 && h < 40) { best = { x, y }; break; }
       if (!best) best = { x, y };
     }
-    const b = this.biome(best.x, best.y);
+    const b = this.biome(best.x, best.y, this.naturalHeight(best.x, best.y, true));
     const culture = this.cultureForBiome(b, rng);
     r = { id: `R${ci}_${cj}`, ci, cj, x: best.x, y: best.y, culture, seed: hash(this.seed, ci, cj, 99) };
     this._realmCache.set(k, r);
@@ -183,15 +209,15 @@ export class World {
     const ox = kind === 'castle' ? 0.5 : kind === 'hideout' ? 0.25 : 0; // offset grids so types don't align
     for (let t = 0, tries = kind === 'hideout' ? 12 : 6; t < tries && !site; t++) {
       const x = (ci + ox + 0.12 + rng.next() * 0.76) * cell, y = (cj + ox + 0.12 + rng.next() * 0.76) * cell;
-      const h = this.height(x, y);
+      const h = this.naturalHeight(x, y, true);
       if (h < 1.5) continue;
       const b = this.biome(x, y, h);
-      if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert', 'steppe', 'plains', 'oasis'].includes(b) && h < 50) site = { x, y, b }; continue; }
+      if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert', 'steppe', 'plains', 'oasis'].includes(b) && h < 50) site = { x, y, b, h }; continue; }
       if (b === 'mountain' || b === 'beach' || b === 'river' || h > 40) continue;
       if (kind === 'village' && rng.chance(b === 'desert' || b === 'snow' ? 0.55 : 0.1)) continue;
       // keep away from water edges a bit
-      if (this.height(x + 4, y) < 0.5 || this.height(x - 4, y) < 0.5 || this.height(x, y + 4) < 0.5 || this.height(x, y - 4) < 0.5) continue;
-      site = { x, y, b };
+      if (this.naturalHeight(x + 4, y, true) < 0.5 || this.naturalHeight(x - 4, y, true) < 0.5 || this.naturalHeight(x, y + 4, true) < 0.5 || this.naturalHeight(x, y - 4, true) < 0.5) continue;
+      site = { x, y, b, h };
     }
     if (site) {
       site.kind = kind; site.id = kind === 'hideout' ? `HD${ci}_${cj}` : `${kind[0].toUpperCase()}${ci}_${cj}`; // hideouts moved to a denser grid: new prefix so ids never clash with older saves
