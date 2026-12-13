@@ -406,13 +406,13 @@ async function loot(ctx, q, result, totals, extra) {
   const prisBox = el('div');
   if (prisoners.length) {
     body.append(el('div.sk-section', {}, 'Esirler'), prisBox);
-    for (const [id, n] of prisoners) prisBox.append(el('div.sk-loot__row', {}, el('span', {}, `${n} × ${TROOPS[id]?.name}`),
+    for (const [id, n] of prisoners) prisBox.append(el('div.sk-loot__row', {}, el('span', {}, `${n} × ${TXe(TROOPS[id]?.name)}`),
       el('button.sk-btn.small', { onclick: e => { addTroops({ troops: p.prisoners }, id, n); e.target.closest('.sk-loot__row').classList.add('done'); e.target.replaceWith(el('span.muted', {}, 'zincire vuruldu')); } }, 'Esir al'),
       el('button.sk-btn.small', { onclick: e => { addTrait(g, 'mercy', 2); e.target.closest('.sk-loot__row').classList.add('done'); e.target.parentNode.querySelectorAll('button').forEach(b => b.remove()); } }, 'Serbest bırak')));
   }
   if (freed.length) {
     body.append(el('div.sk-section', {}, 'Kurtarılanlar'));
-    for (const st of freed) body.append(el('div.sk-loot__row', {}, el('span', {}, `${st.count} × ${TROOPS[st.id]?.name}`),
+    for (const st of freed) body.append(el('div.sk-loot__row', {}, el('span', {}, `${st.count} × ${TXe(TROOPS[st.id]?.name)}`),
       el('button.sk-btn.small.green', { onclick: e => { addTroops(p, st.id, st.count); e.target.replaceWith(el('span.pos', {}, 'saflarına katıldı')); } }, 'Bölüğe kat')));
   }
   if (captured) body.append(el('div.sk-section', {}, 'Soylu esir'), el('div', {}, Tt('{p1} artık senin esirin. Bir şehirde fidye için bekletebilir ya da serbest bırakabilirsin.', { p1: captured.name })));
