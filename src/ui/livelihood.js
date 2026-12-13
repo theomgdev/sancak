@@ -1,0 +1,113 @@
+// "Bread money": the honest and the less honest ways to fill a purse in a village or a town,
+// and the knives that wait in dark lanes. Numbers live in sim/livelihood.js.
+import { choice, toast, fmt } from './ui.js';
+import { playerHero, playerParty, addTrait, addRenown, giveSkillXp, changeRelation } from '../sim/player.js';
+import { GOODS } from '../data/goods.js';
+import {
+  isNight, isDay, fieldWork, canBeg, beg, youngKin, sendKinToBeg, rustle, rustleOdds, herdsOf, NIGHT_JOBS, nightOdds, nightJob,
+  rollStreetAmbush, fightThugs, bandSkill, companionsWithYou, crimeIn,
+} from '../sim/livelihood.js';
+
+const pct = x => `%${Math.round(x * 100)}`;
+
+export async function breadMoney(ctx, s, { wait, redraw }) {
+  const g = ctx.g, h = playerHero(g);
+  const rog = bandSkill(g, 'roguery');
+  const opts = [];
+  const night = isNight(g), day = isDay(g);
+  if (s.kind === 'village') {
+    opts.push({ label: 'Tarlada çalış (yarım gün)', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
+      tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
+    for (const what of [...herdsOf(s), 'grain']) {
+      opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : `Ağıldan ${GOODS[what]?.name?.toLowerCase() || what} çal`, value: 'rustle:' + what, disabled: !night,
+        tip: !night ? 'Bunun için gece olmalı.' : `Başarı şansı aşağı yukarı ${pct(rustleOdds(g, s))}. Yakalanırsan köy ve diyarın sana düşman olur.${rog.who ? ` İşi ${rog.who.name} üstlenir.` : ''}` });
+    }
+  }
+  if (s.kind === 'town') {
+    for (const [id, j] of Object.entries(NIGHT_JOBS)) {
+      const done = g.player.nightJobs?.[s.id] === g.day;
+      opts.push({ label: j.label, value: 'night:' + id, disabled: !night || done,
+        tip: !night ? 'Bunun için gece olmalı.' : done ? 'Bu gece şansını zaten denedin.' : `Başarı şansı aşağı yukarı ${pct(nightOdds(g, s, id))}. Hilekâr yoldaşlar işini kolaylaştırır; yakalanırsan ceza, yara ve kara liste.` });
+    }
+  }
+  if (canBeg(g)) opts.push({ label: 'Dilen', value: 'beg', tip: 'Kesen bomboş. Birkaç kuruş ve biraz utanç.' });
+  const kin = youngKin(g);
+  if (kin.length && g.player.gold < 100) opts.push({ label: `${kin[0].name} dilensin`, value: 'kin', tip: 'Birkaç kuruş getirir, ama çocuk sana küser ve dersinden geri kalır. Hanedanın adı da zarar görür.' });
+  if (!opts.length) return choice('Ekmek parası', '<p>Burada şu saatte yapılacak bir iş yok.</p>', [{ label: 'Tamam', primary: true }]);
+  opts.push({ label: 'Vazgeç', value: 'x' });
+  const lead = night ? '<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>' : '<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>';
+  const crime = crimeIn(g, s);
+  const v = await choice('Ekmek parası', lead + (crime ? `<p class="muted">Bu diyarda adın ${crime > 30 ? 'kara listede' : 'şüpheli'} (${crime}).</p>` : ''), opts, { cls: 'sk-enc' });
+  if (!v || v === 'x') return;
+
+  if (v === 'field') {
+    const r = fieldWork(g, s); if (!r || r.tired) return;
+    await wait(r.hours);
+    g.player.gold += r.gold; giveSkillXp(g, 'athletics', 20);
+    if (r.lowly) addRenown(g, -1);
+    await choice('Tarla', `<p>Güneş tepeye çıkana dek orak salladınız.${r.hands ? ` Adamlarından ${r.hands} kişi de kollarını sıvadı.` : ''} Akşamüstü köyün kâhyası ${fmt(r.gold)} altını avucuna sayıyor.</p>${r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : ''}`, [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
+  } else if (v.startsWith('rustle:')) {
+    const what = v.slice(7);
+    const r = rustle(g, s, what); giveSkillXp(g, 'roguery', 40);
+    await wait(3);
+    if (r.ok) {
+      addTrait(g, 'honor', -2);
+      await choice('Gece', `<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. ${r.n} ${GOODS[what]?.name?.toLowerCase() || what} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>`, [{ label: 'Sessizce uzaklaş', primary: true }]);
+    } else if (r.chase) {
+      addTrait(g, 'honor', -3);
+      await choice('Gece', '<p>Bir köpek havladı, sonra bir kapı açıldı. Meşaleler, tırpanlar, bağrışmalar. Eli boş kaçıyorsun.</p><p class="neg">Köy ve diyar adını not etti.</p>', [{ label: 'Kaç', primary: true }]);
+      return 'leave';
+    } else {
+      addTrait(g, 'honor', -3);
+      await choice('Gece', `<p>Çitten atlarken yakalandın. Köylüler seni dövüp sopayla kovaladı.</p><p class="neg">${r.hurt} yara. Köy ve diyar adını not etti.</p>`, [{ label: 'Kalk', primary: true }]);
+      playerHero(g).hp = Math.max(10, (playerHero(g).hp ?? 100) - r.hurt);
+      return 'leave';
+    }
+  } else if (v.startsWith('night:')) {
+    const job = v.slice(6), r = nightJob(g, s, job); if (!r || r.tired) return;
+    giveSkillXp(g, 'roguery', 60); await wait(2);
+    if (r.ok) {
+      addTrait(g, 'honor', -3); addTrait(g, 'mercy', job === 'waylay' ? -2 : 0);
+      const helpers = companionsWithYou(g).filter(c => (c.skills?.roguery || 0) > 40);
+      await choice('Gece', job === 'waylay'
+        ? `<p>Kemerinde kesesi şişkin bir tüccar meyhaneden çıktı, sarhoş adımlarla dar sokağa saptı. Bir gölge, bir itiş, bir bıçak parıltısı. ${fmt(r.gold)} altın.${helpers.length ? ` ${helpers[0].name} köşede gözcülük etti.` : ''}</p>`
+        : `<p>Arka duvar alçak, köpek yaşlıydı. Sandığın kilidi ilk denemede açıldı: ${fmt(r.gold)} altın değerinde gümüş ve sikke.${helpers.length ? ` ${helpers[0].name} kilitle uğraşırken sen pencerede bekledin.` : ''}</p>`, [{ label: 'Gölgelerde kaybol', primary: true }]);
+    } else {
+      addTrait(g, 'honor', -3);
+      await choice('Gece', `<p>Bir bekçinin düdüğü, koşan ayak sesleri. Duvardan düşüp kaçtın ama gördüler.</p><p class="neg">${r.hurt} yara, ${fmt(r.fine)} altın ceza. Bu diyarda adın kötüye çıktı (${r.crime}).</p>`, [{ label: 'Kaç', primary: true }]);
+      if (r.crime > 40) return 'leave';
+    }
+  } else if (v === 'beg') {
+    const r = beg(g, s); if (!r) return;
+    await wait(6);
+    g.player.gold += r.gold; if (r.shame) { addRenown(g, -1); }
+    await choice('Dilenmek', `<p>Kapıların önünde avuç açtın. Kimisi başını çevirdi, kimisi bir kuruş attı. Akşama ${fmt(r.gold)} altın.</p>${r.shame ? '<p class="muted">Seni tanıyanlar oldu. Ün kolay kazanılmaz, kolay kaybedilir.</p>' : ''}`, [{ label: 'Ekmek alınır', primary: true }]);
+  } else if (v === 'kin') {
+    const r = sendKinToBeg(g, s, kin[0]);
+    await wait(6);
+    g.player.gold += r.gold; addTrait(g, 'honor', -2); addRenown(g, -1);
+    await choice('Dilenmek', `<p>${r.name} akşama ${fmt(r.gold)} altınla döndü. Gözlerini senden kaçırıyor; o gün ders yerine kapı önlerinde geçti.</p><p class="muted">${r.name} sana biraz küstü. Hanedanının adı da biraz zarar gördü.</p>`, [{ label: 'Bir daha olmayacak', primary: true }]);
+  }
+  redraw && redraw(); ctx.refresh();
+}
+
+// called as you walk into a town after dark
+export async function maybeStreetAmbush(ctx, s) {
+  const g = ctx.g;
+  const a = rollStreetAmbush(g, s); if (!a) return true;
+  const comps = companionsWithYou(g);
+  const v = await choice('Karanlık sokak', `<p>Hanlara giden dar sokakta önünü ${a.thugs} kişi kesiyor; ellerinde sopa ve bıçak. Biri sırıtıyor: <i>“Kesen ağır görünüyor, yolcu. ${fmt(a.want)} altın bırak, yoluna devam et.”</i></p>${comps.length ? `<p class="muted">Yanında ${comps.map(c => c.name).join(', ')} var.</p>` : '<p class="muted">Yanında yoldaşın yok; adamların kapının dışında, ordugâhta.</p>'}`, [
+    { label: comps.length ? 'Yoldaşlarınla göğüs ger' : 'Kılıcını çek', value: 'fight', primary: true },
+    { label: `${fmt(a.want)} altını ver`, value: 'pay', disabled: g.player.gold < a.want },
+    { label: 'Geri dönüp koş', value: 'run' },
+  ], { cls: 'sk-enc', locked: true });
+  if (v === 'pay') { g.player.gold -= a.want; addTrait(g, 'valor', -1); toast('Keseni hafiflettiler. Sokak yine sessiz.', 'war'); ctx.refresh(); return true; }
+  if (v === 'run') { const h = playerHero(g); h.hp = Math.max(10, (h.hp ?? 100) - 5); toast('Arkandan taş atıp güldüler. Şehre bu gece girmesen iyi olur.', 'war'); return false; }
+  const r = fightThugs(g, s, a);
+  giveSkillXp(g, 'oneHanded', 40);
+  for (const c of comps) changeRelation(g, c, 2);
+  if (r.win) { addTrait(g, 'valor', 2); await choice('Karanlık sokak', `<p>Kısa ve pis bir kavga. ${r.helpers ? 'Yoldaşların sırtını kolladı; ' : ''}haydutlar kanlı burunlarla dağıldı. Birinin düşürdüğü kesede ${fmt(r.purse)} altın vardı.</p>${r.hurt ? `<p class="muted">${r.hurt} yara aldın.</p>` : ''}`, [{ label: 'Yoluna devam et', primary: true }]); }
+  else await choice('Karanlık sokak', `<p>Fazlaydılar. Yere serildin; kendine geldiğinde kesen ${fmt(r.lost)} altın hafiflemişti.</p><p class="neg">${r.hurt} yara.</p>`, [{ label: 'Doğrul', primary: true }]);
+  ctx.refresh();
+  return true;
+}

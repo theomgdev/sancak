@@ -126,6 +126,7 @@ async function payTribute(ctx, q, toll) {
   g.player.gold -= toll.gold; q.gold = (q.gold || 0) + toll.gold;
   for (const [gid, k] of toll.goods) { g.player.inventory.goods[gid] = Math.max(0, (g.player.inventory.goods[gid] || 0) - k); q.cargo = q.cargo || {}; q.cargo[gid] = (q.cargo[gid] || 0) + k; }
   addTrait(g, 'valor', -2); addRenown(g, -1);
+  if (g.player.escort) ctx.caravanLost && ctx.caravanLost('toll');
   const who = q.kind === 'bandit' ? 'Haydutlar' : partyName(g, q);
   toast(`${who} haracı alıp yol verdi.`, 'war');
   // they are done with you for a while; you get a head start
@@ -304,6 +305,7 @@ async function aftermath(ctx, q, result, side, extra) {
     await loot(ctx, q, result, enemyTotals, extra);
   } else {
     g.player.recentLosses = (g.player.recentLosses || 0) + 1;
+    if (g.player.escort) ctx.caravanLost && ctx.caravanLost('beaten');
     if (healthyCount(p) <= 0 || result.winner) {
       if (healthyCount(p) <= 0) return playerCaptured(ctx, q);
       await choice('Geri çekildin', `<p>Meydanı terk ettin. ${fmt(lost.killed)} adamın toprağa düştü, ${fmt(lost.wounded)} yaralı var.</p>`, [{ label: 'Toparlan', primary: true }]);
@@ -372,6 +374,7 @@ async function loot(ctx, q, result, totals, extra) {
 
 export async function playerCaptured(ctx, q, opts = {}) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
+  if (g.player.escort) ctx.caravanLost && ctx.caravanLost('beaten');
   const goldLost = Math.round(g.player.gold * 0.4);
   g.player.gold -= goldLost;
   const days = 2 + Math.floor(Math.random() * 4);

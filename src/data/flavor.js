@@ -276,6 +276,13 @@ export const QUESTS = {
     success: ['Akıncılar köyün dumanını değil, senin sancağını gördü ve döndü. Bu köy sana borçlu.', 'Çocuklar seni anlatan bir türkü uydurmuşlar bile.'],
     fail: ['Köy yandı. Sen nereye bakıyordun?', 'Ambarlar boş, evler kül. Bir de kahraman dediler sana.'],
   },
+  caravan_guard: {
+    givers: ['merchant'], days: [6, 14],
+    title: ['{town|e} Kervan Yolu', 'Develer ve Denkler'],
+    desc: ['Kervanım {town|e} gidiyor, muhafızlarım geçen ay haydutlara kanını verdi. Yanında yürü, kervan sağ salim varsın; {gold} altın senin.', 'Yolda haydutlar konaklıyor diye duydum. {days} gün içinde {town|e} varmalıyız. Bölüğün yanımızda olursa denkler de yerinde kalır, kese de sana dolar: {gold} altın.'],
+    success: ['Denkler sapasağlam. Kervancılar arasında adın güvenilir diye anılacak.', 'Yol bitti, can kaybı yok. Bir dahaki sefere yine seni ararım.'],
+    fail: ['Kervanım yağmalandı! Bu yolu bir daha seninle yürümem.', 'Yolda bıraktın bizi. Kervancılar unutmaz.'],
+  },
   smuggle: {
     givers: ['gang'], days: [5, 12],
     title: ['Gece Yükü', 'Sorgusuz Teslimat'],

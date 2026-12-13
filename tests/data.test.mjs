@@ -236,7 +236,7 @@ test('flavor: templates & pools', () => {
     for (const m of s.matchAll(/\{([^}]*)\}/g)) assert.match(m[1], /^\w+(\|~?\w+)?$/, `${name}${p} bad placeholder {${m[1]}}`);
   });
   assert.ok(F.RUMORS.length >= 25);
-  assert.equal(F.QUEST_KINDS.length, 12);
+  assert.equal(F.QUEST_KINDS.length, 13);
   for (const k of F.QUEST_KINDS) for (const f of ['title', 'desc', 'success', 'fail']) assert.ok(F.QUESTS[k][f].length > 0, `${k}.${f}`);
   for (const b of F.RELATION_BANDS) for (const t of F.LORD_TRAITS) assert.ok(F.LORD_GREETINGS[b.id][t.id].length >= 2, `${b.id}/${t.id}`);
   assert.equal(F.relationBand(-50), 'hostile'); assert.equal(F.relationBand(0), 'neutral'); assert.equal(F.relationBand(80), 'close');

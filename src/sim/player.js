@@ -13,6 +13,7 @@ import { recruitCost } from './sim.js';
 import { foodFactor } from './realism.js';
 import { difficultyOf } from './difficulty.js';
 import { cheerRows } from './tavern.js';
+import { crimeDaily } from './livelihood.js';
 
 export const TIER_RENOWN = [0, 60, 180, 450, 1100, 2600, 6000];
 export const SLOTS = ['w0', 'w1', 'w2', 'w3', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
@@ -338,6 +339,7 @@ export function moraleBreakdown(g, sim) {
   return { rows, total: clamp(rows.reduce((a, r) => a + r[1], 0), 0, 100) };
 }
 export function playerDaily(g, sim) {
+  crimeDaily(g);
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;
   pl.stats.days++;
@@ -380,7 +382,7 @@ export function playerDaily(g, sim) {
   if (food / perDay < 2 && food > 0) g.notify(`Erzak azalıyor: yaklaşık ${Math.floor(food / perDay)} günlük yiyecek kaldı.`, 'war');
   if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
   // quests expiring
-  for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; g.notify(`Görev başarısız: ${q.title}`, 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
+  for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(`Görev başarısız: ${q.title}`, 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
   // companions' xp
   for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) giveSkillXp(g, 'athletics', 4, cid); }
 }

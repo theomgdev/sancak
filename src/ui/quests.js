@@ -8,7 +8,7 @@ import { GOODS } from '../data/goods.js';
 import { TROOPS, BANDIT_TYPES, recruitsFor } from '../data/troops.js';
 import { makeName } from '../data/cultures.js';
 
-const IMPLEMENTED = ['deliver_goods', 'hunt_bandits', 'find_person', 'retrieve_debt', 'deliver_message', 'protect_village', 'relic_retrieval', 'train_militia', 'recruit_troops', 'rival_dispute', 'smuggle'];
+const IMPLEMENTED = ['deliver_goods', 'hunt_bandits', 'find_person', 'retrieve_debt', 'deliver_message', 'protect_village', 'relic_retrieval', 'train_militia', 'recruit_troops', 'rival_dispute', 'smuggle', 'caravan_guard'];
 const PERIOD = 7;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pickT = (rng, arr) => Array.isArray(arr) ? rng.pick(arr) : arr;
@@ -28,7 +28,9 @@ export function questFor(g, giver) {
   if (active(g).some(q => q.giver === gi.id)) return null;
   const rng = new RNG(hash(hashStr(gi.id), period, 77));
   if (!rng.chance(0.72)) return null;
-  const kinds = IMPLEMENTED.filter(k => QUESTS[k].givers.includes(gi.role));
+  // merchants trust their bales only to someone with a clean name
+  const honor = g.heroes[g.player.heroId]?.traits?.honor || 0;
+  const kinds = IMPLEMENTED.filter(k => QUESTS[k].givers.includes(gi.role) && !(k === 'caravan_guard' && (honor < -1 || g.player.escort)));
   if (!kinds.length) return null;
   const kind = rng.pick(kinds);
   return buildQuest(g, rng, kind, gi, key);
@@ -72,6 +74,14 @@ function buildQuest(g, rng, kind, gi, key) {
       const v = near(villages.length ? villages : towns); if (!v) return null;
       q.to = v.id; q.person = makeName(rng, v.culture || gi.culture, false); q.debt = rng.int(400, 1200); q.gold = Math.round(q.debt * 0.15);
       Object.assign(vars, { village: v.name, target: q.person, gold: q.debt });
+      break;
+    }
+    case 'caravan_guard': {
+      const far = towns.filter(t => dist(s, t) > 110); const t = near(far.length ? far : towns); if (!t) return null;
+      const honor = g.heroes[g.player.heroId]?.traits?.honor || 0;
+      q.to = t.id; q.camels = rng.int(8, 20);
+      q.gold = Math.round((90 + dist(s, t) * 1.1) * (1 + Math.max(0, honor) * 0.1));
+      Object.assign(vars, { town: t.name, gold: q.gold });
       break;
     }
     case 'deliver_message': {
@@ -140,6 +150,21 @@ function accept(ctx, q) {
   if (q.kind === 'train_militia') { addTroops(p, q.recruit, q.count); }
   if (q.kind === 'relic_retrieval' && q.to) { g.player.known[q.to] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
   if (q.kind === 'smuggle') { g.player.inventory.goods.contraband = (g.player.inventory.goods.contraband || 0); q.crate = true; }
+  if (q.kind === 'caravan_guard') {
+    g.player.escort = q.id;
+    // somewhere on the road a band has heard of the bales
+    const a = g.settlements[q.from], b = g.settlements[q.to]; const rng = new RNG(hash(hashStr(q.id), 9));
+    if (a && b && rng.chance(0.7)) {
+      const f = rng.float(0.35, 0.65); let x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      for (let k = 0; k < 12 && ctx.sim.pf.speedAt(x, y) <= 0; k++) { x += rng.float(-20, 20); y += rng.float(-20, 20); }
+      const bt = BANDIT_TYPES.find(bb => bb.biomes.includes(g.world.biome(x, y))) || rng.pick(BANDIT_TYPES);
+      const bp = g.makeParty('bandit', x, y, { name: bt.name, banditType: bt.id });
+      const n = rng.int(bt.size[0] + 6, bt.size[1] + 10);
+      for (let j = 0; j < n; j++) addTroops(bp, rng.pick(bt.troops), 1);
+      bp.gold = rng.int(100, 300); bp.questOf = q.id; bp.home = null;
+      q.parties = [bp.id];
+    }
+  }
   if (q.spawn) {
     const s = g.settlements[q.from]; const rng = new RNG(hash(hashStr(q.id), 3));
     const bt = BANDIT_TYPES.find(b => b.id === q.banditType) || BANDIT_TYPES[0];
@@ -161,6 +186,7 @@ function accept(ctx, q) {
 function finish(ctx, q, ok, opts = {}) {
   const g = ctx.g;
   q.status = ok ? 'done' : 'failed'; q.ended = g.day;
+  if (g.player.escort === q.id) g.player.escort = null;
   const giver = q.giverKind === 'hero' ? g.heroes[q.giver] : findNotable(g, q.giver);
   if (ok) {
     const gold = opts.gold ?? q.gold; g.player.gold += gold;
@@ -187,6 +213,10 @@ export async function questsOnArrive(ctx, s) {
     if (q.kind === 'deliver_goods' && q.to === s.id) {
       if ((inv[q.good] || 0) >= q.count) { inv[q.good] -= q.count; await choice(q.title, `<p>${s.name} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Kesenin ağırlığı güzel', primary: true }]); finish(ctx, q, true); }
       else toast(`${q.title}: Teslim için ${q.count} yük ${GOODS[q.good].name} gerekiyor, sende ${inv[q.good] || 0} var.`, 'war');
+    }
+    else if (q.kind === 'caravan_guard' && q.to === s.id) {
+      await choice(q.title, `<p>Kervan ${s.name} kapısından geçiyor. Develer çöküp denkler indiriliyor; kervanbaşı keseni sayıp eline bırakıyor.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Hayırlı kazançlar', primary: true }]);
+      addTrait(g, 'honor', 2); finish(ctx, q, true);
     }
     else if (q.kind === 'deliver_message' && q.to === s.id) {
       await choice(q.title, `<p>${q.person} mektubu aldı, mührü inceledi ve başını salladı.</p><p><i>“${q.successText}”</i></p>`, [{ label: 'Tamam', primary: true }]); finish(ctx, q, true);
@@ -296,6 +326,7 @@ function questProgress(g, q) {
     case 'deliver_goods': return `${q.count} yük ${GOODS[q.good]?.name} → ${to?.name}. Elinde: ${g.player.inventory.goods[q.good] || 0}`;
     case 'deliver_message': return `Mektubu ${to?.name} şehrine götür.`;
     case 'smuggle': return `Sandığı ${to?.name} şehrine sok.`;
+    case 'caravan_guard': return `${q.camels} develik kervanı ${to?.name} şehrine sağ salim ulaştır. Kervanla yol daha yavaş.`;
     case 'hunt_bandits': case 'protect_village': return q.stage === 'return' ? `Ödül için ${from?.name} yerleşimine dön.` : `${from?.name} çevresindeki haydutlar: ${q.done || 0}/${q.need}`;
     case 'find_person': return q.stage === 'return' ? `${q.person} ile ${from?.name} yerleşimine dön.` : `${q.person} kişisini ${to?.name} şehrinde bul.`;
     case 'retrieve_debt': return q.stage === 'return' ? `${fmt(q.carry)} altını ${from?.name} yerleşimine götür.` : `${q.person} kişisinden borcu ${to?.name} yerleşiminde tahsil et.`;
@@ -335,4 +366,12 @@ export function openQuests(ctx) {
   };
   const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Geçmiş', render: () => draw('old') }], 0);
   pn.body.append(t.el);
+}
+
+// the caravan was lost: you were beaten, or paid the road's toll out of its bales
+export function caravanLost(ctx, how = 'beaten') {
+  const g = ctx.g; const q = active(g).find(x => x.id === g.player.escort); if (!q) return;
+  if (how === 'toll') { q.gold = Math.round(q.gold * 0.5); toast(`${q.title}: haydutlar denklerin bir kısmını aldı. Ödülün yarıya indi.`, 'war'); return; }
+  finish(ctx, q, false);
+  g.notify(`${q.title}: kervan yağmalandı.`, 'war');
 }

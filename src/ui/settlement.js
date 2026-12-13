@@ -14,6 +14,8 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { fight, declareHostile } from './encounter.js';
+import { breadMoney, maybeStreetAmbush } from './livelihood.js';
+import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
@@ -52,7 +54,7 @@ export function openSettlement(ctx, s) {
   const g = ctx.g;
   const p = playerParty(g), me = playerHero(g);
   if (s.kind === 'hideout') return hideout(ctx, s);
-  return gate(ctx, s).then(ok => ok ? inside(ctx, s) : null);
+  return gate(ctx, s).then(async ok => ok && (s.kind !== 'town' || await maybeStreetAmbush(ctx, s)) ? inside(ctx, s) : null);
 }
 
 async function gate(ctx, s) {
@@ -81,6 +83,7 @@ async function gate(ctx, s) {
       if (v === 'raid') { await raidVillage(ctx, s); return false; }
       return v === 'enter';
     }
+    if (crime > 50 && !ownMine) { toast('Köylüler seni tanıdı; tırpanlarla yolunu kesip seni köyden kovdular.', 'war'); return false; }
     return true;
   }
   if ((war || crime > 40) && !ownMine) {
@@ -161,6 +164,14 @@ function inside(ctx, s) {
       act('Asker Topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
       act('Bölüğü Yönet', () => ctx.openParty());
       act('Envanter', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
+      if (s.kind !== 'castle') act('Ekmek parası', async () => { const r = await breadMoney(ctx, s, { wait, redraw: () => { drawSide(); drawHead(); } }); if (r === 'leave') close(); }, { tip: 'Tarlada çalışmak, dilenmek ya da gecenin karanlığında daha hızlı yollar' });
+      if (s.kind === 'village' && s.owner !== g.player.clan) act('Köyü yağmala', async () => {
+        const k = g.kingdomOfSettlement(s), pk = g.playerKingdomId(), war = k && pk && g.atWar(pk, k.id);
+        const ok = await choice('Köyü yağmala', war ? '<p>Bu köy düşman topraklarında. Ambarlar dolu, ahırlar kalabalık.</p>' : '<p>Bu diyarla savaşta değilsin. Barış zamanında köy yağmalamak haydutluktur: diyarın şehirleri kapılarını sana kapatır, köyün efendisi adını unutmaz.</p>', [{ label: 'Yağmala', value: 1, danger: true }, { label: 'Vazgeç', value: 0, primary: true }]);
+        if (!ok) return;
+        if (!war) { addCrime(g, s, 45); addTrait(g, 'honor', -8); }
+        close(); await raidVillage(ctx, s);
+      }, { tip: 'Ambarları boşalt, ahırları sür. Köy uzun süre toparlanamaz.' });
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
@@ -482,7 +493,7 @@ async function raidVillage(ctx, s) {
   }
   const loot = {}; for (const [id, n] of Object.entries(s.store || {})) { const k = Math.floor(n * 0.8); if (k > 0) { loot[id] = k; s.store[id] -= k; g.player.inventory.goods[id] = (g.player.inventory.goods[id] || 0) + k; } }
   const gold = Math.round(s.hearth * 0.6); g.player.gold += gold;
-  s.raided = g.day; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
+  s.raided = g.day; s.raidedUntil = g.day + 14; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
   addTrait(g, 'mercy', -5);
   g.chronicle(`${playerHero(g).name}, ${s.name} köyünü yağmaladı.`);
   const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) changeRelation(g, r, -10); }

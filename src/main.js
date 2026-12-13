@@ -19,7 +19,7 @@ import { saveGame, loadGame, deleteSave, listCampaigns, newCampaignId } from './
 import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
-import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory } from './ui/quests.js';
+import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { notablePortrait } from './ui/settlement.js';
 
 const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(), focusMap: (x, y) => ctx.map && ctx.map.focus(x, y), focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
@@ -54,6 +54,7 @@ ctx.openArmy = async () => (await lazy.army())(ctx);
 ctx.openQuests = () => openQuests(ctx);
 ctx.offerQuest = (giver) => offerQuest(ctx, giver);
 ctx.questsOnVictory = (party) => questsOnVictory(ctx, party);
+ctx.caravanLost = (how) => caravanLost(ctx, how);
 ctx.notablePortrait = (n, size) => notablePortrait(ctx.g, n, size);
 ctx.goTo = (t) => { const g = ctx.g, p = playerParty(g); if (!p || !t) return; const isS = !!g.settlements[t.id]; if (isS) ctx.sim.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); else { p.target = { type: 'party', id: t.id }; p.path = ctx.sim.pf.find(p.x, p.y, t.x, t.y, 8000); } ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null); g.player.waiting = false; if (ctx.paused) ctx.setSpeed(ctx.speed || 1); };
 

@@ -69,6 +69,7 @@ export class Sim {
     const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); if (wounded) mul('Yaralılar', 1 - 0.1 * wounded / n);
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
+    if (p.kind === 'player' && g.player.escort) mul('Kervanla birlikte', 0.85);
     if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
     if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
     const capped = (p.army && this.g.parties[p.army]) || (p.kind === 'player' && (g.player.army || []).length);
@@ -466,7 +467,8 @@ export class Sim {
     if (a.kind === 'villager' || a.kind === 'caravan') return false;
     if (a.target?.type === 'party' && a.target.id === b.id) return true;
     const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
-    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness : 1.05);
+    const bait = b.kind === 'player' && a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1; // a caravan's bales draw the wolves
+    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness * bait : 1.05);
   }
   sideFromParty(p, isPlayer = false) {
     const g = this.g;
