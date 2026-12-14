@@ -74,6 +74,7 @@ export function createPlayer(g, o) {
   return h;
 }
 
+export const HERB_HEAL = 1.25;
 export const playerHero = g => g.heroes[g.player.heroId];
 export const playerParty = g => g.parties[g.player.partyId];
 export const playerClan = g => g.clans[g.player.clan];
@@ -399,7 +400,10 @@ export function playerDaily(g, sim) {
   let healed = 0;
   const sick = catchSickness(g, p, med, new RNG(hash(g.day, 4711)));
   if (sick) g.notify(Tt('{p1} yakınında salgın bölüğüne bulaştı: {p2} adam yatağa düştü. {p3} gün boyunca yaralar yavaş iyileşir.{p4}', { p1: sick.town.name, p2: sick.hit, p3: SICK_DAYS, p4: med < 60 ? ' İyi bir cerrah riski yarıya indirir.' : '' }), 'war', { type: 'settlement', id: sick.town.id });
-  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) * healMul(g) + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
+  // Healing herbs in the saddlebags: the surgeon brews poultices, a bundle a day while men lie wounded.
+  const anyWounded = p.troops.some(t => t.wounded > 0), herbs = anyWounded && (pl.inventory.goods.herbs || 0) >= 0.25 ? HERB_HEAL : 1;
+  if (herbs > 1) { pl.inventory.goods.herbs -= 0.25; if (pl.inventory.goods.herbs < 0.01) delete pl.inventory.goods.herbs; }
+  for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * (isPitched(g) ? CAMP_HEAL : 1) * healMul(g) * herbs + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
   if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
   h.hp = Math.min(100, h.hp + 6 + med / 25 + (p.inSettlement ? 6 : 0));
   for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) c.hp = Math.min(100, c.hp + 7); }

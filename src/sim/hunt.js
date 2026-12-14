@@ -62,6 +62,8 @@ export function hunt(g, p, biome, skill, rng = new RNG(hash(g.day, hashStr(cellO
     if (rng.chance(G.hides)) res.goods.hides = 1;
     if (rng.chance(G.fur * (g.season === 'winter' ? 2 : 1))) res.goods.fur = 1;
   }
+  // whatever the prey did, the scouts come back with a fistful of herbs now and then
+  if (!G.fish && g.season !== 'winter' && rng.chance(biome === 'forest' || biome === 'hills' || biome === 'mountain' ? 0.25 : 0.1)) res.goods.herbs = 1;
   // a cornered boar, a slip on the rocks: rare, never deadly
   if (!G.fish && rng.chance(biome === 'forest' || biome === 'mountain' ? 0.06 : 0.03)) {
     res.hurt = rng.int(6, 14);

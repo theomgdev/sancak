@@ -5,7 +5,7 @@ import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
 import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
-import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX } from '../data/goods.js';
+import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX, VILLAGE_TYPE_INDEX, seasonPriceMul } from '../data/goods.js';
 import { autoResolve, battleWeather } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
@@ -778,7 +778,9 @@ export class Sim {
   }
   price(s, gid) {
     const demand = (TOWN_CONSUMPTION[gid] || 0.1) * (s.prosperity || 1000) / 1000 * 7;
-    return Math.max(1, Math.round(priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000) * warPriceMul(this.g, s, gid)));
+    // Goods added after a save was made arrive in old markets with a normal stock, not as a famine.
+    if (s.market && s.market[gid] == null && s.kind === 'town') s.market[gid] = Math.round(demand * 0.8 * 10) / 10;
+    return Math.max(1, Math.round(priceFor(gid, s.market?.[gid] || 0, demand, s.prosperity || 1000) * warPriceMul(this.g, s, gid) * seasonPriceMul(gid, this.g.season)));
   }
   marketTownFor(v) {
     const g = this.g;
@@ -796,6 +798,8 @@ export class Sim {
       if (s.kind === 'village') {
         if (g.day < s.raidedUntil) continue;
         const sf = { spring: 0.9, summer: 1.2, autumn: 1.3, winter: 0.55 }[season];
+        const vt = VILLAGE_TYPE_INDEX[s.vtype];
+        if (vt && s.produces !== vt.produces && vt.produces.length > (s.produces || []).length) s.produces = vt.produces;
         for (const pr of s.produces || []) {
           const cat = GOODS[pr.good]?.category;
           const amt = pr.rate * Math.pow(s.hearth / 300, 0.85) * (cat === 'food' ? sf : 1);

@@ -2,7 +2,8 @@
 // Pure helpers (venue, quotes, price recall, provisioning) work in Node; DOM is only touched inside open*().
 import { t as Tt } from '../i18n/index.js';
 import { locale } from '../i18n/index.js';
-import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
+import { GOODS, GOOD_IDS, FOOD_IDS, seasonalNotes } from '../data/goods.js';
+import { tx as TXg } from '../i18n/index.js';
 import { ITEMS, itemPower, WEAPON_TYPES } from '../data/items.js';
 import { CULTURES } from '../data/cultures.js';
 import { dist, hashStr } from '../core/rng.js';
@@ -606,7 +607,10 @@ export function openTrade(ctx, settlement) {
   rememberHere(g, v);
   const isTown = settlement.kind === 'town';
   const session = { spent: 0, earned: 0 };
-  const sub = isTown ? Tt('{p1} çarşısı', { p1: settlement.name }) : Tt('{p1} köy meydanı', { p1: settlement.name });
+  const sn = seasonalNotes(g.season), cheap = sn.filter(x => x.mul < 1).slice(0, 2), dear = sn.filter(x => x.mul > 1).slice(-2).reverse();
+  const nm = l => l.map(x => TXg(GOODS[x.id].name)).join(', ');
+  const seasonLine = [cheap.length ? Tt('{p1} ucuz', { p1: nm(cheap) }) : '', dear.length ? Tt('{p1} pahalı', { p1: nm(dear) }) : ''].filter(Boolean).join(' · ');
+  const sub = (isTown ? Tt('{p1} çarşısı', { p1: settlement.name }) : Tt('{p1} köy meydanı', { p1: settlement.name })) + (seasonLine ? ' · ' + Tt('mevsimden: {p1}', { p1: seasonLine }) : '');
   const p = panel(isTown ? 'Çarşı' : 'Köy Pazarı', { wide: true, cls: 'tr-panel', sub, onClose: () => { hideTip(); ctx.refresh && ctx.refresh(); } });
   const footer = el('div.tr-foot');
   const after = () => { try { ctx.refresh && ctx.refresh(); } catch (e) { console.error(e); } renderFooter(); };

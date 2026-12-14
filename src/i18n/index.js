@@ -57,8 +57,25 @@ export const tx = s => {
   const lead = /^(·|—|,) (.+)$/.exec(w);
   if (lead) { const r = tx(lead[2]); if (r !== lead[2]) return s.replace(w, `${lead[1]} ${r}`); }
   if (w.includes(' · ')) { const parts = w.split(' · '), out = parts.map(tx); if (out.some((x, i) => x !== parts[i])) return s.replace(w, out.join(' · ')); }
+  const comp = composeTx(w);
+  if (comp) return s.replace(w, comp);
   return s;
 };
+// Crafted names are built from parts: "Usta İşi Çelik Pul Gövde Zırhı". When every capitalised piece is a
+// dictionary word, the English name reads in the same order (Masterwork Steel Scale Body Armour).
+function composeTx(w, depth = 0) {
+  if (depth > 5 || w.length > 80) return null;
+  const words = w.split(' ');
+  if (words.length < 2 || words.length > 7 || !words.every(x => /^[A-ZÇĞİÖŞÜ]/.test(x))) return null;
+  for (let i = 1; i < words.length; i++) {
+    const left = words.slice(0, i).join(' '), right = words.slice(i).join(' ');
+    const L = dict[left] ?? composeTx(left, depth + 1);
+    if (L == null) continue;
+    const R = dict[right] ?? composeTx(right, depth + 1);
+    if (R != null) return `${L} ${R}`;
+  }
+  return null;
+}
 /** A whole sentence that was stored already filled in (an old save's chronicle line, written in Turkish): find the
  *  dictionary template it was built from, then rebuild the English one with the same names. Plain text only. */
 let sentRes = null;

@@ -2,6 +2,7 @@
 // Pure data + pure functions. Deterministic; no DOM.
 import { t as Tt } from '../i18n/index.js';
 import { RNG, hashStr, hash01, clamp } from '../core/rng.js';
+import { GOODS } from './goods.js';
 
 export const ITEM_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield', 'head', 'body', 'hands', 'legs', 'cape', 'horse', 'harness'];
 export const WEAPON_TYPES = ['1h', '2h', 'polearm', 'bow', 'xbow', 'throw', 'ammo', 'shield'];
@@ -415,7 +416,7 @@ export const MATERIALS = {
 };
 // Smelting / refining. stamina = smith stamina cost; skill = min smithing to attempt.
 export const MATERIAL_RECIPES = [
-  { id: 'make_charcoal', kind: 'charcoal', name: 'Kömür Yak', inputs: [{ mat: 'hardwood', n: 2 }], outputs: [{ mat: 'charcoal', n: 1 }], stamina: 5, skill: 0 },
+  { id: 'make_charcoal', kind: 'charcoal', name: 'Kömür Yak', inputs: [{ mat: 'hardwood', n: 2 }], outputs: [{ mat: 'charcoal', n: 3 }], stamina: 5, skill: 0 },
   { id: 'smelt_ore', kind: 'smelt', name: 'Cevher Erit', inputs: [{ mat: 'iron_ore', n: 1 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'crude_iron', n: 2 }], stamina: 8, skill: 0 },
   { id: 'refine_wrought', kind: 'refine', name: 'Demir Döv', inputs: [{ mat: 'crude_iron', n: 2 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'wrought_iron', n: 1 }], stamina: 10, skill: 0 },
   { id: 'refine_steel', kind: 'refine', name: 'Çelik Su Ver', inputs: [{ mat: 'wrought_iron', n: 2 }, { mat: 'charcoal', n: 1 }], outputs: [{ mat: 'steel', n: 1 }, { mat: 'crude_iron', n: 1 }], stamina: 12, skill: 25 },
@@ -450,6 +451,9 @@ const BLADE_SHAPES = [
   { key: 'long', name: 'Uzun Kılıç Ağzı', kind: 'sword', swing: 34, thrust: 27, reach: 100, weight: 1.3, n: 3 },
   { key: 'short', name: 'Kısa Kama Ağzı', kind: 'dagger', swing: 16, thrust: 25, reach: 40, weight: 0.4, n: 1 },
   { key: 'sickle', name: 'Oraklı Ağız', kind: 'sickle', swing: 37, thrust: 6, reach: 88, weight: 1.4, n: 3 },
+  { key: 'cleaver', name: 'Satır Ağzı', kind: 'sword', swing: 34, thrust: 9, reach: 72, weight: 1.1, n: 2 },
+  { key: 'needle', name: 'İğne Uçlu Ağız', kind: 'sword', swing: 15, thrust: 32, reach: 92, weight: 0.75, n: 2 },
+  { key: 'hooked', name: 'Kıvrık Uçlu Ağız', kind: 'saber', swing: 29, thrust: 19, reach: 76, weight: 0.85, n: 2 },
 ];
 const HEAD_SHAPES = [
   { key: 'bearded', name: 'Sakallı Balta Başı', kind: 'axe', swing: 31, thrust: 0, reach: 12, weight: 0.9, n: 2 },
@@ -459,17 +463,25 @@ const HEAD_SHAPES = [
   { key: 'leaf', name: 'Yaprak Mızrak Ucu', kind: 'spear', swing: 10, thrust: 28, reach: 26, weight: 0.4, n: 1 },
   { key: 'bodkin', name: 'Zırh Delen Uç', kind: 'spear', swing: 4, thrust: 33, reach: 30, weight: 0.45, n: 1 },
   { key: 'glaive', name: 'Kesici Mızrak Başı', kind: 'halberd', swing: 30, thrust: 20, reach: 40, weight: 1.0, n: 2 },
+  { key: 'hammer', name: 'Savaş Çekici Başı', kind: 'mace', swing: 29, thrust: 0, reach: 10, weight: 1.05, n: 2 },
+  { key: 'raven', name: 'Kuzgun Gagası', kind: 'axe', swing: 28, thrust: 6, reach: 18, weight: 0.85, n: 2 },
+  { key: 'winged', name: 'Kanatlı Mızrak Ucu', kind: 'spear', swing: 12, thrust: 30, reach: 30, weight: 0.55, n: 2 },
+  { key: 'moon', name: 'Ay Balta Başı', kind: 'axe', swing: 38, thrust: 0, reach: 18, weight: 1.45, n: 3 },
 ];
 const GUARD_SHAPES = [
   { key: 'bar', name: 'Düz Balçak', speed: 0, weight: 0.15, n: 1, block: 2 },
   { key: 'curl', name: 'Kıvrık Balçak', speed: 1, weight: 0.12, n: 1, block: 3 },
   { key: 'disc', name: 'Disk Balçak', speed: -1, weight: 0.2, n: 1, block: 4 },
   { key: 'basket', name: 'Sepet Balçak', speed: -2, weight: 0.3, n: 2, block: 6 },
+  { key: 'shell', name: 'Midye Balçak', speed: 0, weight: 0.18, n: 1, block: 5 },
+  { key: 'sbend', name: 'S Kıvrımlı Balçak', speed: 1, weight: 0.14, n: 1, block: 3 },
 ];
 const POMMEL_SHAPES = [
   { key: 'round', name: 'Yuvarlak Topuz', speed: 1, weight: 0.15, n: 1 },
   { key: 'wheel', name: 'Çark Topuz', speed: 2, weight: 0.22, n: 1 },
   { key: 'faceted', name: 'Elmas Kesim Topuz', speed: 0, weight: 0.12, n: 1 },
+  { key: 'pear', name: 'Armut Topuz', speed: 1, weight: 0.18, n: 1 },
+  { key: 'disk', name: 'Disk Topuz', speed: 0, weight: 0.2, n: 1 },
 ];
 
 export const CRAFT_PARTS = { blade: [], head: [], guard: [], grip: [], pommel: [] };
@@ -488,6 +500,8 @@ CRAFT_PARTS.grip.push(
   { id: 'haft_short', slot: 'grip', name: 'Kısa Sap', hands: 1, haft: true, material: 'hardwood', tier: 1, stats: { reach: 52, speed: 1, weight: 0.5 }, cost: { hardwood: 1 } },
   { id: 'haft_long', slot: 'grip', name: 'Uzun Sap', hands: 2, haft: true, material: 'hardwood', tier: 2, stats: { reach: 90, speed: -4, weight: 1.0 }, cost: { hardwood: 2 } },
   { id: 'pole', slot: 'grip', name: 'Mızrak Sapı', hands: 2, haft: true, pole: true, material: 'hardwood', tier: 2, stats: { reach: 150, speed: -2, weight: 1.6 }, cost: { hardwood: 2 } },
+  { id: 'grip_wrapped', slot: 'grip', name: 'Örgü Sargılı Kabza', hands: 1, haft: false, material: 'hardwood', tier: 2, stats: { reach: 14, speed: 4, weight: 0.17 }, cost: { hardwood: 1 } },
+  { id: 'haft_mid', slot: 'grip', name: 'Orta Sap', hands: 2, haft: true, material: 'hardwood', tier: 2, stats: { reach: 68, speed: -2, weight: 0.8 }, cost: { hardwood: 2 } },
   { id: 'pole_long', slot: 'grip', name: 'Uzun Mızrak Sapı', hands: 2, haft: true, pole: true, material: 'hardwood', tier: 3, stats: { reach: 210, speed: -8, weight: 2.4 }, cost: { hardwood: 3 } },
 );
 export const CRAFT_PART_INDEX = {};
@@ -577,5 +591,63 @@ export function craftWeapon(parts, opts = {}) {
   };
   const matValue = Object.entries(cc.materials).reduce((a, [m, k]) => a + (MATERIALS[m] ? MATERIALS[m].price * k : 0), 0);
   item.price = Math.max(10, Math.round(matValue * 1.4 + itemPower(item) ** 1.5 * 0.9));
+  return item;
+}
+
+// ---------------------------------------------------------------- ARMOUR BENCH
+// piece × style × metal. Leather style needs no metal; metal styles take a metal grade.
+// leather/cloth are trade goods carried in the saddlebags.
+export const ARMOR_PIECES = [
+  { id: 'head', name: 'Miğfer', metal: 2, leather: 1, cloth: 0 },
+  { id: 'body', name: 'Gövde Zırhı', metal: 4, leather: 2, cloth: 1 },
+  { id: 'hands', name: 'Eldiven', metal: 1, leather: 1, cloth: 0 },
+  { id: 'legs', name: 'Tozluk', metal: 2, leather: 1, cloth: 0 },
+];
+export const ARMOR_STYLES = [
+  { id: 'leather', name: 'Sertleştirilmiş Deri', kind: { head: 'cap', body: 'leather', hands: 'bracer', legs: 'boots' }, base: { head: 9, body: 16, hands: 4, legs: 7 }, metalMul: 0, leatherMul: 1.5, clothMul: 1, skill: 0, weight: 0.8, desc: 'Kaynatılıp balmumuyla sertleştirilmiş kat kat deri.' },
+  { id: 'scale', name: 'Pul', kind: { head: 'helm', body: 'scale', hands: 'gloves', legs: 'boots' }, base: { head: 14, body: 29, hands: 7, legs: 11 }, metalMul: 0.75, leatherMul: 1, clothMul: 0, skill: 15, weight: 1.0, desc: 'Deri astara balık pulu gibi dikilmiş metal yapraklar.' },
+  { id: 'mail', name: 'Zincir', kind: { head: 'coif', body: 'mail', hands: 'gauntlet', legs: 'boots' }, base: { head: 14, body: 31, hands: 8, legs: 13 }, metalMul: 1.1, leatherMul: 0, clothMul: 1, skill: 30, weight: 1.1, desc: 'Binlerce halka, her biri tek tek perçinli.' },
+  { id: 'lamellar', name: 'Lamel', kind: { head: 'helm', body: 'lamellar', hands: 'bracer', legs: 'boots' }, base: { head: 16, body: 34, hands: 9, legs: 14 }, metalMul: 1.0, leatherMul: 1, clothMul: 0, skill: 50, weight: 1.15, desc: 'Deri bağcıklarla örülmüş sert levhacıklar; atlıların sevdiği.' },
+  { id: 'plate', name: 'Levha', kind: { head: 'helm', body: 'plate', hands: 'gauntlet', legs: 'plate' }, base: { head: 19, body: 39, hands: 11, legs: 16 }, metalMul: 1.3, leatherMul: 1, clothMul: 1, skill: 90, weight: 1.3, desc: 'Dövülerek bedene göre biçilmiş levhalar; en ağır, en sağlam.' },
+];
+export const ARMOR_METALS = [
+  { mat: 'wrought_iron', adj: 'Demir', tier: 2, mul: 1.0, wmul: 1.1, skill: 0 },
+  { mat: 'steel', adj: 'Çelik', tier: 3, mul: 1.14, wmul: 1.0, skill: 25 },
+  { mat: 'fine_steel', adj: 'İnce Çelik', tier: 4, mul: 1.26, wmul: 0.94, skill: 75 },
+  { mat: 'hare_steel', adj: 'Hareli Çelik', tier: 6, mul: 1.4, wmul: 0.9, skill: 175 },
+];
+const ARMOR_REF_WEIGHT = { head: 0.4, body: 1.5, hands: 0.2, legs: 0.4 };
+const ARMOR_W = { head: 0.07, body: 0.42, hands: 0.08, legs: 0.12 };
+
+// What a piece costs: {materials: {goodId: n}, stamina, difficulty}.
+export function armorCost(pieceId, styleId, metalId) {
+  const P = ARMOR_PIECES.find(p => p.id === pieceId), S = ARMOR_STYLES.find(x => x.id === styleId);
+  if (!P || !S) return null;
+  const M = S.metalMul ? ARMOR_METALS.find(m => m.mat === metalId) : null;
+  if (S.metalMul && !M) return null;
+  const mats = {};
+  if (M) mats[M.mat] = Math.max(1, Math.round(P.metal * S.metalMul));
+  if (S.leatherMul) mats.leather = Math.max(1, Math.round(P.leather * S.leatherMul));
+  if (S.clothMul && P.cloth) mats.cloth = Math.max(1, Math.round(P.cloth * S.clothMul));
+  mats.charcoal = M ? Math.max(1, Math.round(P.metal / 2)) : 0;
+  if (!mats.charcoal) delete mats.charcoal;
+  const units = Object.values(mats).reduce((a, b) => a + b, 0);
+  return { materials: mats, stamina: 12 + units * 4, difficulty: Math.round(S.skill + (M ? M.skill : 0) * 0.8) };
+}
+export function craftArmor(pieceId, styleId, metalId, opts = {}) {
+  const cost = armorCost(pieceId, styleId, metalId); if (!cost) return null;
+  const S = ARMOR_STYLES.find(x => x.id === styleId), P = ARMOR_PIECES.find(p => p.id === pieceId);
+  const M = S.metalMul ? ARMOR_METALS.find(m => m.mat === metalId) : null;
+  const q = QUALITY[opts.quality] || QUALITY.normal;
+  const armor = Math.round(S.base[pieceId] * (M ? M.mul : 1) * q.mul);
+  const tier = clamp(Math.round((M ? M.tier : 1) + (styleId === 'plate' ? 1 : 0) + (opts.quality === 'masterwork' ? 0.5 : opts.quality === 'legendary' ? 1 : 0)), 1, 6);
+  const name = opts.name || [q.name, M ? M.adj : '', S.name, P.name].filter(Boolean).join(' ');
+  const keyStr = [pieceId, styleId, metalId || '-', opts.quality || 'normal'].join('|');
+  const weight = +((ARMOR_REF_WEIGHT[pieceId] + armor * ARMOR_W[pieceId]) * S.weight * (M ? M.wmul : 1)).toFixed(1);
+  const item = { id: 'ca_' + hashStr(keyStr).toString(36), name, type: pieceId, kind: S.kind[pieceId], culture: null, tier, crafted: true,
+    armorParts: { piece: pieceId, style: styleId, metal: metalId || null }, cost: cost.materials, weight, stats: { armor },
+    desc: Tt('{p1}. Tezgâhında senin ellerinle biçildi.', { p1: S.desc }) };
+  const matValue = Object.entries(cost.materials).reduce((a, [m, k]) => a + (GOODS[m]?.basePrice || 0) * k, 0);
+  item.price = Math.max(20, Math.round(BASE_PRICE[pieceId] * TIER_PRICE[tier] * 0.9 * q.mul), Math.round(matValue * 1.3 * q.mul));
   return item;
 }

@@ -3,9 +3,10 @@
 // part, watch it take shape, name it). Each smith (you or a companion) has their own stamina.
 import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice, tabs, bar } from './ui.js';
-import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower } from '../data/items.js';
+import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower, ARMOR_PIECES, ARMOR_STYLES, ARMOR_METALS, armorCost, craftArmor } from '../data/items.js';
 import { playerHero, giveSkillXp, perkEffects, addItem, removeItem } from '../sim/player.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
+import { GOODS } from '../data/goods.js';
 
 let cssDone = false;
 function css() { if (cssDone) return; cssDone = true; if (document.querySelector('link[data-sk="commerce"]')) return; document.head.append(el('link', { rel: 'stylesheet', href: 'css/commerce.css' })); }
@@ -15,13 +16,19 @@ const STARTER = ['blade_straight_wrought_iron', 'blade_short_wrought_iron', 'hea
 const METAL_SKILL = { wrought_iron: 0, steel: 25, fine_steel: 75, hare_steel: 175, hardwood: 0 };
 const SLOT_NAME = { blade: 'Ağız', head: 'Baş', guard: 'Balçak', grip: 'Kabza / Sap', pommel: 'Topuz' };
 
+// Smithing materials live in the party's saddlebags (inventory goods), so what the forge makes
+// can be sold in any market and what you buy at market can go into the forge.
 export function smithState(g) {
+  const fresh = !g.player.smith;
   const st = (g.player.smith ||= { mats: { hardwood: 4, charcoal: 2, iron_ore: 3 }, unlocked: STARTER.slice(), stam: {}, stamDay: g.day, made: 0 });
+  if (st.mats) { const inv = g.player.inventory.goods; for (const [k, n] of Object.entries(st.mats)) if (n > 0) inv[k] = (inv[k] || 0) + n; delete st.mats; if (!fresh) st.migrated = true; }
   // stamina recovers 15 a day
   const days = g.day - (st.stamDay ?? g.day);
   if (days > 0) { for (const id in st.stam) st.stam[id] = Math.min(maxStamina(g, id), st.stam[id] + days * 15); st.stamDay = g.day; }
   return st;
 }
+export const matCount = (g, id) => g.player.inventory.goods[id] || 0;
+export function addMat(g, id, n) { const inv = g.player.inventory.goods; const v = (inv[id] || 0) + n; if (v > 0.0001) inv[id] = v; else delete inv[id]; }
 export function maxStamina(g, heroId) { const h = g.heroes[heroId]; return Math.round(100 + (h?.skills?.smithing || 0) * 0.6); }
 function stamina(g, heroId) { const st = smithState(g); if (st.stam[heroId] == null) st.stam[heroId] = maxStamina(g, heroId); return st.stam[heroId]; }
 function staminaCost(g, heroId, base) { const fx = perkEffects(g, heroId); return Math.max(1, Math.round(base * (1 - (fx.smithingStamina || 0)))); }
@@ -52,10 +59,11 @@ export function drawWeapon(canvas, parts) {
   const metal = m => METAL_LOOK[m] || METAL_LOOK.wrought_iron;
   // pommel
   if (P.pommel) {
-    const [b, hi, lo] = metal(P.pommel.material); const r = P.pommel.id.includes('wheel') ? 7 : 6;
+    const [b, hi, lo] = metal(P.pommel.material); const r = P.pommel.id.includes('wheel') || P.pommel.id.includes('disk') ? 7 : 6;
     x.fillStyle = b; x.beginPath();
     if (P.pommel.id.includes('faceted')) { x.moveTo(cx, y - r * 2); x.lineTo(cx + r, y - r); x.lineTo(cx, y); x.lineTo(cx - r, y - r); x.closePath(); }
-    else x.arc(cx, y - r, r * (P.pommel.id.includes('wheel') ? 1.25 : 1), 0, Math.PI * 2);
+    else if (P.pommel.id.includes('pear')) x.ellipse(cx, y - r, r * 0.8, r * 1.15, 0, 0, Math.PI * 2);
+    else x.arc(cx, y - r, r * (P.pommel.id.includes('wheel') || P.pommel.id.includes('disk') ? 1.25 : 1), 0, Math.PI * 2);
     x.fill(); x.strokeStyle = lo; x.lineWidth = 1.2; x.stroke(); x.fillStyle = hi; x.beginPath(); x.arc(cx - 2, y - r - 2, 1.6, 0, Math.PI * 2); x.fill();
     y -= r * 2;
   }
@@ -70,10 +78,11 @@ export function drawWeapon(canvas, parts) {
   // guard
   if (P.guard) {
     const [b, hi, lo] = metal(P.guard.material); const k = P.guard.id;
-    const gwid = k.includes('basket') ? 26 : k.includes('disc') ? 18 : k.includes('curl') ? 30 : 32;
+    const gwid = k.includes('basket') ? 26 : k.includes('disc') ? 18 : k.includes('shell') ? 22 : k.includes('curl') || k.includes('sbend') ? 30 : 32;
     x.fillStyle = b; x.strokeStyle = lo; x.lineWidth = 1.2;
-    if (k.includes('disc')) { x.beginPath(); x.ellipse(cx, y - 2, gwid / 2, 4, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
-    else if (k.includes('curl')) { x.beginPath(); x.moveTo(cx - gwid / 2, y + 4); x.quadraticCurveTo(cx - gwid / 3, y - 6, cx, y - 3); x.quadraticCurveTo(cx + gwid / 3, y - 6, cx + gwid / 2, y + 4); x.lineWidth = 4; x.strokeStyle = b; x.stroke(); }
+    if (k.includes('shell')) { x.beginPath(); x.ellipse(cx, y - 1, gwid / 2, 7, 0, Math.PI, Math.PI * 2); x.closePath(); x.fill(); x.stroke(); }
+    else if (k.includes('disc')) { x.beginPath(); x.ellipse(cx, y - 2, gwid / 2, 4, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
+    else if (k.includes('curl') || k.includes('sbend')) { x.beginPath(); x.moveTo(cx - gwid / 2, y + 4); x.quadraticCurveTo(cx - gwid / 3, y - 6, cx, y - 3); x.quadraticCurveTo(cx + gwid / 3, y - 6, cx + gwid / 2, y + 4); x.lineWidth = 4; x.strokeStyle = b; x.stroke(); }
     else if (k.includes('basket')) { x.beginPath(); x.moveTo(cx - gwid / 2, y - 3); x.quadraticCurveTo(cx - gwid / 2 - 4, y + 18, cx - gw / 2, y + 24); x.lineTo(cx + gw / 2, y + 24); x.quadraticCurveTo(cx + gwid / 2 + 4, y + 18, cx + gwid / 2, y - 3); x.closePath(); x.globalAlpha = .85; x.fill(); x.globalAlpha = 1; x.stroke(); }
     else { x.fillRect(cx - gwid / 2, y - 5, gwid, 5); x.strokeRect(cx - gwid / 2, y - 5, gwid, 5); }
     x.fillStyle = hi; x.fillRect(cx - gwid / 2 + 2, y - 4.5, gwid / 3, 1);
@@ -82,12 +91,14 @@ export function drawWeapon(canvas, parts) {
   // blade
   if (P.blade) {
     const [b, hi, lo] = metal(P.blade.material); const k = P.blade.id;
-    const L = bladeLen * sc; const w0 = k.includes('broad') ? 11 : k.includes('short') ? 8 : k.includes('long') ? 8 : 9;
+    const L = bladeLen * sc; const w0 = k.includes('cleaver') ? 13 : k.includes('needle') ? 5 : k.includes('broad') ? 11 : k.includes('short') ? 8 : k.includes('long') ? 8 : 9;
     x.save();
     const grd = x.createLinearGradient(cx - w0, 0, cx + w0, 0); grd.addColorStop(0, lo); grd.addColorStop(.45, hi); grd.addColorStop(.55, b); grd.addColorStop(1, lo);
     x.fillStyle = grd; x.beginPath();
-    if (k.includes('curved') || k.includes('sickle')) {
-      const bend = k.includes('sickle') ? L * 0.22 : L * 0.12;
+    if (k.includes('cleaver')) {
+      x.moveTo(cx - w0 / 2, y); x.lineTo(cx - w0 / 2, y - L); x.lineTo(cx + w0 / 2 + 3, y - L * 0.8); x.lineTo(cx + w0 / 2, y);
+    } else if (k.includes('curved') || k.includes('sickle') || k.includes('hooked')) {
+      const bend = k.includes('sickle') ? L * 0.22 : k.includes('hooked') ? L * 0.07 : L * 0.12;
       x.moveTo(cx - w0 / 2, y); x.quadraticCurveTo(cx - w0 / 2 + bend * 0.2, y - L * 0.6, cx + bend, y - L);
       x.quadraticCurveTo(cx + w0 / 2 + bend * 0.7, y - L * 0.55, cx + w0 / 2, y);
     } else {
@@ -119,10 +130,41 @@ export function drawWeapon(canvas, parts) {
     else if (k.includes('star')) { x.arc(cx, hy + 4, 9, 0, 7); x.fill(); x.stroke(); x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; x.moveTo(cx + Math.cos(a) * 8, hy + 4 + Math.sin(a) * 8); x.lineTo(cx + Math.cos(a) * 15, hy + 4 + Math.sin(a) * 15); } x.lineWidth = 2.5; x.strokeStyle = lo; x.stroke(); x.beginPath(); }
     else if (k.includes('leaf')) { x.moveTo(cx, hy - 30); x.quadraticCurveTo(cx + 9, hy - 12, cx + 2, hy + 6); x.lineTo(cx - 2, hy + 6); x.quadraticCurveTo(cx - 9, hy - 12, cx, hy - 30); }
     else if (k.includes('bodkin')) { x.moveTo(cx, hy - 34); x.lineTo(cx + 4, hy - 4); x.lineTo(cx + 2, hy + 6); x.lineTo(cx - 2, hy + 6); x.lineTo(cx - 4, hy - 4); }
+    else if (k.includes('hammer')) { x.rect(cx - 12, hy - 2, 16, 11); x.moveTo(cx + 4, hy); x.lineTo(cx + 20, hy + 4); x.lineTo(cx + 4, hy + 8); }
+    else if (k.includes('raven')) { x.moveTo(cx - 8, hy - 1); x.lineTo(cx + 2, hy - 3); x.quadraticCurveTo(cx + 20, hy, cx + 32, hy + 12); x.quadraticCurveTo(cx + 16, hy + 6, cx + 2, hy + 8); x.lineTo(cx - 8, hy + 8); }
+    else if (k.includes('winged')) { x.moveTo(cx, hy - 30); x.quadraticCurveTo(cx + 8, hy - 12, cx + 2, hy + 2); x.lineTo(cx + 9, hy + 4); x.lineTo(cx + 9, hy + 7); x.lineTo(cx - 9, hy + 7); x.lineTo(cx - 9, hy + 4); x.lineTo(cx - 2, hy + 2); x.quadraticCurveTo(cx - 8, hy - 12, cx, hy - 30); }
+    else if (k.includes('moon')) { x.moveTo(cx + 2, hy - 16); x.quadraticCurveTo(cx + 44, hy + 6, cx + 2, hy + 30); x.quadraticCurveTo(cx + 22, hy + 7, cx + 2, hy - 16); }
     else if (k.includes('glaive')) { x.moveTo(cx - 2, hy + 8); x.lineTo(cx - 2, hy - 30); x.quadraticCurveTo(cx + 18, hy - 22, cx + 12, hy + 4); x.lineTo(cx + 2, hy + 8); }
     x.closePath(); x.fill(); x.stroke();
     x.fillStyle = hi; x.globalAlpha = .55; x.fillRect(cx + 3, hy - 4, 2, 8); x.globalAlpha = 1;
   }
+}
+
+// ------------------------------------------------------------------ armour drawing
+const LEATHER_LOOK = ['#6b4026', '#a9744a', '#3a2214'];
+export function drawArmor(canvas, pieceId, styleId, metalId) {
+  const x = canvas.getContext('2d'); const W = canvas.width, H = canvas.height;
+  x.clearRect(0, 0, W, H);
+  const gl = x.createRadialGradient(W / 2, H * 0.55, 10, W / 2, H * 0.55, W * 0.6); gl.addColorStop(0, 'rgba(255,140,60,.14)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H);
+  if (!pieceId || !styleId) return;
+  const [b, hi, lo] = styleId === 'leather' ? LEATHER_LOOK : (METAL_LOOK[metalId] || METAL_LOOK.wrought_iron);
+  const cx = W / 2, cy = H * 0.5;
+  x.save(); x.beginPath();
+  if (pieceId === 'head') { x.moveTo(cx - 52, cy + 30); x.quadraticCurveTo(cx - 58, cy - 70, cx, cy - 78); x.quadraticCurveTo(cx + 58, cy - 70, cx + 52, cy + 30); x.lineTo(cx + 30, cy + 34); x.lineTo(cx + 26, cy - 4); x.lineTo(cx - 26, cy - 4); x.lineTo(cx - 30, cy + 34); }
+  else if (pieceId === 'body') { x.moveTo(cx - 40, cy - 110); x.lineTo(cx - 88, cy - 86); x.lineTo(cx - 92, cy - 20); x.lineTo(cx - 64, cy - 14); x.lineTo(cx - 62, cy + 100); x.quadraticCurveTo(cx, cy + 116, cx + 62, cy + 100); x.lineTo(cx + 64, cy - 14); x.lineTo(cx + 92, cy - 20); x.lineTo(cx + 88, cy - 86); x.lineTo(cx + 40, cy - 110); x.quadraticCurveTo(cx, cy - 86, cx - 40, cy - 110); }
+  else if (pieceId === 'hands') { for (const sx of [-1, 1]) { const ox = cx + sx * 46; x.moveTo(ox - 22, cy + 60); x.lineTo(ox - 26, cy - 10); x.quadraticCurveTo(ox - 28, cy - 60, ox - 12, cy - 64); x.lineTo(ox + 18, cy - 60); x.quadraticCurveTo(ox + 30, cy - 30, ox + 22, cy + 60); x.closePath(); } }
+  else { for (const sx of [-1, 1]) { const ox = cx + sx * 30; x.moveTo(ox - 20, cy - 110); x.lineTo(ox + 20, cy - 110); x.lineTo(ox + 18, cy + 70); x.quadraticCurveTo(ox + sx * 36, cy + 96, ox + sx * 40, cy + 110); x.lineTo(ox - sx * 22, cy + 110); x.lineTo(ox - 18, cy + 70); x.closePath(); } }
+  const grd = x.createLinearGradient(cx - 90, 0, cx + 90, 0); grd.addColorStop(0, lo); grd.addColorStop(.4, hi); grd.addColorStop(.6, b); grd.addColorStop(1, lo);
+  x.fillStyle = grd; x.fill(); x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 2; x.stroke();
+  x.clip();
+  x.globalAlpha = .55; x.strokeStyle = lo; x.lineWidth = 1;
+  if (styleId === 'scale') { for (let yy = cy - 120; yy < cy + 120; yy += 9) for (let xx = cx - 100 + ((yy / 9) % 2) * 5; xx < cx + 100; xx += 10) { x.beginPath(); x.arc(xx, yy, 5.5, 0, Math.PI); x.stroke(); } }
+  else if (styleId === 'mail') { for (let yy = cy - 120; yy < cy + 120; yy += 4) for (let xx = cx - 100 + ((yy / 4) % 2) * 2; xx < cx + 100; xx += 4) { x.beginPath(); x.arc(xx, yy, 1.6, 0, Math.PI * 2); x.stroke(); } }
+  else if (styleId === 'lamellar') { for (let yy = cy - 120; yy < cy + 120; yy += 16) for (let xx = cx - 100; xx < cx + 100; xx += 7) { x.strokeRect(xx, yy, 6, 15); } x.strokeStyle = '#5b3a20'; for (let yy = cy - 120; yy < cy + 120; yy += 16) { x.beginPath(); x.moveTo(cx - 100, yy + 8); x.lineTo(cx + 100, yy + 8); x.stroke(); } }
+  else if (styleId === 'plate') { x.lineWidth = 2; for (let yy = cy - 90; yy < cy + 120; yy += 34) { x.beginPath(); x.moveTo(cx - 100, yy); x.quadraticCurveTo(cx, yy + 10, cx + 100, yy); x.stroke(); } x.fillStyle = '#fff'; x.globalAlpha = .18; x.fillRect(cx - 18, cy - 120, 10, 240); x.globalAlpha = .7; x.fillStyle = lo; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(cx - 70 + i * 17, cy - 60, 2, 0, 7); x.fill(); } }
+  else { x.setLineDash([4, 4]); x.strokeStyle = '#e3c48f'; for (let yy = cy - 100; yy < cy + 120; yy += 40) { x.beginPath(); x.moveTo(cx - 100, yy); x.lineTo(cx + 100, yy); x.stroke(); } x.setLineDash([]); }
+  if (metalId === 'hare_steel' && styleId !== 'leather') { x.globalAlpha = .3; x.strokeStyle = '#f8fbff'; for (let i = 0; i < 30; i++) { x.beginPath(); const yy = cy - 120 + i * 8; for (let t = -100; t <= 100; t += 3) x.lineTo(cx + t, yy + Math.sin(t * 0.07 + i * 1.7) * 3); x.stroke(); } }
+  x.restore();
 }
 
 // ------------------------------------------------------------------ the forge screen
@@ -133,10 +175,13 @@ export function openSmithy(ctx, s) {
   let smithId = g.player.heroId;
   const sel = { blade: null, head: null, guard: null, grip: null, pommel: null };
   let slot = 'blade', customName = '';
+  const arm = { piece: 'body', style: 'leather', metal: 'wrought_iron' };
   const P = panel(`${s.name} Demirhanesi`, { wide: true, sub: 'Kömür, demir, sabır' });
   const smiths = () => [g.player.heroId, ...g.player.companions].map(id => g.heroes[id]).filter(h => h && h.alive);
   const skill = () => g.heroes[smithId]?.skills?.smithing || 0;
-  const matPrice = id => Math.round(MATERIALS[id].price * clamp((s.prosperity || 3000) / 4000, 0.8, 1.3));
+  // Materials are trade goods now: the forge buys and sells at this town's market price.
+  const matPrice = id => { try { if (ctx.sim && s.kind === 'town') return ctx.sim.price(s, id); } catch (e) { /* fall through */ } return Math.round((GOODS[id]?.basePrice || MATERIALS[id].price) * clamp((s.prosperity || 3000) / 4000, 0.8, 1.3)); };
+  const matSell = id => Math.max(1, Math.round(matPrice(id) * 0.85));
 
   function left() {
     const col = el('div.sk-sm__col');
@@ -149,12 +194,12 @@ export function openSmithy(ctx, s) {
     }
     col.append(el('div.sk-section', {}, 'Malzeme'));
     for (const id of Object.keys(MATERIALS)) {
-      const n = st.mats[id] || 0, pr = matPrice(id);
+      const n = matCount(g, id), pr = matPrice(id), sp = matSell(id);
       col.append(el('div.sk-sm__mat', { tip: MATERIALS[id].desc }, el('span', {}, MATERIALS[id].name, ' ', el('b', {}, '×' + n)),
-        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr ? true : null, onclick: () => { g.player.gold -= pr; st.mats[id] = n + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altın', { p1: pr }) }, '+'),
-          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { g.player.gold += Math.round(pr * 0.6); st.mats[id] = n - 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: Math.round(pr * 0.6) }) }, '−'))));
+        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr ? true : null, onclick: () => { g.player.gold -= pr; addMat(g, id, 1); if (s.market && s.market[id] > 0) s.market[id] = Math.max(0, s.market[id] - 1); ctx.refresh(); draw(); }, tip: Tt('{p1} altın', { p1: pr }) }, '+'),
+          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { g.player.gold += sp; addMat(g, id, -1); if (s.market) s.market[id] = (s.market[id] || 0) + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: sp }) }, '−'))));
     }
-    col.append(el('p.muted', { style: { fontSize: '.82rem' } }, 'Dayanıklılık günde 15 dolar. Yoldaşların da örsün başına geçebilir.'));
+    col.append(el('p.muted', { style: { fontSize: '.82rem' } }, 'Malzemeler heybende durur: pazarda satılır, pazardan alınır. Dayanıklılık günde 15 dolar; yoldaşların da örsün başına geçebilir.'));
     return col;
   }
 
@@ -162,13 +207,13 @@ export function openSmithy(ctx, s) {
     const box = el('div');
     box.append(el('p.muted', {}, 'Cevher erir, demir dövülür, çelik katlanır. Daha iyi metal daha iyi silah demektir.'));
     for (const r of MATERIAL_RECIPES) {
-      const can = r.inputs.every(i => (st.mats[i.mat] || 0) >= i.n);
+      const can = r.inputs.every(i => matCount(g, i.mat) >= i.n);
       const sc = staminaCost(g, smithId, r.stamina);
       const lock = skill() < r.skill;
       box.append(el('div.sk-sm__recipe', {},
         el('div', {}, el('b', {}, r.name), el('div.io', {}, r.inputs.map(i => `${i.n}× ${MATERIALS[i.mat].name}`).join(' + '), ' ⟶ ', r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(' + '))),
         el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? `Demircilik ${r.skill} gerek` : Tt('{p1} dayanıklılık', { p1: sc }), onclick: () => {
-          for (const i of r.inputs) st.mats[i.mat] -= i.n; for (const o of r.outputs) st.mats[o.mat] = (st.mats[o.mat] || 0) + o.n;
+          for (const i of r.inputs) addMat(g, i.mat, -i.n); for (const o of r.outputs) addMat(g, o.mat, o.n);
           spend(g, smithId, sc); giveSkillXp(g, 'smithing', 12 + r.skill * 0.3, smithId); ctx.audio?.sfx?.('hammer');
           toast(`${r.name}: ${r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(', ')}`); draw();
         } }, lock ? `🔒 ${r.skill}` : 'Ocağa sür')));
@@ -185,7 +230,7 @@ export function openSmithy(ctx, s) {
       const item = ITEMS[it.id]; const y = smeltYield(item); const sc = staminaCost(g, smithId, 6);
       box.append(el('div.sk-sm__item', {}, el('div', {}, el('b', {}, item.name), el('span.muted', {}, ` ×${it.count}`), el('div.muted', {}, '⟶ ' + y.map(m => `${m.n}× ${MATERIALS[m.mat].name}`).join(', '))),
         el('button.sk-btn.small', { disabled: stamina(g, smithId) < sc ? true : null, onclick: () => {
-          removeItem(g, it.id, 1); for (const m of y) st.mats[m.mat] = (st.mats[m.mat] || 0) + m.n; spend(g, smithId, sc);
+          removeItem(g, it.id, 1); for (const m of y) addMat(g, m.mat, m.n); spend(g, smithId, sc);
           giveSkillXp(g, 'smithing', 10, smithId);
           const learned = unlockFrom(item); ctx.audio?.sfx?.('hammer');
           toast(`${item.name} eritildi.${learned ? (' ' + Tt('Öğrendin: {p1}', { p1: learned.name })) : ''}`, learned ? 'good' : 'info'); draw();
@@ -219,7 +264,62 @@ export function openSmithy(ctx, s) {
     return box;
   }
 
+  function armorBench() {
+    const box = el('div');
+    box.append(el('p.muted', {}, 'Deri, kumaş ve metal; ölçüyü al, levhayı döv, halkayı perçinle. Deri ve kumaşı pazardan alabilirsin.'));
+    const row = (label, list, key, name, lockOf) => el('div', {}, el('div.sk-section', {}, label), el('div.sk-sm__slots', {}, list.map(o => {
+      const lock = lockOf ? lockOf(o) : null;
+      return el('button.sk-sm__slot', { class: arm[key] === o.id ? 'on' : '', tip: lock || o.desc || null, onclick: () => { arm[key] = o.id; draw(); } }, name(o), lock ? el('small', {}, lock) : null);
+    })));
+    box.append(row('Parça', ARMOR_PIECES, 'piece', o => o.name));
+    box.append(row('Biçim', ARMOR_STYLES, 'style', o => o.name, o => skill() < o.skill ? Tt('Demircilik {p1}', { p1: o.skill }) : null));
+    if (ARMOR_STYLES.find(x => x.id === arm.style)?.metalMul) box.append(row('Metal', ARMOR_METALS.map(m => ({ ...m, id: m.mat, name: MATERIALS[m.mat].name })), 'metal', o => o.name, o => skill() < o.skill ? Tt('Demircilik {p1}', { p1: o.skill }) : null));
+    return box;
+  }
+  function armorRight() {
+    const col = el('div.sk-sm__col.sk-sm__preview');
+    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 300;
+    const S = ARMOR_STYLES.find(x => x.id === arm.style);
+    const metal = S?.metalMul ? arm.metal : null;
+    drawArmor(cv, arm.piece, arm.style, metal || arm.metal);
+    col.append(cv);
+    const cost = armorCost(arm.piece, arm.style, metal), preview = craftArmor(arm.piece, arm.style, metal);
+    if (!cost || !preview) { col.append(el('div.sk-sm__err', {}, 'Bir parça ve biçim seç.')); return col; }
+    const stats = el('div.sk-sm__stats');
+    const rows = [['Parça', ARMOR_PIECES.find(p => p.id === arm.piece).name], ['Zırh', preview.stats.armor], ['Ağırlık', preview.weight + ' kg'], ['Değer', Tt('{p1} altın', { p1: fmt(preview.price) })]];
+    for (const [a, b] of rows) stats.append(el('div', {}, el('span.muted', {}, a), el('b', {}, String(b))));
+    const lack = Object.entries(cost.materials).filter(([m, n]) => matCount(g, m) < n);
+    stats.append(el('div', {}, el('span.muted', {}, 'Malzeme'), el('span', {}, Object.entries(cost.materials).map(([m, n]) => `${n}× ${GOODS[m]?.name || m} (${matCount(g, m)})`).join(', '))));
+    const sc = staminaCost(g, smithId, cost.stamina);
+    stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, `${cost.difficulty} (sen ${skill()})`)));
+    stats.append(el('div', {}, el('span.muted', {}, 'Dayanıklılık'), el('b', {}, sc)));
+    col.append(stats);
+    const nm = el('input.sk-sm__name', { placeholder: preview.name, value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
+    col.append(nm);
+    col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? 'Eksik: ' + lack.map(([m]) => GOODS[m]?.name || m).join(', ') : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, '⚒ Biç ve döv'));
+    return col;
+  }
+  function forgeArmor(cost, sc, metal, cv) {
+    const r = new RNG(hash(g.day * 37 + g.hour, st.made, hashStr(smithId + 'arm')));
+    const fx = perkEffects(g, smithId);
+    const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
+    const q = edge < -1 ? 'crude' : edge < 0.6 ? 'normal' : edge < 1.4 ? 'fine' : edge < 2.2 ? 'masterwork' : 'legendary';
+    const item = craftArmor(arm.piece, arm.style, metal, { quality: q, name: customName.trim() || undefined });
+    if (!item) return;
+    if (customName.trim()) item.id = item.id + '_' + hashStr(customName.trim()).toString(36);
+    for (const [m, n] of Object.entries(cost.materials)) addMat(g, m, -n);
+    spend(g, smithId, sc);
+    ITEMS[item.id] = item; (g.player.craftedItems ||= {})[item.id] = item;
+    addItem(g, item.id, 1); st.made++;
+    giveSkillXp(g, 'smithing', 25 + cost.difficulty, smithId);
+    ctx.audio?.sfx?.('hammer'); cv.classList.add('sk-sm__spark');
+    const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
+    choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: item.name, p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
+    customName = ''; draw(); ctx.refresh?.();
+  }
+
   function right() {
+    if (tabIndex === 3) return armorRight();
     const col = el('div.sk-sm__col.sk-sm__preview');
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 360;
     const ids = Object.fromEntries(Object.entries(sel).filter(([, v]) => v));
@@ -234,7 +334,7 @@ export function openSmithy(ctx, s) {
       const rows = [['Tür', { '1h': 'Tek el', '2h': 'İki el', polearm: 'Uzun sap' }[preview.type]], ['Kesme', S.swing], ['Saplama', S.thrust], ['Hız', S.speed], ['Menzil', S.reach + ' cm'], ['Ağırlık', preview.weight + ' kg'], ['Güç', Math.round(itemPower(preview))]];
       if (S.block) rows.push(['Savunma', S.block]);
       for (const [a, b] of rows) stats.append(el('div', {}, el('span.muted', {}, a), el('b', {}, String(b))));
-      const lack = Object.entries(cost.materials).filter(([m, n]) => (st.mats[m] || 0) < n);
+      const lack = Object.entries(cost.materials).filter(([m, n]) => matCount(g, m) < n);
       stats.append(el('div', {}, el('span.muted', {}, 'Malzeme'), el('span', {}, Object.entries(cost.materials).map(([m, n]) => `${n}× ${MATERIALS[m].name}`).join(', '))));
       const sc = staminaCost(g, smithId, cost.stamina);
       stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, `${cost.difficulty} (sen ${skill()})`)));
@@ -255,7 +355,7 @@ export function openSmithy(ctx, s) {
     const item = craftWeapon(Object.values(ids), { quality: q, name: customName.trim() || undefined });
     if (!item) return;
     if (customName.trim()) item.id = item.id + '_' + hashStr(customName.trim()).toString(36);
-    for (const [m, n] of Object.entries(cost.materials)) st.mats[m] -= n;
+    for (const [m, n] of Object.entries(cost.materials)) addMat(g, m, -n);
     spend(g, smithId, sc);
     ITEMS[item.id] = item; (g.player.craftedItems ||= {})[item.id] = item;
     addItem(g, item.id, 1); st.made++;
@@ -272,7 +372,7 @@ export function openSmithy(ctx, s) {
   function draw() {
     clear(P.body);
     const center = el('div.sk-sm__col');
-    const t = tabs([{ label: 'Ocak', render: furnace }, { label: 'Eritme', render: melt }, { label: 'Örs', render: anvil }], tabIndex, i => { tabIndex = i; });
+    const t = tabs([{ label: 'Ocak', render: furnace }, { label: 'Eritme', render: melt }, { label: 'Örs', render: anvil }, { label: 'Zırh Tezgâhı', render: armorBench }], tabIndex, i => { const was = tabIndex; tabIndex = i; if ((was === 3) !== (i === 3)) draw(); });
     center.append(t.el);
     P.body.append(el('div.sk-sm', {}, left(), center, right()));
   }

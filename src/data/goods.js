@@ -40,6 +40,21 @@ g('velvet', 'Kadife', 260, 4, 'luxury', 0, 'Mor ve lacivert; soyluların düğü
 g('jewelry', 'Mücevher', 480, 1, 'luxury', 0, 'Gümüş bilezik, akik yüzük, inci küpe.');
 g('spice', 'Baharat', 320, 2, 'luxury', 0, 'Karabiber, safran, tarçın; ağırlığınca altın.');
 g('fur', 'Kürk', 240, 4, 'luxury', 0, 'Samur, sansar ve tilki postları.');
+// smithing materials (also sold in markets; the forge draws on the same saddlebags)
+g('charcoal', 'Mangal Kömürü', 16, 5, 'raw', 0, 'Toprak altında yakılmış meşe; ocağın ekmeği.');
+g('crude_iron', 'Ham Demir', 30, 6, 'raw', 0, 'Cüruflu, kırılgan demir külçesi; dövülmeyi bekler.');
+g('wrought_iron', 'Dövme Demir', 78, 4, 'processed', 0, 'Çekiçle temizlenmiş çubuk demir; eğilir ama kırılmaz.');
+g('steel', 'Çelik', 175, 3, 'processed', 0, 'Kömürle evlenmiş demir; sert ve esnek.');
+g('fine_steel', 'İnce Çelik', 380, 2, 'luxury', 0, 'Defalarca katlanmış, ağzı kıl yarar.');
+g('hare_steel', 'Hareli Çelik', 850, 2, 'luxury', 0, 'Yüzünde su hareleri dolaşan efsanevi çelik.');
+// more produce and crafts
+g('fruit', 'Meyve', 16, 6, 'food', 1, 'Elma, armut, ayva; kurusu kışın sofrada.');
+g('herbs', 'Şifalı Ot', 38, 2, 'raw', 0, 'Kurutulmuş adaçayı, kekik ve sarı kantaron. Heybende varken cerrahın yaralılara lapa yapar, yaralar daha çabuk kapanır.');
+g('wax', 'Balmumu', 44, 3, 'raw', 0, 'Kovandan süzülmüş sarı mum; mühür, mum, merhem.');
+g('dye', 'Kök Boya', 70, 2, 'raw', 0, 'Kökboya, cehri ve çivit; kumaşa renk, tüccara kâr.');
+g('parchment', 'Parşömen', 110, 2, 'processed', 0, 'Kireçte bekletilip gerilmiş deri; ferman da yazılır, mektup da.');
+g('glass', 'Cam', 140, 5, 'processed', 0, 'Üflenmiş testi, kandil ve renkli pencere camı; samanla sarılı taşınır.');
+g('incense', 'Tütsü', 280, 1, 'luxury', 0, 'Çöl ağaçlarının kurumuş reçinesi; tapınaklar ve saraylar ister.');
 // animals
 g('horses', 'At', 220, 0, 'animal', 0, 'Yük ve binek için alışık hayvanlar.');
 g('cattle', 'Sığır', 160, 0, 'animal', 0, 'Kesilirse ordunun birkaç günlük eti eder.');
@@ -55,20 +70,20 @@ export const VILLAGE_TYPES = [
   { id: 'cattle', name: 'Sığır Çiftliği', produces: [{ good: 'cattle', rate: 0.5 }, { good: 'meat', rate: 2 }, { good: 'hides', rate: 1.5 }], biomes: ['plains', 'hills', 'forest'], hearthBonus: 1.05, cultures: { west: 1.3, highland: 1.6 } },
   { id: 'sheep', name: 'Koyun Ağılı', produces: [{ good: 'sheep', rate: 0.8 }, { good: 'wool', rate: 3 }, { good: 'cheese', rate: 1 }], biomes: ['steppe', 'hills', 'mountain', 'plains'], hearthBonus: 0.95, cultures: { steppe: 1.6, highland: 1.5 } },
   { id: 'horse', name: 'Yılkı Obası', produces: [{ good: 'horses', rate: 0.5 }, { good: 'hides', rate: 1 }, { good: 'butter', rate: 0.6 }], biomes: ['steppe', 'plains'], hearthBonus: 0.9, cultures: { steppe: 2.4, desert: 1.2 } },
-  { id: 'dairy', name: 'Mandıra Köyü', produces: [{ good: 'cheese', rate: 2 }, { good: 'butter', rate: 1.6 }], biomes: ['hills', 'plains', 'mountain'], hearthBonus: 1.0, cultures: { highland: 1.4, forest: 1.3 } },
-  { id: 'olive', name: 'Zeytinlik', produces: [{ good: 'olives', rate: 5 }], biomes: ['hills', 'beach', 'plains'], hearthBonus: 1.05, cultures: { empire: 2.0, desert: 1.1 } },
+  { id: 'dairy', name: 'Mandıra Köyü', produces: [{ good: 'cheese', rate: 2 }, { good: 'butter', rate: 1.6 }, { good: 'fruit', rate: 0.8 }], biomes: ['hills', 'plains', 'mountain'], hearthBonus: 1.0, cultures: { highland: 1.4, forest: 1.3 } },
+  { id: 'olive', name: 'Zeytinlik', produces: [{ good: 'olives', rate: 5 }, { good: 'fruit', rate: 1.2 }], biomes: ['hills', 'beach', 'plains'], hearthBonus: 1.05, cultures: { empire: 2.0, desert: 1.1 } },
   { id: 'dates', name: 'Hurmalık', produces: [{ good: 'dates', rate: 5 }], biomes: ['oasis', 'desert'], hearthBonus: 1.1, cultures: { desert: 2.2 } },
-  { id: 'vineyard', name: 'Bağ Köyü', produces: [{ good: 'grapes', rate: 5 }], biomes: ['hills', 'plains', 'beach'], hearthBonus: 1.05, cultures: { empire: 1.8, west: 1.4 } },
-  { id: 'apiary', name: 'Arıcı Köyü', produces: [{ good: 'honey', rate: 2 }, { good: 'grain', rate: 2 }], biomes: ['forest', 'hills', 'plains'], hearthBonus: 1.0, cultures: { forest: 1.8, highland: 1.1 } },
+  { id: 'vineyard', name: 'Bağ Köyü', produces: [{ good: 'grapes', rate: 5 }, { good: 'fruit', rate: 1.5 }], biomes: ['hills', 'plains', 'beach'], hearthBonus: 1.05, cultures: { empire: 1.8, west: 1.4 } },
+  { id: 'apiary', name: 'Arıcı Köyü', produces: [{ good: 'honey', rate: 2 }, { good: 'grain', rate: 2 }, { good: 'wax', rate: 0.8 }], biomes: ['forest', 'hills', 'plains'], hearthBonus: 1.0, cultures: { forest: 1.8, highland: 1.1 } },
   { id: 'salt', name: 'Tuzla', produces: [{ good: 'salt', rate: 3.5 }], biomes: ['desert', 'beach', 'marsh', 'steppe'], hearthBonus: 0.85, cultures: { desert: 1.3, steppe: 1.2 } },
-  { id: 'flax', name: 'Keten Tarlaları', produces: [{ good: 'flax', rate: 4 }, { good: 'grain', rate: 1.5 }], biomes: ['plains', 'marsh', 'river', 'forest'], hearthBonus: 1.0, cultures: { forest: 1.4, west: 1.3, north: 1.2 } },
-  { id: 'cotton', name: 'Pamukluk', produces: [{ good: 'cotton', rate: 4 }], biomes: ['oasis', 'plains', 'desert', 'river'], hearthBonus: 1.0, cultures: { desert: 1.8, empire: 1.2 } },
-  { id: 'lumber', name: 'Kereste Köyü', produces: [{ good: 'hardwood', rate: 4 }], biomes: ['forest', 'taiga'], hearthBonus: 0.95, cultures: { forest: 1.8, north: 1.4 } },
-  { id: 'trapper', name: 'Tuzakçı Köyü', produces: [{ good: 'fur', rate: 0.8 }, { good: 'hides', rate: 2 }, { good: 'meat', rate: 1.2 }], biomes: ['taiga', 'snow', 'forest'], hearthBonus: 0.8, cultures: { north: 1.8, forest: 1.6 } },
+  { id: 'flax', name: 'Keten Tarlaları', produces: [{ good: 'flax', rate: 4 }, { good: 'grain', rate: 1.5 }, { good: 'herbs', rate: 0.4 }], biomes: ['plains', 'marsh', 'river', 'forest'], hearthBonus: 1.0, cultures: { forest: 1.4, west: 1.3, north: 1.2 } },
+  { id: 'cotton', name: 'Pamukluk', produces: [{ good: 'cotton', rate: 4 }, { good: 'dye', rate: 0.5 }], biomes: ['oasis', 'plains', 'desert', 'river'], hearthBonus: 1.0, cultures: { desert: 1.8, empire: 1.2 } },
+  { id: 'lumber', name: 'Kereste Köyü', produces: [{ good: 'hardwood', rate: 4 }, { good: 'charcoal', rate: 1.2 }], biomes: ['forest', 'taiga'], hearthBonus: 0.95, cultures: { forest: 1.8, north: 1.4 } },
+  { id: 'trapper', name: 'Tuzakçı Köyü', produces: [{ good: 'fur', rate: 0.8 }, { good: 'hides', rate: 2 }, { good: 'meat', rate: 1.2 }, { good: 'herbs', rate: 0.6 }], biomes: ['taiga', 'snow', 'forest'], hearthBonus: 0.8, cultures: { north: 1.8, forest: 1.6 } },
   { id: 'clay', name: 'Kil Ocağı', produces: [{ good: 'clay', rate: 5 }], biomes: ['river', 'marsh', 'plains', 'hills'], hearthBonus: 0.95, cultures: { empire: 1.3, desert: 1.2 } },
-  { id: 'iron', name: 'Demir Madeni', produces: [{ good: 'iron_ore', rate: 3 }], biomes: ['mountain', 'hills'], hearthBonus: 0.85, cultures: { highland: 1.6, north: 1.3, west: 1.2 } },
+  { id: 'iron', name: 'Demir Madeni', produces: [{ good: 'iron_ore', rate: 3 }, { good: 'crude_iron', rate: 0.5 }], biomes: ['mountain', 'hills'], hearthBonus: 0.85, cultures: { highland: 1.6, north: 1.3, west: 1.2 } },
   { id: 'silver', name: 'Gümüş Madeni', produces: [{ good: 'silver_ore', rate: 1.4 }], biomes: ['mountain'], hearthBonus: 0.8, cultures: { highland: 1.4, empire: 1.2 } },
-  { id: 'spice', name: 'Baharat Bahçeleri', produces: [{ good: 'spice', rate: 0.6 }, { good: 'dates', rate: 1.5 }], biomes: ['oasis'], hearthBonus: 0.9, cultures: { desert: 2.0 } },
+  { id: 'spice', name: 'Baharat Bahçeleri', produces: [{ good: 'spice', rate: 0.6 }, { good: 'dates', rate: 1.5 }, { good: 'incense', rate: 0.35 }], biomes: ['oasis'], hearthBonus: 0.9, cultures: { desert: 2.0 } },
   { id: 'herders', name: 'Yaylak Obası', produces: [{ good: 'sheep', rate: 0.5 }, { good: 'horses', rate: 0.25 }, { good: 'cheese', rate: 1.2 }, { good: 'wool', rate: 1.5 }], biomes: ['steppe', 'mountain', 'snow'], hearthBonus: 0.85, cultures: { steppe: 2.0, highland: 1.2 } },
 ];
 export const VILLAGE_TYPE_INDEX = Object.fromEntries(VILLAGE_TYPES.map(v => [v.id, v]));
@@ -96,6 +111,11 @@ export const WORKSHOPS = [
   { id: 'wood_workshop', name: 'Doğramacı Atölyesi', inputs: [{ good: 'hardwood', n: 2 }], outputs: [{ good: 'woodwork', n: 1 }], cost: 8000, desc: 'Talaş kokusu ve oyma desenler.' },
   { id: 'olive_press', name: 'Zeytinyağı Mengenesi', inputs: [{ good: 'olives', n: 2 }], outputs: [{ good: 'oil', n: 1 }], cost: 11000, desc: 'Taş değirmen döner, yeşil altın süzülür.' },
   { id: 'silversmith', name: 'Kuyumcu Atölyesi', inputs: [{ good: 'silver_ore', n: 1 }], outputs: [{ good: 'jewelry', n: 1 }], cost: 18000, desc: 'Gümüş tel tel çekilir, taş taş oturtulur.' },
+  { id: 'charcoal_kiln', name: 'Kömür Ocağı', inputs: [{ good: 'hardwood', n: 2 }], outputs: [{ good: 'charcoal', n: 4 }], cost: 6000, desc: 'Toprakla örtülmüş odun yığınları günlerce için için yanar.' },
+  { id: 'bloomery', name: 'Demir Ocağı', inputs: [{ good: 'iron_ore', n: 1 }, { good: 'charcoal', n: 1 }], outputs: [{ good: 'wrought_iron', n: 1 }], cost: 12000, desc: 'Körükler soluk soluğa; cüruf akar, çubuk demir kalır.' },
+  { id: 'glassworks', name: 'Camcı Fırını', inputs: [{ good: 'clay', n: 2 }, { good: 'charcoal', n: 2 }], outputs: [{ good: 'glass', n: 1 }], cost: 15000, desc: 'Ustanın nefesi erimiş kumu testiye çevirir.' },
+  { id: 'parchment_maker', name: 'Parşömenci', inputs: [{ good: 'hides', n: 1 }], outputs: [{ good: 'parchment', n: 1 }], cost: 11000, desc: 'Gergiye çekilmiş deriler rüzgârda kurur, kâtipler kapıda bekler.' },
+  { id: 'chandler', name: 'Mumhane', inputs: [{ good: 'wax', n: 2 }, { good: 'herbs', n: 1 }], outputs: [{ good: 'incense', n: 1 }], cost: 10000, desc: 'Balmumu, reçine ve kurutulmuş ot; tapınaklara kokulu mum.' },
   { id: 'meadery', name: 'Bal Şarabı Evi', inputs: [{ good: 'honey', n: 2 }], outputs: [{ good: 'wine', n: 1 }], cost: 12000, desc: 'Bal suyla buluşur, meşe fıçıda kış boyu uyur.' },
 ];
 export const WORKSHOP_INDEX = Object.fromEntries(WORKSHOPS.map(w => [w.id, w]));
@@ -107,7 +127,25 @@ export const TOWN_CONSUMPTION = {
   linen: 0.4, cloth: 0.5, leather: 0.4, pottery: 0.45, tools: 0.3, woodwork: 0.3, beer: 0.8, oil: 0.4,
   wine: 0.35, velvet: 0.12, jewelry: 0.06, spice: 0.08, fur: 0.1,
   horses: 0.05, cattle: 0.08, sheep: 0.12,
+  charcoal: 0.4, crude_iron: 0.12, wrought_iron: 0.15, steel: 0.06, fine_steel: 0.02, hare_steel: 0.005,
+  fruit: 0.5, herbs: 0.15, wax: 0.12, dye: 0.1, parchment: 0.08, glass: 0.1, incense: 0.05,
 };
+
+// Seasonal price swings: [spring, summer, autumn, winter]. Harvests flood the market, winter empties it.
+export const SEASON_PRICE = {
+  grain: [1.15, 1.05, 0.82, 1.05], fish: [1.0, 0.9, 1.0, 1.15], meat: [1.0, 1.05, 0.88, 1.1], cheese: [0.95, 0.88, 1.0, 1.15],
+  butter: [0.92, 0.9, 1.02, 1.15], olives: [1.1, 1.08, 0.82, 1.0], dates: [1.05, 1.0, 0.85, 1.1], grapes: [1.4, 1.15, 0.68, 1.5],
+  honey: [1.1, 0.85, 0.95, 1.15], fruit: [1.35, 0.9, 0.7, 1.3], wool: [0.82, 1.0, 1.05, 1.12], salt: [1.0, 0.95, 1.18, 1.0],
+  fur: [1.0, 0.82, 1.05, 1.3], hardwood: [1.0, 0.92, 1.0, 1.15], charcoal: [1.0, 0.9, 1.05, 1.2], wine: [1.0, 1.0, 1.08, 1.12],
+  beer: [1.0, 1.15, 1.0, 0.95], horses: [1.15, 1.05, 0.95, 0.9], herbs: [1.0, 0.88, 0.95, 1.2], incense: [1.0, 1.0, 1.0, 1.12],
+};
+const SEASON_IX = { spring: 0, summer: 1, autumn: 2, winter: 3 };
+export function seasonPriceMul(goodId, season) { const t = SEASON_PRICE[goodId]; return t ? t[SEASON_IX[season] ?? 0] : 1; }
+// Goods whose price swings this season, for the market's word of mouth.
+export function seasonalNotes(season) {
+  const i = SEASON_IX[season] ?? 0;
+  return Object.entries(SEASON_PRICE).map(([id, t]) => ({ id, mul: t[i] })).filter(x => Math.abs(x.mul - 1) >= 0.15).sort((a, b) => a.mul - b.mul);
+}
 
 // Market price. supply = units in stock, demand = expected units wanted over ~a week
 // (e.g. TOWN_CONSUMPTION * prosperity/1000 * 7). Scarcity raises the price; glut lowers it.
