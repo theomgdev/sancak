@@ -59,6 +59,7 @@ export class World {
     this.nB = new Noise2(hash(seed, 8));   // borders
     this.nF = new Noise2(hash(seed, 9));   // shallow stretches of rivers (fords)
     this._bridgeCache = new Map(); this._siteBridges = new Map();
+    this.bridgesOut = new Set(); this.bridgeVersion = 0; // sites whose bridge a flood has carried away (set from the game)
     this._realmCache = new Map();
     this._siteCache = new Map();
   }
@@ -217,12 +218,20 @@ export class World {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const st = this.siteInCell(kind, ci + i, cj + j);
         if (!st || Math.abs(st.x - x) > 135 || Math.abs(st.y - y) > 135) continue;
+        if (this.bridgesOut.size && this.bridgesOut.has(st.id)) continue;
         const b = this.siteBridge(st); if (!b) continue;
         const dx = b.x1 - b.x0, dy = b.y1 - b.y0, t = clamp(((x - b.x0) * dx + (y - b.y0) * dy) / (b.len * b.len), 0, 1);
         if (Math.hypot(x - b.x0 - dx * t, y - b.y0 - dy * t) < w) return b;
       }
     }
     return null;
+  }
+  // the game tells the world which bridges are down; every cache that knew them standing forgets
+  setBridgesOut(ids) {
+    const next = new Set(ids || []);
+    if (next.size === this.bridgesOut.size && [...next].every(id => this.bridgesOut.has(id))) return false;
+    this.bridgesOut = next; this._bridgeCache.clear(); this.bridgeVersion++;
+    return true;
   }
   // height of a bridge deck at a point along it (world height units), a gentle hump over the water
   bridgeDeck(b, x, y) { return bridgeDeckAt(b, ((x - b.x0) * (b.x1 - b.x0) + (y - b.y0) * (b.y1 - b.y0)) / (b.len * b.len)); }

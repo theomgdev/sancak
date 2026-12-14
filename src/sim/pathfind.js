@@ -23,6 +23,7 @@ export class PathFinder {
     return (h1 - h0) / CELL;
   }
   cellSpeed(ci, cj) {
+    if (this._bv !== this.world.bridgeVersion) { this._bv = this.world.bridgeVersion; this.cache.clear(); } // a bridge fell or was mended
     const k = ci * 1000003 + cj;
     let v = this.cache.get(k);
     if (v === undefined) {

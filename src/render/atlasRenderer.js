@@ -51,7 +51,7 @@ export class AtlasRenderer {
   }
   _onTile(m) {
     this.pending.delete(m.key);
-    const t = this.tiles.get(m.key); if (!t) return;
+    const t = this.tiles.get(m.key); if (!t || (m.gen != null && m.gen !== t.gen)) return; // painted before a bridge fell
     const cv = document.createElement('canvas'); cv.width = cv.height = TILE_PX;
     cv.getContext('2d').putImageData(new ImageData(m.px, TILE_PX, TILE_PX), 0, 0);
     t.img = cv; t.glyphs = m.glyphs; t.ready = true;
@@ -60,7 +60,7 @@ export class AtlasRenderer {
   _tile(L, tx, ty) {
     const key = L + ':' + tx + ':' + ty;
     let t = this.tiles.get(key);
-    if (!t) { t = { key, L, tx, ty, ready: false, img: null, glyphs: null, used: 0 }; this.tiles.set(key, t); this.queue.push(t); }
+    if (!t) { t = { key, L, tx, ty, ready: false, img: null, glyphs: null, used: 0, gen: this.tileGen || 0 }; this.tiles.set(key, t); this.queue.push(t); }
     t.used = this.frame;
     return t;
   }
@@ -79,7 +79,7 @@ export class AtlasRenderer {
           const t = this.queue.shift();
           if (t.used < this.frame - 2) { this.tiles.delete(t.key); continue; }
           w.busy++; w._keys.add(t.key); this.pending.add(t.key);
-          w.postMessage({ type: 'tile', key: t.key, tx: t.tx, ty: t.ty, L: t.L });
+          w.postMessage({ type: 'tile', key: t.key, tx: t.tx, ty: t.ty, L: t.L, gen: t.gen });
         }
       }
       return;
@@ -105,6 +105,15 @@ export class AtlasRenderer {
   }
   get ppu() { return this.height / (this.dist * 1.25); }
   setTime(hours, season = 'summer', weather = 'clear') { this.hour = hours; this.season = season; this.weather = weather; }
+  // fallen bridges: the workers' worlds learn it and every painted tile is redone (rare: a storm, a mending)
+  setBridges(ids) {
+    const list = [...(ids || [])];
+    this.world.setBridgesOut?.(list);
+    for (const w of this.workers) w.postMessage({ type: 'bridges', out: list });
+    this.tileGen = (this.tileGen || 0) + 1;
+    this.tiles.clear(); this.queue = []; this.pending.clear();
+    for (const w of this.workers) { w.busy = 0; w._keys?.clear(); }
+  }
   setSettlements(list) { this._sett = Array.isArray(list) ? list : []; }
   setParties(list) { this._parties = Array.isArray(list) ? list : []; }
   setPath(points) { this._path = points && points.length > 1 ? points : null; }

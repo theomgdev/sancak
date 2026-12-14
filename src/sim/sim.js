@@ -22,6 +22,7 @@ import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
+import { bridgeDay, syncBridgesOut } from './bridges.js';
 import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
@@ -37,6 +38,7 @@ export class Sim {
     this.hourAcc = 0; this.aiCursor = 0;
     this.paused = false;
     for (const s of Object.values(game.settlements || {})) if (s.kind !== 'village') ensureFief(s);
+    syncBridgesOut(game); // a save remembers which bridges are down; the world learns it here
   }
 
   // ---------------- time ----------------
@@ -181,6 +183,7 @@ export class Sim {
     if (!s || g.player.lastBridge === s.id) return;
     g.player.lastBridge = s.id;
     if (s.owner === g.player.clan) return;
+    if (s.bridgePatron && s.bridgePatron === g.player.clan) { g.notify(Tt('{p1} köprüsünün bekçisi seni tanıdı, şapkasını çıkarıp bariyeri kaldırdı: bu köprüyü sen yaptırdın.', { p1: s.name }), 'info', { type: 'settlement', id: s.id }); return; }
     const k = g.kingdomOfSettlement(s), pk = g.playerKingdomId();
     if (k && pk && g.atWar(pk, k.id)) { g.notify(Tt('{p1} köprüsündeki bekçiler sancağını görünce kaçtı.', { p1: s.name }), 'info'); return; }
     const toll = 2 + Math.ceil(troopCount(pp) / 8);
@@ -773,7 +776,7 @@ export class Sim {
     this.politics();
     this.life();
     this.plagueDaily();
-    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
+    if (g.player) { bridgeDay(g, this.rng); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
     g.emit('day');
   }

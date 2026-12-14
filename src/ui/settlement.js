@@ -31,6 +31,7 @@ import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
 import { greetingHere } from '../sim/address.js';
 import { bountyOf, payBounty } from '../sim/bounty.js';
+import { repairOffer, repairBridge } from '../sim/bridges.js';
 import { hasDog, adoptDog, DOG_PRICE } from '../sim/hunt.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
@@ -188,6 +189,7 @@ function inside(ctx, s) {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
         facts.push(['Üretim', (s.produces || []).map(pr => GOODS[pr.good || pr]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
       }
+      { const ro = repairOffer(g, s); if (ro) facts.push(['Köprü', Tt('yıkık'), Tt('Sel köprüyü götürdü. Nehri sığlıktan ya da yüzerek geçmek gerek. Şehir {p1} gün içinde onarır.', { p1: ro.days })]); }
       { const kb = g.kingdomOfSettlement(s), bg = kb ? bountyOf(g, kb.id) : 0; if (bg) facts.push(['Başında ödül', fmt(bg) + ' altın', Tt('{p1} seni arıyor. Atlı ödül avcıları izinde; diyarın bir şehrinde kadıya ödeyip kaydını sildirebilirsin.', { p1: kb.name })]); }
       head.append(
         el('div.sk-town__crest', {}, sh),
@@ -227,6 +229,18 @@ function inside(ctx, s) {
           const ok = await choice('Kadı', Tt('<p>Kadı defteri açıyor: {p1} başına <b>{p2}</b> altın ödül koymuş. Öderseniz kayıt silinir, peşinizdeki avcılar geri çağrılır.</p>', { p1: kb.name, p2: fmt(bg) }), [{ label: Tt('Öde ({p1} altın)', { p1: fmt(bg) }), value: 1, primary: true, disabled: g.player.gold < bg }, { label: 'Vazgeç', value: 0 }]);
           if (ok && payBounty(g, kb.id)) { toast('Kayıt silindi. Bu diyarda artık aranmıyorsun.', 'good'); drawRail(); drawHead(); ctx.refresh(); }
         }, { tip: 'Bu diyarda aranıyorsun. Öde, kaydın silinsin, avcılar geri dönsün.' }); }
+      { const ro = repairOffer(g, s);
+        if (ro) act(Tt('Köprüyü onart ({p1})', { p1: fmt(ro.cost) }), async () => {
+          const crew = { stone: 'Taş ustaları kireç ocağını yakacak, yıkılan kemeri kalıba alıp taş taş yeniden örecek.', pointed: 'Ustalar sivri kemeri yeniden kuracak; kerpiç ve taşı nehrin iki yakasından taşıyacaklar.', timber: 'Dülgerler ormandan meşe kazık indirecek, yeni ayaklar çakıp kalasları döşeyecek.', boats: 'Kayıkçılar yeni tekneleri yan yana bağlayıp üstüne tahta döşeyecek.' }[ro.br.style] || 'Ustalar köprüyü yeniden kuracak.';
+          const ok = await choice(Tt('{p1} Köprüsü', { p1: s.name }),
+            Tt('<p>Sel köprünün ortasını alıp götürmüş. {p1}</p><p>Şehir kendi parasıyla ancak <b>{p2} gün</b> sonra bitirebilir. Masrafı sen karşılarsan ustalar bu gece işe koyulur ve köprü yarın sabah açılır.</p><p class="muted">Bekçi bundan sonra senden köprü parası almaz; şehrin ileri gelenleri ve bey bu iyiliği unutmaz.</p>', { p1: Tt(crew), p2: ro.days }),
+            [{ label: Tt('Masrafı öde ({p1} altın)', { p1: fmt(ro.cost) }), value: 1, primary: true, disabled: !ro.canPay }, { label: 'Şehir kendisi yapsın', value: 0 }]);
+          if (ok && repairBridge(g, s)) {
+            ctx.audio?.sfx?.('coins');
+            await choice(Tt('{p1} Köprüsü', { p1: s.name }), Tt('<p>Sabaha karşı son kalas da yerine oturuyor. Köprünün başına küçük bir kitabe konmuş: <b>{p1}</b> adına, yolcular hayır dua etsin diye.</p>', { p1: g.heroes[g.player.heroId]?.name || '' }), [{ label: 'Güzel', primary: true }]);
+            toast(Tt('{p1} köprüsü yeniden açıldı.', { p1: s.name }), 'good'); drawRail(); drawHead(); ctx.refresh?.();
+          }
+        }, { tip: Tt('Sel köprüyü yıktı. Şehir {p1} gün içinde onarır; parasını verirsen yarın açılır.', { p1: ro.days }) }); }
       { const fest = festivalAt(g, s);
         if (fest && s.kind !== 'castle') act('✦ ' + Tt(fest.name), async () => { await feast(ctx, s, fest); drawRail(); drawHead(); drawSide(); refreshPeople(); }, { tip: Tt(fest.line), disabled: joinedFeast(g, s, fest) }); }
       act('Bayram takvimi', () => feastCalendar(ctx, s), { tip: 'Yakın diyarların bayramları ve şehirlerin pazar günleri' });

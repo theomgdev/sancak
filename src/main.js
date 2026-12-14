@@ -536,6 +536,14 @@ function syncMap(g) {
     }
     m.setSettlements(list);
   }
+  // fallen bridges and the ones the player paid to mend
+  { const sig = (g.world.bridgeVersion || 0) + ':' + (g.player?.bridges?.length || 0);
+    if (m._bridgeSig !== sig && m.setBridges) {
+      m._bridgeSig = sig;
+      const me = g.player && g.heroes[g.player.heroId], pats = new Map();
+      for (const id of g.player?.bridges || []) if (g.settlements[id]?.bridgePatron === g.player.clan && me) pats.set(id, me.name);
+      m.setBridges([...(g.world.bridgesOut || [])], pats);
+    } }
   // parties (only those near the camera)
   const pp = g.player ? playerParty(g) : null;
   const R = Math.max(260, cam.zoom * 3);

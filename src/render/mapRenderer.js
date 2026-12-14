@@ -147,6 +147,8 @@ export class MapRenderer {
     if (this.weather && this._weatherKind !== weather) { this.weather.setWeather(weather, this.reducedMotion); this._weatherKind = weather; }
   }
 
+  // fallen bridges (site ids) and the names of those who paid to mend one (site id -> name)
+  setBridges(ids, patrons) { try { this.bridges.setOut(ids, patrons); } catch (err) { console.warn('[MapRenderer] bridges', err); } }
   setSettlements(list) {
     const arr = Array.isArray(list) ? list.filter((s) => s && s.id != null && Number.isFinite(+s.x) && Number.isFinite(+s.y)) : [];
     this._settlementList = arr;
@@ -415,7 +417,9 @@ export class MapRenderer {
     if (dist < 520) for (const br of this.bridges.list()) {
       const dc = Math.hypot(br.cx - cam.x, br.cy - cam.z); if (dc > 700) continue;
       const scr = this._project(this._v3.set(br.cx, this.world.bridgeDeck(br, br.cx, br.cy) * this.hs + 1.4, br.cy)); if (!scr.visible) continue;
-      items.push({ key: 'b:' + br.id, text: Tt('{p1} Köprüsü', { p1: br.name || '' }), cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6 });
+      const name = Tt('{p1} Köprüsü', { p1: br.name || '' }), pat = this.bridges.patronOf(br);
+      const text = this.bridges.isBroken(br) ? name + ' · ' + Tt('yıkık') : pat ? name + ' · ' + Tt('{p1} onarttı', { p1: pat }) : name;
+      items.push({ key: 'b:' + br.id, text, cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6 });
     }
     const ps = this.parties.scale;
     for (const p of this._partyList) {
