@@ -5,6 +5,7 @@ import { catchSickness, healMul, SICK_DAYS } from './plague.js';
 import { holdings, holdingsIncome, holdingsDaily, HOLDINGS } from './homestead.js';
 import { veteranMorale } from './veterans.js';
 import { attirePriceMul } from './attire.js';
+import { marketDayMul } from './faith.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
 import { hasDog, DOG_MORALE } from './hunt.js';
 import { taxIncome } from './fief.js';
@@ -108,7 +109,7 @@ export function marketPrice(g, sim, s, gid, buying) {
   const base = sim.price(buying ? s : { ...s, market: { ...s.market, [gid]: (s.market?.[gid] || 0) + 1 } }, gid);
   const trade = playerHero(g)?.skills.trade || 0;
   const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
-  return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread) * attirePriceMul(g, playerHero(g), buying)));
+  return Math.max(1, Math.round(base * (buying ? 1 + spread : 1 - spread) * attirePriceMul(g, playerHero(g), buying) * marketDayMul(g, s, buying)));
 }
 export function buyGood(g, sim, s, gid, n) {
   let spent = 0, got = 0;

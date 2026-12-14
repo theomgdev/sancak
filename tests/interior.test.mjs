@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const M = await import('../src/scenes/interior.js');
 const CULTURES = ['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland'];
-const ROLES = ['ruler', 'lord', 'lady', 'innkeeper', 'smith', 'bard', 'merchant', 'guard', 'prisoner', 'gambler', 'notable', 'wanderer', 'commoner'];
+const ROLES = ['ruler', 'lord', 'lady', 'innkeeper', 'smith', 'bard', 'merchant', 'guard', 'prisoner', 'gambler', 'notable', 'wanderer', 'commoner', 'priest'];
 
 // ---------------------------------------------------------------------------------------------
 // mock canvas: a Proxy 2D context that rejects the inputs real browsers reject
@@ -62,7 +62,7 @@ const placementSig = L => JSON.stringify({
 test('exports', () => {
   for (const k of ['openInterior', 'layoutScene', 'relayoutPeople', 'createRenderer', 'normalizeOpts', 'lightingAt', 'lightField', 'hitTest', 'makeView', 'toScreen', 'timeLabel'])
     assert.equal(typeof M[k], 'function', k);
-  assert.equal(M.KINDS.length, 11);
+  assert.equal(M.KINDS.length, 13);
   for (const k of M.KINDS) assert.ok(M.KIND_LABELS[k], 'label ' + k);
   for (const k of M.HOTSPOT_KINDS) assert.ok(M.HOTSPOT_LABELS[k], 'hotspot label ' + k);
 });

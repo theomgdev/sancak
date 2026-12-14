@@ -37,6 +37,9 @@ import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
 import { hostessOf, highRoller } from '../sim/loft.js';
 import { hostessTalk, hostessPortrait, highTable, thinWall } from './loft.js';
+import { faithOf, festivalAt, isMarketDay, joinedFeast, priestOf } from '../sim/faith.js';
+import { bathName, benchMate, isClean } from '../sim/bath.js';
+import { priestTalk, priestPortrait, altar, infirmary, almsBox, library, feast, feastCalendar, soak, barberChair, bathBench } from './temple.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
@@ -60,8 +63,10 @@ function lordsIn(g, s) {
 }
 function venueList(g, s) {
   if (s.kind === 'town') return [
-    { id: 'market', label: 'Çarşı', icon: '⚖' }, { id: 'tavern', label: 'Meyhane', icon: '🍺' }, { id: 'hall', label: 'Saray', icon: '♛' },
+    { id: 'market', label: isMarketDay(g, s) ? Tt('Çarşı · Pazar günü') : 'Çarşı', icon: '⚖', hot: isMarketDay(g, s) }, { id: 'tavern', label: 'Meyhane', icon: '🍺' }, { id: 'hall', label: 'Saray', icon: '♛' },
     { id: 'arena', label: isTournament(g, s) ? 'Er Meydanı · Turnuva!' : 'Er Meydanı', icon: '⚔', hot: isTournament(g, s) },
+    { id: 'temple', label: festivalAt(g, s) ? Tt('{p1} · Bayram!', { p1: Tt(faithOf(s.culture).temple) }) : Tt(faithOf(s.culture).temple), icon: '✧', hot: !!festivalAt(g, s) },
+    { id: 'bath', label: Tt(bathName(s)), icon: '♨' },
     { id: 'smithy', label: 'Demirhane', icon: '⚒' }, { id: 'dungeon', label: 'Zindan', icon: '⛓' },
   ];
   if (s.kind === 'castle') return [{ id: 'keep', label: 'Kale Burcu', icon: '♜' }, { id: 'court', label: 'Avlu', icon: '⚑' }, { id: 'dungeon', label: 'Zindan', icon: '⛓' }];
@@ -155,7 +160,7 @@ function inside(ctx, s) {
     document.body.append(root);
     ctx.inTown = { s, root };
     let scene = null, venue = null;
-    const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon') ? 'castle' : 'town';
+    const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon' || v === 'temple') ? 'castle' : 'town';
     function close() {
       if (scene) scene.close(); scene = null;
       root.classList.add('closing'); setTimeout(() => root.remove(), 220);
@@ -222,6 +227,9 @@ function inside(ctx, s) {
           const ok = await choice('Kadı', Tt('<p>Kadı defteri açıyor: {p1} başına <b>{p2}</b> altın ödül koymuş. Öderseniz kayıt silinir, peşinizdeki avcılar geri çağrılır.</p>', { p1: kb.name, p2: fmt(bg) }), [{ label: Tt('Öde ({p1} altın)', { p1: fmt(bg) }), value: 1, primary: true, disabled: g.player.gold < bg }, { label: 'Vazgeç', value: 0 }]);
           if (ok && payBounty(g, kb.id)) { toast('Kayıt silindi. Bu diyarda artık aranmıyorsun.', 'good'); drawRail(); drawHead(); ctx.refresh(); }
         }, { tip: 'Bu diyarda aranıyorsun. Öde, kaydın silinsin, avcılar geri dönsün.' }); }
+      { const fest = festivalAt(g, s);
+        if (fest && s.kind !== 'castle') act('✦ ' + Tt(fest.name), async () => { await feast(ctx, s, fest); drawRail(); drawHead(); drawSide(); refreshPeople(); }, { tip: Tt(fest.line), disabled: joinedFeast(g, s, fest) }); }
+      act('Bayram takvimi', () => feastCalendar(ctx, s), { tip: 'Yakın diyarların bayramları ve şehirlerin pazar günleri' });
       act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
@@ -297,6 +305,14 @@ function inside(ctx, s) {
       } else if (v === 'smithy') {
         add('x:smith', 'Demirci Usta', 'Ocak başı', 'smith', null);
         const art = notables.find(n => n.type === 'artisan'); if (art) add('n:' + art.id, art.name, NOTABLE_NAME.artisan, 'notable', notablePortrait(g, art, 96), { female: art.female });
+      } else if (v === 'temple') {
+        const pr = priestOf(g, s), fest = festivalAt(g, s);
+        add('x:priest', pr.name, Tt(pr.title), 'priest', priestPortrait(g, s, 96), { female: pr.female, highlight: !!fest && !joinedFeast(g, s, fest) });
+        const pi = notables.filter(n => n.type !== 'gang'); if (pi.length) { const n = pi[(g.day + hashStr(s.id)) % pi.length]; add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { female: n.female }); }
+      } else if (v === 'bath') {
+        add('x:attendant', 'Natır', Tt(bathName(s)), 'commoner', null);
+        add('x:barber', 'Berber', 'Usturası keskin', 'commoner', null);
+        const bm = benchMate(g, s); if (bm) add('n:' + bm.notable.id, bm.notable.name, NOTABLE_NAME[bm.notable.type], 'notable', notablePortrait(g, bm.notable, 96), { female: bm.notable.female });
       } else if (v === 'arena') {
         add('x:herald', 'Münadi', isTournament(g, s) ? 'Turnuva kayıtları açık' : 'Er meydanı bekçisi', 'commoner', null, { highlight: isTournament(g, s) });
       }
@@ -313,6 +329,8 @@ function inside(ctx, s) {
       if (v === 'court') list.push(H('recruit', 'recruit', 'Kışla'), H('storage', 'storage', 'Cephanelik'));
       if (v === 'dungeon') list.push(H('prison', 'prison', 'Hücreler'));
       if (v === 'smithy') list.push(H('forge', 'forge', 'Örs'), H('trade', 'trade', 'Silah rafları'));
+      if (v === 'temple') list.push(H('altar', 'throne', 'Sunak'), H('library', 'notice', 'Kitaplık'), H('heal', 'rest', 'Şifahane'), H('alms', 'storage', 'Sadaka sandığı'));
+      if (v === 'bath') list.push(H('soak', 'rest', 'Yıkan'), H('bench', 'listen', 'Sıcak taş'), H('shave', 'trade', 'Berber koltuğu'));
       if (v === 'arena') list.push(H('arena', 'arena', isTournament(g, s) ? 'Turnuvaya katıl' : 'İdman dövüşü'));
       list.push(v === 'loft' ? H('downstairs', 'exit', 'Merdivenden in') : H('exit', 'exit', 'Dışarı çık'));
       return list;
@@ -348,6 +366,9 @@ function inside(ctx, s) {
       else if (rid === 'merchant') ctx.openTrade(s);
       else if (rid === 'smith') ctx.openTrade(s);
       else if (rid === 'herald') await arena(ctx, s);
+      else if (rid === 'priest') await priestTalk(ctx, s, () => { drawHead(); drawSide(); drawRail(); });
+      else if (rid === 'attendant') await soak(ctx, s, () => { drawHead(); drawSide(); });
+      else if (rid === 'barber') await barberChair(ctx, s, () => { drawHead(); drawSide(); });
       else if (rid === 'guard') { if (await guardTalk(ctx, s, venue) === 'out') { toast('Muhafızlar seni kapı dışarı etti.', 'war'); return go(venueList(g, s).find(x => x.id === 'market' || x.id === 'village')?.id || venueList(g, s)[0].id); } }
       drawSide(); drawHead(); refreshPeople(); ctx.refresh();
     }
@@ -367,6 +388,14 @@ function inside(ctx, s) {
       if (id === 'prison') return dungeonView(ctx, s);
       if (id === 'forge') { const m = await import('./smithy.js').catch(() => null); if (m?.openSmithy) return m.openSmithy(ctx, s); return ctx.openTrade(s); }
       if (id === 'arena') return arena(ctx, s);
+      const rd = () => { drawHead(); drawSide(); drawRail(); refreshPeople(); };
+      if (id === 'altar') return altar(ctx, s, rd);
+      if (id === 'library') return library(ctx, s).then(() => { if (scene?.setTime) scene.setTime(g.hour); rd(); });
+      if (id === 'heal') return infirmary(ctx, s).then(rd);
+      if (id === 'alms') return almsBox(ctx, s, rd);
+      if (id === 'soak') return soak(ctx, s, () => { if (scene?.setTime) scene.setTime(g.hour); rd(); });
+      if (id === 'shave') return barberChair(ctx, s, rd);
+      if (id === 'bench') return bathBench(ctx, s, { rumor: () => rumor(ctx, s), redraw: rd });
       if (id === 'storage') return toast('Cephanelik şimdilik kilitli.');
     }
     async function wait(hours) {
@@ -384,6 +413,9 @@ function inside(ctx, s) {
     }
     drawHead(); drawSide();
     go(venueList(g, s)[0]?.id || 'market');
+    { const fest = festivalAt(g, s);
+      if (fest && !joinedFeast(g, s, fest)) setTimeout(() => toast(Tt('{p1}: {p2}', { p1: Tt(fest.name), p2: Tt(fest.line) }), 'good', () => feast(ctx, s, fest).then(() => { drawRail(); drawHead(); drawSide(); })), 900);
+      else if (isMarketDay(g, s)) setTimeout(() => toast(Tt('Bugün {p1} pazar günü: tezgâhlar dolu, alıcı çok.', { p1: s.name })), 900); }
     if (s.kind === 'town' && isTournament(g, s)) setTimeout(() => toast(Tt('{p1} meydanında turnuva var!', { p1: s.name }), 'good', () => go('arena')), 600);
   });
 }
@@ -402,11 +434,11 @@ async function notableTalk(ctx, s, n) {
       per.id === 'gossip' && n.lastGossip !== g.day ? { label: 'Ne var ne yok?', value: 'gossip', tip: 'Kasabada kim ne diyor, bir bir anlatır.' } : null,
       { label: 'Senin için bir iş var mı?', value: 'quest', primary: hasQuest(g, n) },
       { label: 'Adamlarından gönüllü var mı?', value: 'recruit' },
-      n.relation < 30 ? { label: 'Hediye ver (100 altın)', value: 'gift', disabled: g.player.gold < 100, tip: Tt('İlişki +{n}', { n: Math.max(2, Math.round(4 * giftMul(per))) }) } : null,
+      n.relation < 30 ? { label: 'Hediye ver (100 altın)', value: 'gift', disabled: g.player.gold < 100, tip: Tt('İlişki +{n}', { n: Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0) }) + (isClean(g) ? ' ' + Tt('(temiz ve tıraşlı gelişin hoşuna gidiyor)') : '') } : null,
       { label: 'Hoşça kal', value: 'bye' }].filter(Boolean), { portrait: notablePortrait(g, n, 140) });
     if (v === 'quest') { const q = await offerQuest(ctx, { type: 'notable', notable: n }); if (!q) await choice(n.name, '<p><i>“Şimdilik sana verecek bir işim yok. Haftaya uğra.”</i></p>', [{ label: 'Peki', primary: true }], { portrait: notablePortrait(g, n, 140) }); }
     else if (v === 'recruit') { ctx.openRecruit(s); return; }
-    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per)))); addTrait(g, 'generosity', 2); toast(`${n.name} hediyeni memnuniyetle kabul etti.`, 'good'); }
+    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0)); addTrait(g, 'generosity', 2); toast(`${n.name} hediyeni memnuniyetle kabul etti.`, 'good'); }
     else if (v === 'gossip') { n.lastGossip = g.day; const gold = g.player.gold; g.player.gold += 2; await rumor(ctx, s); g.player.gold = gold; }
     else return;
   }
