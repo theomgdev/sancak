@@ -69,4 +69,4 @@ export function direction(dx, dy) {
 // Single combat with a proud chief: his life against your purse.
 export function chiefDuelOdds(meP, c) { return Math.max(0.15, Math.min(0.85, 0.55 + (meP - (90 + c.fame * 0.6)) / 220)); }
 
-export function chiefFalls(g, c) { c.dead = true; c.diedDay = g.day; const lair = g.settlements[c.lair]; if (lair && lair.chief === c.id) lair.chief = null; return bounty(c); }
+export function chiefFalls(g, c) { c.dead = true; c.diedDay = g.day; c.byPlayer = true; const lair = g.settlements[c.lair]; if (lair && lair.chief === c.id) lair.chief = null; return bounty(c); }

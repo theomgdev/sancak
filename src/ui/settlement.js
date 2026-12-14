@@ -1,6 +1,6 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
 import { featuresNear } from '../world/features.js';
@@ -10,14 +10,16 @@ import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
 import { openInterior } from '../scenes/interior.js';
 import { remember } from '../sim/memory.js';
-import { chiefParty, bounty } from '../sim/chiefs.js';
+import { chiefParty, bounty, chiefRumors } from '../sim/chiefs.js';
+import { songworthyDeed } from '../sim/tavern.js';
 import { attireSneak, gateLine, DISGUISES, DISGUISE_COST, wearDisguise, attireOf } from '../sim/attire.js';
 import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { renderShield } from '../gfx/heraldry.js';
 import { CULTURES } from '../data/cultures.js';
-import { RUMORS, pickLine, describeSettlement, NOTABLE_TYPES, BARD_SONGS, fill } from '../data/flavor.js';
+import { RUMORS, pickLine, describeSettlement, NOTABLE_TYPES, NOTABLE_PERSONALITIES, BARD_SONGS, fill } from '../data/flavor.js';
+import { NOTABLE_LINES } from '../data/notableLines.js';
 import { GOODS } from '../data/goods.js';
 import { TROOPS, BANDIT_TYPES } from '../data/troops.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
@@ -373,19 +375,27 @@ function hasQuest(g, n) { const period = Math.floor(g.day / 7); return !(g.playe
 async function notableTalk(ctx, s, n) {
   const g = ctx.g;
   ctx.notablePortrait = (nn, size) => notablePortrait(g, nn, size);
-  const type = NOTABLE_NAME[n.type] || n.type;
+  const type = NOTABLE_NAME[n.type] || n.type, per = notablePersonality(n);
+  let first = n.lastGreet !== g.day; n.lastGreet = g.day;
   while (true) {
-    const v = await choice(`${n.name} · ${type}`, Tt('<p>{p1}</p><p class="muted">Güç {p2} · İlişki {p3} · {p4}</p>', { p1: notableLine(g, n), p2: n.power, p3: n.relation, p4: n.trait ? n.trait : '' }), [
+    const greet = first ? `<p><i>“${pickLine(new RNG(hash(hashStr(n.id), g.day)), per.greetings, { player: playerHero(g).name, settlement: s.name })}”</i></p>` : '';
+    first = false;
+    const v = await choice(`${n.name} · ${type}`, greet + Tt('<p>{p1}</p><p class="muted">Güç {p2} · İlişki {p3} · {p4}</p>', { p1: notableLine(g, n), p2: n.power, p3: n.relation, p4: `${tx(per.name)}: ${tx(per.desc)}` }), [
+      per.id === 'gossip' && n.lastGossip !== g.day ? { label: 'Ne var ne yok?', value: 'gossip', tip: 'Kasabada kim ne diyor, bir bir anlatır.' } : null,
       { label: 'Senin için bir iş var mı?', value: 'quest', primary: hasQuest(g, n) },
       { label: 'Adamlarından gönüllü var mı?', value: 'recruit' },
-      n.relation < 30 ? { label: 'Hediye ver (100 altın)', value: 'gift', disabled: g.player.gold < 100, tip: 'İlişki +4' } : null,
+      n.relation < 30 ? { label: 'Hediye ver (100 altın)', value: 'gift', disabled: g.player.gold < 100, tip: Tt('İlişki +{n}', { n: Math.max(2, Math.round(4 * giftMul(per))) }) } : null,
       { label: 'Hoşça kal', value: 'bye' }].filter(Boolean), { portrait: notablePortrait(g, n, 140) });
     if (v === 'quest') { const q = await offerQuest(ctx, { type: 'notable', notable: n }); if (!q) await choice(n.name, '<p><i>“Şimdilik sana verecek bir işim yok. Haftaya uğra.”</i></p>', [{ label: 'Peki', primary: true }], { portrait: notablePortrait(g, n, 140) }); }
     else if (v === 'recruit') { ctx.openRecruit(s); return; }
-    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, 4); addTrait(g, 'generosity', 2); toast(`${n.name} hediyeni memnuniyetle kabul etti.`, 'good'); }
+    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per)))); addTrait(g, 'generosity', 2); toast(`${n.name} hediyeni memnuniyetle kabul etti.`, 'good'); }
+    else if (v === 'gossip') { n.lastGossip = g.day; const gold = g.player.gold; g.player.gold += 2; await rumor(ctx, s); g.player.gold = gold; }
     else return;
   }
 }
+// Each notable's manner, worked out from their id (no save change): greetings and how much a gift moves them.
+export function notablePersonality(n) { return NOTABLE_PERSONALITIES[hashStr(n.id + ':p') % NOTABLE_PERSONALITIES.length]; }
+const giftMul = per => per.giftMul ?? ({ greedy: 1.5, proud: 0.75, stern: 0.75 }[per.id] || 1);
 function notableLine(g, n) {
   const r = n.relation || 0;
   const L = {
@@ -395,6 +405,7 @@ function notableLine(g, n) {
     headman: ['Hasat iyi, ama vergi tahsildarı daha iyi. Hep bizden önce gelir.', 'Köyümüzün gençleri yiğittir. İyi bir efendiye hizmet etmek isterler.'],
     landowner: ['Bu topraklar dedemden kaldı, dedeme de onun dedesinden.', 'Askere mi ihtiyacın var? Benim yanaşmalarım kılıç tutmayı bilir.'],
   }[n.type] || ['Selam sana, yolcu.'];
+  L.push(...(NOTABLE_LINES[n.type] || []));
   return (r > 20 ? 'Ah, dostum! ' : r < -10 ? 'Yine mi sen? ' : '') + L[(hashStr(n.id) + g.day) % L.length];
 }
 
@@ -474,13 +485,29 @@ async function rumor(ctx, s) {
   if (g.player.gold >= 2) g.player.gold -= 2;
   await choice('Meyhane dedikodusu', `<p><i>“${line}”</i></p>${note}${tipText}`, [{ label: 'Bir kadeh daha', primary: true }]);
 }
+// The bard sings what people are talking about: your latest deed, a lord laid in the ground, a chief who
+// haunts the roads, a legend of a nearby ruin, or simply the season.
 async function bard(ctx, s) {
-  const g = ctx.g, rng = new RNG(hash(g.day, hashStr(s.id), 9));
-  const lastWin = g.log.slice().reverse().find(l => /yendi|bozguna|zafer/i.test(l.text));
-  const pool = BARD_SONGS.victory;
-  const song = rng.pick(pool).map(l => fill(l, { place: s.name, winner: playerHero(g).name, loser: 'düşman', count: rng.int(40, 300) })).join('<br>');
+  const g = ctx.g, rng = new RNG(hash(g.day, hashStr(s.id), 9)), me = playerHero(g);
+  const cands = [];
+  const deed = songworthyDeed(g);
+  if (deed) cands.push({ w: 3, pool: BARD_SONGS.victory, vars: { place: deed.place || s.name, winner: me.name, loser: deed.foe, count: deed.count }, note: Tt('<p class="muted">Bu türkü senin için yakılmış. Kalabalık dönüp sana bakıyor.</p>') });
+  const k = g.kingdomOfSettlement(s);
+  const dead = Object.values(g.heroes).filter(h => !h.alive && h.isLord && g.day - (h.deathDay ?? -999) < 45 && (!k || g.clans[h.clan]?.kingdom === k.id));
+  if (dead.length) { const h = rng.pick(dead); cands.push({ w: 2, pool: BARD_SONGS.death, vars: { name: h.name }, note: Tt('<p class="muted">Ozan sazını bırakıp ekliyor: “Bu {p1} için, Tanrı rahmet eylesin.”</p>', { p1: h.name }) }); }
+  const chief = chiefRumors(g, s.x, s.y)[0]?.c;
+  if (chief) cands.push({ w: 1.5, pool: BARD_SONGS.chief, vars: { name: chief.name, gold: fmt(bounty(chief)) } });
+  const fell = Object.values(g.chiefs || {}).find(c => c.dead && c.byPlayer && g.day - (c.diedDay ?? -999) < 60);
+  if (fell) cands.push({ w: 3, pool: BARD_SONGS.fallen_chief, vars: { name: fell.name, winner: me.name }, note: Tt('<p class="muted">Bu türkü senin için yakılmış. Kalabalık dönüp sana bakıyor.</p>') });
+  const legend = featuresNear(g.world, s.x, s.y, 700)[0];
+  if (legend) cands.push({ w: 0.8, pool: BARD_SONGS.legend, vars: { place: legend.name } });
+  if ((g.clans[g.player.clan]?.tier || 0) >= 2) cands.push({ w: 0.8, pool: BARD_SONGS.hero, vars: { player: me.name } });
+  cands.push({ w: 1, pool: BARD_SONGS[g.season] || BARD_SONGS.spring, vars: { place: s.name } });
+  let roll = rng.next() * cands.reduce((a, c) => a + c.w, 0), pick = cands[cands.length - 1];
+  for (const c of cands) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
+  const song = rng.pick(pick.pool).map(l => fill(l, pick.vars)).join('<br>');
   if (g.player.gold >= 10) { g.player.gold -= 10; }
-  await choice('Ozan', Tt('<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">{p1}</blockquote>{p2}', { p1: song, p2: lastWin ? Tt('<p class="muted">Halk son günlerde şunu konuşuyor: {p1}</p>', { p1: lastWin.text }) : '' }), [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
+  await choice('Ozan', Tt('<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">{p1}</blockquote>{p2}', { p1: song, p2: pick.note || '' }), [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
 }
 async function gamble(ctx, s) {
   const g = ctx.g;

@@ -156,6 +156,36 @@ export const NOTABLE_PERSONALITIES = [
     'Hoş geldin {player}. Ne istiyorsan açıkça söyle, ben de açıkça cevap vereyim.',
     'Sana yalan söylemem. Bu sıralar işler kötü.',
     'Selam. Elimden geleni yaparım, gelmeyeni de söylerim.' ] },
+  { id: 'pious', name: "Dindar", desc: "Her işe duayla başlar; yalanı da, yalancıyı da sevmez.", giftMul: 1.0, greetings: [
+    "Tanrı yolunu açık etsin, {player}. Otur, bir lokma ekmeğimizi paylaş.",
+    "Bu ocağa giren dua ile girer. Hoş geldin.",
+    "Kan kokuyorsun, evlat. Ama tövbenin kapısı kapanmaz.",
+  ] },
+  { id: 'gossip', name: "Dedikoducu", desc: "Kimin kiminle ne konuştuğunu herkesten önce bilir; anlatmadan da duramaz.", giftMul: 1.0, greetings: [
+    "{player}! Gel gel, sana anlatacaklarım var. Kimseye söyleme ama...",
+    "Dün akşam kimi gördüm, bil bakalım? Neyse, sonra. Önce sen anlat.",
+    "Senin hakkında da bir şeyler duydum, biliyor musun? Hepsi iyi değil, hepsi kötü de değil.",
+  ] },
+  { id: 'bitter', name: "Küskün", desc: "Bir zamanlar her şeyi varmış; şimdi herkese bir kırgınlığı var.", giftMul: 0.7, greetings: [
+    "Ne var? Herkes bir şey ister, kimse bir şey getirmez.",
+    "Babamın zamanında bu kapıya beyler gelirdi. Şimdi sen geliyorsun.",
+    "Otur bakalım. Ama uzun sürmesin, sırtım ağrıyor.",
+  ] },
+  { id: 'ambitious', name: "Hırslı", desc: "Gözü hep bir üst basamakta; işine yarayanla dost olur.", giftMul: 1.2, greetings: [
+    "{player}! Tam da konuşmak istediğim kişi. Büyük işler, büyük kazançlar...",
+    "Bu kasabada benden büyük biri olmayacak. Bana yardım edene de kapım açık.",
+    "Adın yükseliyor diye duydum. Yükselenlerle iş yapmayı severim.",
+  ] },
+  { id: 'weary', name: "Yorgun", desc: "Çok şey görmüş, çok şey kaybetmiş; artık sadece huzur ister.", giftMul: 1.0, greetings: [
+    "Gel otur. Ayakta konuşacak yaşı geçtim.",
+    "Savaş, vergi, haydut... Hep aynı hikâye. Sen yeni bir şey anlat.",
+    "Hoş geldin. Kapıyı arkandan kapat, rüzgâr kemiklerime işliyor.",
+  ] },
+  { id: 'openhanded', name: "Eli açık", desc: "Verdiğini saymaz, aldığını unutmaz.", giftMul: 1.4, greetings: [
+    "Hoş geldin! Aç mısın? Elbette açsın. Sofra kurulsun!",
+    "Senin gibi yolcular olmasa bu kapı ne işe yarar? Gir, gir.",
+    "Bir şey lazımsa söyle. Bende yoksa komşuda vardır.",
+  ] },
 ];
 
 // ---------------------------------------------------------------- LORD GREETINGS
@@ -317,6 +347,31 @@ export const RELICS = ['gümüş kandil', 'kartal mühür', 'tunç kalkan', 'yaz
 
 // ---------------------------------------------------------------- BARD SONGS
 export const BARD_SONGS = {
+  spring: [
+    ["Kar eridi dağlardan, dere coştu yatağında,", "Kılıçlar bilendi, atlar şahlandı ahırında.", "Bahar gelir sefer gelir, analar kapıda bekler,", "Kimi döner yüzü gülerek, kimi hiç dönmez meğer."],
+    ["Erik dalı çiçek açtı, {place} yollarında,", "Bir yiğit at sürüyor sevdiğinin anısında."],
+  ],
+  summer: [
+    ["Harman yeri toz duman, orak sesi çınlıyor,", "Ekmek pişer tandırda, vergici kapıyı yokluyor."],
+    ["Güneş tepeye dikildi, gölge kalmadı ovada,", "Su tulumu boşaldı, sabır kaldı kafada."],
+  ],
+  autumn: [
+    ["Yapraklar sarardı, kuşlar göçtü güneye,", "Ordular kışlağa döner, yaralılar evine."],
+    ["Bağ bozumu bitti, küpler doldu şarapla,", "{place} meyhanesinde ozan çalar sabaha kadar."],
+  ],
+  winter: [
+    ["Kar yağar sessizce, ocak tüter derinden,", "Dedeler hikâye anlatır, çocuklar dinler yerinden."],
+    ["Kurt ulur dağ başında, nöbetçi üşür surda,", "Bahar gelsin de görelim, kim kalır kim yolda."],
+  ],
+  legend: [
+    ["Derler ki {place} denen yerde bir sır yatar,", "Geceleri taşlar konuşur, rüzgâr ağıt yakar.", "Giden döner mi bilinmez, dönen konuşmaz,", "Ozan da bilmez sonunu, türkü burada durmaz."],
+  ],
+  chief: [
+    ["{name} derler adına, dağlarda gezer,", "Köylü kapısını sürgüler, yolcu yolunu değiştirir.", "Başına {gold} altın konmuş, alan yok hâlâ,", "Bir yiğit çıksa da bitse bu kara bela."],
+  ],
+  fallen_chief: [
+    ["{name} yattı toprağa, dağlar derin bir nefes aldı,", "{winner|in} kılıcı parladı, köylü bayram yaptı."],
+  ],
   victory: [
     ['Sabah oldu, borular çaldı {place} ovasında,', '{winner} sancağı yükseldi rüzgârın sırtında.', 'Kaçtı {loser}, kaçtı ardına bakmadan,', 'Kılıçlar sustu, kuzgunlar doydu akşam olmadan.'],
     ['{count} kişiydi gelen, bir avuç kaldı giden,', 'Bu şarkı {winner|in}, ölümü hiç bilmeyen.'],
