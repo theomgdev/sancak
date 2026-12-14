@@ -3,6 +3,8 @@
 // at the fire after dark, something happens that asks for a word from you: never more than once in three days,
 // always one card with two or three answers, and always skippable.
 
+import { MORE_CAMP_EVENTS } from '../data/campEvents.js';
+
 export const CAMP_HOURS = 4; // hours of waiting before the tents go up
 export function campState(g, p) {
   const now = g.day * 24 + g.hour;
@@ -59,18 +61,26 @@ export const CAMP_EVENTS = [
       { label: 'Yoluna devam etsin', fx: {}, after: 'Karanlığa geri dönüyor.' }] },
 ];
 
+export const ALL_CAMP_EVENTS = [...CAMP_EVENTS, ...MORE_CAMP_EVENTS];
+
 export function campEventDue(g, rng) {
   if (!isPitched(g) || !g.isNight) return false;
   if (g.day - (g.player.lastCampEvent ?? -99) < 3) return false;
   return rng.next() < 0.35;
 }
-export function pickCampEvent(g, rng, { comps = 0, vets = 0, rivals = false }) {
+// What the fire knows about the evening: where, when, who is in the tents.
+export function campFits(e, { comps = 0, vets = 0, rivals = false, biome = null, season = null, wounded = 0, prisoners = 0, troops = 0 }) {
+  return (!e.needsComps || comps >= e.needsComps) && (!e.needsVet || vets > 0) && (!e.needsRivals || rivals)
+    && (!e.biome || e.biome.includes(biome)) && (!e.season || e.season.includes(season))
+    && (!e.needsWounded || wounded > 0) && (!e.needsPrisoners || prisoners > 0) && (!e.minTroops || troops >= e.minTroops);
+}
+export function pickCampEvent(g, rng, ctx) {
   const seen = g.player.campSeen || [];
-  const ok = CAMP_EVENTS.filter(e => (!e.needsComps || comps >= e.needsComps) && (!e.needsVet || vets > 0) && (!e.needsRivals || rivals));
+  const ok = ALL_CAMP_EVENTS.filter(e => campFits(e, ctx));
   const fresh = ok.filter(e => !seen.includes(e.id));
   return rng.pick(fresh.length ? fresh : ok);
 }
 export function markCampEvent(g, e) {
   g.player.lastCampEvent = g.day;
-  const seen = (g.player.campSeen ||= []); seen.push(e.id); if (seen.length > 5) seen.shift();
+  const seen = (g.player.campSeen ||= []); seen.push(e.id); if (seen.length > 12) seen.shift();
 }
