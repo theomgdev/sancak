@@ -60,7 +60,7 @@ export function createPlayer(g, o) {
   const p = g.makeParty('player', o.x, o.y, { leader: h.id, clan: clanId });
   p.morale = 65; h.party = p.id;
   g.player = {
-    heroId: h.id, partyId: p.id, clan: clanId, gold: o.gold ?? 1000, inventory: { goods: { grain: 8, meat: 3, horses: 1 }, items: [] },
+    heroId: h.id, partyId: p.id, clan: clanId, gold: o.gold ?? 1000, inventory: { goods: { ...(o.startGoods || { grain: 8, meat: 3, horses: 1 }) }, items: [] },
     companions: [], prisonerHeroes: [], hostileTo: [], quests: [], doneQuests: 0, safeUntil: 0, waiting: false,
     priceMemory: {}, known: {}, roles: { quartermaster: null, scout: null, surgeon: null, engineer: null },
     mercenaryOf: null, stats: { battles: 0, won: 0, killed: 0, days: 0, traded: 0 }, foodSave: 0,
@@ -489,7 +489,7 @@ export function succeed(g, sim, heir) {
 // waiting at home. They fill the dynasty tree from the first day and are the first heirs.
 export function makePlayerFamily(g, h, clan, rng, picks = []) {
   const age = g.age(h);
-  const lost = picks.includes('revenge'), exiled = picks.includes('exile');
+  const lost = picks.includes('revenge'), exiled = picks.includes('exile'), foundling = picks.includes('foundling');
   const fa = g.makeHero(rng.fork('fa'), { culture: h.culture, female: false, age: age + rng.int(24, 34), clan: clan.id, isLord: false });
   const mo = g.makeHero(rng.fork('mo'), { culture: h.culture, female: true, age: g.age(fa) - rng.int(2, 8), clan: clan.id, isLord: false });
   fa.spouse = mo.id; mo.spouse = fa.id;
@@ -504,7 +504,8 @@ export function makePlayerFamily(g, h, clan, rng, picks = []) {
   const kids = [h, ...sibs].sort((a, b) => a.birthDay - b.birthDay).map(x => x.id);
   fa.children = kids.slice(); mo.children = kids.slice();
   const bury = (x, daysAgo, cause) => { x.alive = false; x.deathDay = g.day - daysAgo; x.deathCause = cause; };
-  if (lost) { const d = rng.int(40, 160); bury(fa, d, 'Eşkıya baskınında öldürüldü'); bury(mo, d, 'Eşkıya baskınında öldürüldü'); }
+  if (foundling) { const d = g.age(h) * 84 + rng.int(0, 60); bury(fa, d, 'Akıbeti bilinmiyor'); bury(mo, d, 'Akıbeti bilinmiyor'); }
+  else if (lost) { const d = rng.int(40, 160); bury(fa, d, 'Eşkıya baskınında öldürüldü'); bury(mo, d, 'Eşkıya baskınında öldürüldü'); }
   else if (exiled) { if (rng.chance(0.5)) bury(fa, rng.int(200, 900), 'Hastalıktan öldü'); }
   else if (rng.chance(0.45)) bury(fa, rng.int(150, 1200), rng.pick(['Hastalıktan öldü', 'Bir seferden dönmedi', 'Kış ateşinden öldü']));
   for (const x of [fa, mo, ...sibs]) clan.members.push(x.id);

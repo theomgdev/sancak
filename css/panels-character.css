@@ -495,3 +495,4 @@
 @media (prefers-reduced-motion: reduce) {
   .skch-badge, .skch-plus, .skch-perk.avail, .skch-side__banner, .skch-acard, .skch-tree__row, .skch-irow { animation: none !important; }
 }
+.skc-bgnote { margin: .45rem 0 0; font-size: .9rem; font-style: italic; color: #e7a08c; line-height: 1.35; }

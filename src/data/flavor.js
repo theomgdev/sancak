@@ -524,6 +524,11 @@ export const BACKGROUNDS = {
     { id: 'merchant_child', title: 'Tüccar Evladı', text: 'Babanın tezgâhında tartıyı, pazarlığı ve gülümseyerek yalan söylemeyi öğrendin.', cultureText: { desert: 'Babanın kervanında baharat kokuları arasında büyüdün.', empire: 'Babanın deposunda eski imparatorluk sikkelerini saydın.' }, attrs: { heart: 1 }, skills: { trade: 15, charm: 10 } },
     { id: 'noble_child', title: 'Konak Çocuğu', text: 'Soylu bir ailenin küçük oğlu ya da kızı olarak, hocalardan ders, seyislerden at bilgisi aldın.', cultureText: { west: 'Şatonun avlusunda tahta kılıçla şövalyecilik oynadın.', north: 'Uzun salonda yarlın dizinin dibinde destanlar dinledin.' }, attrs: { heart: 1 }, skills: { leadership: 10, riding: 10, oneHanded: 5 } },
     { id: 'street', title: 'Sokak Çocuğu', text: 'Kentin arka sokaklarında büyüdün. Kese kesmeyi, kaçmayı ve kimseye güvenmemeyi öğrendin.', attrs: { cunning: 1 }, skills: { roguery: 15, athletics: 10 } },
+    { id: "foundling", title: "Kimsesiz", text: "Bir tapınağın basamaklarına bırakıldın. Rahiplerin çorbası, dilencilerin masalları ve soğuk taşlar seni büyüttü; anneni de babanı da hiç tanımadın.", attrs: {heart: 1}, skills: {medicine: 10, charm: 10}, note: "Ailen yok: ne yardım eden ne de yük olan." },
+    { id: "fisher", title: "Balıkçı Çocuğu", text: "Ağ örmeyi, fırtınayı kokusundan tanımayı ve sabırla beklemeyi öğrendin. Ellerin tuzdan çatlak, gözlerin ufka alışkın.", cultureText: {north: "Babanın teknesinde, buzlu fiyort sularında kürek çektin.", desert: "Vahanın kuyusundan değil, uzak bir kıyının tuzlu sularından geçindin."}, attrs: {grit: 1}, skills: {athletics: 10, throwing: 10} },
+    { id: "farmhand", title: "Köylü Çocuğu", text: "Şafaktan akşama tarlada çalıştın. Sırtın güçlü, sabrın derin; bir yılın emeğinin bir dolu yağmuruyla gidebileceğini erken öğrendin.", attrs: {might: 1}, skills: {athletics: 10, steward: 5, polearm: 5} },
+    { id: "stable", title: "Seyis Çocuğu", text: "Bir hanın ahırında büyüdün. Atların huyunu insanlarınkinden iyi bilirsin; tekme yemeden nala çivi çakmayı da.", cultureText: {steppe: "Bir obanın yılkı sürüsünde, tayların arasında büyüdün."}, attrs: {grit: 1}, skills: {riding: 20} },
+    { id: "miner", title: "Maden Çocuğu", text: "Dağın karnında, kandil ışığında taş taşıdın. Karanlıktan korkmazsın; bir dikmenin ne zaman çökeceğini sesinden anlarsın.", attrs: {might: 1}, skills: {engineering: 10, athletics: 10} },
   ],
   youth: [
     { id: 'caravan', title: 'Kervanlarla Yol Aldın', text: 'Bir kervana katıldın; hanları, geçitleri ve kervan yağmacılarını tanıdın.', attrs: { grit: 1 }, skills: { trade: 10, riding: 10, scouting: 5 } },
@@ -531,6 +536,11 @@ export const BACKGROUNDS = {
     { id: 'hunter', title: 'Avcıya Çıraklık Ettin', text: 'Yaşlı bir avcının peşinde iz sürmeyi, sessizce beklemeyi ve tek okla öldürmeyi öğrendin.', cultureText: { forest: 'Kurt avcılarının peşinde kış ormanlarını dolaştın.', steppe: 'Kartalla av yapan bir ihtiyarın yanında atlı avcılığı öğrendin.' }, attrs: { aim: 1 }, skills: { bow: 15, scouting: 10 } },
     { id: 'scholar', title: 'Kâtiplerin Yanında Okudun', text: 'Bir medresede, bir manastırda ya da bir saray kâtibinin yanında okumayı, hesap yapmayı, ilaç hazırlamayı öğrendin.', attrs: { mind: 1 }, skills: { medicine: 10, steward: 10, engineering: 5 } },
     { id: 'gang', title: 'Bir Çeteye Katıldın', text: 'Gençlik öfkesi seni yanlış insanların yanına sürükledi. Yol kesmeyi, pazarlık etmeyi ve sırtını duvara vermeyi öğrendin.', attrs: { cunning: 1 }, skills: { roguery: 10, oneHanded: 10, charm: 5 } },
+    { id: "squire", title: "Silahtarlık Yaptın", text: "Bir beyin silahlarını taşıdın, atını tımar ettin, ilk mızrağını onun yanında kırdın. Saygıyı ve kibri aynı sofrada gördün.", cultureText: {steppe: "Bir beyin nökeri oldun; at sırtında uyumayı, ok yağmurunda gülmeyi öğrendin.", north: "Bir yarlın kalkan taşıyıcısı oldun; kalkan duvarında ilk kez o zaman durdun."}, attrs: {might: 1}, skills: {riding: 10, polearm: 10, oneHanded: 5} },
+    { id: "sailor", title: "Gemilerde Çalıştın", text: "Bir tüccar gemisinde halat çektin, korsan bayrağı gördün, üç limanda üç ayrı dil öğrendin.", attrs: {grit: 1}, skills: {athletics: 15, trade: 5, throwing: 5} },
+    { id: "wrestler", title: "Panayır Güreşçisi", text: "Panayır meydanlarında yağlanıp güreştin. Omuzların yere geldi, ama her seferinde kalktın; kalabalık seni sevdi.", attrs: {might: 1}, skills: {athletics: 15, charm: 5, oneHanded: 5} },
+    { id: "performer", title: "Cambazlarla Gezdin", text: "Bir cambaz topluluğuyla köy köy dolaştın: hokkabazlık, bıçak atmak ve bir kalabalığın ruhunu okumak.", attrs: {cunning: 1}, skills: {throwing: 15, charm: 10} },
+    { id: "pilgrim", title: "Kutsal Yollarda Yürüdün", text: "Uzak bir türbeye yürüyen kalabalıklara katıldın. Yolda hastalara baktın, yolunu kaybedenlere yol gösterdin.", attrs: {heart: 1}, skills: {scouting: 10, medicine: 10} },
   ],
   adulthood: [
     { id: 'mercenary', title: 'Paralı Asker', text: 'Bir bölüğe yazıldın, üç savaş gördün, iki efendi değiştirdin. Kılıç ekmek, ekmek kılıçtır.', attrs: { might: 1 }, skills: { oneHanded: 10, tactics: 10, leadership: 10 }, gold: 150 },
@@ -539,6 +549,12 @@ export const BACKGROUNDS = {
     { id: 'courtier', title: 'Saray Adamı', text: 'Bir soylunun hizmetinde mektup yazdın, ziyafet düzenledin, entrikaları dinledin.', attrs: { heart: 1 }, skills: { charm: 15, steward: 10, leadership: 5 }, renown: 20 },
     { id: 'smuggler', title: 'Kaçakçı', text: 'Gümrüksüz yollar, gece yükleri ve rüşvet yemiş muhafızlar. Kanunun açıklarını kanundan iyi bildin.', attrs: { cunning: 1 }, skills: { roguery: 15, trade: 10, athletics: 5 }, gold: 300 },
     { id: 'healer', title: 'Sefer Hekimi', text: 'Savaş alanlarının ardında yaraları dikip kemik bağladın; ölümün yüzüne herkesten çok baktın.', attrs: { mind: 1 }, skills: { medicine: 20, steward: 5, engineering: 5 } },
+    { id: "homeless", title: "Evsiz Dilenci", text: "Her şeyini kaybettin. Köprü altlarında uyudun, kapı önlerinde sadaka topladın. Ama sokaklar sana kimsenin bilmediği şeyleri öğretti: kim yalan söyler, kim cömerttir, hangi kapı gece açık kalır.", attrs: {grit: 1, cunning: 1}, skills: {athletics: 15, roguery: 15, charm: 15, scouting: 10}, gold: -960, troops: -4, goods: {grain: -5, meat: -3}, kit: ["club", "rags"], note: "Zor başlangıç: paçavralar, bir sopa, iki dilenci yoldaş ve neredeyse boş bir kese." },
+    { id: "heir", title: "Varlıklı Mirasçı", text: "Babandan kalan bir servet ve adını bilen bir şehir. Altın kapıları açar, ama kılıç tutmayı öğretmez; yolun asıl sınavını henüz vermedin.", attrs: {heart: 1}, skills: {steward: 10, charm: 10, riding: 10}, gold: 2400, renown: 35, troops: 4, goods: {horses: 2, wine: 2}, kitTier: 2, note: "Savaş deneyimin az; dolu kesen de eşkıyanın gözünde." },
+    { id: "farmer", title: "Toprak Sahibi Köylü", text: "Kendi tarlanı sürdün, ambarını doldurdun. Kıtlık yılında köy sana güvendi; sen de yükü taşımayı öğrendin.", attrs: {grit: 1}, skills: {steward: 15, polearm: 10, athletics: 5}, goods: {grain: 12, cheese: 3} },
+    { id: "hermit", title: "İnzivadaki Bilge", text: "Yıllarca bir dağ inzivasında yaşadın: sessizlik, şifalı otlar ve kimsenin okumadığı el yazmaları. Dünyaya döndün, çünkü öğrendiklerin içine sığmadı.", attrs: {mind: 1}, skills: {medicine: 15, engineering: 10, steward: 5} },
+    { id: "outlaw", title: "Eski Haydut", text: "Bir zamanlar yol kestin. Sonra çetenin reisini kendi ellerinle gömdün ve kaçtın. Bazı ormanlarda adın hâlâ fısıltıyla anılır.", attrs: {might: 1}, skills: {oneHanded: 10, roguery: 10, scouting: 10}, gold: 200 },
+    { id: "pitfighter", title: "Çukur Dövüşçüsü", text: "Han bodrumlarında, bahisçilerin bağırışları arasında para için dövüştün. Kırık burnun ve hiç düşmeyen çenen var.", attrs: {might: 1}, skills: {twoHanded: 15, athletics: 10}, gold: 120 },
   ],
   // Event that set you on the road (cosmetic + small bonus)
   calling: [
@@ -546,6 +562,11 @@ export const BACKGROUNDS = {
     { id: 'wanderlust', title: 'Ufkun Çağrısı', text: 'Bir sabah kalktın ve ufuk seni çağırdı. Arkanda bırakacak pek bir şey yoktu.', skills: { scouting: 5, riding: 5 } },
     { id: 'exile', title: 'Sürgün', text: 'Yapmadığın ya da yaptığın bir şey yüzünden yurdundan kovuldun. Artık geri dönmek için bir neden arıyorsun.', skills: { roguery: 5, charm: 5 } },
     { id: 'ambition', title: 'Hırs', text: 'Bir sancağın, bir kalenin, belki bir tahtın hayalini kuruyorsun. Kimse sana bunu veremez; sen alacaksın.', skills: { leadership: 5, trade: 5 } },
+    { id: "oath", title: "Yemin", text: "Ölmekte olan birine bir söz verdin. O söz seni yola çıkardı ve tutulana dek bırakmayacak.", skills: {leadership: 5, charm: 5} },
+    { id: "lostlove", title: "Kayıp Sevda", text: "Sevdiğin biri bir kervanla uzaklara gitti ve dönmedi. Her handa onun adını soruyorsun.", skills: {scouting: 5, charm: 5} },
+    { id: "prophecy", title: "Falcının Sözü", text: "Yaşlı bir kadın avucuna bakıp \"Sancağın çok uzaklardan görünecek\" dedi. Güldün; ama aklından hiç çıkmadı.", skills: {leadership: 5, tactics: 5}, renown: 5 },
+    { id: "debt", title: "Ödenmemiş Hesap", text: "Bir zamanlar biri ailene büyük bir borç bıraktı ve ortadan kayboldu. O hesabı kapatmadan rahat yok.", skills: {trade: 5, roguery: 5}, gold: 100 },
+    { id: "captivity", title: "Tutsaklıktan Kaçış", text: "Yağmacılar seni yakalayıp sattılar. Bir gece zincirini kırdın ve karanlığa koştun. Özgürlüğünü bir daha kimseye bırakmayacaksın.", skills: {athletics: 5, oneHanded: 5} },
   ],
 };
 

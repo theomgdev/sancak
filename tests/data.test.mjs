@@ -249,8 +249,8 @@ test('flavor: templates & pools', () => {
     for (const s in o.skills || {}) assert.ok(SKILL_IDS.has(s), `${where} skill ${s}`);
   };
   for (const c of CULTURE_IDS) checkBonus(F.BACKGROUNDS.origin[c], 'origin ' + c);
-  for (const stage of ['childhood', 'youth', 'adulthood']) {
-    assert.ok(F.BACKGROUNDS[stage].length >= 4 && F.BACKGROUNDS[stage].length <= 6, stage);
+  for (const stage of ['childhood', 'youth', 'adulthood', 'calling']) {
+    assert.ok(F.BACKGROUNDS[stage].length >= 8 && F.BACKGROUNDS[stage].length <= 12, stage);
     for (const ch of F.BACKGROUNDS[stage]) { assert.ok(ch.id && ch.title && ch.text); checkBonus(ch, stage + '.' + ch.id); for (const c in ch.cultureText || {}) assert.ok(CULTURE_IDS.includes(c)); }
   }
   for (const w of F.WANDERERS) { checkBonus(w, 'wanderer ' + w.id); assert.ok(TROOP_CLASSES.includes(w.cls)); assert.ok(w.text.includes('{name}')); for (const c of w.cultures || []) assert.ok(CULTURE_IDS.includes(c)); }

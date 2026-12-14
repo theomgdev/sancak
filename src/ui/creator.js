@@ -8,6 +8,7 @@ import { CULTURES, CULTURE_IDS, makeName } from '../data/cultures.js';
 import { BACKGROUNDS } from '../data/flavor.js';
 import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
+import { GOODS } from '../data/goods.js';
 import { randomFaceForCreator, renderPortrait, PORTRAIT_INFO } from '../gfx/portrait.js';
 import { makeBanner, renderShield, renderBanner, renderCharge, BANNER_OPTIONS, mutateBanner, bannerColors, tinctureRuleOK } from '../gfx/heraldry.js';
 import { clanName } from '../sim/game.js';
@@ -99,23 +100,29 @@ export function chosenBackground(culture, picks = {}) {
   }
   return out;
 }
-export const BASE_ATTR = 2, BASE_SKILL = 5, BASE_GOLD = 1000;
+export const BASE_ATTR = 2, BASE_SKILL = 5, BASE_GOLD = 1000, BASE_TROOPS = 6;
+export const BASE_GOODS = { grain: 8, meat: 3, horses: 1 };
 export function backgroundTotals(list = []) {
   const attrs = Object.fromEntries(ATTRIBUTES.map(a => [a.id, BASE_ATTR]));
   const skills = Object.fromEntries(SKILLS.map(s => [s.id, BASE_SKILL]));
   const focus = Object.fromEntries(SKILLS.map(s => [s.id, 0]));
-  let gold = BASE_GOLD, renown = 0;
+  let gold = BASE_GOLD, renown = 0, troops = BASE_TROOPS, kit = null, kitTier = 1;
+  const goods = { ...BASE_GOODS };
   for (const b of list) {
     if (!b) continue;
     for (const [k, v] of Object.entries(b.attrs || {})) attrs[k] = (attrs[k] || 0) + v;
     for (const [k, v] of Object.entries(b.skills || {})) { skills[k] = (skills[k] || 0) + v; focus[k] = Math.min(5, (focus[k] || 0) + 1); }
-    gold += b.gold || 0; renown += b.renown || 0;
+    for (const [k, v] of Object.entries(b.goods || {})) goods[k] = (goods[k] || 0) + v;
+    gold += b.gold || 0; renown += b.renown || 0; troops += b.troops || 0;
+    if (b.kit) kit = b.kit;
+    if (b.kitTier) kitTier = Math.max(kitTier, b.kitTier);
   }
-  return { attrs, skills, focus, gold, renown };
+  for (const k of Object.keys(goods)) if (goods[k] <= 0) delete goods[k];
+  return { attrs, skills, focus, gold: Math.max(0, gold), renown, troops: Math.max(0, troops), goods, kit, kitTier };
 }
 
-function bestOf(type, culture, fallback) {
-  const pool = Object.values(ITEMS).filter(i => i.type === type && i.tier <= 1);
+function bestOf(type, culture, fallback, maxTier = 1) {
+  const pool = Object.values(ITEMS).filter(i => i.type === type && i.tier <= maxTier);
   const own = pool.filter(i => i.culture === culture).sort((a, b) => b.tier - a.tier || b.price - a.price)[0];
   if (own) return own.id;
   if (fallback && ITEMS[fallback]) return fallback;
@@ -125,13 +132,14 @@ function bestOf(type, culture, fallback) {
 // 3–5 humble starting items: a weapon (by the strongest weapon skill), body armour and a head piece,
 // plus a shield/spear/bow and boots when they fit.
 export function pickStartingKit(culture, background = []) {
-  const sk = backgroundTotals(background).skills;
+  const tot = backgroundTotals(background), sk = tot.skills, mt = tot.kitTier;
+  if (tot.kit) return tot.kit.filter(id => ITEMS[id]);
   const weapons = ['oneHanded', 'twoHanded', 'polearm', 'bow', 'throwing', 'crossbow'];
   const best = weapons.reduce((a, b) => (sk[b] > sk[a] ? b : a), 'oneHanded');
-  const melee = bestOf('1h', culture, 'short_sword');
-  const body = bestOf('body', culture, 'gambeson');
-  const head = bestOf('head', culture, 'leather_cap');
-  const legs = bestOf('legs', culture, 'leather_boots');
+  const melee = bestOf('1h', culture, 'short_sword', mt);
+  const body = bestOf('body', culture, 'gambeson', mt);
+  const head = bestOf('head', culture, 'leather_cap', mt);
+  const legs = bestOf('legs', culture, 'leather_boots', mt);
   let kit;
   if (best === 'bow') kit = ['hunting_bow', 'arrows', melee, body, head];
   else if (best === 'polearm') kit = ['spear', melee, body, head, legs];
@@ -148,6 +156,7 @@ export function buildCreatorResult(st) {
     name: (st.name || '').trim() || 'Adsız', clanName: (st.clanName || '').trim() || 'Adsız Hanedan',
     genes: { ...st.genes }, banner: { ...st.banner }, bannerColor: bannerColors(st.banner).primary,
     background, kit: pickStartingKit(st.culture, background), gold: totals.gold, renown: totals.renown,
+    startTroops: totals.troops, startGoods: totals.goods,
   };
 }
 
@@ -526,9 +535,16 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const out = [];
     for (const [k, v] of Object.entries(o.attrs || {})) out.push(el('span.sk-chip.green.skc-chip--attr', { tip: ATTRIBUTE_INDEX[k]?.desc }, `+${v} ${TXk(ATTRIBUTE_INDEX[k]?.name || k)}`));
     for (const [k, v] of Object.entries(o.skills || {})) out.push(el('span.sk-chip', { tip: SKILL_INDEX[k]?.desc }, `+${v} ${TXk(SKILL_INDEX[k]?.name || k)}`));
-    if (o.gold) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} altın', { p1: fmt(o.gold) })));
+    if (o.gold > 0) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} altın', { p1: fmt(o.gold) })));
+    if (o.gold < 0) out.push(el('span.sk-chip.red', {}, Tt('−{p1} altın', { p1: fmt(-o.gold) })));
     if (o.renown) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} şöhret', { p1: o.renown })));
-    return el('div.skc-chips', {}, out);
+    if (o.troops > 0) out.push(el('span.sk-chip.green', {}, Tt('+{p1} asker', { p1: o.troops })));
+    if (o.troops < 0) out.push(el('span.sk-chip.red', {}, Tt('−{p1} asker', { p1: -o.troops })));
+    for (const [k, v] of Object.entries(o.goods || {})) if (v > 0) out.push(el('span.sk-chip', {}, `+${v} ${TXk(GOODS[k]?.name || k)}`));
+    if (o.kitTier > 1) out.push(el('span.sk-chip.skc-chip--gold', {}, 'İyi teçhizat'));
+    if (o.kit) out.push(el('span.sk-chip.red', {}, 'Paçavra ve sopa'));
+    const box = el('div.skc-chips', {}, out);
+    return o.note ? el('div', {}, box, el('p.skc-bgnote', {}, o.note)) : box;
   }
 
   // =========================================================================================
@@ -599,7 +615,9 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('div.skc-mini', { style: { marginTop: '.8rem' } }, 'Öne çıkan beceriler'),
       Object.entries(tot.skills).filter(([, v]) => v > BASE_SKILL).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) =>
         el('div.skc-tally__skill', { tip: SKILL_INDEX[k]?.desc }, el('span', {}, SKILL_INDEX[k]?.name), el('i.skc-tally__bar', {}, el('i', { style: { width: Math.min(100, v / 60 * 100) + '%' } })), el('b', {}, v))),
-      el('div.skc-tally__gold', {}, el('span', {}, 'Kese'), el('b', {}, fmt(tot.gold) + ' altın')));
+      el('div.skc-tally__gold', {}, el('span', {}, 'Kese'), el('b', {}, Tt('{p1} altın', { p1: fmt(tot.gold) }))),
+      el('div.skc-tally__gold', {}, el('span', {}, 'Yanındakiler'), el('b', {}, Tt('{p1} kişi', { p1: tot.troops }))),
+      tot.renown ? el('div.skc-tally__gold', {}, el('span', {}, 'Şöhret'), el('b', {}, String(tot.renown))) : null);
     return el('div.skc-pane-bg', {}, el('div.skc-bgmain', {}, thread, el('h3.skc-stagetitle', {}, cur.title), opts), side);
   }
   function pips(n, max) { return Array.from({ length: max }, (_, i) => el('i' + (i < n ? '.on' : ''))); }
