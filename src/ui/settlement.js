@@ -1,5 +1,7 @@
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
+import { openSarraf, collectorAtGate } from './lender.js';
+import { sarrafOf } from '../sim/lender.js';
 import { t as Tt, tx } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
@@ -70,7 +72,7 @@ export function openSettlement(ctx, s) {
   const g = ctx.g;
   const p = playerParty(g), me = playerHero(g);
   if (s.kind === 'hideout') return hideout(ctx, s);
-  return gate(ctx, s).then(async ok => ok && (s.kind !== 'town' || await maybeStreetAmbush(ctx, s)) ? inside(ctx, s) : null);
+  return gate(ctx, s).then(async ok => ok && (s.kind !== 'town' || await maybeStreetAmbush(ctx, s)) && (s.kind !== 'town' || await collectorAtGate(ctx, s)) ? inside(ctx, s) : null);
 }
 
 async function gate(ctx, s) {
@@ -222,6 +224,7 @@ function inside(ctx, s) {
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
         act('Atölyeler', async () => { const m = await import('./commerce.js'); m.openWorkshops({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Atölye satın al, büyüt, dönüştür' });
+        act('Sarraf', () => openSarraf(ctx, s, () => { drawSide(); drawHead(); }), { tip: 'Borç al, emanet bırak, defterine bak' });
         act('Kervansaray', async () => { const m = await import('./commerce.js'); m.openCaravanserai({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Kendi kervanını donat ve yola çıkar' });
       }
       if (s.kind !== 'village' && s.owner === g.player.clan) {
@@ -269,6 +272,7 @@ function inside(ctx, s) {
       if (v === 'market' || v === 'village') {
         for (const n of notables) add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { female: n.female, highlight: hasQuest(g, n) });
         add('x:merchant', 'Pazarcı', 'Satıcı', 'merchant', null);
+        if (s.kind === 'town') { const sr = sarrafOf(g, s); add('x:sarraf', sr.name, 'Sarraf', 'merchant', null, { female: sr.female, highlight: (g.player.loans || []).some(l => l.town === s.id && l.next - g.day <= 2) }); }
       } else if (v === 'tavern') {
         add('x:innkeeper', 'Hancı', 'Meyhane sahibi', 'innkeeper', null);
         for (const w of wanderersIn(g, s)) add('w:' + w.id, w.name, w.title || 'Gezgin', 'wanderer', ctx.heroPortrait(w, 96), { female: w.female, highlight: true });
@@ -331,6 +335,7 @@ function inside(ctx, s) {
       else if (rid === 'bard') await bardTalk(ctx, s, { oldBard: () => bard(ctx, s) });
       else if (rid === 'gambler') await gamble(ctx, s);
       else if (rid === 'broker') await broker(ctx, s);
+      else if (rid === 'sarraf') { openSarraf(ctx, s, () => { drawSide(); drawHead(); }); return; }
       else if (rid === 'merchant') ctx.openTrade(s);
       else if (rid === 'smith') ctx.openTrade(s);
       else if (rid === 'herald') await arena(ctx, s);

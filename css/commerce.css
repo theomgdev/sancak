@@ -57,3 +57,28 @@
 .sk-sm__name { width: 100%; background: var(--ink-2); border: 1px solid var(--ink-4); color: var(--vellum); font: inherit; padding: .35rem .5rem; }
 .sk-sm__spark { animation: sk-sm-flash .6s ease-out; }
 @keyframes sk-sm-flash { 0% { filter: brightness(2.2) saturate(1.6); } 100% { filter: none; } }
+
+/* sarraf */
+.sk-lend__top { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.sk-lend__art { border: 1px solid rgba(184,144,62,.35); box-shadow: inset 0 0 30px rgba(0,0,0,.5); }
+.sk-lend__hello { font-size: 1.08rem; color: var(--vellum); margin: 0 0 .6rem; line-height: 1.45; }
+.sk-lend__sum { display: flex; gap: 1.4rem; flex-wrap: wrap; }
+.sk-lend__sum > div, .sk-lend__calc > div { display: flex; flex-direction: column; }
+.sk-lend__sum b { font-family: var(--display); font-size: 1.35rem; color: var(--gold-hi); }
+.sk-lend__sum b.neg { color: #e0846c; } .sk-lend__sum b.pos { color: #8fc7a8; }
+.sk-lend__note { font-size: .86rem; margin: .6rem 0 0; }
+.sk-lend__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .9rem; }
+.sk-lend__card { padding: .8rem .95rem; background: linear-gradient(180deg, rgba(61,54,43,.55), rgba(34,30,24,.7)), var(--grain); border: 1px solid rgba(184,144,62,.22); display: flex; flex-direction: column; gap: .5rem; }
+.sk-lend__card h3 { font-family: var(--display); color: var(--gold-hi); margin: 0; font-size: 1.15rem; font-weight: normal; }
+.sk-lend__card p { margin: 0; line-height: 1.4; }
+.sk-lend__calc { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+.sk-lend__calc b { font-size: 1.1rem; }
+.sk-lend__range { width: 100%; accent-color: #c9a04a; }
+.sk-lend__fine { font-size: .82rem; font-style: italic; }
+.sk-lend__loan { border-top: 1px dashed rgba(184,144,62,.25); padding-top: .5rem; display: flex; flex-direction: column; gap: .3rem; }
+.sk-lend__loan.warn { box-shadow: inset 3px 0 0 #c9a04a; padding-left: .5rem; }
+.sk-lend__loan.late { box-shadow: inset 3px 0 0 #a33a2a; padding-left: .5rem; }
+.sk-lend__lh { display: flex; justify-content: space-between; align-items: center; }
+.sk-lend__lr { display: flex; gap: .8rem; flex-wrap: wrap; font-size: .92rem; }
+.sk-lend__la { display: flex; gap: .4rem; flex-wrap: wrap; }
+@media (max-width: 700px) { .sk-lend__top { grid-template-columns: 1fr; } .sk-lend__art { justify-self: center; } }

@@ -1,4 +1,5 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
+import { lenderDay } from './lender.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
@@ -763,7 +764,7 @@ export class Sim {
     this.politics();
     this.life();
     this.plagueDaily();
-    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); g.deliverNews(); }
+    if (g.player) { armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
     g.emit('day');
   }
