@@ -73,7 +73,7 @@ async function heads(ctx, s) {
   const lines = chiefRumors(g, s.x, s.y).map(o => {
     const sure = !g.player.known[o.lair.id] && rng.next() < o.sure;
     if (sure) { g.player.known[o.lair.id] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
-    const where = g.player.known[o.lair.id] ? Tt('yuvası {p1}', { p1: o.lair.name }) : Tt('{p1}, {p2} günlük yolda bir yerde saklanıyor', { p1: o.dir, p2: o.days });
+    const where = g.player.known[o.lair.id] ? Tt('yuvası {p1}', { p1: o.lair.name }) : Tt('{p1}, {p2} günlük yolda bir yerde saklanıyor', { p1: Tt(o.dir), p2: o.days });
     return Tt('<p><b>{p1}</b> · {p2}, {p3}. Başında <b>{p4}</b> altın. {p5}Derler ki {p6}.{p7}</p>', { p1: o.c.name, p2: TEMPERS[o.c.temper].name.toLowerCase(), p3: famed(o.c), p4: fmt(bounty(o.c)), p5: o.c.villages ? (Tt('{p1} köy bastı.', { p1: o.c.villages }) + ' ') : '', p6: where, p7: sure ? ' <span class="pos">(Haritana işaretledin.)</span>' : '' });
   });
   await choice('Ödüllü başlar', Tt('<p>Hancı sesini alçaltıyor: <i>“Duvara asılı fermanları okuyamayanlar bana sorar.”</i></p>{p1}', { p1: lines.join('') }), [{ label: 'Akılda tutarım', primary: true }], { cls: 'sk-enc' });

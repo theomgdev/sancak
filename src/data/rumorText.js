@@ -1,0 +1,20 @@
+// What the taverns say, built from what is really happening (see src/sim/rumors.js). Turkish source; English in en.js.
+export const RUMOR_TEXT = {
+  hideout: ["{dir}, {place} denen yerde haydutlar yuvalanmış. Odun toplamaya giden iki çocuk dönmemiş.", "Çobanlar {place} tarafında gece ateş yakıldığını görmüş. Orada çoban yok; demek ki başkaları var.", "{near} yolunda soyulan bir tüccar, haydutların {place} yönüne kaçtığını yemin ederek anlatıyor."],
+  lord: ["{lord}, {count} kişilik bir kolla {near} yakınlarında görülmüş. Atlar terliymiş; acelesi var demek.", "Dün {near} hanında {lord|in} adamları konaklamış. Ödemeden gittiler diyorlar.", "{lord} {near} taraflarında dolaşıyormuş. Bir bey o kadar askerle boşuna yürümez."],
+  siege: ["{place} kuşatma altında! {lord|in} çadırları surların dibine kurulmuş; içeride ekmek azalıyormuş.", "{place|den} kaçan bir değirmenci, {lord|in} mancınıklarının gece gündüz taş attığını anlatıyor."],
+  war: ["{realm} ile {enemy} savaşta. Ulufesini alan asker gülüyor, tarlasını süremeyen köylü ağlıyor.", "Sınırda {enemy} bayrakları görülmüş. Pazarda tuz ve demir fiyatı şimdiden fırladı."],
+  peace: ["{realm} şimdilik kimseyle savaşta değil. Tüccarlar dua ediyor ki böyle kalsın.", "Barış uzun sürdü, demirciler iş bulamıyor. Bazıları kılıç yerine saban dövüyor."],
+  weak: ["{castle} surlarında bu ara {count} kişi ya var ya yok. Beyi askerleri seferde tutuyor.", "{castle|den} gelen bir aşçı, garnizonun {count} kişiye düştüğünü, kazanların yarı boş kaldığını söylüyor."],
+  tourney: ["{town|de} {days} gün sonra turnuva var! Kazanan hem altını hem bir hanımın mendilini alacakmış.", "{town} meydanında tribünler kuruluyor. {days} gün içinde mızraklar kırılacak."],
+  tourney_now: ["{town|de} turnuva başladı! Koşan yetişir."],
+  raided: ["{village} yağmalanmış. Ambarlar boş, köylüler ormanda saklanıyor; ekmek bulan dua ediyor.", "{village|den} kaçanlar yollarda. Kucaklarında çocuk, sırtlarında ne kurtardılarsa."],
+  captive: ["{lord} esir düşmüş! {captor} onu zincirde tutuyormuş. Fidyesi bir köy eder.", "{lord|in} ailesi fidye parası arıyor. {captor} kolay bırakmazmış."],
+  unwed: ["{clan} hanedanından {lord} hâlâ evlenmemiş. Talipler kapıda kuyruk, ama hiçbiri beğenilmemiş.", "{lord} için çöpçatanlar dolaşıyormuş. Hanedan, iyi bir soydan gelin ya da damat istiyor."],
+  caravan: ["{town|den} yüklü bir kervan çıkmış, {dest} yolunda. Develerin sırtı yere değiyormuş.", "{dest} yolunda bir kervan var; muhafızı azmış. Bunu haydutlara söyleme ama."],
+  rich: ["{town} hiç bu kadar zengin olmamıştı. Lonca ustaları ipek giyiyor, dilenciye bile gümüş düşüyor."],
+  poor: ["{town|de} işler kötü. Pazarda tezgâhların yarısı boş, genç adamlar asker yazılmak için kapı kapı dolaşıyor."],
+  fame_hi: ["{player} denen bir bey varmış; adını duyan haydut yolunu değiştiriyormuş. Sen tanır mısın?", "Ozanlar {player} üstüne türkü yakmış. Bazı yerleri uydurma, ama kim sayar."],
+  fame_lo: ["{player} mi? Hiç duymadım. Ama adın türkülere geçmek istiyorsan, yollar haydut dolu."],
+  bounty: ["{realm} senin başına {gold} altın koymuş, biliyor muydun? Ben bir şey demedim, sen de duymadın."],
+};

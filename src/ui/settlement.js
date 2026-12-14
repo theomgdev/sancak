@@ -4,6 +4,7 @@ import { t as Tt } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
 import { featuresNear } from '../world/features.js';
+import { pickRumor, heardRumor } from '../sim/rumors.js';
 import { HOLDINGS, holdingAt, canHold, buyHolding, sellHolding, repairHolding, repairCost, holdingYield, maxHoldings, holdings, SELL_BACK } from '../sim/homestead.js';
 import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
@@ -456,10 +457,22 @@ async function rumor(ctx, s) {
   const lord = Object.values(g.heroes).find(h => h.alive && h.isLord && g.kingdomOfClan(h.clan) === k);
   const bt = BANDIT_TYPES.find(b => b.biomes.includes(g.world.biome(s.x, s.y))) || BANDIT_TYPES[0];
   const vars = { town: t.name, good: GOODS[rng.pick(Object.keys(GOODS))].name.toLowerCase(), village: g.settlementsNear(s.x, s.y, 200, ['village'])[0]?.name || s.name, realm: k?.name || 'krallık', enemy: enemy?.name || 'komşular', lord: lord?.name || 'Bir bey', rival: 'rakibi', castle: g.settlementsNear(s.x, s.y, 300, ['castle'])[0]?.name || s.name, bandits: bt.name, count: rng.int(12, 40), player: playerHero(g).name, notable: s.notables?.[0]?.name || 'Biri', gold: rng.int(300, 900), name: 'o yabancı' };
-  let line = pickLine(rng, RUMORS, vars);
-  { const fs = featuresNear(g.world, s.x, s.y, 900); if (fs.length && rng.next() < 0.3) { const f = rng.pick(fs); line = Tt('{p1} için anlatılan bir şey var. {p2}', { p1: f.name, p2: f.legend }); } }
+  let line = '', note = '';
+  // Mostly true news read off the world; now and then a legend or plain tavern talk, as taverns go.
+  const roll = rng.next();
+  const real = roll < 0.78 ? pickRumor(g, s, rng) : null;
+  if (real) {
+    line = fill(real.text, real.vars); heardRumor(g, real);
+    const mark = real.apply?.(g, ctx);
+    if (mark === 'lair') note = Tt('<p class="sk-tipline">Haritana işaretledin.</p>');
+    if (mark === 'garrison') note = Tt('<p class="sk-tipline">Garnizon sayısını not ettin.</p>');
+  } else {
+    const fs = featuresNear(g.world, s.x, s.y, 900);
+    if (fs.length && roll < 0.9) { const f = rng.pick(fs); line = Tt('{p1} için anlatılan bir şey var. {p2}', { p1: f.name, p2: f.legend }); }
+    else line = pickLine(rng, RUMORS, vars);
+  }
   if (g.player.gold >= 2) g.player.gold -= 2;
-  await choice('Meyhane dedikodusu', `<p><i>“${line}”</i></p>${tipText}`, [{ label: 'Bir kadeh daha', primary: true }]);
+  await choice('Meyhane dedikodusu', `<p><i>“${line}”</i></p>${note}${tipText}`, [{ label: 'Bir kadeh daha', primary: true }]);
 }
 async function bard(ctx, s) {
   const g = ctx.g, rng = new RNG(hash(g.day, hashStr(s.id), 9));
