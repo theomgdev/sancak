@@ -231,8 +231,8 @@ export function styleFor(culture, kind, wealth = 0.5, season = 'summer') {
   }
   if (kind === 'market') s.floor = culture === 'steppe' ? 'earth' : culture === 'desert' ? 'sandstone' : 'cobbles';
   if (kind === 'arena') s.floor = 'sand';
-  if (kind === 'village' || kind === 'camp') s.floor = culture === 'desert' ? 'sandground' : 'grass';
-  if ((kind === 'village' || kind === 'camp' || kind === 'market') && season === 'winter' && culture !== 'desert') s.snowGround = true;
+  if (kind === 'village' || kind === 'camp' || (kind === 'temple' && OPEN_TEMPLES.has(culture))) s.floor = culture === 'desert' ? 'sandground' : 'grass';
+  if ((kind === 'village' || kind === 'camp' || kind === 'market' || (kind === 'temple' && OPEN_TEMPLES.has(culture))) && season === 'winter' && culture !== 'desert') s.snowGround = true;
   return s;
 }
 
@@ -2572,7 +2572,7 @@ function drawSkyline(c, L, E, lit, r) {
         x += bw + (layer ? 0 : 4);
       }
     }
-  } else if (L.kind === 'village' || L.kind === 'camp') {
+  } else if (L.kind === 'village' || L.kind === 'camp' || (L.kind === 'temple' && L.outdoor)) {
     // fields and tree lines
     const g = L.style.snowGround ? C('#c8ccd0') : cul === 'desert' ? C('#b89a68') : mixc('#4a5a2a', '#6a6a3a', L.season === 'autumn' ? 0.7 : 0.2);
     fillR(c, X0, fy - 30, X1 - X0, 40, css(mulc(g, 0.7)));
