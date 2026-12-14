@@ -55,8 +55,9 @@ export class Game {
   dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : Tt('{p1}, {p2}. gün, {p3}', { p1: SEASON_TR[this.season], p2: this.dayOfSeason, p3: this.year }); }
   age(h) { return (this.day - h.birthDay) / DAYS_PER_YEAR; }
 
-  notify(text, kind = 'info', ref = null) {
-    const n = { text, kind, ref, day: this.day, hour: Math.floor(this.hour) };
+  // big: an important line that is also announced in the middle of the screen (see ui/ui.js announce)
+  notify(text, kind = 'info', ref = null, big = false) {
+    const n = { text, kind, ref, day: this.day, hour: Math.floor(this.hour) }; if (big) n.big = true;
     this.notices.push(n); if (this.notices.length > 200) this.notices.shift();
     this.emit('notice', n);
   }
@@ -65,7 +66,7 @@ export class Game {
   notifyFrom(x, y, text, kind = 'info', ref = null, own = false) {
     const pp = this.parties[this.player?.partyId];
     const days = own || !pp ? 0 : Math.min(NEWS_MAX_DAYS, Math.floor(Math.hypot(x - pp.x, y - pp.y) / NEWS_PER_DAY));
-    if (!days) return this.notify(text, kind, ref);
+    if (!days) return this.notify(text, kind, ref, own);
     (this.player.news ||= []).push({ text, kind, ref, x, y, at: this.day + days, day: this.day });
   }
   deliverNews(pred = n => n.at <= this.day) {

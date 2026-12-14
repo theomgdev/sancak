@@ -104,6 +104,20 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: 
 .sk-toast.good { box-shadow: inset 3px 0 0 var(--gold-hi), 0 0 0 1px rgba(224,189,106,.4), 0 6px 18px rgba(0,0,0,.5); }
 .sk-toast__mark { width: 7px; height: 7px; margin-top: .45em; background: var(--gold); transform: rotate(45deg); flex: 0 0 auto; }
 @keyframes skt-in { from { opacity: 0; transform: translateX(24px); } }
+/* important news: a lit band across the middle of the screen, read at a glance, gone on its own */
+.sk-announce { position: fixed; left: 0; right: 0; top: 30%; z-index: 58; display: flex; justify-content: center; pointer-events: none; animation: ska-in .5s cubic-bezier(.2,.8,.25,1) both; }
+.sk-announce.out { animation: ska-out .45s ease-in both; }
+.sk-announce__band { pointer-events: auto; cursor: pointer; max-width: min(760px, 92vw); padding: .9rem 3.2rem 1rem; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(21,19,15,.94) 40%, rgba(21,19,15,.0) 100%);
+  --ac: var(--gold-hi); }
+.sk-announce.war .sk-announce__band { --ac: #d06a52; } .sk-announce.peace .sk-announce__band { --ac: var(--verdigris-hi); } .sk-announce.family .sk-announce__band { --ac: #d7a6c4; }
+.sk-announce__head { font-family: var(--display); font-size: .82rem; letter-spacing: .32em; text-transform: uppercase; color: var(--ac); display: flex; align-items: center; justify-content: center; gap: .8rem; }
+.sk-announce__head::before, .sk-announce__head::after { content: ''; width: 64px; height: 1px; background: linear-gradient(90deg, transparent, var(--ac)); }
+.sk-announce__head::after { transform: scaleX(-1); }
+.sk-announce__text { margin-top: .35rem; font-family: var(--display); font-size: clamp(1.15rem, 2.1vw, 1.7rem); line-height: 1.25; letter-spacing: .03em; color: var(--vellum); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
+@keyframes ska-in { from { opacity: 0; transform: translateY(10px) scale(.97); letter-spacing: .08em; } }
+@keyframes ska-out { to { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .sk-announce, .sk-announce.out { animation-duration: .01s; } }
 
 /* ---------- choice dialog ---------- */
 .sk-choice .sk-panel__sheet { width: min(760px, 95vw); }

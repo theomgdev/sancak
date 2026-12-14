@@ -92,7 +92,7 @@ export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
     if (h.isPlayer) {
       if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(Tt('{p1} becerin {p2} oldu. Yeni bir yetenek seçebilirsin.', { p1: sk.name, p2: nl }), 'good', { type: 'character' });
       const lv = characterLevelFromXp(h.xp);
-      if (lv > h.level) { const gained = lv - h.level; h.level = lv; h.unspentFocus += gained; if (lv % 3 === 0) h.unspentAttr++; g.notify(Tt('Seviye atladın: {p1}. Odak puanı kazandın.', { p1: lv }), 'good', { type: 'character' }); }
+      if (lv > h.level) { const gained = lv - h.level; h.level = lv; h.unspentFocus += gained; if (lv % 3 === 0) h.unspentAttr++; g.notify(Tt('Seviye atladın: {p1}. Odak puanı kazandın.', { p1: lv }), 'good', { type: 'character' }, true); }
     }
   }
 }
@@ -288,7 +288,7 @@ export function addRenown(g, n, why) {
   const c = playerClan(g); c.renown += n;
   while (c.tier < 6 && c.renown >= TIER_RENOWN[c.tier + 1]) {
     c.tier++;
-    g.notify(Tt('Hanedanın {p1}. katmana yükseldi! Bölük sınırın arttı, yeni kapılar açılıyor.', { p1: c.tier }), 'good', { type: 'clan' });
+    g.notify(Tt('Hanedanın {p1}. katmana yükseldi! Bölük sınırın arttı, yeni kapılar açılıyor.', { p1: c.tier }), 'good', { type: 'clan' }, true);
     g.chronicle(Tt('{p1} hanedanı ün kazanarak {p2}. katmana yükseldi.', { p1: c.name, p2: c.tier }));
   }
 }
@@ -362,14 +362,14 @@ export function playerDaily(g, sim) {
   for (const { h, v } of holdingsDaily(g, new RNG(hash(g.day, 9091)))) g.notify(Tt('{p1} yağmalandı; oradaki {p2} yandı. Köye uğrayıp onartabilirsin.', { p1: v.name, p2: HOLDINGS[h.kind].name.toLowerCase() }), 'war', { type: 'settlement', id: v.id });
   for (const e of liesDaily(g)) {
     if (e.type === 'doubt') g.notify(Tt('{p1} anlattıklarını sorgulamaya başladı. {p2} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.', { p1: e.lord.name, p2: DOUBT_DAYS }), 'war', { type: 'hero', id: e.lord.id });
-    else { g.notify(Tt('{p1} yalanını ortaya çıkardı. Adın lekelendi (ün {p2}).', { p1: e.lord.name, p2: e.renown }), 'war', { type: 'hero', id: e.lord.id }); addTrait(g, 'honor', -4); g.chronicle(Tt('{p1} hakkındaki bir yalan, {p2} sarayında ortaya çıktı.', { p1: playerHero(g).name, p2: e.lord.name })); }
+    else { g.notify(Tt('{p1} yalanını ortaya çıkardı. Adın lekelendi (ün {p2}).', { p1: e.lord.name, p2: e.renown }), 'war', { type: 'hero', id: e.lord.id }, true); addTrait(g, 'honor', -4); g.chronicle(Tt('{p1} hakkındaki bir yalan, {p2} sarayında ortaya çıktı.', { p1: playerHero(g).name, p2: e.lord.name })); }
   }
   for (const m of missionsDaily(g)) {
     if (m.none) g.notify(Tt('{p1} geri döndü: gönderdiğin bey artık hayatta değil.', { p1: m.c.name }), 'info');
     else if (m.caught) g.notify(Tt('{p1} {p2} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.', { p1: m.c.name, p2: m.lord.name }), 'war', { type: 'hero', id: m.lord.id });
     else g.notify(Tt('{p1} döndü ve bir sır getirdi: {p2}\'in {p3}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.', { p1: m.c.name, p2: m.lord.name, p3: SECRETS[m.kind].name }), 'good', { type: 'hero', id: m.lord.id });
   }
-  { const r = enlistedDaily(g); if (r?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: r.promoted }), 'good'); }
+  { const r = enlistedDaily(g); if (r?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: r.promoted }), 'good', null, true); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;
   pl.stats.days++;

@@ -116,12 +116,37 @@ export function tabs(defs, initial = 0, onChange = null) {
 
 // ----- toasts -------------------------------------------------------------------------------
 let toastHost = null;
-export function toast(text, kind = 'info', onClick = null) {
+// Two levels: a plain toast slides in at the side; an important one ({ big: true }) is announced once in
+// the middle of the screen, large and readable, then settles into the side list like any other.
+export function toast(text, kind = 'info', onClick = null, opts = null) {
+  if (opts && opts.big) announce(text, kind, onClick);
   if (!toastHost) { toastHost = el('div.sk-toasts'); document.body.append(toastHost); }
   const t = el('div.sk-toast.' + kind, { onclick: () => { onClick && onClick(); t.remove(); } }, el('i.sk-toast__mark'), el('span', {}, text));
   toastHost.prepend(t);
   while (toastHost.children.length > 6) toastHost.lastChild.remove();
   setTimeout(() => t.classList.add('fade'), 6500); setTimeout(() => t.remove(), 7300);
+}
+
+// ----- announcements: one important line at a time, centred over the map ---------------------
+const annQueue = []; let annOn = false;
+const ANN_HEAD = { war: 'Haber', peace: 'Barış', family: 'Hanedan', good: 'Müjde', info: 'Haber' };
+export function announce(text, kind = 'info', onClick = null) {
+  if (annQueue.length >= 3) return; // a burst becomes plain toasts; the side list already has them
+  annQueue.push({ text, kind, onClick }); if (!annOn) nextAnnounce();
+}
+function nextAnnounce() {
+  const a = annQueue.shift(); if (!a) { annOn = false; return; }
+  annOn = true;
+  const plain = String(a.text).replace(/<[^>]*>/g, '');
+  const ms = Math.min(6000, 2600 + plain.length * 35);
+  const box = el('div.sk-announce.' + a.kind, { role: 'status', 'aria-live': 'polite', onclick: () => { a.onClick && a.onClick(); done(); } },
+    el('div.sk-announce__band', {},
+      el('div.sk-announce__head', {}, ANN_HEAD[a.kind] || ANN_HEAD.info),
+      el('div.sk-announce__text', {}, a.text)));
+  document.body.append(box);
+  let gone = false;
+  const done = () => { if (gone) return; gone = true; box.classList.add('out'); setTimeout(() => { box.remove(); nextAnnounce(); }, 450); };
+  setTimeout(done, ms);
 }
 
 // ----- dialog (choice) ----------------------------------------------------------------------

@@ -134,3 +134,22 @@
   .sk-hud__hp { width: 110px; }
   .sk-hud__region { font-size: 1.5rem; top: 30%; white-space: normal; width: 90vw; }
 }
+
+/* "Burada" menu: what can be done on this spot */
+.sk-herebtn.on { --c: var(--ink-4); }
+.sk-here { position: fixed; z-index: 62; width: 320px; padding: .45rem; background: rgba(21,19,15,.97); box-shadow: 0 0 0 1px rgba(184,144,62,.3), 0 12px 32px rgba(0,0,0,.6);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); animation: skh-in .16s ease-out both; }
+.sk-here__head { display: flex; align-items: baseline; gap: .6rem; padding: .2rem .45rem .45rem; border-bottom: 1px solid rgba(184,144,62,.18); margin-bottom: .3rem; }
+.sk-here__head b { font-family: var(--display); font-weight: 400; letter-spacing: .08em; color: var(--gold-hi); }
+.sk-here__head span { font-size: .8rem; color: var(--vellum-faint); font-style: italic; }
+.sk-here__row { display: grid; grid-template-columns: 30px 1fr; gap: .6rem; align-items: center; width: 100%; text-align: left; padding: .45rem .45rem; border: 0; background: transparent; cursor: pointer; }
+.sk-here__row:hover, .sk-here__row:focus-visible { background: rgba(224,189,106,.08); outline: none; }
+.sk-here__row.off { cursor: default; opacity: .55; }
+.sk-here__row.off:hover { background: transparent; }
+.sk-here__ic { width: 30px; height: 30px; display: grid; place-items: center; color: var(--gold-hi); background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(184,144,62,.25); }
+.sk-here__ic svg { width: 18px; height: 18px; }
+.sk-here__txt b { display: block; font-weight: 500; }
+.sk-here__txt small { display: block; font-size: .8rem; line-height: 1.25; color: var(--vellum-dim); }
+.sk-here__row.off small { color: #d08a72; }
+@keyframes skh-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 700px) { .sk-here { width: min(320px, 94vw); } }

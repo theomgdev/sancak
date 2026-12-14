@@ -27,6 +27,7 @@ import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { companionsJudge } from './ui/livelihood.js';
 import { openHunt } from './ui/hunt.js';
+import { openHere } from './ui/here.js';
 import { strainsOf, strainSeen, strainLine } from './sim/strain.js';
 import { runCampEvent } from './ui/camp.js';
 import { campState, campEventDue } from './sim/camp.js';
@@ -265,7 +266,7 @@ function startGame(g) {
   ctx.g = g; ctx.sim = new Sim(g);
   preloadScreens();
   initMap(g);
-  g.on('notice', n => { if (n.kind !== 'info' || n.ref) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null); });
+  g.on('notice', n => { if (n.kind !== 'info' || n.ref || n.big) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null, n.big ? { big: true } : null); });
   g.on('realm', () => { settDirty = true; });
   g.on('owner', () => { settDirty = true; });
   g.on('hour', () => {
@@ -444,7 +445,7 @@ function playerDied() {
     el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
       if (!succeed(g, ctx.sim, h)) return;
       P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
-      toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: TXm(c.name) }), 'family'); hud.refresh(); autosave();
+      toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: TXm(c.name) }), 'family', null, { big: true }); hud.refresh(); autosave();
     } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
@@ -562,7 +563,7 @@ const hud = {
           el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
           el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
           this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.' }, 'Bekle'),
-          el('button.sk-btn.small', { onclick: () => openHunt(ctx), title: 'Yarım gün ava çık ya da su kenarındaysan balık tut. Birkaç günlük erzak getirir.' }, 'Avlan'),
+          this.hereBtn = el('button.sk-btn.small.sk-herebtn', { onclick: (e) => openHere(ctx, e.currentTarget), title: 'Olduğun yerde yapılabilecekler: kamp, av, balık ve dahası', 'aria-haspopup': 'menu' }, 'Burada ▾'),
           el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, '⌖'),
         ),
         el('div.sk-hud__stats', {},

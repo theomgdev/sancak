@@ -61,7 +61,7 @@ export function foundKingdom(g, sim, name, short) {
   c.influence = (c.influence || 0) + 50;
   addRenown(g, 100);
   g.chronicle(Tt('{p1}, {p2} adıyla yeni bir taç ilan etti. {p3} {p4} çok yaşa!', { p1: h.name, p2: k.name, p3: cult.rulerTitle, p4: h.name }));
-  g.notify(Tt('{p1} kuruldu. Artık {p2} sensin.', { p1: k.name, p2: cult.rulerTitle }), 'good', { type: 'kingdom', id });
+  g.notify(Tt('{p1} kuruldu. Artık {p2} sensin.', { p1: k.name, p2: cult.rulerTitle }), 'good', { type: 'kingdom', id }, true);
   g.emit('realm', k);
   g.emit('owner', {});
   return k;
@@ -127,7 +127,7 @@ export function acceptDefection(g, sim, h) {
   for (const q of Object.values(g.parties)) if (q.clan === c.id) { q.kingdom = pk.id; q.army = null; }
   changeRelation(g, h, 10);
   g.chronicle(Tt('{p1}, {p2}{p3} sancağı altına girdi.', { p1: c.name, p2: old ? old.name + ' tacını bırakıp ' : '', p3: pk.name }));
-  g.notify(Tt('{p1} krallığına katıldı.', { p1: c.name }), 'good', { type: 'clan', id: c.id });
+  g.notify(Tt('{p1} krallığına katıldı.', { p1: c.name }), 'good', { type: 'clan', id: c.id }, true);
   if (old && off.landed && !old.wars.includes(pk.id)) sim.declareWar(old, pk);
   if (old) sim.checkKingdomDeath(old);
   g.emit('owner', {});

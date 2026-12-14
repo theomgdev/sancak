@@ -5166,6 +5166,18 @@ export default {
   "Refah {p1} · Garnizon {p2} · Milis {p3}": "Prosperity {p1} · Garrison {p2} · Militia {p3}",
   "Garnizon {p1} · Sur {p2}. derece": "Garrison {p1} · Walls level {p2}",
   "{p1} hane · {p2}": "{p1} hearths · {p2}",
+  "Müjde": "Good news",
+  "Haber": "News",
+  "{p1} ile evlendin!": "You married {p1}!",
+  "Burada ▾": "Here ▾",
+  "Olduğun yerde yapılabilecekler": "What you can do on this spot",
+  "Olduğun yerde yapılabilecekler: kamp, av, balık ve dahası": "What you can do on this spot: camp, hunt, fish and more",
+  "Kampı boz, yola koyul": "Break camp and move on",
+  "Kamp kur, bekle": "Make camp and wait",
+  "Çadırlar sökülür, bölük yeni emri bekler.": "The tents come down; the company waits for orders.",
+  "Saatler akar, yaralar sarılır. Gece ateşin uzaktan görünür; ormanda daha az.": "The hours pass and wounds are tended. At night your fire is seen from afar, less so in a forest.",
+  "Ava çık": "Go hunting",
+  "{p1} saat sürer; birkaç günlük erzak getirebilir.": "Takes {p1} hours; may bring a few days' food.",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

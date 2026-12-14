@@ -88,7 +88,7 @@ async function assault(ctx, s) {
       { label: 'Halka dokunma, düzeni sağla', value: 'mercy', primary: true }, { label: 'Askerlere üç gün yağma izni ver', value: 'sack', danger: true }]);
     if (v === 'sack') { const gold = Math.round(s.prosperity * 0.4); g.player.gold += gold; s.prosperity = Math.round(s.prosperity * 0.7); s.loyalty = 5; addTrait(g, 'mercy', -15); p.morale = Math.min(100, p.morale + 15); toast(Tt('Yağmadan {p1} altın toplandı.', { p1: fmt(gold) }), 'war'); }
     else { addTrait(g, 'mercy', 8); s.loyalty = 40; }
-    if (!g.playerKingdomId()) g.notify('Bağımsız bir hanedan olarak toprak tuttun. Bir krallık ilan etmek için Hanedan ekranına bak.', 'good', { type: 'clan' });
+    if (!g.playerKingdomId()) g.notify('Bağımsız bir hanedan olarak toprak tuttun. Bir krallık ilan etmek için Hanedan ekranına bak.', 'good', { type: 'clan' }, true);
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   } else if (s.siege) {
     toast('Saldırı püskürtüldü.', 'war');

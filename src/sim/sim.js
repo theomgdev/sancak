@@ -341,7 +341,7 @@ export class Sim {
     const b = hunterDue(g, this.rng, near); if (!b) return;
     for (let t = 0; t < 6; t++) {
       const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(90, 160), x = pp.x + Math.cos(a) * r, y = pp.y + Math.sin(a) * r;
-      if (this.pf.speedAt(x, y) > 0) { makeHunters(g, b, x, y, this.rng); g.notify(Tt('{p1} başına {p2} altın ödül koydu. Atlı ödül avcıları izini sürüyor; ödülü diyarın bir şehrinde ödeyip kurtulabilirsin.', { p1: b.k.name, p2: b.gold }), 'war'); return; }
+      if (this.pf.speedAt(x, y) > 0) { makeHunters(g, b, x, y, this.rng); g.notify(Tt('{p1} başına {p2} altın ödül koydu. Atlı ödül avcıları izini sürüyor; ödülü diyarın bir şehrinde ödeyip kurtulabilirsin.', { p1: b.k.name, p2: b.gold }), 'war', null, true); return; }
     }
   }
   thinkCaravan(p) {
@@ -648,7 +648,7 @@ export class Sim {
     const k = g.kingdoms[p.kingdom];
     g.chronicle(Tt('{p1} ordusu {p2} kuşatmasına başladı.', { p1: k?.name || '', p2: s.name }));
     const pk = g.playerKingdomId();
-    if (pk && g.kingdomOfSettlement(s)?.id === pk) g.notify(Tt('{p1} kuşatma altında!', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
+    if (pk && g.kingdomOfSettlement(s)?.id === pk) g.notify(Tt('{p1} kuşatma altında!', { p1: s.name }), 'war', { type: 'settlement', id: s.id }, true);
     else g.notifyFrom(s.x, s.y, Tt('{p1} kuşatıldı.', { p1: s.name }), 'war', { type: 'settlement', id: s.id });
   }
   sieges() {
@@ -748,7 +748,7 @@ export class Sim {
       if (k.clans.includes(g.player?.clan)) {
         const pc = g.clans[g.player.clan]; pc.kingdom = null; pc.mercenary = false; g.player.mercenaryOf = null;
         const pp = g.parties[g.player.partyId]; if (pp) pp.kingdom = null;
-        g.notify('Tacın düştü; hanedanın yeniden bağımsız.', 'war', { type: 'clan' });
+        g.notify('Tacın düştü; hanedanın yeniden bağımsız.', 'war', { type: 'clan' }, true);
       }
       if (others[0]) for (const cid of k.clans) { const c = g.clans[cid]; if (!c || c.id === g.player.clan) continue; c.kingdom = others[0].id; others[0].clans.push(cid); for (const q of Object.values(g.parties)) if (q.clan === cid) q.kingdom = others[0].id; }
     }
@@ -1061,7 +1061,7 @@ export class Sim {
         kid.skills = Object.fromEntries(Object.keys(kid.skills).map(s => [s, 0]));
         h.children.push(kid.id); if (father) father.children.push(kid.id);
         const c = g.clans[kid.clan]; if (c) c.members.push(kid.id);
-        if (kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id });
+        if (kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id }, true);
         else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }
       // AI marriages
@@ -1090,7 +1090,7 @@ export class Sim {
       if (heir) { c.leader = heir.id; g.chronicle(Tt('{p1} {p2} sebebiyle öldü. {p3} başına {p4} geçti.', { p1: h.name, p2: cause, p3: c.name, p4: heir.name })); }
     } else g.chronicle(Tt('{p1} öldü ({p2}).', { p1: h.name, p2: cause }));
     if (h.id === g.player.heroId) g.emit('playerDeath', h);
-    else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(Tt('{p1} hayatını kaybetti ({p2}).', { p1: h.name, p2: cause }), 'family', { type: 'hero', id: h.id });
+    else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(Tt('{p1} hayatını kaybetti ({p2}).', { p1: h.name, p2: cause }), 'family', { type: 'hero', id: h.id }, h.clan === g.player.clan);
   }
 }
 

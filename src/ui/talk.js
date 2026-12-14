@@ -272,7 +272,7 @@ async function courtship(ctx, h) {
   else if (r !== 'y') return;
   g.player.gold -= pay;
   marry(g, me, h);
-  toast(`${h.name} ile evlendin!`, 'family');
+  toast(Tt('{p1} ile evlendin!', { p1: h.name }), 'family', null, { big: true });
 }
 export function marry(g, me, h) {
   const oc = g.clans[h.clan]; if (oc) oc.members = oc.members.filter(m => m !== h.id);
