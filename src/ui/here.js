@@ -17,6 +17,7 @@ const ICON = {
   hunt: '<path d="M4 20L20 4M14 4h6v6M4 14l3 3M7 11l3 3"/>',
   fish: '<path d="M3 12c4-5 10-5 14 0-4 5-10 5-14 0zM17 12l4-3v6zM8 11.5h.01"/>',
   build: '<path d="M3 21h18M5 21V11l7-6 7 6v10M10 21v-5h4v5"/>',
+  gate: '<path d="M4 21V9l8-5 8 5v12M4 21h16M9 21v-6a3 3 0 016 0v6"/>',
   look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ICON.look}</svg>`;
@@ -35,6 +36,25 @@ addHereAction({
   sub: () => Tt('{p1} saat sürer; birkaç günlük erzak getirebilir.', { p1: HUNT_HOURS }),
   why: ctx => { const g = ctx.g, p = playerParty(g), c = canHunt(g, p, biomeHere(g, p)); return c.ok ? null : c.why; },
   run: ctx => openHunt(ctx),
+});
+
+// Standing at a gate you have just left: step back in without hunting for it on the map.
+export function settlementAtFoot(g) {
+  const p = playerParty(g); if (!p) return null;
+  let best = null, bd = 1.6;
+  for (const s of Object.values(g.settlements)) {
+    if (s.kind === 'hideout') continue;
+    const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+addHereAction({
+  id: 'enter', order: 5, icon: 'gate',
+  show: ctx => !!ctx.arrive && !!settlementAtFoot(ctx.g),
+  label: ctx => { const s = settlementAtFoot(ctx.g); return Tt('Kapıdan gir: {p1}', { p1: s?.name || '' }); },
+  sub: ctx => { const s = settlementAtFoot(ctx.g); return s?.kind === 'village' ? 'Köy meydanına dön.' : 'Kapıdan yeniden geç; çarşı, meyhane ve saray seni bekliyor.'; },
+  why: () => null,
+  run: ctx => { const s = settlementAtFoot(ctx.g); if (s) ctx.arrive(s); },
 });
 
 let menu = null, anchor = null;

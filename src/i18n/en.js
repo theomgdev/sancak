@@ -5794,6 +5794,9 @@ export default {
   "Adamlar kaçtı, ama kapıdakiler gördü. Sarraf haciz için yola çıkacak.": "The men ran, but the gate guards saw. The moneylender will send for seizure.",
   "Sarraf": "Moneylender",
   "Borç al, emanet bırak, defterine bak": "Borrow, deposit, read your ledger",
+  "Kapıdan gir: {p1}": "Enter {p1}",
+  "Köy meydanına dön.": "Head back to the village square.",
+  "Kapıdan yeniden geç; çarşı, meyhane ve saray seni bekliyor.": "Pass the gate again; the market, tavern and hall await.",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

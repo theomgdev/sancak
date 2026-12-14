@@ -525,13 +525,22 @@ function build(ctx, ref, carried) {
     if (q) out = out.filter(x => trLower(x.name).includes(q)).sort((a, b) => (trLower(a.name).startsWith(q) ? 0 : 1) - (trLower(b.name).startsWith(q) ? 0 : 1) || byName(a, b));
     return out;
   }
+  // A search that finds nothing in the open tab jumps to the first tab that has hits,
+  // so a town search never lands on an empty "Kingdoms" list.
+  function hitsIn(cid) { const q = trLower(st.q); return ents(cid, 'all').filter(x => trLower(x.name).includes(q)).length; }
+  function pickCatWithHits() {
+    if (!st.q || hitsIn(st.cat)) return;
+    const c = CATS.find(c => hitsIn(c.id));
+    if (c) st.cat = c.id;
+  }
+  function totalHits() { return CATS.reduce((n, c) => n + hitsIn(c.id), 0); }
   function renderList() {
     UI.clear(list);
     const items = currentEntries();
     const curK = refKey(st.hist[st.hi]);
     const ai = items.findIndex(x => refKey(x.ref) === curK);
     if (ai >= st.limit) st.limit = Math.ceil((ai + 1) / 160) * 160;
-    searchCount.textContent = st.q ? fmt(items.length) : '';
+    searchCount.textContent = st.q ? fmt(totalHits()) : '';
     let grp = null, active = null;
     const n = Math.min(items.length, st.limit);
     for (let i = 0; i < n; i++) {
@@ -551,10 +560,10 @@ function build(ctx, ref, carried) {
   let qTimer = 0;
   search.addEventListener('input', () => {
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { st.q = search.value.trim(); st.limit = 160; renderSubs(); renderList(); catCounts(); }, 90);
+    qTimer = setTimeout(() => { st.q = search.value.trim(); st.limit = 160; pickCatWithHits(); renderSubs(); renderList(); catCounts(); }, 90);
   });
   search.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { const first = currentEntries()[0]; if (first) nav(first.ref); }
+    if (e.key === 'Enter') { clearTimeout(qTimer); st.q = search.value.trim(); pickCatWithHits(); renderSubs(); renderList(); catCounts(); const first = currentEntries()[0]; if (first) nav(first.ref); }
     else if (e.key === 'Escape' && search.value) { e.stopPropagation(); search.value = ''; st.q = ''; renderSubs(); renderList(); catCounts(); }
   });
 
