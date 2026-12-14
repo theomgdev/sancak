@@ -332,6 +332,147 @@ add('harness', [
   ['plate_barding', 'Levha At Zırhı', 'west', 6, 'barding', { armor: 44 }, 'Alın levhasında tek bir sivri boynuz.'],
 ]);
 
+// ---------------------------------------------------------------- MORE (night 3)
+// A second wave across every slot and culture: cheap commons at the bottom, signature pieces at the top.
+add('1h', [
+  ["cleaver", "Satır", null, 0, "axe", { swing: 17, speed: 94, reach: 52 }, "Mutfaktan kaçmış; kemiği de ayırır, kavgayı da."],
+  ["pilgrim_staff_knife", "Hacı Hançeri", null, 1, "dagger", { swing: 14, thrust: 19, speed: 106, reach: 46 }, "Asasının içine saklanır; yol uzun, yolcu yalnız."],
+  ["falchion", "Pala Bıçak", null, 2, "saber", { swing: 28, thrust: 8, speed: 92, reach: 80 }, "Tek ağızlı, ağır uçlu; yeniçerinin de köylünün de dostu."],
+  ["morning_star", "Çivili Gürz", null, 2, "mace", { swing: 27, speed: 85, reach: 70 }, "Demir çiviler çakılmış meşe baş; zarif değil, etkili."],
+  ["steppe_kistin", "Kistin", "steppe", 2, "mace", { swing: 25, speed: 97, reach: 74 }, "Kısa sapa kayışla bağlı demir yumru; at üstünde fırıl fırıl."],
+  ["north_seax", "Kuzey Seksi", "north", 2, "dagger", { swing: 22, thrust: 24, speed: 101, reach: 58 }, "Bıçaktan uzun, kılıçtan kısa; her ocakta bir tane asılı."],
+  ["west_estoc_short", "Delici Kılıç", "west", 3, "sword", { swing: 24, thrust: 32, speed: 96, reach: 90 }, "Dört köşe ağız; zincirin halkasını arar, bulur."],
+  ["desert_khanjar", "Çöl Hançeri", "desert", 2, "dagger", { swing: 19, thrust: 26, speed: 106, reach: 50 }, "Kemerin önünde taşınır; çekilmesi bir sözdür."],
+  ["empire_parazonium", "Subay Hançeri", "empire", 3, "dagger", { swing: 20, thrust: 29, speed: 104, reach: 54 }, "Geniş yapraklı ağız; rütbenin nişanı, son çarenin silahı."],
+  ["forest_bearded_hatchet", "Kayın Baltası", "forest", 2, "axe", { swing: 28, speed: 90, reach: 66 }, "Sapı ateşte sertleştirilmiş, ağzı derede bilenmiş."],
+  ["forest_boyar_saber", "Boyar Kılıcı", "forest", 5, "saber", { swing: 38, thrust: 16, speed: 99, reach: 92 }, "Kınında kehribar, sırtında oyma; atlı soyluların övüncü."],
+  ["highland_broad_axe", "Dağ Baltası", "highland", 2, "axe", { swing: 29, speed: 88, reach: 68 }, "Hem odun hem düşman yarar; yaylada ikisi de bol."],
+  ["highland_basket_sword", "Sepet Kabzalı Kılıç", "highland", 4, "sword", { swing: 34, thrust: 24, speed: 94, reach: 90 }, "Demir sepet eli sarar; yumruk bile silah olur."],
+  ["steppe_bey_saber", "Bey Kılıcı", "steppe", 4, "saber", { swing: 35, thrust: 15, speed: 100, reach: 91 }, "Obanın beyleri kuşanır; kabzası kurt kemiğinden."],
+]);
+add('2h', [
+  ["scythe_blade", "Savaş Tırpanı", null, 1, "sickle", { swing: 33, thrust: 6, speed: 78, reach: 118 }, "Tırpanın ağzı dikine çakılmış; isyan böyle başlar."],
+  ["bastard_axe", "Çift Ağızlı Balta", null, 2, "axe", { swing: 36, speed: 80, reach: 98 }, "İki ağzı var: biri odun için, biri unutulmuş bir hesap için."],
+  ["steppe_great_saber", "Kara Pala", "steppe", 5, "saber", { swing: 50, thrust: 16, speed: 88, reach: 112 }, "Ağzı tütsüyle karartılmış; parlamaz, keser."],
+  ["north_dane_axe", "Fiyort Baltası", "north", 4, "axe", { swing: 47, speed: 83, reach: 114 }, "Uzun dişbudak sap, ince geniş ağız; kalkanı sopaya çevirir."],
+  ["west_zweihander", "Bayrak Kılıcı", "west", 6, "sword", { swing: 55, thrust: 36, speed: 83, reach: 130 }, "Sancak muhafızının kılıcı; omuzda taşınır, safta konuşur."],
+  ["desert_great_mace", "Ulu Topuz", "desert", 5, "mace", { swing: 50, speed: 80, reach: 100 }, "Tunç başına dua yazılmış; okuyacak vakit bırakmaz."],
+  ["empire_rhomphaia", "Uzun Kesen", "empire", 5, "sickle", { swing: 49, thrust: 22, speed: 85, reach: 118 }, "Düz sapın ucunda hafif eğri, kılıç boyu ağız."],
+  ["forest_berdysh", "Ay Kesen", "forest", 5, "axe", { swing: 51, thrust: 20, speed: 82, reach: 120 }, "Hilal ağız sapa iki yerden bağlı; nişancı onu çatal yapar."],
+  ["highland_claymore", "Yayla Büyük Kılıcı", "highland", 4, "sword", { swing: 45, thrust: 28, speed: 86, reach: 120 }, "Balçağı aşağı eğik, uçları yonca; yamaçtan inerken savrulur."],
+  ["steppe_axe_tabar", "Tabar", "steppe", 3, "axe", { swing: 40, speed: 86, reach: 102 }, "Eyerin kaşına asılır; hafif, uzun, acımasız."],
+  ["north_raven_hammer", "Kuzgun Çekici", "north", 5, "mace", { swing: 50, thrust: 20, speed: 81, reach: 104 }, "Gagası kuzgun, sırtı örs; tanrılara adanmış derler."],
+]);
+add('polearm', [
+  ["bill", "Kancalı Orak", null, 1, "halberd", { thrust: 18, swing: 26, speed: 84, reach: 170 }, "Çit budar, atlıyı eyerden çeker."],
+  ["partisan", "Kanatlı Uç", null, 3, "spear", { thrust: 31, swing: 16, speed: 87, reach: 185 }, "Geniş üçgen ağız, iki kısa kanat; muhafız nöbetinde parlar."],
+  ["steppe_ayber", "Ay Uçlu Mızrak", "steppe", 3, "spear", { thrust: 29, swing: 18, speed: 90, reach: 180 }, "Ucun altında küçük bir hilal; geri çekerken de yaralar."],
+  ["north_hewing_spear", "Doğrama Mızrağı", "north", 4, "spear", { thrust: 34, swing: 22, speed: 87, reach: 185 }, "Kılıç kadar uzun ağzı hem deler hem keser."],
+  ["desert_naginata", "Hilal Teber", "desert", 4, "halberd", { thrust: 28, swing: 39, speed: 84, reach: 195 }, "İnce sap, ay ağız; kum fırtınasında yaprak gibi döner."],
+  ["highland_lochaber", "Dağ Teberi", "highland", 4, "halberd", { thrust: 29, swing: 41, speed: 81, reach: 195 }, "Kancası kaya tutamaklarında da işe yarar."],
+  ["forest_rogatina", "Ulu Ayı Mızrağı", "forest", 5, "spear", { thrust: 41, swing: 16, speed: 86, reach: 180 }, "Saplı demir kuşaklarla sarılı; kırılmaz denir."],
+  ["empire_contus", "Uzun Süvari Kargısı", "empire", 6, "lance", { thrust: 50, speed: 78, reach: 280 }, "İki elle tutulur; arkasında atın bütün ağırlığı vardır."],
+]);
+add('bow', [
+  ["self_bow", "Tek Parça Yay", null, 0, "bow", { dmg: 17, speed: 90, reach: 70 }, "Tek bir dal; çocuklar onunla başlar, avcılar onunla yaşlanır."],
+  ["north_elm_bow", "Karaağaç Yayı", "north", 3, "bow", { dmg: 34, speed: 88, reach: 100 }, "Kışın kuruyan karaağaç; nemde bile sözünü tutar."],
+  ["desert_tower_bow", "Burç Yayı", "desert", 4, "composite", { dmg: 40, speed: 92, reach: 114 }, "Sur okçularının yayı; menzili hendeği aşar."],
+  ["empire_cataphract_bow", "Zırhlı Atlı Yayı", "empire", 5, "composite", { dmg: 43, speed: 93, reach: 118 }, "Kısa ve güçlü; zırhlı atlının sırtında beklemez."],
+  ["forest_yew_bow", "Porsuk Yayı", "forest", 5, "longbow", { dmg: 46, speed: 85, reach: 126 }, "Yüz yıllık porsuktan; kirişi ormanın nefesini dinler."],
+]);
+add('xbow', [
+  ["hunting_xbow", "Av Arbaleti", null, 1, "xbow", { dmg: 40, speed: 66, reach: 85 }, "Avcının tembel günleri için; kurulur, beklenir, vurulur."],
+  ["north_ice_xbow", "Buz Arbaleti", "north", 3, "xbow", { dmg: 56, speed: 58, reach: 102 }, "Balina kemiği yayı soğukta kırılmaz."],
+  ["desert_repeating_xbow", "Çarklı Arbalet", "desert", 4, "xbow", { dmg: 66, speed: 52, reach: 118 }, "Pirinç çarkla kurulur; ustası adını sapına kazımış."],
+]);
+add('throw', [
+  ["sling_stones", "Sapan Taşları", null, 1, "stone", { dmg: 16, speed: 96, reach: 30, count: 12 }, "Çoban sapanı ve dere taşları; kurtlara da, insanlara da."],
+  ["steppe_javelins", "Bozkır Ciritleri", "steppe", 2, "javelin", { dmg: 31, speed: 94, reach: 34, count: 4 }, "Cirit oyunundan savaşa geçmiş; atlı atar, atlı tutar."],
+  ["west_francisca", "Atma Baltası", "west", 3, "axe", { dmg: 37, speed: 90, reach: 20, count: 3 }, "Kalkan duvarı yaklaşınca havaya karışır."],
+  ["empire_plumbatae", "Kurşun Oklar", "empire", 3, "knife", { dmg: 30, speed: 100, reach: 28, count: 5 }, "Kurşun ağırlıklı kısa oklar; kalkanın ardından savrulur."],
+  ["north_war_darts", "Kuzgun Ciritleri", "north", 4, "javelin", { dmg: 42, speed: 90, reach: 30, count: 3 }, "Ucunda kara tüy; düştüğü yerde kuzgun bekler."],
+]);
+add('ammo', [
+  ["fire_arrows", "Katranlı Oklar", null, 3, "arrows", { dmg: 3, count: 20 }, "Ucu katranlı bez sarılı; çatı samanını sever."],
+  ["highland_broadheads", "Geniş Uçlu Oklar", "highland", 3, "arrows", { dmg: 4, count: 24 }, "Geyik avından kalma uçlar; zırhsızı affetmez."],
+  ["desert_reed_arrows", "Kamış Oklar", "desert", 2, "arrows", { dmg: 2, count: 36 }, "Hafif kamış gövde; sadağa çok sığar."],
+  ["square_bolts", "Dört Köşe Cıvatalar", null, 5, "bolts", { dmg: 7, count: 16 }, "Kare kesitli ağır uç; levhayı bile çatlatır."],
+]);
+add('shield', [
+  ["wicker_shield", "Hasır Kalkan", null, 0, "round", { hp: 180, block: 45, armor: 2, speed: 92 }, "Söğüt dalından örülmüş; okları tutar, kılıçtan korkar."],
+  ["north_jarl_shield", "Yarl Kalkanı", "north", 5, "round", { hp: 600, block: 66, armor: 15, speed: 83 }, "Kenarı demirle çevrili, ortasında ejder göbeği."],
+  ["steppe_khan_shield", "Han Kalkanı", "steppe", 5, "round", { hp: 460, block: 52, armor: 14, speed: 90 }, "Sırlı deri üstüne altın tuğ resmi; atlıyı hafif bırakır."],
+  ["desert_emir_shield", "Emir Kalkanı", "desert", 5, "heart", { hp: 480, block: 60, armor: 14, speed: 90 }, "Kalp biçimli, gümüş kabaralı; güneşte göz alır."],
+  ["highland_chief_targe", "Reis Kalkanı", "highland", 4, "round", { hp: 440, block: 46, armor: 13, speed: 94 }, "Ortasından kısa bir şiş çıkar; savunurken de saldırır."],
+  ["forest_knez_shield", "Knez Kalkanı", "forest", 5, "kite", { hp: 600, block: 72, armor: 15, speed: 82 }, "Damla biçimli, kırmızı-beyaz boyalı; bölüğün duvarı."],
+  ["west_tower_pavise", "Ulu Paves", "west", 5, "pavise", { hp: 820, block: 98, armor: 14, speed: 66 }, "Ardında iki arbaletçi saklanır; yere çakılır, kale olur."],
+]);
+add('head', [
+  ["straw_hat", "Hasır Şapka", null, 0, "hood", { armor: 1 }, "Güneşi keser, kılıcı kesmez."],
+  ["padded_coif", "Kapitone Başlık", null, 1, "coif", { armor: 9 }, "Miğferin altına da giyilir, tek başına da."],
+  ["kettle_hat", "Kazan Şapka", null, 2, "helm", { armor: 17 }, "Geniş kenarı yukarıdan inen her şeye şemsiye."],
+  ["mail_hood", "Zincir Kukuleta", null, 3, "coif", { armor: 21 }, "Boyunu, çeneyi, kulağı örter; sesi biraz boğar."],
+  ["steppe_fur_helm", "Kürklü Tolga", "steppe", 4, "helm", { armor: 33 }, "Kenarı tilki kürklü, tepesi sivri; ayaz ve ok geçmez."],
+  ["north_spectacle_helm", "Gözlüklü Miğfer", "north", 5, "helm", { armor: 42 }, "Göz çevresi demir gözlük; bakış korkunç, görüş dar."],
+  ["west_bascinet", "Sivri Burun Miğfer", "west", 5, "helm", { armor: 45 }, "Siperliği domuz burnu gibi uzar; darbe kayar gider."],
+  ["empire_ridge_helm", "Sırtlı Miğfer", "empire", 5, "helm", { armor: 43 }, "İki yarım kabuk ortada sırtla birleşir; yanakları gümüş."],
+  ["desert_war_turban", "Savaş Sarığı", "desert", 2, "cap", { armor: 14 }, "Sarığın altında demir takke; dışarıdan bilinmez."],
+  ["highland_crested_cap", "Tüylü Bere", "highland", 2, "cap", { armor: 12 }, "Klanın rengi ve bir kartal tüyü; rütbe şapkadan okunur."],
+]);
+add('body', [
+  ["work_smock", "İş Önlüğü", null, 0, "cloth", { armor: 5 }, "Kalın keten; demirci kıvılcımına da, yağmura da dayanır."],
+  ["brigandine", "Perçinli Yelek", null, 3, "plate", { armor: 30 }, "Kumaşın altında perçinli levhalar; sade görünür, sağlam durur."],
+  ["coat_of_plates", "Levhalı Ceket", null, 5, "plate", { armor: 46 }, "Deri ceketin içine dikilmiş çelik levhalar."],
+  ["steppe_kaftan_mail", "Kaftanlı Zincir", "steppe", 3, "mail", { armor: 29 }, "Zincirin üstünde kırmızı kaftan; toz da kan da gizlenir."],
+  ["north_lamellar", "Kuzey Pul Zırhı", "north", 5, "lamellar", { armor: 45 }, "Doğudan gelen tüccarların öğrettiği zırh, kuzeyin soğuğuna uydurulmuş."],
+  ["west_surcoat_mail", "Armalı Zincir", "west", 5, "mail", { armor: 46 }, "Zincirin üstüne hanedan renkleri; savaşta kim kimdir belli."],
+  ["desert_mirror_armor", "Ayna Zırh", "desert", 5, "plate", { armor: 47 }, "Göğsünde dört cilalı levha; güneşi düşmanın gözüne çevirir."],
+  ["empire_lorica_scale", "Lejyon Pul Zırhı", "empire", 5, "scale", { armor: 47 }, "Tunç pullar dizilmiş; yürürken hafif bir hışırtı çıkarır."],
+  ["forest_druzhina_mail", "Bölük Zinciri", "forest", 5, "mail", { armor: 45 }, "Diz boyu zincir, bele işlemeli kuşak; knezin adamları giyer."],
+  ["highland_cuir", "Kaynatılmış Deri", "highland", 4, "leather", { armor: 34 }, "Mumlu suda kaynatılıp kalıba basılmış deri; taş gibi sert."],
+]);
+add('hands', [
+  ["work_mitts", "İş Eldiveni", null, 0, "gloves", { armor: 2 }, "Yamalı, yağlı, sıcak."],
+  ["west_gauntlets_mail", "Zincir Eldiven", "west", 3, "gauntlet", { armor: 10 }, "Parmakları ayrı örülmüş; kılıç tutuşu bozulmaz."],
+  ["forest_gloves", "Kürk Eldiven", "forest", 2, "gloves", { armor: 6 }, "İçi tavşan, dışı geyik; ayazda parmak bırakmaz."],
+  ["steppe_khan_bracers", "Altın Kolçak", "steppe", 5, "bracer", { armor: 15 }, "Kirişten korur, sahibinin kim olduğunu da söyler."],
+  ["north_mail_mitts", "Kuzey Zincir Eldiveni", "north", 4, "gauntlet", { armor: 13 }, "Deri astarlı zincir; balta sapı terlemez."],
+  ["desert_gauntlets", "Gümüş Kakmalı Eldiven", "desert", 5, "gauntlet", { armor: 15 }, "Bilekte kıvrım kıvrım gümüş; ince işçilik."],
+  ["empire_plate_gauntlets", "Lejyon Eldiveni", "empire", 5, "gauntlet", { armor: 16 }, "Parmak parmak eklemli tunç; subaylar takar."],
+]);
+add('legs', [
+  ["felt_boots", "Keçe Çizme", null, 1, "boots", { armor: 5 }, "Sessiz adım, sıcak ayak."],
+  ["riding_boots", "Binici Çizmesi", null, 2, "boots", { armor: 8 }, "Diz boyu, sert konçlu; üzengi ayağı bırakmaz."],
+  ["steppe_khan_boots", "Han Çizmesi", "steppe", 4, "boots", { armor: 13 }, "Sarı saftiyan, gümüş mahmuz."],
+  ["north_mail_leggings", "Kuzey Zincir Tozluğu", "north", 4, "mail", { armor: 16 }, "Yünün üstüne zincir; savaşta ayak da hedef."],
+  ["desert_greaves", "Pirinç Dizlik", "desert", 4, "plate", { armor: 15 }, "Pirinç dizlik, ipek şalvar; çöl savaşçısının süsü."],
+  ["empire_greaves", "Tunç Baldırlık", "empire", 4, "plate", { armor: 17 }, "Baldırın biçimine dövülmüş; eski heykellerdeki gibi."],
+  ["highland_hose", "Ekose Dolak", "highland", 1, "wraps", { armor: 4 }, "Dizden aşağı ekose, ayakta deri çarık."],
+]);
+add('cape', [
+  ["oilskin_cloak", "Muşamba Pelerin", null, 2, "cloak", { armor: 3 }, "Yağlı bez; yağmur sırtta durmaz."],
+  ["north_wolf_cape", "Kurt Postu", "north", 4, "pelt", { armor: 7 }, "Kurdun başı omuzda; kuzeyde bu bir unvandır."],
+  ["steppe_kepenek", "Kepenek", "steppe", 3, "cloak", { armor: 6 }, "Tek parça keçe; yağmur, kar, ok... hepsini yutar."],
+  ["west_heraldic_tabard", "Hanedan Cüppesi", "west", 5, "tabard", { armor: 4 }, "Önde arma, arkada arma; uzaktan selam verilir."],
+  ["desert_burnous", "Bürnus", "desert", 3, "cloak", { armor: 4 }, "Beyaz yün, geniş kukuleta; gündüz serin, gece sıcak."],
+  ["forest_bear_cape", "Ayı Pelerini", "forest", 5, "pelt", { armor: 8 }, "Kahverengi ayı postu, gümüş tokalı."],
+  ["highland_great_plaid", "Büyük Ekose", "highland", 4, "cloak", { armor: 5 }, "Gündüz pelerin, gece yorgan; omuzdan iğneyle tutturulur."],
+]);
+add('horse', [
+  ["mule", "Katır", null, 1, "horse", { hp: 135, horseSpeed: 33, charge: 7, speed: 36, armor: 0 }, "Atın aklı, eşeğin inadı; dağda ikisi de lazım."],
+  ["north_war_pony", "Savaş Midillisi", "north", 3, "horse", { hp: 160, horseSpeed: 40, charge: 14, speed: 44, armor: 2 }, "Kalın kemikli, kar görmüş; baltacıyı safın önüne taşır."],
+  ["forest_courser", "Orman Küheylanı", "forest", 4, "horse", { hp: 160, horseSpeed: 48, charge: 16, speed: 50, armor: 2 }, "Ağaçların arasından süzülür; dal bile kırmaz."],
+  ["highland_garron", "Dağ Beygiri", "highland", 3, "horse", { hp: 155, horseSpeed: 41, charge: 12, speed: 48, armor: 0 }, "Kısa, tıknaz, yılmaz; yamaç onun evi."],
+  ["empire_courser", "Lejyon Atı", "empire", 3, "horse", { hp: 150, horseSpeed: 46, charge: 14, speed: 46, armor: 2 }, "Devlet ahırlarında yetişmiş; sırası, düzeni bilir."],
+  ["west_palfrey", "Rahvan At", "west", 3, "horse", { hp: 140, horseSpeed: 47, charge: 10, speed: 50, armor: 0 }, "Yürüyüşü süt taşır; soylu hanımlar ve elçiler sever."],
+]);
+add('harness', [
+  ["north_fur_barding", "Kürk Çul", "north", 3, "barding", { armor: 16 }, "Atın göğsü ayazdan, yan tarafları oktan korunur."],
+  ["highland_saddle", "Yayla Eyeri", "highland", 2, "saddle", { armor: 6 }, "Yüksek kaşlı, sağlam kolanlı; yamaçta kaydırmaz."],
+  ["desert_mail_barding", "Zincir Çul", "desert", 5, "barding", { armor: 34 }, "İnce zincir üstüne renkli ipek; at da süvari kadar süslü."],
+  ["steppe_lamellar_barding", "Pullu At Zırhı", "steppe", 5, "barding", { armor: 36 }, "Deri kayışlarla bağlanmış pullar; atın boynuna kadar."],
+]);
+
 export const ITEM_IDS = Object.keys(ITEMS);
 
 export function itemsOfType(type, culture) {
