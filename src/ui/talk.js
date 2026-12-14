@@ -1,5 +1,5 @@
 // Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx } from '../i18n/index.js';
 import { el, choice, toast, fmt } from './ui.js';
 import { remember, memoryGreeting, memoriesOf, wantsDuel, duelOdds, settleDuel, refuseDuel, canCallFavour, callFavour, MEMORY_KINDS } from '../sim/memory.js';
 import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, TIER_RENOWN } from '../sim/player.js';
@@ -9,6 +9,8 @@ import { lordGreeting, relationBand } from '../data/flavor.js';
 import { enlistCheck, enlist, RANKS, LEAVE_AFTER } from '../sim/enlist.js';
 import { oathTrustNeed, lordDoubt, prejudice, APPEALS, canPetition, petitionTurn, petitionResult } from '../sim/standing.js';
 import { TROOPS } from '../data/troops.js';
+import { GOODS } from '../data/goods.js';
+import { quirkOf, canChat, canGift, chatAbout, giveQuirkGift } from '../sim/quirks.js';
 import { LIES, canLie, tellLie, doubtFor, answerDoubt, secretsOn, useSecret, SECRETS } from '../sim/intrigue.js';
 import { defectionOffer, acceptDefection, playerRulesKingdom } from '../sim/sovereign.js';
 
@@ -85,6 +87,11 @@ export async function openLordTalk(ctx, h, opt = {}) {
     lines.push(Tt('<p class="muted">İlişki: {p1} ({p2}) · Yaş {p3}{p4}</p>', { p1: h.relation || 0, p2: relWord(h.relation || 0), p3: Math.floor(g.age(h)), p4: h.spouse ? (' ' + Tt('· Eşi {p1}', { p1: g.heroes[h.spouse]?.name || '—' })) : '' }));
     const opts = [];
     opts.push({ label: 'Krallığın ahvali nasıl?', value: 'news' });
+    { const q = quirkOf(h);
+      if (q && !h.prisonerOf) {
+        opts.push({ label: q.topic, value: 'qchat', disabled: !canChat(g, h), tip: 'Merakını paylaşan biriyle konuşmak hoşuna gider. Birkaç günde bir.' });
+        if (canGift(g, h)) opts.push({ label: Tt('Hediye ver: {good}', { good: tx(GOODS[q.good]?.name || q.good) }), value: 'qgift', tip: 'En sevdiği şey. Elinde var; ilişki iyice ısınır.' });
+      } }
     if (ruler && !pk && tierOf(clan) >= 1) opts.push({ label: 'Kılıcımı paralı asker olarak sunuyorum.', value: 'merc', tip: Tt('Günlük {p1} altın.', { p1: fmt(mercenaryWage(g)) }) });
     if (ruler && (!pk || g.player.mercenaryOf === k.id) && tierOf(clan) >= 2) opts.push({ label: 'Size sadakat yemini etmek istiyorum.', value: 'vassal', primary: (h.relation || 0) >= 0 });
     if (ruler && pk === k.id && g.player.mercenaryOf === k.id) opts.push({ label: 'Sözleşmemi bitirmek istiyorum.', value: 'endmerc' });
@@ -108,6 +115,17 @@ export async function openLordTalk(ctx, h, opt = {}) {
     opts.push({ label: 'Hoşça kal.', value: 'bye' });
     const v = await choice(title, lines.join(''), opts, { portrait: ctx.heroPortrait(h, 140), cls: 'sk-talk' });
     if (v === 'bye' || v == null) return;
+    if (v === 'qchat') {
+      const r = chatAbout(g, h, me, new RNG(hash(g.day, 17, h.level || 1)).next());
+      changeRelation(g, h, r.rel); giveSkillXp(g, quirkOf(h).skill, 20); giveSkillXp(g, 'charm', 10);
+      await choice(title, Tt('<p><i>“{p1}”</i></p><p class="muted">İlişki +{p2}.</p>', { p1: Tt(r.line), p2: r.rel }), [{ label: 'Güzel', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      continue;
+    }
+    if (v === 'qgift') {
+      const n = giveQuirkGift(g, h); changeRelation(g, h, n); addTrait(g, 'generosity', 1);
+      await choice(title, Tt('<p>{p1} hediyeni görünce yüzü aydınlanıyor. <i>“Bunu nereden bildin? Unutmam.”</i></p><p class="muted">İlişki +{p2}.</p>', { p1: h.name, p2: n }), [{ label: 'Güzel', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      continue;
+    }
     if (v === 'news') {
       const wars = (k?.wars || []).map(id => g.kingdoms[id]?.name).filter(Boolean);
       const fiefs = k ? Object.values(g.settlements).filter(s => s.owner && k.clans.includes(s.owner) && s.kind !== 'village').length : 0;

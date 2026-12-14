@@ -6,6 +6,7 @@
 // Only `count - wounded` men fight. Survivors keep the same convention.
 import { t as Tt, tx as TXc, locale as Tloc } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
+import { BATTLE_MOMENTS } from '../data/battleMoments.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
 const SIDES = ['attacker', 'defender'];
@@ -852,6 +853,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     log.push(Tt('{p1} düşmanın niyetini sezmişti. {p2}', { p1: battle.sides[wk].leader.name, p2: TXc(fl) }));
   }
   for (const n of siegeNotes) log.push(n);
+  { const m = moment(battle, ph, tac, adv, cas, moraleDelta, night); if (m) log.push(m); }
   if (duel) {
     const w = duel.winner === 'attacker' ? duel.a : duel.d, l = duel.winner === 'attacker' ? duel.d : duel.a;
     log.push(Tt('{p1} ile {p2} safların önünde kılıç kılıca geldi; {p3} galip çıktı, {p4} kanlar içinde geri çekildi.', { p1: duel.a.name, p2: duel.d.name, p3: w.name, p4: l.name }));
@@ -1048,6 +1050,26 @@ const WEATHER_LINE = {
   clear: '', rain: ' Yağmur durmaksızın yağıyor, yay kirişleri gevşiyordu.',
   snow: ' Kar taneleri sancakların üstüne savruluyordu.', fog: ' Sis öyle koyuydu ki saflar birbirini ancak seçebiliyordu.',
 };
+// A line from the thick of it, about one phase in two: picked by what is happening, on its own seed so the
+// battle itself plays out exactly as before.
+function moment(battle, ph, tac, adv, cas, moraleDelta, night) {
+  const r = new RNG(hash(battle.seed, ph, 4242));
+  if (!r.chance(0.55)) return null;
+  const kills = k => { let n = 0; for (const id in cas[k]) n += cas[k][id].killed; return n; };
+  const lead = adv > 0 ? 'attacker' : 'defender', S = battle.sides[lead];
+  const keys = [];
+  if (Math.abs(adv) >= 0.15) keys.push('edge');
+  for (const k of SIDES) if (moraleDelta[k] <= -10) keys.push('fear');
+  if (kills('attacker') + kills('defender') >= 25) keys.push('losses');
+  if (night > 0.5) keys.push('night');
+  if (battle.weather !== 'clear') keys.push(battle.weather);
+  if (!battle.siege && battle.terrain !== 'plains') keys.push(battle.terrain);
+  keys.push(tac.attacker, tac.defender);
+  const pool = keys.filter(k => BATTLE_MOMENTS[k]?.length);
+  if (!pool.length) return null;
+  const key = r.pick(pool), side = key === 'edge' ? S : battle.sides[tac.attacker === key ? 'attacker' : tac.defender === key ? 'defender' : lead];
+  return Tt(r.pick(BATTLE_MOMENTS[key]), { a: side.name, l: side.leader?.name || side.name });
+}
 function openingLine(b) {
   const A = b.sides.attacker, D = b.sides.defender;
   const tA = A.troops.reduce((a, s) => a + s.fit, 0), tD = D.troops.reduce((a, s) => a + s.fit, 0);

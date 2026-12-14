@@ -1,0 +1,28 @@
+// One vivid line now and then in the battle chronicle, picked by the tactic, the ground, the sky and how it is
+// going (see moment() in src/sim/combat.js). Turkish source; English in en.js.
+export const BATTLE_MOMENTS = {
+  charge: ["{a} saflarından bir nara yükseldi; ilk sıra kalkanlarını öne verip koşmaya başladı.", "Toz bulutunun içinden önce bağırışlar, sonra demir sesi geldi.", "Hücumun önünde koşan genç bir sancaktar, bayrağı bir an bile eğmedi."],
+  hold: ["Kalkan kalkana değdi, mızraklar öne uzandı. Saflar nefesini tuttu.", "Kıdemliler acemilere fısıldıyordu: “Yerini bırakma, yanındakini bırakma.”"],
+  flank: ["Bir kol sessizce sağa kaydı; çalıların arasından miğferler parlıyordu.", "Kanatlar açıldıkça ortadaki saflar inceldi. Tehlikeli bir kumardı."],
+  volley: ["Gök bir an karardı. Oklar ıslık çalarak indi.", "Okçubaşı elini kaldırdı, indirdi. Yüz kiriş aynı anda öttü.", "Kalkanlara saplanan oklar kirpi dikenine döndü."],
+  cavalry: ["Yer titredi. Atlılar mızraklarını indirip dörtnala kalktı.", "Atların nalları çimeni söktü; yeleler rüzgârda bayrak gibi uçuşuyordu."],
+  feint: ["{a} sanki bozuluyormuş gibi geri çekildi; ama kimse kalkanını atmamıştı.", "Kaçar gibi yapan saflar, borunun ikinci sesinde birden döndü."],
+  assault: ["Merdivenler surlara dayandı. İlk çıkan, yukarıdan dökülen kızgın yağla aşağı yuvarlandı.", "Burçlardan taş, ok, kaynar su yağıyordu; yine de merdivenler boş kalmadı."],
+  gate: ["Koç her vuruşta kapıyı inletti; içeriden ağırlık koyan adamların bağırışları duyuluyordu."],
+  bombard: ["Mancınık gıcırdadı, kol savruldu; taş surun dişlerinden birini koparıp aldı."],
+  man_walls: ["Surlarda kadınlar bile vardı; taş taşıyor, yaralıları çekiyorlardı."],
+  sally: ["Kapı birden açıldı; içeriden çıkan atlılar mancınık ustalarının üstüne çullandı."],
+  rain: ["Yağmur yay kirişlerini gevşetti; okçular küfrederek yaylarını kurutmaya çalışıyordu.", "Çamur dizleri buluyordu. Düşen kalkamıyordu."],
+  snow: ["Kar taneleri kanla karışıp pembeye döndü.", "Soğuktan parmaklar mızrak sapına yapışıyordu."],
+  fog: ["Sis o kadar koyuydu ki kimse kime vurduğunu bilmiyordu. Borular yönü göstermeye çalışıyordu."],
+  forest: ["Ağaçların arasında saflar dağıldı; savaş yüzlerce küçük kavgaya bölündü."],
+  hills: ["Yokuş yukarı koşanların nefesi tükendi; tepedekiler taş yuvarladı."],
+  desert: ["Kızgın güneş zırhları fırına çevirdi. Su tulumu taşıyan çocuklar saflar arasında koşuşuyordu."],
+  steppe: ["Bozkırın rüzgârı tozu doğrudan gözlere taşıyordu."],
+  marsh: ["Bataklık atları yuttu; zırhlılar bellerine kadar çamura gömüldü."],
+  taiga: ["Karanlık çamların altında borular yankılandı; kim nereden geliyor, kestirmek zordu."],
+  night: ["Meşaleler savruldukça gölgeler devleşiyordu. Kimin dost, kimin düşman olduğu ancak sesten anlaşılıyordu."],
+  losses: ["Yaralıların iniltisi borulardan yüksekti.", "Bir anne oğlunun adını haykırarak arabadan atladı; tutabildiler.", "Ölüler o kadar çoktu ki safların arasında yürümek için üstlerine basmak gerekiyordu."],
+  fear: ["Arka saflarda birkaç adam kalkanını bırakıp geriye baktı.", "Bir çavuşun sesi çatladı: “Durun! Kaçan ilk benim kılıcımı görür!”"],
+  edge: ["{l} atının üstünde dikilip kılıcını kaldırdı; askerler adını haykırdı.", "Bir an her şey {a} lehine döndü; düşman saflarında bir dalgalanma oldu."],
+};

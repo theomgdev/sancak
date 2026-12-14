@@ -4,6 +4,7 @@
 //
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
+import { quirkOf } from '../sim/quirks.js';
 import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 const PL = (tr, en) => (TLANG === 'en' ? en : tr);
 import { locale, dsep, tx as TX, cultTx as CX, sentTx as SX } from '../i18n/index.js';
@@ -830,6 +831,7 @@ PAGES.hero = (ctx, r, L, nav) => {
         g.player && !h.isPlayer ? E('div.cx-relbox', {}, E('div.cx-card__t', {}, 'Sana karşı tavrı'), relMeter(h.relation), memList(g, h)) : null,
         isMine && ctx.openCharacter ? E('button.sk-btn.small.primary', { onclick: () => ctx.openCharacter(h.id) }, 'Karakter sayfasını aç') : null)),
     sec('Huyu', traits.length ? E('div.cx-traits', {}, traits.map(t => E('span.cx-trait.' + (t.value > 0 ? 'pos' : 'neg'), { tip: `${t.trait}: ${t.value > 0 ? '+' : ''}${t.value}` }, E('i', {}, (t.value > 0 ? '▲' : '▼').repeat(Math.abs(t.value))), t.label))) : null, E('p.cx-sketch', {}, traitSketch(h))),
+    quirkOf(h) ? sec('Merakı', E('p.cx-sketch', {}, E('b', {}, quirkOf(h).name), ' · ', quirkOf(h).desc)) : null,
     h.story ? sec('Hikâyesi', E('p.cx-story', {}, linkify(ctx, h.story, nav))) : null,
     sec('Becerileri', E('div.cx-skills', {}, skills.map(([id, v]) => E('div.cx-skill', { tip: SKILL_INDEX[id]?.desc || null }, E('span', {}, SKILL_INDEX[id]?.name || id), UI.bar(v, 300, v >= 150 ? 'green' : ''), E('b', {}, fmt(v))))),
       h.attrs ? E('div.cx-attrs', {}, ATTRIBUTES.map(a => E('span.cx-attr', { tip: a.desc }, E('small', {}, a.short), E('b', {}, h.attrs[a.id] ?? '—')))) : null),
