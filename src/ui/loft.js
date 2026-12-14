@@ -93,7 +93,7 @@ export async function highTable(ctx, s) {
   const hr = highRoller(g, s);
   const stakes = HIGH_STAKES.filter(x => g.player.gold >= x);
   const v = await choice('Yüksek masa', Tt('<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class="muted">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p>', { p1: Tt(hr.kind), p2: hr.name }),
-    [...stakes.map(x => ({ label: Tt('{p1} altınına otur', { p1: fmt(x) }), value: x })), { label: 'Kalk', value: 0 }], { cls: 'sk-enc' });
+    [...stakes.map(x => ({ label: Tt('{p1} altınlık masaya otur', { p1: fmt(x) }), value: x })), { label: 'Kalk', value: 0 }], { cls: 'sk-enc' });
   if (!v) return;
   let seed = hash(hashStr(s.id), g.hour, (g.player.loftHands = (g.player.loftHands || 0) + 1));
   const hand = dealHand(g, s, v, seed);
@@ -104,7 +104,7 @@ export async function highTable(ctx, s) {
       { label: Tt('Bahsi ikiye katla ({p1})', { p1: fmt(v * 2) }), value: 'raise', disabled: g.player.gold < v * 2, tip: 'Zarı zayıfsa rakibin çekilebilir; güçlüyse kaybın iki katına çıkar.' },
       { label: 'Gör', value: 'call', primary: true },
       { label: Tt('Çekil (yarısını bırak: {p1})', { p1: fmt(Math.ceil(v / 2)) }), value: 'fold' },
-      !hand.cheated ? { label: Tt('En küçük zarı yüklü olanla değiştir (yakalanma %{p1})', { p1: odds }), value: 'cheat', danger: true, tip: 'Yakalanırsan bahsi kaybedersin, pencereden çıkarsın, bir hafta bu masaya oturamazsın ve adın suçluya çıkar.' } : null,
+      !hand.cheated ? { label: Tt('En küçük zarı yüklü olanla değiştir (yakalanma %{p1})', { p1: odds }), value: 'cheat', danger: true, tip: 'Yakalanırsan bahsi kaybedersin, masadan atılırsın, bir hafta bu masaya oturamazsın ve adın suçluya çıkar.' } : null,
     ].filter(Boolean), { cls: 'sk-enc', locked: true });
     if (r === 'cheat') {
       const c = cheat(g, s, hand);

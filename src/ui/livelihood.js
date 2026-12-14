@@ -141,7 +141,7 @@ export async function maybeStreetAmbush(ctx, s) {
   const r = fightThugs(g, s, a);
   giveSkillXp(g, 'oneHanded', 40);
   for (const c of comps) changeRelation(g, c, 2);
-  if (r.win) { addTrait(g, 'valor', 2); await choice('Karanlık sokak', Tt('<p>Kısa ve pis bir kavga. {p1}haydutlar kanlı burunlarla dağıldı. Birinin düşürdüğü kesede {p2} altın vardı.</p>{p3}', { p1: r.helpers ? 'Yoldaşların sırtını kolladı; ' : '', p2: fmt(r.purse), p3: r.hurt ? Tt('<p class="muted">{p1} yara aldın.</p>', { p1: r.hurt }) : '' }), [{ label: 'Yoluna devam et', primary: true }]); }
+  if (r.win) { addTrait(g, 'valor', 2); await choice('Karanlık sokak', Tt('<p>Kısa ve pis bir kavga. {p1} Birinin düşürdüğü kesede {p2} altın vardı.</p>{p3}', { p1: r.helpers ? 'Yoldaşların sırtını kolladı; haydutlar kanlı burunlarla dağıldı.' : 'Haydutlar kanlı burunlarla dağıldı.', p2: fmt(r.purse), p3: r.hurt ? Tt('<p class="muted">{p1} yara aldın.</p>', { p1: r.hurt }) : '' }), [{ label: 'Yoluna devam et', primary: true }]); }
   else await choice('Karanlık sokak', Tt('<p>Fazlaydılar. Yere serildin; kendine geldiğinde kesen {p1} altın hafiflemişti.</p><p class="neg">{p2} yara.</p>', { p1: fmt(r.lost), p2: r.hurt }), [{ label: 'Doğrul', primary: true }]);
   ctx.refresh();
   return true;

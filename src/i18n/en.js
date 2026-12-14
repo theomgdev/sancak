@@ -5822,14 +5822,14 @@ export default {
   "Denedin ya. Herkes denemez.": "You tried. Not everyone does.",
   "Yüksek masa": "The high table",
   "<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class=\"muted\">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p>": "<p>Bone dice by candlelight, green baize, a table where nobody raises their voice. Across from you sits a {p1}: {p2}. Rings on the fingers, patience in the eyes.</p><p class=\"muted\">Each throws three dice. You see yours and decide: double the stake, call, or fold and leave half. Swapping a die is another way; but the men at this table have seen every trick.</p>",
-  "{p1} altınına otur": "Sit down for {p1} gold",
+  "{p1} altınlık masaya otur": "Sit down at the {p1} gold table",
   "<p>Zarların: {p1}</p><p class=\"muted\">{p2} zarlarını avucunda tutuyor, yüzü taş gibi.</p>": "<p>Your dice: {p1}</p><p class=\"muted\">{p2} keeps their dice cupped in hand, face like stone.</p>",
   "Bahsi ikiye katla ({p1})": "Double the stake ({p1})",
   "Zarı zayıfsa rakibin çekilebilir; güçlüyse kaybın iki katına çıkar.": "If their throw is weak they may fold; if it is strong, your loss doubles.",
   "Gör": "Call",
   "Çekil (yarısını bırak: {p1})": "Fold (leave half: {p1})",
   "En küçük zarı yüklü olanla değiştir (yakalanma %{p1})": "Swap your lowest die for a loaded one ({p1}% to be caught)",
-  "Yakalanırsan bahsi kaybedersin, pencereden çıkarsın, bir hafta bu masaya oturamazsın ve adın suçluya çıkar.": "If caught you lose the stake, leave by the window, may not sit here for a week, and are marked a criminal.",
+  "Yakalanırsan bahsi kaybedersin, masadan atılırsın, bir hafta bu masaya oturamazsın ve adın suçluya çıkar.": "If caught you lose the stake, are thrown from the table, may not sit here for a week, and are marked a criminal.",
   "<p>Avucun masaya inerken {p1} bileğini yakalıyor. Yüklü zar çuhanın üstüne yuvarlanıyor; masada bıçaklar çekiliyor.</p><p class=\"neg\">{p2} altın gitti, birkaç da yumruk yedin. Bir hafta bu masaya oturamazsın; şehirde adın suçluya çıktı.</p>": "<p>As your palm comes down, {p1} seizes your wrist. The loaded die rolls across the baize; knives come out around the table.</p><p class=\"neg\">{p2} gold gone, and a few punches taken. You may not sit at this table for a week; the town marks you a criminal.</p>",
   "Merdivenlerden in": "Go down the stairs",
   "<p>Zarlarını kapatıp çekiliyorsun. {p1} omuz silkiyor.</p><p class=\"neg\">−{p2} altın.</p>": "<p>You cover your dice and fold. {p1} shrugs.</p><p class=\"neg\">−{p2} gold.</p>",
@@ -5941,6 +5941,9 @@ export default {
   "<p><i>“Ben şarap satarım, o başka şeyler. Merdivenden çık, en sondaki paravananın ardında. Kapıyı vurmadan girme; o hanım saygı ister.”</i></p>": "<p><i>“I sell wine; she sells other things. Up the stairs, behind the last screen. Knock before you go in; that lady expects respect.”</i></p>",
   "Üst kata çık": "Go upstairs",
   "<p>Sen: {p1} · {p2}: {p3}</p>{p4}": "<p>You: {p1} · {p2}: {p3}</p>{p4}",
+  "<p>Kısa ve pis bir kavga. {p1} Birinin düşürdüğü kesede {p2} altın vardı.</p>{p3}": "<p>A short, dirty fight. {p1} A purse one of them dropped held {p2} gold.</p>{p3}",
+  "Yoldaşların sırtını kolladı; haydutlar kanlı burunlarla dağıldı.": "Your companions watched your back; the thugs scattered with bloody noses.",
+  "Haydutlar kanlı burunlarla dağıldı.": "The thugs scattered with bloody noses.",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

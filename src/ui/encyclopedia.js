@@ -582,7 +582,12 @@ function build(ctx, ref, carried) {
     UI.hideTip(); memo.clear();
     const r = st.hist[st.hi] || { type: 'home' };
     const cat = CAT_OF[r.type];
-    if (cat && cat !== st.cat) { st.cat = cat; renderSubs(); }
+    if (cat && cat !== st.cat) {
+      st.cat = cat;
+      // a link led into a section the search does not cover: drop the search, so the list beside the page is not empty
+      if (st.q && !hitsIn(cat)) { st.q = ''; search.value = ''; st.limit = 160; renderList(); catCounts(); }
+      renderSubs();
+    }
     if (r.type === 'hero' || r.type === 'notable') {
       const h = resolve(g, r); const sub = st.sub.hero;
       const fits = r.type === 'notable' ? (sub === 'notables' || sub === 'all') : sub === 'all' || (sub === 'dead' ? h && !h.alive : sub === 'wanderers' ? h && h.alive && (h.wanderer || h.companionOf) : sub === 'lords' ? h && h.alive && h.clan && !(h.wanderer || h.companionOf) : false);
