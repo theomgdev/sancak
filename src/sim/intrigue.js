@@ -180,6 +180,10 @@ export function useSecret(g, secret, how) {
     g.player.gold += gold; rel(lord, -35); remember(g, lord, 'blackmail');
     return { gold };
   }
+  if (how === 'protect') { // tell him you know, and that it stays with you
+    rel(lord, 12); remember(g, lord, 'kept');
+    return { rel: 12 };
+  }
   if (how === 'reveal') { // to his ruler
     if (clan) clan.influence = Math.max(0, (clan.influence || 0) - 40);
     const k = g.kingdomOfClan?.(lord.clan); const ruler = k && g.heroes[g.clans[k.ruler]?.leader];

@@ -94,7 +94,7 @@ export function openSarraf(ctx, s, onChange) {
       paint();
       bor.append(el('p.muted', {}, Tt('Adına güvenip en çok {p1} altın verir. Taksit her hafta kesenden kendiliğinden alınır.', { p1: fmt(o.max) })),
         slider(50, o.max, 50, loanAmt, v => { loanAmt = v; paint(); }), out,
-        el('button.sk-btn.primary', { onclick: () => { const l = takeLoan(g, s, loanAmt); if (!l) return; ctx.audio?.sfx?.('coin'); toast(Tt('{p1} altın kesende. İlk taksit {p2} gün sonra: {p3} altın.', { p1: fmt(l.principal), p2: 7, p3: fmt(l.inst) }), 'good'); changed(); } }, Tt('Defteri imzala, {p1} altını al', { p1: fmt(loanAmt) })),
+        el('button.sk-btn.primary', { onclick: () => { const l = takeLoan(g, s, loanAmt); if (!l) return; ctx.audio?.sfx?.('coins'); toast(Tt('{p1} altın kesende. İlk taksit {p2} gün sonra: {p3} altın.', { p1: fmt(l.principal), p2: 7, p3: fmt(l.inst) }), 'good'); changed(); } }, Tt('Defteri imzala, {p1} altını al', { p1: fmt(loanAmt) })),
         el('p.muted.sk-lend__fine', {}, 'Ödenmeyen taksit önce bir mektup, sonra kapıda bir tahsildar, sonra haciz, en sonunda başına ödül getirir.'));
     }
     cols.append(bor);
@@ -109,8 +109,8 @@ export function openSarraf(ctx, s, onChange) {
         el('div.sk-lend__lh', {}, el('b', {}, l.townName), el('span.sk-chip' + (l.stage >= 2 ? '.red' : l.stage ? '' : '.green'), {}, Tt(STAGES[l.stage]))),
         el('div.sk-lend__lr', {}, el('span', {}, Tt('Kalan {p1}', { p1: fmt(l.owed) })), el('span', {}, Tt('taksit {p1}', { p1: fmt(l.inst) })), el('span.muted', {}, daysTo(g, l.next) ? Tt('{p1} gün sonra', { p1: daysTo(g, l.next) }) : 'bugün')),
         el('div.sk-lend__la', {},
-          el('button.sk-btn', { disabled: g.player.gold < cost(payInst) ? true : null, onclick: () => { g.player.gold -= cost(payInst) - payInst; repay(g, l.id, payInst); ctx.audio?.sfx?.('coin'); changed(); } }, Tt('Bir taksit öde ({p1})', { p1: fmt(cost(payInst)) })),
-          el('button.sk-btn', { disabled: g.player.gold < cost(payAll) ? true : null, onclick: () => { g.player.gold -= cost(payAll) - payAll; repay(g, l.id, payAll); ctx.audio?.sfx?.('coin'); toast(Tt('{p1} sarrafına borcun kapandı.', { p1: l.townName }), 'good'); changed(); } }, Tt('Tamamını kapat ({p1})', { p1: fmt(cost(payAll)) }))),
+          el('button.sk-btn', { disabled: g.player.gold < cost(payInst) ? true : null, onclick: () => { g.player.gold -= cost(payInst) - payInst; repay(g, l.id, payInst); ctx.audio?.sfx?.('coins'); changed(); } }, Tt('Bir taksit öde ({p1})', { p1: fmt(cost(payInst)) })),
+          el('button.sk-btn', { disabled: g.player.gold < cost(payAll) ? true : null, onclick: () => { g.player.gold -= cost(payAll) - payAll; repay(g, l.id, payAll); ctx.audio?.sfx?.('coins'); toast(Tt('{p1} sarrafına borcun kapandı.', { p1: l.townName }), 'good'); changed(); } }, Tt('Tamamını kapat ({p1})', { p1: fmt(cost(payAll)) }))),
         local ? null : el('p.muted.sk-lend__fine', {}, 'Başka şehrin borcu: sarraflar arası havale %2 kesintiyle.')));
     }
     cols.append(led);
@@ -124,11 +124,11 @@ export function openSarraf(ctx, s, onChange) {
       depAmt = Math.min(Math.max(10, depAmt || Math.floor(gold / 2 / 10) * 10), gold);
       const lab = el('b', {}, fmt(depAmt));
       dep.append(slider(10, gold, 10, depAmt, v => { depAmt = v; lab.textContent = fmt(v); }), el('div.sk-lend__la', {},
-        el('button.sk-btn.primary', { onclick: () => { deposit(g, s, depAmt); ctx.audio?.sfx?.('coin'); depAmt = 0; changed(); } }, 'Bırak: ', lab)));
+        el('button.sk-btn.primary', { onclick: () => { deposit(g, s, depAmt); ctx.audio?.sfx?.('coins'); depAmt = 0; changed(); } }, 'Bırak: ', lab)));
     }
     if (held) dep.append(el('div.sk-lend__la', {},
       el('button.sk-btn', { onclick: () => { withdraw(g, s, Math.floor(held / 2)); changed(); } }, Tt('Yarısını çek ({p1})', { p1: fmt(Math.floor(held / 2)) })),
-      el('button.sk-btn', { onclick: () => { withdraw(g, s, held); ctx.audio?.sfx?.('coin'); changed(); } }, Tt('Hepsini çek ({p1})', { p1: fmt(held) }))));
+      el('button.sk-btn', { onclick: () => { withdraw(g, s, held); ctx.audio?.sfx?.('coins'); changed(); } }, Tt('Hepsini çek ({p1})', { p1: fmt(held) }))));
     const others = Object.entries(g.player.deposits || {}).filter(([id]) => id !== s.id);
     if (others.length) dep.append(el('p.muted.sk-lend__fine', {}, Tt('Başka şehirlerde: {p1}', { p1: others.map(([, d]) => `${d.townName} ${fmt(d.amount)}`).join(', ') })));
     cols.append(dep);

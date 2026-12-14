@@ -18,6 +18,7 @@ export const MEMORY_KINDS = {
   lured: { w: -2, say: () => 'Adamlarımı arkamdan parayla ayarttın. Bunu bir asker yapmaz.', line: () => 'Askerlerini ayarttın' },
   pledged: { w: 2, say: () => 'Sofranda verdiğim sözü unutmadım. Çağırırsan gelirim.', line: () => 'Ziyafetinde sana söz verdi' },
   oath: { w: 1, say: () => 'Önümde diz çöktüğün günü hatırlıyorum.', line: () => 'Ona yemin ettin' },
+  kept: { w: 2, say: () => 'Elinde beni yıkacak bir söz vardı ve sustun. Bunu kimse yapmazdı.', line: () => 'Sırrını bildin ve sakladın' },
 };
 export const MAX_MEMORIES = 3;
 

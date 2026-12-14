@@ -35,6 +35,8 @@ import { hasDog, adoptDog, DOG_PRICE } from '../sim/hunt.js';
 import { breadMoney, maybeStreetAmbush, companionsJudge } from './livelihood.js';
 import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
+import { hostessOf, highRoller } from '../sim/loft.js';
+import { hostessTalk, hostessPortrait, highTable, thinWall } from './loft.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
@@ -153,7 +155,7 @@ function inside(ctx, s) {
     document.body.append(root);
     ctx.inTown = { s, root };
     let scene = null, venue = null;
-    const musicFor = v => v === 'tavern' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon') ? 'castle' : 'town';
+    const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon') ? 'castle' : 'town';
     function close() {
       if (scene) scene.close(); scene = null;
       root.classList.add('closing'); setTimeout(() => root.remove(), 220);
@@ -192,7 +194,7 @@ function inside(ctx, s) {
     }
     function drawRail() {
       clear(rail);
-      for (const v of venueList(g, s)) rail.append(el('button.sk-town__venue', { class: (venue === v.id ? 'on' : '') + (v.hot ? ' hot' : ''), onclick: () => go(v.id) }, el('span.ico', {}, v.icon), el('span', {}, v.label)));
+      for (const v of venueList(g, s)) rail.append(el('button.sk-town__venue', { class: (venue === v.id || (venue === 'loft' && v.id === 'tavern') ? 'on' : '') + (v.hot ? ' hot' : ''), onclick: () => go(v.id) }, el('span.ico', {}, v.icon), el('span', {}, v.label)));
       rail.append(el('div.sk-town__sep'));
       const act = (label, fn, o = {}) => rail.append(el('button.sk-town__act', { onclick: fn, tip: o.tip || null, disabled: o.disabled ? true : null }, label));
       if (s.kind !== 'castle' || s.owner === g.player.clan) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
@@ -281,6 +283,10 @@ function inside(ctx, s) {
         add('x:gambler', 'Zarcı', 'Kumarbaz', 'gambler', null);
         for (const vi of visitorPeople(g, s)) add('v:' + vi.v.id, vi.name, vi.title, vi.v.id === 'physician' ? 'merchant' : 'wanderer', null, { highlight: vi.v.id === 'sorcerer' });
         if (p.prisoners.length || g.player.prisonerHeroes.length) add('x:broker', 'Fidye Simsarı', 'Esir alır, fidye toplar', 'merchant', null, { highlight: true });
+      } else if (v === 'loft') {
+        const hs = hostessOf(g, s);
+        if (hs) add('x:hostess', hs.name, 'Evin hanımı', 'lady', hostessPortrait(g, s, 96), { female: true });
+        const hr = highRoller(g, s); add('x:highroller', hr.name, Tt('Yüksek masada bir {p1}', { p1: Tt(hr.kind) }), 'merchant', null);
       } else if (v === 'hall' || v === 'keep' || v === 'court') {
         for (const { h } of lordsIn(g, s)) add('h:' + h.id, h.name, g.clans[h.clan]?.name || '', g.kingdomOfClan(h.clan)?.ruler === h.clan && g.clans[h.clan]?.leader === h.id ? 'ruler' : (h.female ? 'lady' : 'lord'), ctx.heroPortrait(h, 96), { female: h.female });
         const lo = notables.find(n => n.type === 'landowner'); if (lo) add('n:' + lo.id, lo.name, NOTABLE_NAME.landowner, 'notable', notablePortrait(g, lo, 96), { female: lo.female });
@@ -301,13 +307,14 @@ function inside(ctx, s) {
       const list = [];
       if (v === 'market') list.push(H('trade', 'trade', 'Tezgâhlar'), H('recruit', 'recruit', 'Gönüllüler'), H('notice', 'notice', 'İlan tahtası'));
       if (v === 'village') list.push(H('trade', 'trade', 'Ambar'), H('recruit', 'recruit', 'Köy gençleri'), H('notice', 'notice', 'Muhtarın kapısı'), H('rest', 'rest', 'Dinlen'));
-      if (v === 'tavern') list.push(H('listen', 'listen', 'Kulak misafiri ol'), H('gamble', 'gamble', 'Zar masası'), H('rest', 'rest', 'Oda tut (20 altın)'), H('recruit', 'recruit', 'Paralı askerler'));
+      if (v === 'tavern') list.push(H('listen', 'listen', 'Kulak misafiri ol'), H('gamble', 'gamble', 'Zar masası'), H('upstairs', 'rest', 'Merdivenden üst kata çık'), H('recruit', 'recruit', 'Paralı askerler'));
+      if (v === 'loft') list.push(H('rest', 'rest', 'Odada uyu (20 altın)'), H('hightable', 'gamble', 'Yüksek masa'), H('wall', 'listen', 'İnce duvar'));
       if (v === 'hall' || v === 'keep') list.push(H('throne', 'throne', 'Taht'), H('notice', 'notice', 'Divan'));
       if (v === 'court') list.push(H('recruit', 'recruit', 'Kışla'), H('storage', 'storage', 'Cephanelik'));
       if (v === 'dungeon') list.push(H('prison', 'prison', 'Hücreler'));
       if (v === 'smithy') list.push(H('forge', 'forge', 'Örs'), H('trade', 'trade', 'Silah rafları'));
       if (v === 'arena') list.push(H('arena', 'arena', isTournament(g, s) ? 'Turnuvaya katıl' : 'İdman dövüşü'));
-      list.push(H('exit', 'exit', 'Dışarı çık'));
+      list.push(v === 'loft' ? H('downstairs', 'exit', 'Merdivenden in') : H('exit', 'exit', 'Dışarı çık'));
       return list;
     }
     function refreshPeople() { if (scene && scene.setPeople) scene.setPeople(personList(venue)); }
@@ -331,7 +338,9 @@ function inside(ctx, s) {
       else if (t === 'h' || t === 'p') { const h = g.heroes[rid]; if (h) await openLordTalk(ctx, h); }
       else if (t === 'w') { const h = g.heroes[rid]; if (h) await wandererTalk(ctx, s, h); }
       else if (t === 'v') { const vi = visitorPeople(g, s).find(x => x.v.id === rid); if (vi) await visitorTalk(ctx, s, vi.v); }
-      else if (rid === 'innkeeper') await innkeeperTalk(ctx, s, { rumor: () => rumor(ctx, s), rest: () => hotspot('rest') });
+      else if (rid === 'innkeeper') await innkeeperTalk(ctx, s, { rumor: () => rumor(ctx, s), rest: () => hotspot('rest'), upstairs: () => go('loft') });
+      else if (rid === 'hostess') await hostessTalk(ctx, s);
+      else if (rid === 'highroller') await highTable(ctx, s);
       else if (rid === 'bard') await bardTalk(ctx, s, { oldBard: () => bard(ctx, s) });
       else if (rid === 'gambler') await gamble(ctx, s);
       else if (rid === 'broker') await broker(ctx, s);
@@ -344,11 +353,15 @@ function inside(ctx, s) {
     }
     async function hotspot(id) {
       if (id === 'exit') return close();
+      if (id === 'upstairs') return go('loft');
+      if (id === 'downstairs') return go('tavern');
+      if (id === 'hightable') return highTable(ctx, s).then(() => { drawHead(); drawSide(); });
+      if (id === 'wall') return thinWall(ctx, s).then(() => { drawHead(); drawSide(); });
       if (id === 'trade') return ctx.openTrade(s);
       if (id === 'recruit') return ctx.openRecruit(s);
       if (id === 'listen') return rumor(ctx, s);
       if (id === 'gamble') return gamble(ctx, s);
-      if (id === 'rest') { if (venue === 'tavern') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(12); }
+      if (id === 'rest') { if (venue === 'tavern' || venue === 'loft') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(12); }
       if (id === 'notice') return noticeBoard(ctx, s).then(() => { drawSide(); drawRail(); refreshPeople(); });
       if (id === 'throne') { const owner = g.heroes[g.clans[s.owner]?.leader]; if (owner && lordsIn(g, s).some(o => o.h === owner)) return openLordTalk(ctx, owner); return choice('Taht', '<p>Taht boş. Efendisi seferde.</p>', [{ label: 'Tamam', primary: true }]); }
       if (id === 'prison') return dungeonView(ctx, s);

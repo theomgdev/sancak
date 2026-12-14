@@ -17,7 +17,7 @@ import { GOSSIP, gossipCost, spreadGossip, INTEL_COST, buyIntel, canSpy, sendSpy
 
 const KIND_TR = { fraud: 'şarlatan', novice: 'acemi', renowned: 'namlı' };
 
-export async function innkeeperTalk(ctx, s, { rumor, rest }) {
+export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
   const g = ctx.g;
   while (true) {
     const r = canRound(g, s), f = canFeast(g, s), men = troopCount(playerParty(g));
@@ -25,7 +25,8 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       { label: 'Dedikodu var mı?', value: 'rumor' },
       { label: Tt('Bölüğe bir tur ısmarla ({p1} altın)', { p1: fmt(roundCost(g)) }), value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : Tt('{p1} adama bir kadeh. Moral birkaç gün yüksek kalır.', { p1: men }) },
       s.kind === 'town' ? { label: Tt('Şölen ver ({p1} altın)', { p1: fmt(feastCost(g)) }), value: 'feast', disabled: !f.ok, tip: f.wait ? Tt('Son şölenin üstünden bir hafta geçmedi ({p1} gün kaldı).', { p1: f.wait }) : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
-      hasPleasureHouse(s) ? { label: Tt('Adamlara arka sokaktaki evin yolunu göster ({p1} altın)', { p1: fmt(pleasureCost(g)) }), value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
+      hasPleasureHouse(s) && upstairs ? { label: 'Arka sokaktaki evi kim işletiyor?', value: 'up', tip: 'Hancı başıyla merdiveni gösteriyor: evin hanımı üst katta, paravananın ardında oturur. Adamların için kapıyı o aralar; dostluğunu kazanırsan fiyatı da yumuşar.' }
+      : hasPleasureHouse(s) ? { label: Tt('Adamlara arka sokaktaki evin yolunu göster ({p1} altın)', { p1: fmt(pleasureCost(g)) }), value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
       chiefRumors(g, s.x, s.y).length ? { label: 'Başına ödül konmuş biri var mı?', value: 'heads', tip: 'Adı duyulmuş haydut reisleri, başlarındaki ödül ve yuvalarının kabaca nerede olduğu.' } : null,
       { label: 'Kulağına eğil...', value: 'whisper', tip: 'Para karşılığı dedikodu yaydırmak, bir beyin izini sürmek, birini bir sarayın içine sokmak.' },
       { label: 'Oda tut (20 altın)', value: 'rest', disabled: g.player.gold < 20 },
@@ -35,7 +36,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
     if (v === 'rumor') { await rumor(); continue; }
     if (v === 'round') {
       const res = buyRound(g, s); if (!res) continue;
-      ctx.audio?.sfx?.('coin');
+      ctx.audio?.sfx?.('coins');
       await choice('Bir tur', Tt('<p>Hancı fıçının tıpasını çekiyor. Kadehler masadan masaya geçiyor; biri bir türkü tutturuyor, ötekiler eşlik ediyor. Adamların adını bağırarak kadeh kaldırıyor.</p><p class="muted">{p1} altın harcadın. Moral birkaç gün yüksek.</p>', { p1: fmt(res.cost) }), [{ label: 'Şerefe', primary: true }]);
       ctx.refresh(); continue;
     }
@@ -45,7 +46,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       if (!bard) continue;
       const res = holdFeast(g, s, bard === 1); if (!res) continue;
       addRenown(g, res.renown); addTrait(g, 'generosity', 6);
-      ctx.audio?.sfx?.('coin');
+      ctx.audio?.sfx?.('coins');
       await choice('Şölen', Tt('<p>Avluya uzun sofralar kuruluyor. Ateşin başında kuzular dönüyor, şarap testileri boşaldıkça doluyor.{p1} Gece yarısı {p2} sokaklarında hâlâ senin sofrandan söz ediliyor.</p>{p3}<p class="muted">{p4} altın. Adamların bir hafta coşkulu, ünün +{p5}.</p>', { p1: bard === 1 ? ' Ozan sazını göğsüne bastırıp senin adını anıyor; kalabalık nakarata katılıyor.' : '', p2: s.name, p3: res.touched.length ? Tt('<p class="muted">{p1} sofrana uğradı.</p>', { p1: res.touched.join(', ') }) : '', p4: fmt(res.cost), p5: res.renown }), [{ label: 'Gece uzun olsun', primary: true }]);
       ctx.refresh(); continue;
     }
@@ -61,6 +62,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest }) {
       ctx.refresh(); continue;
     }
     if (v === 'rest') { await rest(); return; }
+    if (v === 'up') { await choice('Hancı', '<p><i>“Ben şarap satarım, o başka şeyler. Merdivenden çık, en sondaki paravananın ardında. Kapıyı vurmadan girme; o hanım saygı ister.”</i></p>', [{ label: 'Üst kata çık', primary: true }], { cls: 'sk-enc' }); upstairs(); return; }
     if (v === 'whisper') { await whisper(ctx, s); continue; }
     if (v === 'heads') { await heads(ctx, s); continue; }
     return;

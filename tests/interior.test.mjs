@@ -62,7 +62,7 @@ const placementSig = L => JSON.stringify({
 test('exports', () => {
   for (const k of ['openInterior', 'layoutScene', 'relayoutPeople', 'createRenderer', 'normalizeOpts', 'lightingAt', 'lightField', 'hitTest', 'makeView', 'toScreen', 'timeLabel'])
     assert.equal(typeof M[k], 'function', k);
-  assert.equal(M.KINDS.length, 10);
+  assert.equal(M.KINDS.length, 11);
   for (const k of M.KINDS) assert.ok(M.KIND_LABELS[k], 'label ' + k);
   for (const k of M.HOTSPOT_KINDS) assert.ok(M.HOTSPOT_LABELS[k], 'hotspot label ' + k);
 });

@@ -19,14 +19,14 @@ import { tx } from '../i18n/index.js';
 export const SCENE_W = 1600, SCENE_H = 900, PAD_X = 260, PAD_Y = 70;
 const W = SCENE_W, H = SCENE_H, TAU = Math.PI * 2;
 
-export const KINDS = ['tavern', 'hall', 'keep', 'market', 'arena', 'smithy', 'village', 'court', 'dungeon', 'camp'];
+export const KINDS = ['tavern', 'hall', 'keep', 'market', 'arena', 'smithy', 'village', 'court', 'dungeon', 'camp', 'loft'];
 export const OUTDOOR_KINDS = new Set(['market', 'arena', 'village', 'camp']);
 export const HOTSPOT_KINDS = ['trade', 'recruit', 'rest', 'gamble', 'listen', 'exit', 'forge', 'notice', 'arena', 'prison', 'throne', 'storage'];
 export const ROLES = ['notable', 'wanderer', 'lord', 'lady', 'merchant', 'bard', 'innkeeper', 'smith', 'guard', 'prisoner', 'commoner', 'gambler', 'ruler'];
 
 export const KIND_LABELS = {
   tavern: 'Meyhane', hall: 'Konak Salonu', keep: 'Kale Burcu', market: 'Çarşı', arena: 'Er Meydanı',
-  smithy: 'Demirci Ocağı', village: 'Köy Meydanı', court: 'Saray Divanı', dungeon: 'Zindan', camp: 'Ordugâh',
+  smithy: 'Demirci Ocağı', village: 'Köy Meydanı', court: 'Saray Divanı', dungeon: 'Zindan', camp: 'Ordugâh', loft: 'Han Odaları',
 };
 export const HOTSPOT_LABELS = {
   trade: 'Alışveriş', recruit: 'Adam Topla', rest: 'Dinlen', gamble: 'Zar Masası', listen: 'Kulak Ver',
@@ -218,6 +218,7 @@ export function styleFor(culture, kind, wealth = 0.5, season = 'summer') {
   }
   if (kind === 'smithy') { if (s.wall === 'marble' || s.wall === 'felt') s.wall = 'rubble'; s.floor = 'earth'; if (s.win === 'crown') s.win = 'shutter'; }
   if ((kind === 'tavern') && wealth < 0.3 && s.floor !== 'carpet') s.floor = 'earth';
+  if (kind === 'loft' && s.floor !== 'carpet') s.floor = 'planks'; // an upper floor is boarded, whatever the street is paved with
   if (kind === 'market') s.floor = culture === 'steppe' ? 'earth' : culture === 'desert' ? 'sandstone' : 'cobbles';
   if (kind === 'arena') s.floor = 'sand';
   if (kind === 'village' || kind === 'camp') s.floor = culture === 'desert' ? 'sandground' : 'grass';
@@ -596,6 +597,36 @@ function buildDungeon(L, r) {
   L.fbFloor.push({ x: 1300, y: 720 }, { x: 260, y: 860 }, { x: 760, y: 880 });
 }
 
+// The rooms above the inn: a boarded floor under the eaves, beds behind a half-wall, the quiet table where
+// the money is, a curtained corner where the house's mistress keeps her ledger, and a wall thin enough to hear through.
+function buildLoft(L, r) {
+  const m = r.chance(0.5), X = x => (m ? W - x : x), fy = L.floorY, cc = L.pal.cloth;
+  L.mirror = m;
+  addWindow(L, X(800), 150, 150, 200);
+  anchor(L, 'exit', wprop(L, 'stairs', X(1440), fy + 40, 230, 330, { flip: !m }));
+  const bed = anchor(L, 'rest', fprop(L, 'bed', X(330), 700, 340, 120, { flip: m }));
+  wprop(L, 'door', X(560), fy, 110, 200);
+  const wall = anchor(L, 'listen', wprop(L, 'door', X(1080), fy, 110, 200));
+  void wall;
+  const high = anchor(L, 'gamble', fprop(L, 'roundTable', X(870), 800, 220, 105, { items: 'dice' }));
+  const screen = fprop(L, 'screen', X(1250), 650, 220, 210);
+  const nook = fprop(L, 'table', X(1225), 720, 170, 90, { items: 'ledger', cloth: cc[0] });
+  fprop(L, 'chest', X(150), 835, 120, 72);
+  L.decals.push({ type: 'rug', X0: X(760) - 150, X1: X(760) + 150, z0: 0.95, z1: 0.78, colors: [cc[0], cc[3], cc[2]] });
+  for (const t of [high, nook]) addCandles(L, t, t === high ? 3 : 1, r);
+  addAnim(L, 'candle', bed.x + (m ? -1 : 1) * bed.w * 0.6, bed.y, { wy: bed.y - bed.h * 0.9, z: bed.z + 0.2, f: bed.f, sc: bed.sc });
+  addLight(L, bed.x + (m ? -1 : 1) * bed.w * 0.6, bed.y - bed.h - 10, 220, 0.4, 'night', 1, 1);
+  addLight(L, X(800), 260, 520, 0.35, 'day', 0, 0);
+  L.haze = { y: 110, amount: 0.35 };
+  const facIn = x => (x < W / 2 ? 1 : -1);
+  slot(L, { x: nook.x + (m ? 1 : -1) * 20, y: nook.y - 12, z: Math.min(nook.z, screen.z) - 0.4, tags: ['lady'], prio: 0, action: 'gesture', facing: facIn(nook.x) });
+  for (const s of tableSeats(L, high, 2, ['merchant', 'gambler', 'lord', 'notable', '*'], 1, 'dice')) s.prio = s.tags[0] === 'merchant' ? 0 : 2;
+  slot(L, { x: X(560) + (m ? -1 : 1) * 90, y: fy + 40, tags: ['commoner', 'wanderer', '*'], prio: 5, action: 'lean', facing: facIn(X(560)) });
+  slot(L, { x: X(1080) - (m ? -1 : 1) * 80, y: fy + 46, tags: ['*', 'guard', 'commoner'], prio: 6, action: 'wait', facing: facIn(X(1080)) });
+  slot(L, { x: X(620), y: 860, tags: ['*', 'notable', 'wanderer'], prio: 6, action: 'idle', facing: m ? 1 : -1 });
+  L.fbFloor.push({ x: X(1000), y: 870 }, { x: X(500), y: 640 }, { x: X(1300), y: 860 });
+}
+
 function buildCamp(L, r) {
   const fy = L.floorY, st = L.style, cc = L.pal.cloth;
   L.skyline = true;
@@ -629,7 +660,7 @@ function buildCamp(L, r) {
 const BUILDERS = {
   tavern: buildTavern, hall: (L, r) => buildHall(L, r, 'hall'), court: (L, r) => buildHall(L, r, 'court'),
   keep: (L, r) => buildHall(L, r, 'keep'), market: buildMarket, arena: buildArena, smithy: buildSmithy,
-  village: buildVillage, dungeon: buildDungeon, camp: buildCamp,
+  village: buildVillage, dungeon: buildDungeon, camp: buildCamp, loft: buildLoft,
 };
 
 // --- hotspots, people, extras -----------------------------------------------------------------
@@ -1320,6 +1351,37 @@ const DRAW = {
       else if (t === 1) { line(c, x, -h * 0.12, x, -h * 0.9, '#b8c0c4', w * 0.022); line(c, x - w * 0.04, -h * 0.85, x + w * 0.04, -h * 0.85, pal.gold, w * 0.014); line(c, x, -h * 0.85, x, -h * 0.98, '#4a3020', w * 0.02); }
       else if (t === 2) { line(c, x, -h * 0.05, x, -h * 0.95, mulc(pal.wood, 0.6), w * 0.02); c.beginPath(); c.moveTo(x, -h * 0.95); c.quadraticCurveTo(x + w * 0.1, -h * 0.9, x + w * 0.08, -h * 0.75); c.lineTo(x, -h * 0.8); c.fillStyle = css('#9aa2a6'); c.fill(); }
       else { ell(c, x, -h * 0.45, w * 0.085, h * 0.2); c.fillStyle = css(pal.cloth[i % 4]); c.fill(); c.strokeStyle = css(pal.woodD); c.lineWidth = w * 0.01; c.stroke(); ell(c, x, -h * 0.45, w * 0.02, w * 0.02); c.fillStyle = css(pal.steel); c.fill(); }
+    }
+  },
+  bed(c, p, E) { // a rope bed with a straw tick, a wool blanket and a bolster; richer rooms get a canopy
+    const w = p.w, h = p.h, pal = E.pal, wd = pal.wood, cc = pal.cloth, dir = p.flip ? -1 : 1;
+    shadow(c, 0, 0, w * 0.55, h * 0.12, 0.45);
+    if (E.rich > 0.45) { // posts and a canopy cloth
+      c.fillStyle = css(mulc(wd, 0.45)); for (const x of [-w * 0.47, w * 0.47]) c.fillRect(x - w * 0.015, -h * 1.9, w * 0.03, h * 1.9);
+      poly(c, [-w * 0.5, -h * 1.92, w * 0.5, -h * 1.92, w * 0.46, -h * 1.7, -w * 0.46, -h * 1.7]); c.fillStyle = css(mulc(cc[0], 0.8)); c.fill();
+      for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * w * 0.47, -h * 1.72); c.quadraticCurveTo(sd * w * 0.36, -h * 1.2, sd * w * 0.45, -h * 0.75); c.lineTo(sd * w * 0.49, -h * 0.75); c.lineTo(sd * w * 0.49, -h * 1.72); c.closePath(); c.fillStyle = css(mulc(cc[0], 0.65)); c.fill(); }
+    }
+    fillR(c, -w * 0.5, -h * 0.45, w, h * 0.45, css(mulc(wd, 0.42)));                         // frame
+    for (const x of [-w * 0.48, w * 0.44]) fillR(c, x, -h * 0.5, w * 0.04, h * 0.5, css(mulc(wd, 0.35)));
+    fillR(c, dir > 0 ? -w * 0.5 : w * 0.42, -h * 1.05, w * 0.08, h * 1.05, css(mulc(wd, 0.5))); // headboard
+    rrect(c, -w * 0.46, -h * 0.72, w * 0.92, h * 0.3, h * 0.08); c.fillStyle = css(mixc('#d8c8a0', wd, 0.25)); c.fill();  // straw tick
+    const bx = dir > 0 ? -w * 0.42 : w * 0.18;
+    rrect(c, bx, -h * 0.86, w * 0.24, h * 0.2, h * 0.08); c.fillStyle = css('#e8dcc0'); c.fill();               // bolster
+    c.beginPath(); c.moveTo(-w * 0.2 * dir, -h * 0.74); c.quadraticCurveTo(0, -h * 0.84, w * 0.47 * dir, -h * 0.72); c.lineTo(w * 0.47 * dir, -h * 0.38); c.lineTo(-w * 0.2 * dir, -h * 0.38); c.closePath();
+    c.fillStyle = lg(c, 0, -h * 0.8, 0, -h * 0.38, [[0, css(mixc(cc[1], '#ffffff', 0.1))], [1, css(mulc(cc[1], 0.7))]]); c.fill(); // blanket
+    c.strokeStyle = css(mulc(cc[2] || cc[0], 0.9), 0.7); c.lineWidth = Math.max(1, h * 0.03);
+    for (const t of [0.3, 0.6]) { c.beginPath(); c.moveTo(lerp(-w * 0.2, w * 0.47, t) * dir, -h * 0.78); c.lineTo(lerp(-w * 0.2, w * 0.47, t) * dir, -h * 0.4); c.stroke(); }
+  },
+  screen(c, p, E) { // a folding screen of three leaves: someone may be behind it
+    const w = p.w, h = p.h, pal = E.pal, cc = pal.cloth, wd = pal.wood;
+    shadow(c, 0, 0, w * 0.5, h * 0.05, 0.35);
+    for (let i = 0; i < 3; i++) {
+      const x0 = -w / 2 + i * w / 3, x1 = x0 + w / 3, k = i === 1 ? 0 : h * 0.04;
+      poly(c, [x0, -h + k, x1, -h + (i === 1 ? h * 0.04 : 0), x1, 0, x0, -k * 0.5]);
+      c.fillStyle = css(mulc(cc[i % 2 ? 2 : 3] || cc[0], i === 1 ? 0.95 : 0.72)); c.fill();
+      c.strokeStyle = css(mulc(wd, 0.5)); c.lineWidth = Math.max(2, w * 0.02); c.stroke();
+      c.strokeStyle = css(pal.gold, 0.45); c.lineWidth = 1.2;
+      ell(c, (x0 + x1) / 2, -h * 0.6, w * 0.07, h * 0.12); c.stroke();
     }
   },
   chest(c, p, E) {
@@ -2304,6 +2366,15 @@ function drawFore(c, L, E, lit, cw, ch, r) {
         c.fillRect(x - 6, -10, pw + 12, ch + 20);
         // knee brace
         if (L.kind !== 'dungeon') { c.strokeStyle = shade(mulc(pal.wood, 0.45)); c.lineWidth = pw * 0.55; c.beginPath(); c.moveTo(s ? cw - pw : pw, bh + pw * 2.2); c.lineTo(s ? cw - pw * 3.2 : pw * 3.2, bh * 0.85); c.stroke(); }
+      }
+      if (L.kind === 'loft') { // under the roof: the eaves slope in from both sides, rafters showing
+        for (const sd of [0, 1]) {
+          const x0 = sd ? cw : 0, x1 = sd ? cw * 0.7 : cw * 0.3, y1 = ch * 0.46;
+          c.beginPath(); c.moveTo(x0, bh); c.lineTo(x1, bh); c.lineTo(x0, y1); c.closePath();
+          c.fillStyle = lg(c, x0, bh, x1, bh, [[0, shade(mulc(pal.wood, 0.28))], [1, shade(mulc(pal.wood, 0.5))]]); c.fill();
+          for (let k = 1; k < 6; k++) { const t = k / 6; line(c, x0, bh + (y1 - bh) * t, lerp(x1, x0, t), bh, shade(mulc(pal.wood, 0.22)), Math.max(2, cw * 0.003)); }
+          line(c, x1, bh, x0, y1, shade(mulc(pal.wood, 0.6)), Math.max(4, cw * 0.006));
+        }
       }
       if (L.kind === 'tavern') for (let i = 0; i < 5; i++) { const x = cw * (0.18 + i * 0.16) + r.next() * 20, l = ch * (0.05 + r.next() * 0.05); line(c, x, bh * 0.9, x, bh + l * 0.3, shade('#4a3a2a'), 1.5); for (let k = 0; k < 6; k++) { ell(c, x + (r.next() - 0.5) * 12, bh + l * (0.3 + k * 0.13), 4 + r.next() * 4, 7); c.fillStyle = shade(r.pick([C('#5a6a3a'), C('#7a6a3a'), C('#8a7a5a'), C('#6a3a22')])); c.fill(); } }
       if (L.kind === 'hall' || L.kind === 'court') for (const s of [0.24, 0.76]) { const x = cw * s, bw = cw * 0.05; c.beginPath(); c.moveTo(x - bw, bh); c.lineTo(x + bw, bh); c.lineTo(x + bw, bh + ch * 0.12); c.lineTo(x, bh + ch * 0.09); c.lineTo(x - bw, bh + ch * 0.12); c.closePath(); c.fillStyle = shade(cc[0]); c.fill(); c.strokeStyle = shade(pal.gold); c.lineWidth = 2; c.stroke(); }
@@ -3363,7 +3434,7 @@ function iconSvg(kind) {
 }
 
 // interior kind -> ambience bed of src/audio/audio.js
-export const AMBIENCE_FOR = { tavern: 'tavern', hall: 'hall', keep: 'hall', court: 'hall', dungeon: 'hall', market: 'market', arena: 'town', smithy: 'town', village: 'village', camp: 'forest' };
+export const AMBIENCE_FOR = { tavern: 'tavern', loft: 'tavern', hall: 'hall', keep: 'hall', court: 'hall', dungeon: 'hall', market: 'market', arena: 'town', smithy: 'town', village: 'village', camp: 'forest' };
 
 function noopApi() { return { close() {}, setPeople() {}, setTime() {}, flash() {} }; }
 

@@ -78,8 +78,8 @@ export function knownSong(g, s) {
 // Not in desert or steppe towns. The game says what it costs and what it brings, nothing more.
 export function hasPleasureHouse(s) { return s.kind === 'town' && !['desert', 'steppe'].includes(s.culture); }
 export function pleasureCost(g) { return 20 + troopCount(party(g)) * 4; }
-export function sendMenToHouse(g, s) {
-  const cost = pleasureCost(g); if (g.player.gold < cost) return null;
+export function sendMenToHouse(g, s, discount = 0) {
+  const cost = Math.round(pleasureCost(g) * (1 - discount)); if (g.player.gold < cost) return null;
   g.player.gold -= cost;
   const rng = new RNG(hash(g.day, hashStr(s.id), 313));
   addCheer(g, 'Gecenin hatırası', 10, 4);
