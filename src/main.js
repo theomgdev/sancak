@@ -308,6 +308,7 @@ function openRef(ref) {
   else if (ref.type === 'clan') ctx.openClan();
   else if (ref.type === 'quest') ctx.openQuests();
   else if (ref.type === 'tale') import('./ui/tales.js').then(m => m.openTale(ctx, ref.id));
+  else if (ref.type === 'saga') import('./ui/sagas.js').then(m => m.openSaga(ctx, ref.id));
   else if (ref.type === 'army') ctx.openArmy();
   else if (ref.type === 'council') { ctx._councilFirst = true; ctx.openKingdom && ctx.openKingdom(); }
   else if (ref.type === 'party') { const q = ctx.g.parties[ref.id]; if (q) ctx.map.focus(q.x, q.y); } // look where the road is pointing you

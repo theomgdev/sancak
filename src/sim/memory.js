@@ -19,6 +19,8 @@ export const MEMORY_KINDS = {
   pledged: { w: 2, say: () => 'Sofranda verdiğim sözü unutmadım. Çağırırsan gelirim.', line: () => 'Ziyafetinde sana söz verdi' },
   oath: { w: 1, say: () => 'Önümde diz çöktüğün günü hatırlıyorum.', line: () => 'Ona yemin ettin' },
   bridge: { w: 2, say: p => Tt('{p1} köprüsünü kendi kesenden onarttın. Halkım adını hayırla anıyor.', { p1: p || 'Benim' }), line: p => Tt('{p1} köprüsünü onarttın', { p1: p || 'Onun' }) },
+  honoured: { w: 2, say: p => Tt('{p1} yolunda bana gösterdiğin saygıyı unutmadım.', { p1: p || '' }), line: p => Tt('{p1} yolunda ona saygı gösterdin', { p1: p || '' }) },
+  scorned: { w: -2, say: p => Tt('{p1} salonunda beni küçük düşürdün. Atalarımın önünde.', { p1: p || '' }), line: p => Tt('{p1} salonunda onu küçük düşürdün', { p1: p || '' }) },
   kept: { w: 2, say: () => 'Elinde beni yıkacak bir söz vardı ve sustun. Bunu kimse yapmazdı.', line: () => 'Sırrını bildin ve sakladın' },
 };
 export const MAX_MEMORIES = 3;
@@ -54,11 +56,11 @@ export function strongest(g, h) { return memoriesOf(g, h)[0] || null; }
 // The line a lord opens with when a memory outweighs the usual greeting.
 export function memoryGreeting(g, h) {
   const m = strongest(g, h); if (!m || Math.abs(m.w) < 0.8) return null;
-  return MEMORY_KINDS[m.kind].say(m.place);
+  return Tt(MEMORY_KINDS[m.kind].say(m.place));
 }
 export function memoryLine(m) {
   const k = MEMORY_KINDS[m.kind]; const ago = m.ago != null ? m.ago : null;
-  return k.line(m.place) + (m.n > 1 ? ` (${m.n} kez)` : '') + (ago != null ? (' ' + Tt('· {p1} gün önce', { p1: ago })) : '');
+  return Tt(k.line(m.place)) + (m.n > 1 ? ' ' + Tt('({p1} kez)', { p1: m.n }) : '') + (ago != null ? (' ' + Tt('· {p1} gün önce', { p1: ago })) : '');
 }
 
 // A brave man with a deep grudge throws down the gauntlet, once a season.

@@ -28,6 +28,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { taleActionsAt, talesOnHideout } from './tales.js';
+import { sagaOfferAt, sagaActionAt, sagaOnHideout } from './sagas.js';
 import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
 import { greetingHere } from '../sim/address.js';
@@ -259,6 +260,7 @@ function inside(ctx, s) {
       if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü yönet' : '♜ Tımar divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
       for (const a of taleActionsAt(ctx, s)) act('✧ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); drawHead(); }, { tip: a.tip, disabled: a.disabled });
+      for (const a of [sagaActionAt(ctx, s), sagaOfferAt(ctx, s)]) if (a) act('❖ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); drawHead(); }, { tip: a.tip });
     }
     function drawSide() {
       clear(side);
@@ -681,6 +683,7 @@ async function hideout(ctx, s) {
     questsOnHideoutCleared(ctx, s);
     if (home) await chiefDown(ctx, chief, 'lair');
     await talesOnHideout(ctx, s);
+    await sagaOnHideout(ctx, s);
     toast(Tt('{p1} temizlendi. Çevre köyler sana minnettar.', { p1: s.name }), 'good');
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   }

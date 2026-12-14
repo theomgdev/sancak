@@ -1,4 +1,5 @@
 // Quests: offered by notables and lords, tracked in the journal, resolved on arrival or victory.
+import { sagaJournal } from './sagas.js';
 import { t as Tt } from '../i18n/index.js';
 import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
 import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, findNotable } from '../sim/player.js';
@@ -365,7 +366,7 @@ export function openQuests(ctx) {
     }
     return box;
   };
-  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Geçmiş', render: () => draw('old') }], 0);
+  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Destanlar', render: () => sagaJournal(ctx, () => pn.close()) }, { label: 'Geçmiş', render: () => draw('old') }], 0);
   pn.body.append(t.el);
 }
 
