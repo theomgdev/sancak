@@ -7,6 +7,7 @@
 // {good|~i} -> "tahılı".
 
 import { tx } from '../i18n/index.js';
+import { MORE_WANDERERS } from './companions.js';
 
 // ---------------------------------------------------------------- TEMPLATE ENGINE
 const BACK = 'aıou', FRONT = 'eiöü', VOWELS = BACK + FRONT + 'âîû';
@@ -572,7 +573,7 @@ export const BACKGROUNDS = {
 
 // ---------------------------------------------------------------- WANDERERS (companions)
 // {name} and {hometown} filled elsewhere. skills: suggested bonuses; cls: preferred battle role.
-export const WANDERERS = [
+const FIRST_WANDERERS = [
   { id: 'disgraced_knight', title: 'Onuru Kırık Şövalye', cultures: ['west', 'empire'], cls: 'hcav', skills: { riding: 80, polearm: 90, leadership: 50 },
     text: '{name}, {hometown|in} şövalyelerindendi. Bir turnuvada efendisinin oğlunu öldürdü; kaza mıydı, kıskançlık mı, kimse bilmiyor. Şimdi zırhını satmamak için açlığa katlanıyor.',
     hire: 'Bir efendi daha arıyorum. Bu kez sırtımı dönmeyeceğim birini.' },
@@ -622,3 +623,4 @@ export const WANDERERS = [
     text: '{name}, {hometown} surlarını inşa eden ustanın oğlu. Surlar ilk kuşatmada düştü; babası asıldı. Şimdi yıkılmayan bir kale inşa etmek istiyor.',
     hire: 'Bana taş ve zaman ver, sana yıkılmaz bir duvar vereyim.' },
 ];
+export const WANDERERS = [...FIRST_WANDERERS, ...MORE_WANDERERS];

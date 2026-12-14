@@ -27,6 +27,7 @@ import { TROOPS, BANDIT_TYPES } from '../data/troops.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
 import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
+import { taleActionsAt, talesOnHideout } from './tales.js';
 import { fight, declareHostile, chiefDown } from './encounter.js';
 import { warNote } from '../sim/warzone.js';
 import { greetingHere } from '../sim/address.js';
@@ -257,6 +258,7 @@ function inside(ctx, s) {
       }
       if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü yönet' : '♜ Tımar divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
+      for (const a of taleActionsAt(ctx, s)) act('✧ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); drawHead(); }, { tip: a.tip, disabled: a.disabled });
     }
     function drawSide() {
       clear(side);
@@ -678,6 +680,7 @@ async function hideout(ctx, s) {
     for (const v of g.settlementsNear(s.x, s.y, 120, ['village', 'town'])) { v.security = Math.min(100, (v.security || 50) + 15); for (const nn of v.notables || []) changeRelation(g, nn, 3); }
     questsOnHideoutCleared(ctx, s);
     if (home) await chiefDown(ctx, chief, 'lair');
+    await talesOnHideout(ctx, s);
     toast(Tt('{p1} temizlendi. Çevre köyler sana minnettar.', { p1: s.name }), 'good');
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   }

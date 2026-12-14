@@ -23,6 +23,7 @@ import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
 import { bridgeDay, syncBridgesOut } from './bridges.js';
+import { taleDay } from './tales.js';
 import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
@@ -776,7 +777,7 @@ export class Sim {
     this.politics();
     this.life();
     this.plagueDaily();
-    if (g.player) { bridgeDay(g, this.rng); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
+    if (g.player) { bridgeDay(g, this.rng); taleDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
     g.emit('day');
   }

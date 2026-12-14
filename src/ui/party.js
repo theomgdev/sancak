@@ -9,6 +9,7 @@ import { renderPortrait } from '../gfx/portrait.js';
 import { troopCount } from '../sim/game.js';
 import { honorSlot, femaleNotableSlot } from '../sim/standing.js';
 import { hasDog } from '../sim/hunt.js';
+import { taleLine, openTale } from './tales.js';
 import { veteransOf, syncVeterans, veteranTitle, veteranTip, SCARS } from '../sim/veterans.js';
 import audio from '../audio/audio.js';
 import {
@@ -287,6 +288,7 @@ export function openParty(ctx) {
         portraitOf(g, h, 56),
         el('div.pt-comp__m', {},
           el('div.pt-comp__n', {}, el('b', {}, h.name), h.title ? el('span.muted', {}, ' · ' + h.title) : null),
+          (() => { const tl = taleLine(g, h); return tl ? el('div.pt-comp__tale' + (h.tale.stage === 'done' ? '.done' : ''), { onclick: h.tale.stage === 'done' ? null : () => openTale(ctx, h.id), tip: h.tale.stage === 'done' ? null : 'Konuşmak için tıkla' }, '✧ ' + tl) : null; })(),
           el('div.pt-comp__s', {}, `${h.level || 1}. seviye · `, top.map(([k, v]) => el('span.sk-chip', {}, `${SKILL_INDEX[k]?.name || k} ${v}`))),
           el('div.pt-comp__r', {}, el('div.pt-hp', { tip: Tt('Sağlık: {p1}/100', { p1: Math.round(h.hp ?? 100) }) }, bar(h.hp ?? 100, 100, (h.hp ?? 100) < 35 ? 'red' : 'green')), sel))));
     }
