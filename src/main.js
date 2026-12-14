@@ -30,6 +30,7 @@ import { openHunt } from './ui/hunt.js';
 import { openHere } from './ui/here.js';
 import { strainsOf, strainSeen, strainLine } from './sim/strain.js';
 import { runCampEvent } from './ui/camp.js';
+import { isWayfarer, sortOf, wayfarerLine, COLOR as WAYFARER_COLOR } from './sim/wayfarers.js';
 import { campState, campEventDue } from './sim/camp.js';
 import { RNG, hash } from './core/rng.js';
 import { notablePortrait } from './ui/settlement.js';
@@ -241,6 +242,7 @@ function initMap(g) {
   m.onClick = (pick, ev) => onMapClick(pick, ev);
   m.onRightClick = (pick, ev) => onMapClick(pick, ev, true);
   m.onHover = (pick, ev) => onMapHover(pick, ev);
+  m.onThunder = (delay, peak) => { if (!document.querySelector('.sk-town:not(.closing), .battle-root')) audio.sfx('thunder', { delay, volume: 0.45 + peak * 0.4 }); };
   if (!initMap._rs) { initMap._rs = true; addEventListener('resize', () => ctx.map && ctx.map.resize()); }
   m.resize();
 }
@@ -307,6 +309,7 @@ function openRef(ref) {
   else if (ref.type === 'quest') ctx.openQuests();
   else if (ref.type === 'army') ctx.openArmy();
   else if (ref.type === 'council') { ctx._councilFirst = true; ctx.openKingdom && ctx.openKingdom(); }
+  else if (ref.type === 'party') { const q = ctx.g.parties[ref.id]; if (q) ctx.map.focus(q.x, q.y); } // look where the road is pointing you
 }
 
 const autosave = coalesce(async () => {
@@ -395,14 +398,16 @@ function partyTip(q) {
   const ratio = partyPower(q, g) / Math.max(1, partyPower(pp, g));
   const threat = ratio > 1.6 ? ['Ezici', 'neg'] : ratio > 1.05 ? ['Güçlü', 'neg'] : ratio > 0.6 ? ['Denk', ''] : ['Zayıf', 'pos'];
   const rows = [el('h4', {}, partyName(g, q)), el('div.muted', {}, k ? k.name : q.kind === 'bandit' ? 'Kanun kaçakları' : '')];
-  rows.push(el('div', {}, Tt('{p1} sağlam / {p2} kişi', { p1: fmt(healthyCount(q)), p2: fmt(troopCount(q)) })));
-  rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0])));
+  if (q.kind === 'wolves') rows.push(el('div', {}, Tt('{p1} kurt; açlar', { p1: q.pack || 5 })));
+  else { rows.push(el('div', {}, Tt('{p1} sağlam / {p2} kişi', { p1: fmt(healthyCount(q)), p2: fmt(troopCount(q)) })));
+  if (!isWayfarer(q)) rows.push(el('div', {}, 'Güç: ', el('b', { class: threat[1] }, threat[0]))); }
   const vq = ctx.sim.partySpeed(q), vp = ctx.sim.partySpeed(pp);
   const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
   rows.push(el('div', {}, (Tt('Hız {p1} ·', { p1: dsep(vq.toFixed(1)) }) + ' '), el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
   const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: Tt('Yurdundan göçüyor{p1}', { p1: g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : '' }) }[q.mode];
-  if (mode) rows.push(el('div.muted', {}, mode));
+  if (isWayfarer(q)) rows.push(el('div.muted', {}, wayfarerLine(g, q)));
+  else if (mode) rows.push(el('div.muted', {}, mode));
   if (q.besieging) rows.push(el('div.neg', {}, Tt('{p1} kuşatmasında', { p1: g.settlements[q.besieging]?.name })));
   if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, Tt('İzcilerin: {p1}', { p1: strainLine(st).toLocaleLowerCase('tr') }))); }
   return el('div', {}, rows);
@@ -488,7 +493,11 @@ function loop(t) {
   const covered = !!document.querySelector('.sk-town:not(.closing), .battle-root');
   if (ctx.map && !covered) {
     if (g) {
-      ctx.map.setTime(g.hour, g.season, g.player ? weatherNow(g) : 'clear');
+      const wn = g.player ? weatherNow(g) : 'clear';
+      ctx.map.setTime(g.hour, g.season, wn);
+      // the map's own sounds follow the sky and the ground under the player
+      const ak = wn + '|' + Math.floor(g.hour) + '|' + (g.player ? Math.floor(g.day) : 0);
+      if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
       syncMap(g);
     }
     ctx.map.update(dt);
@@ -536,8 +545,9 @@ function syncMap(g) {
     if (Math.abs(q.x - cam.x) > R || Math.abs(q.y - cam.y) > R) continue;
     if (pp && q !== pp && q.owner !== 'player') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
     const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
-    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: troopCount(q),
-      color: q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
+    const wf = isWayfarer(q) ? sortOf(q) : null;
+    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : wf || q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: wf === 'wolves' ? q.pack || 5 : troopCount(q),
+      color: wf ? WAYFARER_COLOR[wf] : q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
       label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
   }
   m.setParties(list);

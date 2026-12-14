@@ -28,6 +28,12 @@ export function partyComposition(kind, size) {
     case 'bandit': return { foot: Math.max(2, n), cav: n > 6 ? 2 : 0, wagons: 0, banner: false, ragged: true };
     case 'hunter': return { foot: Math.max(1, Math.floor(n * 0.4)), cav: Math.max(2, n - Math.floor(n * 0.4)), wagons: 0, banner: false };
     case 'deserter': return { foot: Math.max(2, n), cav: 0, wagons: 0, banner: false, ragged: true };
+    // the small folk of the road (sim/wayfarers.js)
+    case 'pilgrims': return { foot: clamp(n, 3, 9), cav: 0, wagons: 0, banner: false, robed: true };
+    case 'wedding': return { foot: clamp(n, 4, 9), cav: 1, wagons: 1, banner: false, festive: true };
+    case 'wounded': return { foot: 0, cav: 0, wagons: 0, banner: false, lying: true };
+    case 'fugitive': return { foot: 1, cav: 0, wagons: 0, banner: false, ragged: true, civil: true };
+    case 'wolves': return { foot: 0, cav: 0, wagons: 0, banner: false, wolves: clamp(Math.round(s), 3, 8) };
     default: return { foot: n, cav: 0, wagons: 0, banner: false };
   }
 }
@@ -40,6 +46,10 @@ function footman(b, rng, tunic, x, z, phase, opts) {
   b.box(x, 0, z - 0.04, 0.07, 0.2, 0.06); b.box(x, 0, z + 0.04, 0.07, 0.2, 0.06);
   b.setColor(tunic); b.box(x, 0.19, z, 0.12, 0.2, 0.17);
   b.setColor(skin); b.blob(x, 0.45, z, 0.055, 0.06, 0.055, 0);
+  if (opts.civil) { // no helmet, no weapon: a cap, a headscarf, or bare hair; arms swinging empty
+    b.setColor(rng.pick([L('#3a2a1e'), L('#6a4a2a'), L('#e6dcc4'), mulColor(tunic, 0.7), L('#b02a24')])); b.blob(x - 0.008, 0.49, z, 0.058, 0.03, 0.058, 0);
+    return;
+  }
   if (!opts.ragged && rng.chance(0.65)) { b.setColor(METAL); b.cone(x, 0.47, z, 0.06, 0.07, 5); }
   else if (opts.ragged) { b.setColor(L('#6a5a44')); b.box(x, 0.48, z, 0.1, 0.03, 0.1); }
   // weapon: spear or shield
@@ -100,11 +110,90 @@ function wagon(b, rng, x, z, phase, cover, cart) {
   b.setRect(ATLAS.wood).setColor(L('#5a4030')); b.box(x + len / 2 + 0.15, 0.12, z, 0.3, 0.03, 0.03, 4);
 }
 
+// a pilgrim: a hooded robe, a staff with a gourd, a bundle on the back
+function robed(b, rng, col, x, z, phase) {
+  b.setAnim(0, phase, 0, 0);
+  b.setRect(ATLAS.cloth).setColor(col); b.cylinder(x, 0, z, 0.085, 0.055, 0.37, 6, true, false);
+  b.setRect(null).setColor(mulColor(col, 0.82)); b.blob(x, 0.42, z, 0.062, 0.068, 0.062, 0);
+  b.setColor(rng.pick(SKIN)); b.blob(x + 0.04, 0.41, z, 0.026, 0.034, 0.034, 0);
+  b.setColor(L('#6a4a2a')); b.box(x + 0.07, 0, z + 0.08, 0.022, 0.62, 0.022);
+  b.setColor(L('#b8863a')); b.blob(x + 0.07, 0.5, z + 0.08, 0.026, 0.036, 0.026, 0);
+  b.setColor(L('#8a7a5a')); b.blob(x - 0.075, 0.27, z, 0.05, 0.065, 0.06, 0);
+}
+// a wolf, nose to +X
+function wolf(b, rng, x, z, phase, col) {
+  b.setAnim(0, phase, 0, 0); b.setRect(null).setColor(col);
+  for (const [dx, dz] of [[0.11, 0.035], [0.11, -0.035], [-0.1, 0.035], [-0.1, -0.035]]) b.box(x + dx, 0, z + dz, 0.03, 0.12, 0.03);
+  b.box(x - 0.02, 0.1, z, 0.28, 0.09, 0.085);
+  b.setColor(mixColor(col, L('#d8d0c0'), 0.25)); b.box(x + 0.1, 0.09, z, 0.1, 0.12, 0.1);
+  b.setColor(col); b.box(x + 0.19, 0.16, z, 0.09, 0.07, 0.07);
+  b.setColor(mulColor(col, 0.7)); b.box(x + 0.255, 0.155, z, 0.065, 0.035, 0.04);
+  b.setColor(L('#1a1a18')); b.box(x + 0.29, 0.168, z, 0.015, 0.02, 0.022);
+  b.setColor(col); b.cone(x + 0.18, 0.225, z + 0.022, 0.016, 0.045, 3); b.cone(x + 0.18, 0.225, z - 0.022, 0.016, 0.045, 3);
+  b.setColor(L('#e8c44a')); b.box(x + 0.235, 0.18, z + 0.028, 0.012, 0.012, 0.006); b.box(x + 0.235, 0.18, z - 0.028, 0.012, 0.012, 0.006);
+  b.setColor(mulColor(col, 0.85)); b.push().translate(x - 0.15, 0.15, z).rotateZ(0.6); b.box(-0.07, 0, 0, 0.14, 0.035, 0.035); b.pop();
+}
+// someone lying by the road: a bandaged head, a dropped bundle, a stick with a rag to be seen by
+function lyingMan(b, rng, x, z) {
+  b.setAnim(0, -1, 0, 0); b.setRect(null);
+  b.setColor(L('#4a3e30')); b.box(x - 0.17, 0, z, 0.22, 0.05, 0.11);
+  b.setColor(L('#7a5a3a')); b.box(x + 0.02, 0, z, 0.2, 0.08, 0.17);
+  b.setColor(rng.pick(SKIN)); b.blob(x + 0.17, 0.05, z, 0.055, 0.05, 0.055, 0);
+  b.setColor(L('#e8e0cc')); b.box(x + 0.17, 0.07, z, 0.06, 0.03, 0.115);
+  b.setColor(L('#9a2c22')); b.box(x + 0.02, 0.075, z + 0.03, 0.06, 0.012, 0.05);
+  b.setColor(L('#8a7a5a')); b.blob(x - 0.05, 0.05, z - 0.22, 0.08, 0.06, 0.07, 0);
+  b.setColor(L('#6a4a2a')); b.box(x - 0.25, 0, z + 0.2, 0.02, 0.55, 0.02);
+  b.setColor(L('#d8cfb8')); b.box(x - 0.2, 0.44, z + 0.2, 0.1, 0.08, 0.01);
+}
+
 // Pure. Returns {arrays, bannerAnchor:{x,y,z,w,h}, radius}
 export function buildPartyArrays(kind, size, colorHex = '#7a1f1f', seedKey = 'p') {
   const rng = new RNG(hashStr(String(seedKey) + kind));
   const comp = partyComposition(kind, size);
   const base = hexToLinear(colorHex || '#7a1f1f');
+  if (comp.wolves || comp.lying) {
+    const b = new MeshBuilder();
+    if (comp.lying) lyingMan(b, rng, 0, 0);
+    else {
+      const greys = [L('#6b6b66'), L('#5a564e'), L('#7e786c'), L('#4a4844'), L('#8a8476')];
+      for (let k = 0; k < comp.wolves; k++) {
+        const a = k * 2.4, r = k ? 0.22 + 0.11 * Math.sqrt(k) : 0;
+        wolf(b, rng, -Math.abs(Math.cos(a)) * r - (k ? 0.1 : 0), Math.sin(a) * r, rng.next() * 6, rng.pick(greys));
+      }
+    }
+    return { arrays: b.arrays(), bannerAnchor: null, radius: comp.lying ? 0.55 : 0.75, length: 0.8, comp };
+  }
+  if (comp.robed || comp.festive) {
+    // a file of pilgrims, or a wedding: robes or bright clothes, no weapons, a pennant or a drum
+    const b = new MeshBuilder();
+    const robes = [L('#d9d0b8'), L('#b8ac90'), L('#8a7e66'), L('#e6dcc4'), L('#6a6252')];
+    const bright = [L('#c2402c'), L('#d8a030'), L('#2f6a8a'), L('#e6dcc4'), L('#7a2a5a'), L('#3a7a3a')];
+    let row = 0;
+    if (comp.festive) {
+      rider(b, rng, L('#c2402c'), 0, 0, rng.next() * 6, { caparison: true });
+      wagon(b, rng, -0.75, 0, rng.next() * 6, L('#c8452e'), false);
+      b.push().translate(-0.75, 0.24, 0); robed(b, rng, L('#b02a24'), 0, 0, -1); b.pop();
+      b.setAnim(0, -1, 0, 0).setRect(null);
+      for (const [rx, rz, c] of [[-1.0, 0.17, '#d8a030'], [-0.62, -0.17, '#2f6a8a'], [-0.45, 0.17, '#3a7a3a']]) { b.setColor(L(c)); b.box(-0.0 + rx, 0.28, rz, 0.02, 0.18, 0.02); }
+      row = 2;
+    }
+    const n = comp.foot;
+    for (let k = 0; k < n; k++) {
+      const x = -row * 0.5 - Math.floor(k / 2) * 0.38 - (comp.festive ? 0.5 : 0), z = (k % 2 ? 0.15 : -0.15) + (rng.next() - 0.5) * 0.06;
+      if (comp.robed) robed(b, rng, rng.pick(robes), x, z, rng.next() * 6);
+      else {
+        footman(b, rng, rng.pick(bright), x, z, rng.next() * 6, { civil: true });
+        if (k === 0) { b.setColor(L('#a8382a')); b.cylinder(x + 0.1, 0.17, z, 0.075, 0.075, 0.09, 8, true, true); b.setColor(L('#e6dcc4')); b.box(x + 0.1, 0.26, z, 0.13, 0.008, 0.13); }
+      }
+    }
+    if (comp.robed) { // a white pennant on the leader's staff
+      b.setAnim(0, -1, 0, 0).setRect(null).setColor(L('#5a4128')); b.box(0.08, 0, -0.1, 0.02, 0.95, 0.02);
+      b.setColor(L('#efe6d0')); b.quad([0.09, 0.93, -0.1], [0.09, 0.79, -0.1], [0.36, 0.86, -0.1], [0.36, 0.86, -0.1], [0, 0], [0, 1], [1, 0.5], [1, 0.5]);
+      b.quad([0.36, 0.86, -0.1], [0.09, 0.79, -0.1], [0.09, 0.93, -0.1], [0.09, 0.93, -0.1], [1, 0.5], [0, 1], [0, 0], [0, 0]);
+    }
+    const length = Math.max(0.6, row * 0.5 + Math.ceil(n / 2) * 0.38);
+    return { arrays: b.arrays(), bannerAnchor: null, radius: Math.max(0.55, length / 2), length, comp };
+  }
   const tunics = comp.ragged ? [L('#5a4a3a'), L('#4a4036'), L('#6a5640'), L('#3e3a34')] : [base, mixColor(base, L('#d8cba9'), 0.35), mulColor(base, 0.75)];
   const b = new MeshBuilder();
   const slots = [];
@@ -121,7 +210,7 @@ export function buildPartyArrays(kind, size, colorHex = '#7a1f1f', seedKey = 'p'
   const leaderCav = comp.cav > 0;
   let bannerAnchor = null;
   if (leaderCav) { rider(b, rng, base, 0, 0, rng.next() * 6, { caparison: true }); }
-  else { footman(b, rng, base, 0, 0, rng.next() * 6, { ragged: comp.ragged }); }
+  else { footman(b, rng, base, 0, 0, rng.next() * 6, { ragged: comp.ragged, civil: comp.civil }); }
   if (comp.banner) {
     const ph = comp.bigBanner ? 1.35 : 1.05, px = -0.06, pz = leaderCav ? -0.13 : -0.16;
     b.setAnim(0, -1, 0, 0).setRect(null).setColor(L('#3a2c1e'));

@@ -338,6 +338,8 @@ export class Game {
   }
   hostile(pa, pb) {
     if (pa === pb) return false;
+    if (pa.kind === 'wayfarer' || pb.kind === 'wayfarer') { const o = pa.kind === 'wayfarer' ? pb : pa, w = o === pa ? pb : pa; return o.kind === 'player' && !!this.player.hostileTo?.includes(w.id); } // the road's small folk quarrel with no one
+    if (pa.kind === 'wolves' || pb.kind === 'wolves') { const o = pa.kind === 'wolves' ? pb : pa; return o.kind === 'player'; }
     if (pa.kind === 'hunter' || pb.kind === 'hunter') { const o = pa.kind === 'hunter' ? pb : pa; return o.kind === 'player'; } // they want one man only
     const bandit = p => p.kind === 'bandit' || p.kind === 'deserter';
     if (bandit(pa) && bandit(pb)) return false;

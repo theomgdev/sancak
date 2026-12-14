@@ -986,7 +986,7 @@ class Session {
 
 // ───────────────────────────── ambience: looping beds + stochastic emitters ─────────────────────────────
 const AMB_KINDS = ['map', 'town', 'tavern', 'hall', 'market', 'forest', 'snow', 'desert', 'sea', 'battle', 'village'];
-const WEATHERS = ['clear', 'rain', 'snow', 'fog'];
+const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 const BIOME_FLAVOR = { sea: 'coast', beach: 'coast', coast: 'coast', river: 'temperate', plains: 'temperate', hills: 'temperate', steppe: 'steppe', desert: 'desert', oasis: 'desert', forest: 'forest', taiga: 'forest', marsh: 'forest', snow: 'cold', mountain: 'cold' };
 const BIRDS = {
   temperate: [['warbler', 2], ['thrush', 2], ['sparrow', 2], ['dove', 0.5], ['cuckoo', 0.2]],
@@ -1022,7 +1022,7 @@ class Ambience {
     const day = smoothstep(4.8, 7, h) * (1 - smoothstep(18.5, 20.5, h)), night = 1 - day, dawn = Math.exp(-((h - 6.2) ** 2) / 1.5), m = 0.35 + 0.65 * day;
     const indoor = k === 'tavern' || k === 'hall';
     const fl = k === 'forest' ? 'forest' : k === 'snow' ? 'cold' : k === 'desert' ? 'desert' : k === 'sea' ? 'coast' : (BIOME_FLAVOR[this.biome] || 'temperate');
-    const W = this.weather, raining = W === 'rain' && fl !== 'cold', snowing = W === 'snow' || (W === 'rain' && fl === 'cold');
+    const W = this.weather, raining = (W === 'rain' || W === 'storm') && fl !== 'cold', snowing = W === 'snow' || ((W === 'rain' || W === 'storm') && fl === 'cold');
     const P = { fl, wind: 0, windF: 500, whistle: 0, leaves: 0, rain: 0, rainLP: 7000, waves: 0, murmur: 0, murmurLP: 2500, murmurRate: 1, room: 0, fire: 0, lp: 18000, R: {} };
     const R = P.R;
     if (!indoor) {
@@ -1049,6 +1049,8 @@ class Ambience {
       case 'battle': P.murmur = 0.55; P.murmurLP = 1300; P.murmurRate = 0.82; R.clash = 1.5; R.shout = 0.32; R.arrow = 0.35; R.gallop = 0.04; R.shield = 0.4; R.bird = 0; R.cricket = 0; R.crow = 0.015; R.owl = 0; P.wind = Math.max(P.wind, 0.25); break;
     }
     if (raining) { P.rain = indoor ? 0.3 : 0.55; P.rainLP = indoor ? 650 : 7000; R.drip = indoor ? 0.4 : 2.5; R.thunder = 0.012; R.bird = (R.bird || 0) * 0.15; R.cricket = (R.cricket || 0) * 0.2; P.wind *= 1.2; R.gull = (R.gull || 0) * 0.4; }
+    if (raining && W === 'storm') { P.rain = indoor ? 0.4 : 0.8; R.thunder = indoor ? 0.03 : 0.05; P.wind *= 1.5; R.drip *= 1.4; R.bird = 0; }
+    if (W === 'cloudy' && !indoor) { P.wind *= 1.15; R.bird = (R.bird || 0) * 0.7; }
     if (snowing && !indoor) { P.wind = Math.max(P.wind, 0.3) * 1.5; P.whistle += 0.3; R.bird = (R.bird || 0) * 0.1; R.cricket = 0; R.frog = 0; P.lp = 3200; }
     if (W === 'fog' && !indoor) { P.wind *= 0.6; R.bird = (R.bird || 0) * 0.4; P.lp = 3600; R.crow = (R.crow || 0) + 0.03; }
     if (night > 0.5) P.wind *= 0.85;
@@ -1157,6 +1159,7 @@ function playSfx(e, name, o = {}) {
     case 'arrow': P('arrow', 0.6, { jit: 0.05 }); break;
     case 'shield': P('shield', 0.75, { jit: 0.05, wet: 0.1 }); break;
     case 'cheer': P('cheer', 0.6, { wet: 0.25 }); break;
+    case 'thunder': P('thunder', 0.8, { wet: 0.35, jit: 0.12 }); break;
     case 'hammer': P('hammer', 0.6, { jit: 0.03, wet: 0.2 }); break;
     case 'bell': P(e.bake('bell', 0, 196), 0.65, { wet: 0.5 }); break;
     case 'door': P('door', 0.6, { jit: 0.04 }); break;

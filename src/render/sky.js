@@ -14,7 +14,7 @@ const scale3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const grey = (a, t) => { const l = a[0] * 0.3 + a[1] * 0.55 + a[2] * 0.15; return mix3(a, [l, l, l], t); };
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
-export const WEATHERS = ['clear', 'rain', 'snow', 'fog'];
+export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 
 // Season sun arcs: [sunrise hour, sunset hour, max elevation radians]
 const SEASON_SUN = {
@@ -74,7 +74,16 @@ export function skyState(hours = 12, season = 'summer', weather = 'clear') {
   let cloudCover = 0.32, fogNearK = 0.38, fogFarK = 0.96, wet = 0, snowFall = 0, precip = 0, windK = 1;
   let cloudLit = mix3([0.25, 0.27, 0.35], [1.0, 0.98, 0.95], day); cloudLit = mix3(cloudLit, [1.0, 0.70, 0.52], golden * 0.8);
   let cloudDark = mix3([0.06, 0.07, 0.1], [0.62, 0.64, 0.70], day); cloudDark = mix3(cloudDark, [0.55, 0.40, 0.42], golden * 0.6);
-  if (weather === 'rain') {
+  if (weather === 'storm') {
+    // a summer thunderstorm: the light goes slate-green, the horizon shuts in, the wind tears at the trees
+    cloudCover = 0.97; zen = scale3(grey(zen, 0.85), 0.5); hor = scale3(mix3(grey(hor, 0.7), [0.34, 0.40, 0.40], 0.35), 0.7);
+    keyCol = scale3(keyCol, 0.3); skyAmb = mix3(scale3(grey(skyAmb, 0.55), 0.78), [0.30, 0.36, 0.38], 0.25 * day); sunHaze = grey(sunHaze, 0.85);
+    fogNearK = 0.1; fogFarK = 0.5; wet = 1; precip = 1; windK = 3;
+    cloudLit = scale3(grey(cloudLit, 0.7), 0.45); cloudDark = scale3(cloudDark, 0.32);
+  } else if (weather === 'cloudy') {
+    cloudCover = 0.7; zen = grey(zen, 0.35); hor = grey(hor, 0.25); keyCol = scale3(keyCol, 0.72); sunHaze = grey(sunHaze, 0.3);
+    fogNearK = 0.3; fogFarK = 0.88; windK = 1.35; cloudLit = grey(cloudLit, 0.25);
+  } else if (weather === 'rain') {
     cloudCover = 0.85; zen = grey(zen, 0.75); hor = grey(hor, 0.6); hor = scale3(hor, 0.82); zen = scale3(zen, 0.75);
     keyCol = scale3(keyCol, 0.42); skyAmb = scale3(grey(skyAmb, 0.5), 0.9); sunHaze = grey(sunHaze, 0.7);
     fogNearK = 0.16; fogFarK = 0.62; wet = 1; precip = 1; windK = 1.8;
@@ -96,10 +105,10 @@ export function skyState(hours = 12, season = 'summer', weather = 'clear') {
     sunDir, moonDir, keyDir, sunElevation: elev, day, night, golden,
     zenith: lin(zen), horizon: lin(hor), fogColor: lin(fogColor), fogSunColor: lin(mix3(fogColor, sunHaze, 0.6)),
     keyColor: keyCol.map((v) => v), // already "linear-ish" intensity
-    skyAmb: lin(skyAmb), groundAmb: lin(groundAmb), sunDisc: lin(sunDisc).map((v) => v * (weather === 'clear' ? 1 : 0.35)),
+    skyAmb: lin(skyAmb), groundAmb: lin(groundAmb), sunDisc: lin(sunDisc).map((v) => v * (weather === 'clear' ? 1 : weather === 'cloudy' ? 0.6 : weather === 'storm' ? 0 : 0.35)),
     cloudLit: lin(cloudLit), cloudDark: lin(cloudDark),
     cloudCover, fogNearK, fogFarK, wet, snowFall, precip, windK,
-    stars: night * (weather === 'clear' ? 1 : weather === 'fog' ? 0.15 : 0.05),
+    stars: night * (weather === 'clear' ? 1 : weather === 'cloudy' ? 0.4 : weather === 'fog' ? 0.15 : 0.05),
     snowLine: { spring: 46, summer: 55, autumn: 50, winter: 30 }[season] ?? 54,
     seasonWeights: seasonWeights(season),
   };
@@ -153,10 +162,11 @@ export class WeatherSystem {
   }
   setWeather(weather, reducedMotion = false) {
     this.kind = weather;
-    this.target = weather === 'rain' || weather === 'snow' ? (reducedMotion ? 0.35 : 1) : 0;
+    this.target = weather === 'rain' || weather === 'storm' || weather === 'snow' ? (reducedMotion ? 0.35 : 1) : 0;
     const u = this.material.uniforms;
     if (weather === 'snow') { u.uKindW.value = 1; u.uFall.value = 4.5; u.uTintW.value.setRGB(0.95, 0.96, 1.0); }
     else if (weather === 'rain') { u.uKindW.value = 0; u.uFall.value = 38; u.uTintW.value.setRGB(0.62, 0.68, 0.78); }
+    else if (weather === 'storm') { u.uKindW.value = 0; u.uFall.value = 56; u.uTintW.value.setRGB(0.5, 0.56, 0.64); }
   }
   update(dt, camera, camDist, pixelScale) {
     this.intensity += (this.target - this.intensity) * Math.min(1, dt * 1.5);

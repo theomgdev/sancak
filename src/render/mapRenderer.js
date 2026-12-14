@@ -189,6 +189,7 @@ export class MapRenderer {
     const target = { x: this.rig.target.x, y: this.rig.target.y };
     this._blendEnv(dt);
     const env = this._env;
+    this._lightning(dt, env);
 
     // ranges & fog
     const range = clamp(dist * 3.2 + 700, 800, 6500);
@@ -435,6 +436,24 @@ export class MapRenderer {
     this.labels.sync(items);
   }
 
+  // Thunderstorm: now and then the whole land goes white for a breath, twice, and the thunder follows
+  // a few seconds later (main.js plays it through onThunder). Skipped for reduced motion.
+  _lightning(dt, env) {
+    if (!env || env.weather !== 'storm' || this.reducedMotion) { this._flashT = null; return; }
+    this._boltIn = (this._boltIn ?? 2.5) - dt;
+    if (this._boltIn <= 0) {
+      this._boltIn = 5 + Math.random() * 11; this._flashT = 0; this._flashPeak = 0.55 + Math.random() * 0.6;
+      if (this.onThunder) try { this.onThunder(0.5 + Math.random() * 2.5, this._flashPeak); } catch (e) { }
+    }
+    if (this._flashT == null) return;
+    const t = (this._flashT += dt);
+    if (t > 1.2) { this._flashT = null; return; }
+    const f = this._flashPeak * (t < 0.07 ? 1 : t < 0.13 ? 0.15 : t < 0.2 ? 0.85 : 0.85 * Math.exp(-(t - 0.2) * 8));
+    const U = this.U, su = this.sky.material.uniforms;
+    const add = (c, r, g, b) => c.setRGB(c.r + f * r, c.g + f * g, c.b + f * b);
+    add(U.uSkyAmb.value, 0.5, 0.55, 0.7); add(U.uGroundAmb.value, 0.18, 0.2, 0.26);
+    add(su.uCloudLit.value, 0.9, 0.92, 1); add(su.uZenith.value, 0.22, 0.24, 0.3); add(su.uHorizon.value, 0.15, 0.17, 0.22);
+  }
   _envSnap() { this._env = JSON.parse(JSON.stringify(this._envTarget)); this._applyEnv(); }
   _blendEnv(dt) {
     const a = this._env, b = this._envTarget;

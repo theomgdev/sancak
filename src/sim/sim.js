@@ -22,6 +22,7 @@ import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
+import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
 import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
@@ -81,6 +82,7 @@ export class Sim {
     const wounded = p.troops.reduce((a, t) => a + t.wounded, 0); if (wounded) mul('Yaralılar', 1 - 0.1 * wounded / n);
     if (p.kind === 'caravan' || p.kind === 'villager') mul('Yük', 0.85);
     if (p.kind === 'refugee') mul('Göç: çoluk çocuk, yaşlı', COLUMN_SPEED);
+    if (isWayfarer(p) && WAYFARER_SPEED[sortOf(p)]) mul(p.kind === 'wolves' ? 'Kurt adımı' : 'Yolcular', WAYFARER_SPEED[sortOf(p)]);
     if (p.disorganized > 0) mul('Dağınıklık', 0.6);
     if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
     if (p.kind === 'hunter') mul('Ödül avcıları', HUNTER_SPEED);
@@ -162,6 +164,7 @@ export class Sim {
       if (p.disorganized > 0) p.disorganized--;
     }
     this.encounters(parties);
+    wayfarerHour(this);
     this.scoutHideouts();
     this.bridgeToll();
     this.sieges();
@@ -245,6 +248,8 @@ export class Sim {
     if (p.kind === 'lord') return this.thinkLord(p);
     if (p.kind === 'hunter') return this.thinkHunter(p);
     if (p.kind === 'refugee') return this.thinkRefugee(p);
+    if (p.kind === 'wayfarer') return thinkWayfarer(this, p);
+    if (p.kind === 'wolves') return thinkWolves(this, p);
   }
   buildGrid() {
     const G = new Map(), C = 16;
@@ -468,6 +473,7 @@ export class Sim {
   aiArriveSettlement(p, s) {
     const g = this.g;
     if (p.kind === 'refugee') { columnArrives(g, p, s); return; }
+    if (isWayfarer(p)) { g.removeParty(p); return; } // through the gate and out of the story
     if (p.kind === 'caravan') {
       if (plagued(s) && s.plague.quarantine) { p.target = null; p.path = null; p.mode = 'idle'; return; } // turned away at a shut gate
       // trade: sell cargo, buy cheap goods
@@ -553,6 +559,9 @@ export class Sim {
   }
   wantsAttack(a, b) {
     if (a.kind === 'villager' || a.kind === 'caravan' || a.kind === 'refugee') return false;
+    if (a.kind === 'wayfarer') return false;
+    if (a.kind === 'player' && b.kind === 'wolves') return false; // you meet a pack by clicking it, not by bumping into it
+    if (a.kind === 'wolves') return b.kind === 'player' && wolvesWant(this.g, a, b);
     if (a.target?.type === 'party' && a.target.id === b.id) return true;
     const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
     const bait = b.kind === 'player' && a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1; // a caravan's bales draw the wolves
@@ -1128,5 +1137,6 @@ export function terrainFor(b) {
 export function partyName(g, p) {
   if (p.kind === 'player') return g.heroes[g.player.heroId]?.name || 'Sen';
   if (p.kind === 'lord') { const h = g.heroes[p.leader]; return h ? Tt('{p1} birliği', { p1: h.name }) : 'Soylu birliği'; }
+  if (isWayfarer(p)) return wayfarerName(p);
   return p.name || { caravan: 'Kervan', villager: 'Köylüler', bandit: 'Haydutlar', deserter: 'Asker kaçakları', refugee: 'Göçmenler' }[p.kind] || 'Bölük';
 }

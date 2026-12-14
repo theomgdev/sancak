@@ -23,6 +23,8 @@ import { RNG, hash } from '../core/rng.js';
 import { openLordTalk } from './talk.js';
 import { demandOutcome } from '../sim/demand.js';
 import { difficultyOf } from '../sim/difficulty.js';
+import { isWayfarer } from '../sim/wayfarers.js';
+import { openWayfarer } from './wayfarer.js';
 
 export function shieldOf(g, clanId, size = 96) {
   const c = g.clans[clanId]; if (!c?.banner) return null;
@@ -45,6 +47,7 @@ export async function openEncounter(ctx, partyId, forced) {
   if (!q || !p) return;
   const h = q.leader ? g.heroes[q.leader] : null;
   if (q.owner === 'player') return ownCaravan(ctx, q);
+  if (isWayfarer(q)) return openWayfarer(ctx, q, forced);
   const hostile = g.hostile(p, q);
   const art = h ? ctx.heroPortrait(h, 140) : shieldOf(g, q.clan, 120);
   const name = partyName(g, q);
