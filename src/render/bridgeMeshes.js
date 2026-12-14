@@ -45,7 +45,7 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE) {
 
   if (br.style === 'stone' || br.style === 'pointed') {
     const pointed = br.style === 'pointed';
-    const n = clamp(Math.round(wl / (pointed ? 5.5 : 6.5)), 1, 8), pw = n > 1 ? 0.62 : 0;
+    const n = clamp(Math.round(wl / (pointed ? 3.8 : br.culture === "empire" ? 2.9 : 3.3)), 1, 14), pw = n > 1 ? 0.55 : 0;
     const aw = (wl - (n - 1) * pw) / n, ahw = aw / 2, spring = 0.12;
     const centers = []; for (let k = 0; k < n; k++) centers.push(-wl / 2 + ahw + k * (aw + pw));
     const intrados = (x) => {

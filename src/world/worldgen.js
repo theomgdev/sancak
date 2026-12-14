@@ -154,7 +154,12 @@ export class World {
       for (let a = 0; a < 24; a++) {
         const ang = a * Math.PI / 24, ux = Math.cos(ang), uy = Math.sin(ang);
         const f = reach(ux, uy), b = reach(-ux, -uy), L = f + b;
-        if (Number.isFinite(L) && (!best || L < best.L)) best = { ux, uy, f, b, L };
+        if (!Number.isFinite(L)) continue;
+        // land on low banks of a like height: nobody bridges from a clifftop down to a meadow
+        const ha = this.height(P[0] - ux * (b + 1.4), P[1] - uy * (b + 1.4)), hb = this.height(P[0] + ux * (f + 1.4), P[1] + uy * (f + 1.4));
+        if (Math.max(ha, hb) > 7) continue;
+        const score = L + 4 * Math.max(0, Math.abs(ha - hb) - 1) + 3 * Math.max(0, Math.max(ha, hb) - 3);
+        if (!best || score < best.score) best = { ux, uy, f, b, L, score };
       }
       if (best && best.L <= 72) {
         const { ux, uy, f, b } = best, over = 1.4;
@@ -165,7 +170,9 @@ export class World {
         const h0 = Math.max(0.2, this.height(x0, y0)), h1 = Math.max(0.2, this.height(x1, y1));
         const style = BRIDGE_STYLE[st.culture] || 'stone';
         // stone arches hump over the water, timber trestles barely, boats float flat on it
-        const rise = style === 'boats' ? 0.15 : style === 'timber' ? 0.35 + len * 0.012 : Math.min(2.2, 0.55 + len * 0.045);
+        // (a stone arch keeps a boat's height of air under its crown even between low banks)
+        const rise = style === 'boats' ? 0.15 : style === 'timber' ? Math.max(0.35 + len * 0.012, 1.4 - (h0 + h1) / 2)
+          : Math.min(3.6, Math.max(0.55 + len * 0.045, 2.8 - (h0 + h1) / 2));
         out = { id: 'BR' + st.id, site: st.id, name: st.name, kind: st.kind, culture: st.culture, style, x0, y0, x1, y1, len, h0, h1,
           rise, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
       }
