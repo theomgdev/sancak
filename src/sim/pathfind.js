@@ -41,7 +41,7 @@ export class PathFinder {
     return true;
   }
   find(x0, y0, x1, y1, maxNodes = 9000) {
-    if (this.clearLine(x0, y0, x1, y1)) return [[x1, y1]];
+    if (this.clearLine(x0, y0, x1, y1)) return this.overBridges(x0, y0, [[x1, y1]]);
     const sx = Math.floor(x0 / CELL), sy = Math.floor(y0 / CELL);
     let gx = Math.floor(x1 / CELL), gy = Math.floor(y1 / CELL);
     if (this.cellSpeed(gx, gy) <= 0) { // goal in water: find nearest land cell
@@ -83,7 +83,28 @@ export class PathFinder {
       while (j > i && !(j - i < 24 && this.clearLine(cx, cy, pts[j][0], pts[j][1]))) j--;
       out.push(pts[j]); cx = pts[j][0]; cy = pts[j][1]; i = j + 1;
     }
-    return out.length ? out : [[x1, y1]];
+    return this.overBridges(x0, y0, out.length ? out : [[x1, y1]]);
+  }
+  // Where a leg of the path touches a bridge, walk the deck from end to end instead of wading beside it.
+  overBridges(x0, y0, pts) {
+    const w = this.world; if (!w.bridgeOn) return pts;
+    const out = [], used = new Set(); let cx = x0, cy = y0;
+    for (const p of pts) {
+      const d = Math.hypot(p[0] - cx, p[1] - cy), n = Math.ceil(d / 3);
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, x = cx + (p[0] - cx) * t, y = cy + (p[1] - cy) * t;
+        if (this.biomeAt(x, y) !== 'river' && w.height(x, y) >= 0) continue;
+        const b = w.bridgeOn(x, y); if (!b || used.has(b.id)) continue;
+        used.add(b.id);
+        const nearA = Math.hypot(b.x0 - cx, b.y0 - cy) < Math.hypot(b.x1 - cx, b.y1 - cy);
+        // step onto the deck from the bank, unless we are already standing on it
+        if (Math.hypot((nearA ? b.x0 : b.x1) - cx, (nearA ? b.y0 : b.y1) - cy) > 0.5) out.push(nearA ? [b.x0, b.y0] : [b.x1, b.y1]);
+        out.push(nearA ? [b.x1, b.y1] : [b.x0, b.y0]);
+        break;
+      }
+      out.push(p); cx = p[0]; cy = p[1];
+    }
+    return out;
   }
 }
 class Heap {

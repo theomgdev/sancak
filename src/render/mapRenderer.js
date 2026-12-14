@@ -8,12 +8,14 @@ import { VegetationManager } from './vegetation.js';
 import { SettlementLayer, settlementRadius } from './settlementMeshes.js';
 import { PartyLayer } from './parties.js';
 import { SkyDome, WeatherSystem, skyState } from './sky.js';
+import { BridgeLayer } from './bridgeMeshes.js';
 import { PathOverlay, RoadsOverlay, RingFX, ParticleField, LabelLayer } from './overlays.js';
 import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
 import { getAtlasTexture } from './textures.js';
 import { hash01 } from '../core/rng.js';
+import { t as Tt } from '../i18n/index.js';
 
 export { HEIGHT_SCALE };
 export const VERTICAL_SCALE = HEIGHT_SCALE;
@@ -63,7 +65,12 @@ export class MapRenderer {
     this.waterMat = createWaterMaterial(this.U);
 
     // ground height in three.js Y (water surface at 0)
-    this.groundY = (x, y) => { const h = this.world.height(x, y); return (Number.isFinite(h) ? Math.max(h, 0) : 0) * this.hs; };
+    // (on a bridge, the deck)
+    this.groundY = (x, y) => {
+      const h = this.world.height(x, y);
+      if (h < 0.4 && this.world.bridgeOn) { const b = this.world.bridgeOn(x, y, 1.3); if (b) return this.world.bridgeDeck(b, x, y) * this.hs; }
+      return (Number.isFinite(h) ? Math.max(h, 0) : 0) * this.hs;
+    };
     this.terrainY = (x, y) => { const h = this.world.height(x, y); return (Number.isFinite(h) ? h : 0) * this.hs; };
 
     // --- layers
@@ -76,6 +83,7 @@ export class MapRenderer {
     this.veg = new VegetationManager(world, this.scene, this.U, { heightScale: this.hs, density: opts.vegetationDensity ?? 1 });
     this.veg.setExclude(this._makeVegExclude());
     this.settlements = new SettlementLayer(this.scene, this.U, this.atlas, (x, y) => this.world.height(x, y), this.hs);
+    this.bridges = new BridgeLayer(this.scene, this.U, this.atlas, world, this.hs);
     this.parties = new PartyLayer(this.scene, this.U, this.atlas, this.groundY);
     this.path = new PathOverlay(this.scene, this.U, this.groundY);
     this.rings = new RingFX(this.scene, this.groundY);
@@ -143,6 +151,7 @@ export class MapRenderer {
     const arr = Array.isArray(list) ? list.filter((s) => s && s.id != null && Number.isFinite(+s.x) && Number.isFinite(+s.y)) : [];
     this._settlementList = arr;
     const rects = this.settlements.setList(arr);
+    try { this.bridges.setSites(arr); } catch (err) { console.warn('[MapRenderer] bridges', err); }
     // spatial index for fields & vegetation exclusion
     this.settIndex.clear();
     for (const s of arr) this.settIndex.insert({ x: +s.x, y: +s.y, kind: s.kind, size: s.size, culture: s.culture, hidden: !!s.hidden, r: settlementRadius(s.kind, s.size) + 2, id: s.id });
@@ -199,6 +208,7 @@ export class MapRenderer {
     this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle);
     this.veg.update(cam, target, dist, deadline);
     this.parties.update(dt, dist);
+    this.bridges.update(camPos);
     this.roads.update(dist);
     this.path.update(dt, this.time, dist);
     this.rings.update(dt);
@@ -208,10 +218,10 @@ export class MapRenderer {
     if (this._emitTimer <= 0) {
       this._emitTimer = 0.4;
       const ecx = Math.round(target.x / 64), ecz = Math.round(target.y / 64);
-      const sig = ecx + ',' + ecz + ',' + this.settlements.emitterVersion + ',' + (dist < 900 ? 1 : 0);
+      const sig = ecx + ',' + ecz + ',' + this.settlements.emitterVersion + ',' + this.bridges.version + ',' + (dist < 900 ? 1 : 0);
       if (sig !== this._emitSig) {
         this._emitSig = sig;
-        let em = dist < 900 ? this.settlements.emittersNear(target.x, target.y, 380 + dist * 0.6) : [];
+        let em = dist < 900 ? this.settlements.emittersNear(target.x, target.y, 380 + dist * 0.6).concat(this.bridges.emittersNear(target.x, target.y, 380 + dist * 0.6)) : [];
         if (this.reducedMotion) em = em.filter((e, i) => e.type === 2 || i % 3 === 0);
         if (em.length > 6000) em = em.slice(0, 6000);
         this.particles.set(em);
@@ -268,7 +278,7 @@ export class MapRenderer {
     this._disposed = true;
     if (this._onResize && typeof window !== 'undefined') window.removeEventListener('resize', this._onResize);
     this.rig.detach();
-    this.terrain.dispose(); this.veg.dispose(); this.settlements.dispose(); this.parties.dispose();
+    this.terrain.dispose(); this.veg.dispose(); this.settlements.dispose(); this.parties.dispose(); this.bridges.dispose();
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
     this.terrainMat.dispose(); this.waterMat.dispose();
@@ -277,13 +287,14 @@ export class MapRenderer {
 
   // ------------------------------------------------------------------ internals
   _makeVegExclude() {
-    const idx = this.settIndex, field = this.fieldFn, roads = this.roads;
+    const idx = this.settIndex, field = this.fieldFn, roads = this.roads, world = this.world;
     const seed = (this.world.seed ?? 1) >>> 0;
     return (x, y) => {
       const near = idx.query(x, y, 6);
       for (const s of near) { if (Math.hypot(x - s.x, y - s.y) < s.r + 1.0) return true; }
       if (field) { const f = field(x, y); if (f > 0.3 && hash01(Math.floor(x * 3), Math.floor(y * 3), seed, 77) > 0.05) return true; }
       if (roads && roads.distance(x, y) < 1.5) return true;
+      if (world.bridgeOn && world.height(x, y) < 2.5 && world.bridgeOn(x, y, 2.6)) return true; // keep the bridgeheads clear
       return false;
     };
   }
@@ -398,6 +409,12 @@ export class MapRenderer {
         const scr = this._project(this._v3.set(f.x, this.groundY(f.x, f.y) + 2, f.y)); if (!scr.visible) continue;
         items.push({ key: 'f:' + f.id, text: f.name, cls: 'map-label--feature map-label--3d map-label--f-' + f.kind, sx: scr.x, sy: scr.y, visible: true, z: 5 });
       }
+    }
+    // bridge names, close up
+    if (dist < 520) for (const br of this.bridges.list()) {
+      const dc = Math.hypot(br.cx - cam.x, br.cy - cam.z); if (dc > 700) continue;
+      const scr = this._project(this._v3.set(br.cx, this.world.bridgeDeck(br, br.cx, br.cy) * this.hs + 1.4, br.cy)); if (!scr.visible) continue;
+      items.push({ key: 'b:' + br.id, text: Tt('{p1} Köprüsü', { p1: br.name || '' }), cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6 });
     }
     const ps = this.parties.scale;
     for (const p of this._partyList) {

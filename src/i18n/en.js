@@ -6418,6 +6418,7 @@ export default {
   "Yüksek kaşlı, sağlam kolanlı; yamaçta kaydırmaz.": "High pommel, sturdy girth; no sliding on slopes.",
   "İnce zincir üstüne renkli ipek; at da süvari kadar süslü.": "Coloured silk over fine mail; the horse as dressed as its rider.",
   "Deri kayışlarla bağlanmış pullar; atın boynuna kadar.": "Scales laced with leather up to the horse's neck.",
+  "{p1} Köprüsü": "{p1} Bridge",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

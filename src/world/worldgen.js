@@ -9,6 +9,12 @@ export const REALM_CELL = 900;     // one kingdom seed per cell
 export const TOWN_CELL = 300, CASTLE_CELL = 230, VILLAGE_CELL = 88, HIDEOUT_CELL = 240;
 export const SEA_LEVEL = 0;
 // river banks are levelled around a settlement: [kind, grid cell, grid offset, flat radius, fade-out radius]
+// probe offsets nearest first, for finding the river beside a town; and how near a bridge deck counts as on it
+const BRIDGE_PROBE = []; for (let i = -50; i <= 50; i += 2) for (let j = -50; j <= 50; j += 2) BRIDGE_PROBE.push([i, j]);
+BRIDGE_PROBE.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]);
+export const BRIDGE_REACH = 6;
+// how each people bridges a river: stone arches, pointed arches, timber trestles, or a road of boats
+export const BRIDGE_STYLE = { west: 'stone', empire: 'stone', highland: 'stone', desert: 'pointed', north: 'timber', forest: 'timber', steppe: 'boats' };
 const LEVELLED = [['town', TOWN_CELL, 0, 15, 22], ['castle', CASTLE_CELL, 0.5, 10, 15], ['village', VILLAGE_CELL, 0, 10, 15]];
 
 export const BIOMES = {
@@ -42,7 +48,7 @@ export class World {
     this.nMoist = new Noise2(hash(seed, 7));
     this.nB = new Noise2(hash(seed, 8));   // borders
     this.nF = new Noise2(hash(seed, 9));   // shallow stretches of rivers (fords)
-    this._bridgeCache = new Map();
+    this._bridgeCache = new Map(); this._siteBridges = new Map();
     this._realmCache = new Map();
     this._siteCache = new Map();
   }
@@ -128,18 +134,69 @@ export class World {
   // a river is crossed at a bridge (built beside towns and castles), at a ford (a shallow stretch), or
   // slowly anywhere else, swimming the horses and floating the packs
   isFord(x, y) { return this.nF.n(x / 170, y / 170) > 0.42; }
+  // A town or castle throws one bridge over the nearest river within reach: a straight span from bank to bank,
+  // laid the short way across the water. The deck is the only bridge there is: a party crosses on it or not at all.
+  siteBridge(st) {
+    if (!st || (st.kind !== 'town' && st.kind !== 'castle')) return null;
+    if (this._siteBridges.has(st.id)) return this._siteBridges.get(st.id);
+    const R = st.kind === 'town' ? 50 : 30;
+    let P = null;
+    for (const [dx, dy] of BRIDGE_PROBE) {
+      if (dx * dx + dy * dy > R * R) break;
+      const x = st.x + dx, y = st.y + dy;
+      if (this.height(x, y) < 0 && this.isRiver(x, y)) { P = [x, y]; break; }
+    }
+    let out = null;
+    if (P) {
+      const water = (x, y) => this.height(x, y) < 0.15;
+      const reach = (ux, uy) => { for (let t = 0.75; t <= 80; t += 0.75) if (!water(P[0] + ux * t, P[1] + uy * t)) return t; return Infinity; };
+      let best = null;
+      for (let a = 0; a < 24; a++) {
+        const ang = a * Math.PI / 24, ux = Math.cos(ang), uy = Math.sin(ang);
+        const f = reach(ux, uy), b = reach(-ux, -uy), L = f + b;
+        if (Number.isFinite(L) && (!best || L < best.L)) best = { ux, uy, f, b, L };
+      }
+      if (best && best.L <= 72) {
+        const { ux, uy, f, b } = best, over = 1.4;
+        let x0 = P[0] - ux * (b + over), y0 = P[1] - uy * (b + over), x1 = P[0] + ux * (f + over), y1 = P[1] + uy * (f + over);
+        // the near end (where the toll keeper sits) is the one facing the town
+        if (Math.hypot(x1 - st.x, y1 - st.y) < Math.hypot(x0 - st.x, y0 - st.y)) [x0, y0, x1, y1] = [x1, y1, x0, y0];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const h0 = Math.max(0.2, this.height(x0, y0)), h1 = Math.max(0.2, this.height(x1, y1));
+        const style = BRIDGE_STYLE[st.culture] || 'stone';
+        // stone arches hump over the water, timber trestles barely, boats float flat on it
+        const rise = style === 'boats' ? 0.15 : style === 'timber' ? 0.35 + len * 0.012 : Math.min(2.2, 0.55 + len * 0.045);
+        out = { id: 'BR' + st.id, site: st.id, name: st.name, kind: st.kind, culture: st.culture, style, x0, y0, x1, y1, len, h0, h1,
+          rise, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+      }
+    }
+    this._siteBridges.set(st.id, out);
+    return out;
+  }
+  // the bridge whose deck passes within `w` of a point (or null)
+  bridgeOn(x, y, w = BRIDGE_REACH) {
+    for (const [kind, cell, off] of [['town', TOWN_CELL, 0], ['castle', CASTLE_CELL, 0.5]]) {
+      const ci = Math.floor(x / cell - off), cj = Math.floor(y / cell - off);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const st = this.siteInCell(kind, ci + i, cj + j);
+        if (!st || Math.abs(st.x - x) > 135 || Math.abs(st.y - y) > 135) continue;
+        const b = this.siteBridge(st); if (!b) continue;
+        const dx = b.x1 - b.x0, dy = b.y1 - b.y0, t = clamp(((x - b.x0) * dx + (y - b.y0) * dy) / (b.len * b.len), 0, 1);
+        if (Math.hypot(x - b.x0 - dx * t, y - b.y0 - dy * t) < w) return b;
+      }
+    }
+    return null;
+  }
+  // height of a bridge deck at a point along it (world height units), a gentle hump over the water
+  bridgeDeck(b, x, y) {
+    const t = clamp(((x - b.x0) * (b.x1 - b.x0) + (y - b.y0) * (b.y1 - b.y0)) / (b.len * b.len), 0, 1);
+    return b.h0 + (b.h1 - b.h0) * t + b.rise * 4 * t * (1 - t);
+  }
   bridgeAt(x, y) {
-    const k = Math.floor(x / 40) + ',' + Math.floor(y / 40);
+    const k = Math.floor(x / 3) + ',' + Math.floor(y / 3);
     let v = this._bridgeCache.get(k);
     if (v === undefined) {
-      v = false;
-      for (const [kind, cell, r] of [['town', TOWN_CELL, 50], ['castle', CASTLE_CELL, 30]]) {
-        const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
-        for (let i = -1; i <= 1 && !v; i++) for (let j = -1; j <= 1 && !v; j++) {
-          const st = this.siteInCell(kind, ci + i, cj + j);
-          if (st && Math.hypot(st.x - x, st.y - y) < r) v = true;
-        }
-      }
+      v = !!this.bridgeOn(x, y);
       if (this._bridgeCache.size > 200000) this._bridgeCache.clear();
       this._bridgeCache.set(k, v);
     }

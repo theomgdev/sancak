@@ -299,6 +299,7 @@ const LABEL_CSS = `
 .map-label--feature{background:none;border:none;box-shadow:none;padding:0;font-family:"Sancak Text","EB Garamond",Georgia,serif;font-style:italic;font-variant:normal;
  font-size:15px;letter-spacing:.22em;color:rgba(58,42,26,.78);text-shadow:0 0 3px rgba(232,220,188,.95),0 0 6px rgba(232,220,188,.7);}
 .map-label--f-river,.map-label--f-marsh{color:rgba(34,64,82,.85);}
+.map-label--f-bridge{font-size:12px;letter-spacing:.08em;}
 .map-label--f-mountain{letter-spacing:.38em;font-size:16px;}
 .map-label--3d.map-label--feature{color:rgba(240,230,205,.88);text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8);}
 .map-label.is-hostile{border-color:rgba(163,58,42,.9);color:#f0d6c6;}
