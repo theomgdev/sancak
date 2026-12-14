@@ -806,6 +806,12 @@ function buildBath(L, r) {
     addEmitter(L, 'steam', 800, 700, 1.6, { w: 420, f: soak.f, big: true });
     addEmitter(L, 'steam', cop.x, cop.y - cop.h - 30, 0.8, { w: 30, f: cop.f });
   }
+  // hanging lamps: a bath is busiest after dark, when the day's dust wants washing off
+  for (const [lx, d] of [[560, 690], [1040, 680]]) {
+    const len = 110 + r.int(0, 30);
+    addAnim(L, 'lantern', lx, d, { wy: 40, len });
+    addLight(L, lx, 40 + len * depthScale(L, d) / 0.66 + 30, 300, 0.45, 'lamp', 1, 1);
+  }
   anchor(L, 'exit', wprop(L, 'door', 120, fy, 120, 215));
   const bench = anchor(L, 'listen', fprop(L, 'bench', 430, 880, 300, 60));
   const chair = anchor(L, 'trade', fprop(L, 'stool', 1180, 870, 60, 74));
@@ -3388,7 +3394,7 @@ export function timeLabel(h) {
   const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
   return `${tx(name)} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
-export const WEATHER_LABELS = { clear: 'Açık hava', cloudy: 'Bulutlu', rain: 'Yağmurlu', storm: 'Fırtınalı', snow: 'Karlı', fog: 'Sisli' };
+export const WEATHER_LABELS = { clear: 'Hava açık', cloudy: 'Bulutlu', rain: 'Yağmurlu', storm: 'Fırtınalı', snow: 'Karlı', fog: 'Sisli' };
 export const SEASON_LABELS = { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' };
 
 function propBounds(p) {

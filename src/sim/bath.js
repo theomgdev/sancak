@@ -20,8 +20,10 @@ export const BATH_LINE = {
   steam: 'Kütük duvarlar, kızgın taşlara dökülen su, huş dallarıyla dövülen sırtlar ve dışarıda bekleyen kar.',
   tubs: 'Sıra sıra meşe fıçılar, ocakta kaynayan kazanlar, sabun kokusu ve tahta tabanda biriken su.',
 };
+export const BATH_KEEPER = { hamam: ['Tellak', 'Kese ve köpük'], steam: ['Taşçı', 'Sıcak taşın bekçisi'], tubs: ['Kazancı', 'Kazanın başında'] };
 export const bathStyle = s => BATH_STYLE[s.culture] || 'tubs';
 export const bathName = s => BATH_NAME[bathStyle(s)];
+export const bathKeeper = s => BATH_KEEPER[bathStyle(s)];
 export const hasBath = s => s?.kind === 'town';
 
 export const bathCost = g => 4 + Math.ceil(troopCount(partyOf(g)) * 0.5);

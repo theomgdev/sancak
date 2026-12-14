@@ -735,7 +735,7 @@ export function openBattleScene(container, setup, opts = {}) {
     };
     disp[k] = { fit: S.troops.reduce((a, s) => a + s.fit, 0), wounded: S.troops.reduce((a, s) => a + s.wounded0, 0), morale: S.morale, str: 1 };
   }
-  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(battle.weather && battle.weather !== 'clear' ? TXb(WEATHER[battle.weather]?.name || '') : Tt('Açık hava'))}`;
+  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(battle.weather && battle.weather !== 'clear' ? TXb(WEATHER[battle.weather]?.name || '') : Tt('Hava açık'))}`;
   elCond.textContent = condText.charAt(0).toLocaleUpperCase(Tloc()) + condText.slice(1);
   { const fx = terrainEffects(battle.terrain, battle.weather); if (fx.length) elCond.title = fx.join('\n'); }
   function refreshTop() {

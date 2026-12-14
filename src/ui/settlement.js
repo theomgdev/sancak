@@ -38,7 +38,7 @@ import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js
 import { hostessOf, highRoller } from '../sim/loft.js';
 import { hostessTalk, hostessPortrait, highTable, thinWall } from './loft.js';
 import { faithOf, loreKeeping, festivalAt, isMarketDay, joinedFeast, priestOf } from '../sim/faith.js';
-import { bathName, benchMate, isClean } from '../sim/bath.js';
+import { bathName, bathKeeper, benchMate, isClean } from '../sim/bath.js';
 import { priestTalk, priestPortrait, altar, infirmary, almsBox, library, feast, feastCalendar, soak, barberChair, bathBench } from './temple.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
 
@@ -310,7 +310,7 @@ function inside(ctx, s) {
         add('x:priest', pr.name, Tt(pr.title), 'priest', priestPortrait(g, s, 96), { female: pr.female, highlight: !!fest && !joinedFeast(g, s, fest) });
         const pi = notables.filter(n => n.type !== 'gang'); if (pi.length) { const n = pi[(g.day + hashStr(s.id)) % pi.length]; add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { female: n.female }); }
       } else if (v === 'bath') {
-        add('x:attendant', 'Natır', Tt(bathName(s)), 'commoner', null);
+        { const [kn, kt] = bathKeeper(s); add('x:attendant', kn, kt, 'commoner', null); }
         add('x:barber', 'Berber', 'Usturası keskin', 'commoner', null);
         const bm = benchMate(g, s); if (bm) add('n:' + bm.notable.id, bm.notable.name, NOTABLE_NAME[bm.notable.type], 'notable', notablePortrait(g, bm.notable, 96), { female: bm.notable.female });
       } else if (v === 'arena') {

@@ -6202,6 +6202,13 @@ export default {
   "Ata direği": "Ancestor post",
   "Koru Bilgesi direğin çentiklerini sayarak ataların anlattıklarını aktarıyor. Dinlemek yarım gün sürer, ama anlatılanı bir daha unutmazsın.": "The Grove Sage counts the notches on the post and passes on what the ancestors told. Listening takes half a day, but you never forget what is told.",
   "Direğin başından kalk": "Rise from the post",
+  "Tellak": "Bath attendant",
+  "Kese ve köpük": "Scrub and lather",
+  "Taşçı": "Stone keeper",
+  "Sıcak taşın bekçisi": "Keeper of the hot stones",
+  "Kazancı": "Water heater",
+  "Kazanın başında": "Tending the cauldron",
+  "Hava açık": "Clear",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the
