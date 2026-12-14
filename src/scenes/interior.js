@@ -21,6 +21,9 @@ const W = SCENE_W, H = SCENE_H, TAU = Math.PI * 2;
 
 export const KINDS = ['tavern', 'hall', 'keep', 'market', 'arena', 'smithy', 'village', 'court', 'dungeon', 'camp', 'loft', 'temple', 'bath'];
 export const OUTDOOR_KINDS = new Set(['market', 'arena', 'village', 'camp']);
+// the highland stone ring and the forest grove stand under the sky
+export const OPEN_TEMPLES = new Set(['highland', 'forest']);
+export const isOutdoor = (kind, culture) => OUTDOOR_KINDS.has(kind) || (kind === 'temple' && OPEN_TEMPLES.has(culture));
 export const HOTSPOT_KINDS = ['trade', 'recruit', 'rest', 'gamble', 'listen', 'exit', 'forge', 'notice', 'arena', 'prison', 'throne', 'storage'];
 export const ROLES = ['notable', 'wanderer', 'lord', 'lady', 'merchant', 'bard', 'innkeeper', 'smith', 'guard', 'prisoner', 'commoner', 'gambler', 'ruler', 'priest'];
 
@@ -130,6 +133,7 @@ export function normalizeOpts(o) {
   return {
     _norm: true, kind, culture, wealth, timeOfDay: tod, season, weather, seed,
     settlementName: o.settlementName != null ? String(o.settlementName) : '',
+    kindLabel: o.kindLabel != null && String(o.kindLabel).trim() ? String(o.kindLabel) : '',
     people, hotspots,
     onPerson: typeof o.onPerson === 'function' ? o.onPerson : null,
     onHotspot: typeof o.onHotspot === 'function' ? o.onHotspot : null,
@@ -667,6 +671,7 @@ function buildCamp(L, r) {
 // stands, rows of benches, the library corner with its book press and reading desk, cots where the priests
 // tend the wounded, and the alms box by the door. Each people's walls, columns and hangings as everywhere else.
 function buildTemple(L, r) {
+  if (L.outdoor) return buildSacredGround(L, r);
   const fy = L.floorY, cc = L.pal.cloth, st = L.style, cul = L.culture;
   if (st.win === 'crown') addWindow(L, W / 2, -30, 150, 150, 'crown');
   else { addWindow(L, 520, 80, 90, 230); addWindow(L, 1080, 80, 90, 230); }
@@ -678,6 +683,7 @@ function buildTemple(L, r) {
   const dais = fprop(L, 'dais', 800, fy + 50, 440, 46);
   const lift = dais.h * 0.92;
   const fire = cul === 'steppe' || cul === 'north';
+  if (cul === 'desert') fprop(L, 'well', 1100, fy + 92, 120, 150, { fountain: false }); // the old well the faith is named for
   const altar = anchor(L, 'throne', addProp(L, 'altar', 800, fy + 34, 210 * depthScale(L, fy + 34), 118 * depthScale(L, fy + 34), { z: dais.z + 1, lift, fire }));
   const top = altar.y - lift - altar.h;
   if (fire) {
@@ -713,6 +719,60 @@ function buildTemple(L, r) {
   slot(L, { x: 560, y: fy + 150, tags: ['notable', 'merchant', '*'], prio: 4, action: 'cross', facing: 1 });
   L.fbFloor.push({ x: 1120, y: 880 }, { x: 480, y: 880 });
   L.fbWall.push(1450);
+}
+
+// Open-air houses of prayer. The highlanders gather inside a ring of old standing stones with a fire on the
+// altar stone; the forest folk inside a wattle fence round a vast oak hung with rags, bread and honey at its feet.
+function buildSacredGround(L, r) {
+  const cul = L.culture, cc = L.pal.cloth, ring = cul === 'highland';
+  L.skyline = true;
+  let altar;
+  if (ring) {
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i / n) * TAU;
+      if (Math.abs(Math.sin(a) - 1) < 0.12) continue; // a gap facing us: the way in
+      if (Math.abs(a + Math.PI / 2) < 0.01) continue; // the great trilithon stands there
+      const x = 800 + Math.cos(a) * 520, y = 690 + Math.sin(a) * 150;
+      fprop(L, 'standingStone', x, y, 92 + r.next() * 30, 250 + r.next() * 70, { lean: (r.next() - 0.5) * 0.12, moss: r.next() });
+    }
+    fprop(L, 'standingStone', 800, 548, 300, 330, { lintel: true, moss: 0.6 });
+    altar = fprop(L, 'altar', 800, 718, 230, 110, { fire: true });
+    const top = altar.y - altar.h;
+    addAnim(L, 'fire', altar.x, altar.y + 0.5, { wy: top + 6, w: 74 * altar.sc, h: 105 * altar.sc, z: altar.z + 0.5, f: altar.f, sc: altar.sc });
+    addLight(L, altar.x, top - 30, 640, 1, 'always', 1, 1);
+    addEmitter(L, 'ember', altar.x, top - 20, 6, { w: 44 * altar.sc, f: altar.f, top: 160 });
+    addEmitter(L, 'smoke', altar.x, top - 60, 1, { w: 30, f: altar.f, big: true });
+    fprop(L, 'tree', 60, 600, 230, 400, { conifer: true });
+    fprop(L, 'tree', 1560, 610, 250, 430, { conifer: true });
+  } else {
+    const oak = fprop(L, 'sacredOak', 800, 600, 640, 560, { c: [cc[0], cc[1], cc[2], cc[3]] });
+    addLight(L, 800, 560, 520, 0.45, 'night', 1, 1);
+    altar = fprop(L, 'altar', 800, 735, 210, 100, { fire: false, z: oak.z + 30 });
+    const top = altar.y - altar.h;
+    for (const dx of [-0.32, 0, 0.32]) addAnim(L, 'candle', altar.x + dx * altar.w, altar.y, { wy: top + 4, z: altar.z + 0.3, f: altar.f, sc: altar.sc });
+    addLight(L, altar.x, top - 20, 380, 0.8, 'always', 1, 1);
+    const fire = fprop(L, 'campfire', 1080, 805, 140, 40);
+    addAnim(L, 'fire', fire.x, fire.y + 0.5, { wy: fire.y - 18 * fire.sc, w: 90 * fire.sc, h: 120 * fire.sc, z: fire.z + 0.5, f: fire.f, sc: fire.sc });
+    addLight(L, fire.x, fire.y - 70, 520, 0.9, 'always', 1, 1);
+    addEmitter(L, 'ember', fire.x, fire.y - 40, 6, { w: 40 * fire.sc, f: fire.f, top: 200 });
+    for (const [x, y, w] of [[250, 620, 330], [1350, 620, 330], [190, 855, 300], [1410, 855, 300]]) fprop(L, 'fence', x, y, w, 80);
+    for (const [x, y, w, h] of [[40, 590, 260, 430], [1570, 600, 280, 450], [1440, 560, 200, 340]]) fprop(L, 'tree', x, y, w, h);
+  }
+  anchor(L, 'throne', altar);
+  addEmitter(L, 'smoke', altar.x + altar.w * 0.4, altar.y - altar.h - 8, 0.4, { w: 6, f: altar.f, small: true }); // incense
+  anchor(L, 'notice', fprop(L, 'runeStone', 470, 660, ring ? 130 : 80, ring ? 190 : 230, { wood: !ring }));
+  anchor(L, 'rest', fprop(L, 'tent', 1250, 640, 300, 210, { tent: 'aframe', c1: cc[3], c2: cc[2], flip: true }));
+  anchor(L, 'storage', fprop(L, 'almsBox', 260, 790, 72, 96));
+  anchor(L, 'exit', fprop(L, 'roadSign', 1500, 770, 115, 195));
+  for (const x of [640, 960]) { const y = 875; addAnim(L, 'torchPost', x, y, { wy: y - 210 * depthScale(L, y) }); addLight(L, x, y - 220 * depthScale(L, y), 300, 0.7, 'night', 1, 1); }
+  slot(L, { x: altar.x + 115 * altar.sc, y: altar.y + 14, z: altar.z + 1, tags: ['priest'], prio: 0, action: 'gesture', facing: -1 });
+  slot(L, { x: altar.x - 125 * altar.sc, y: altar.y + 14, z: altar.z + 1, tags: ['priest', 'commoner'], prio: 3, action: 'idle', facing: 1 });
+  [[620, 800], [990, 800], [700, 880], [900, 885], [560, 720], [1060, 720]].forEach(([x, y], i) =>
+    slot(L, { x, y, tags: ['*', 'notable', 'commoner', 'merchant', 'lady', 'lord', 'wanderer'], prio: 3 + i * 0.1, action: ['idle', 'wait', 'idle', 'gesture'][i % 4], facing: x < 800 ? 1 : -1 }));
+  slot(L, { x: 1180, y: 720, tags: ['wanderer', 'commoner', '*'], prio: 4, action: 'wait', facing: -1 });
+  slot(L, { x: 330, y: 840, tags: ['commoner', 'wanderer', '*'], prio: 5, action: 'wait', facing: 1 });
+  L.fbFloor.push({ x: 640, y: 860 }, { x: 980, y: 860 }, { x: 420, y: 760 });
 }
 
 // The bathhouse, in three manners: a hamam (dome, marble navel stone, basins), a steam house (hot stones, tiered
@@ -917,7 +977,7 @@ function buildDrawList(L) {
 // Build the whole scene description. Pure & deterministic.
 export function layoutScene(opts) {
   const o = normalizeOpts(opts);
-  const outdoor = OUTDOOR_KINDS.has(o.kind);
+  const outdoor = isOutdoor(o.kind, o.culture);
   const floorY = outdoor ? 520 : 560;
   const L = {
     kind: o.kind, culture: o.culture, wealth: o.wealth, seed: o.seed, season: o.season, weather: o.weather,
@@ -1756,6 +1816,128 @@ const DRAW = {
     } else { // an offering bowl and a book
       ell(c, -w * 0.18, -h * 1.0, w * 0.08, h * 0.035); c.fillStyle = css(mixc(pal.gold, '#5a3a1a', 0.3)); c.fill();
       poly(c, [w * 0.06, -h * 1.0, w * 0.22, -h * 1.0, w * 0.2, -h * 1.06, w * 0.08, -h * 1.06]); c.fillStyle = css(pal.oxblood); c.fill();
+    }
+  },
+  standingStone(c, p, E) { // a weathered menhir with moss and a spiral cut; with lintel: two uprights and a capstone
+    const w = p.w, h = p.h, pal = E.pal, r = new RNG(p.seed);
+    const stone = mixc(pal.stone, '#8a8a84', 0.35), moss = p.moss || 0;
+    const slab = (cx, bw, bh, lean) => {
+      const pts = [];
+      const k = 7;
+      for (let i = 0; i <= k; i++) pts.push(cx - bw / 2 + (r.next() - 0.5) * bw * 0.08 + lean * bh * (i / k), -bh * (i / k));
+      const top = [cx + lean * bh - bw * 0.3, -bh * (1.02 + r.next() * 0.04), cx + lean * bh + bw * 0.25, -bh * (0.98 + r.next() * 0.05)];
+      const right = [];
+      for (let i = k; i >= 0; i--) right.push(cx + bw / 2 + (r.next() - 0.5) * bw * 0.08 + lean * bh * (i / k), -bh * (i / k));
+      const all = [...pts, ...top, ...right];
+      poly(c, all);
+      c.fillStyle = lg(c, cx - bw / 2, 0, cx + bw / 2, 0, [[0, css(mulc(stone, 0.55))], [0.4, css(mixc(stone, '#d8d4c4', 0.15))], [1, css(mulc(stone, 0.42))]]); c.fill();
+      c.save(); c.clip();
+      for (let i = 0; i < 6; i++) { // lichen and moss
+        const mx = cx + (r.next() - 0.5) * bw, my = -bh * (0.05 + r.next() * (0.4 + moss * 0.5));
+        ell(c, mx, my, bw * (0.1 + r.next() * 0.2), bh * (0.03 + r.next() * 0.05)); c.fillStyle = css(mixc('#4a5a2a', '#8a9a5a', r.next()), 0.25 + moss * 0.35); c.fill();
+      }
+      ell(c, cx, -bh * 0.02, bw * 0.7, bh * 0.08); c.fillStyle = css('#2a3a1a', 0.35); c.fill();
+      c.restore();
+      if (r.next() < 0.6) { // a carved spiral
+        const sx = cx + lean * bh * 0.55, sy = -bh * 0.58, sr = bw * 0.18;
+        c.strokeStyle = css(mulc(stone, 0.35), 0.7); c.lineWidth = Math.max(1, bw * 0.025); c.beginPath();
+        for (let t = 0; t < 14; t++) { const a = t * 0.55, rr = sr * t / 14; c.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+        c.stroke();
+      }
+    };
+    if (p.lintel) {
+      shadow(c, 0, 0, w * 0.6, h * 0.05, 0.45);
+      slab(-w * 0.32, w * 0.26, h * 0.86, 0.01);
+      slab(w * 0.32, w * 0.26, h * 0.86, -0.01);
+      poly(c, [-w * 0.5, -h * 0.84, w * 0.5, -h * 0.86, w * 0.48, -h, -w * 0.47, -h * 0.98]);
+      c.fillStyle = lg(c, 0, -h, 0, -h * 0.84, [[0, css(mixc(stone, '#d8d4c4', 0.2))], [1, css(mulc(stone, 0.45))]]); c.fill();
+      ell(c, -w * 0.1, -h * 0.97, w * 0.14, h * 0.02); c.fillStyle = css('#5a6a3a', 0.4); c.fill();
+      return;
+    }
+    shadow(c, 0, 0, w * 0.7, h * 0.05, 0.45);
+    slab(0, w, h, p.lean || 0);
+  },
+  runeStone(c, p, E) { // a carved slab of old signs, or among the forest folk a carved post with a face
+    const w = p.w, h = p.h, pal = E.pal, r = new RNG(p.seed);
+    shadow(c, 0, 0, w * 0.6, h * 0.05, 0.4);
+    if (p.wood) {
+      const wd = mulc(pal.wood, 0.75);
+      c.fillStyle = cylinderGrad(c, -w * 0.3, w * 0.3, wd, 0.25, 0.5); c.fillRect(-w * 0.3, -h, w * 0.6, h);
+      poly(c, [-w * 0.34, -h, 0, -h * 1.1, w * 0.34, -h]); c.fillStyle = css(mulc(wd, 0.8)); c.fill();
+      // the face of an ancestor, and notched tallies below
+      ell(c, -w * 0.1, -h * 0.8, w * 0.06, h * 0.02); ell(c, w * 0.1, -h * 0.8, w * 0.06, h * 0.02); c.fillStyle = '#1a0e06'; c.fill();
+      line(c, 0, -h * 0.78, 0, -h * 0.7, css(mulc(wd, 0.4)), Math.max(1, w * 0.04));
+      line(c, -w * 0.12, -h * 0.64, w * 0.12, -h * 0.64, css(mulc(wd, 0.35)), Math.max(1, w * 0.04));
+      for (let y = -h * 0.52; y < -h * 0.1; y += h * 0.06) line(c, -w * 0.22, y, -w * 0.22 + w * (0.15 + r.next() * 0.3), y, css(mulc(wd, 0.4)), Math.max(1, w * 0.03));
+      for (let i = 0; i < 3; i++) { const y = -h * (0.92 - i * 0.03); fillR(c, -w * 0.32, y, w * 0.64, h * 0.012, css(i % 2 ? pal.cloth[0] : pal.cloth[2], 0.85)); }
+      return;
+    }
+    const stone = mixc(pal.stone, '#9a968a', 0.3);
+    poly(c, [-w * 0.45, 0, -w * 0.48, -h * 0.75, -w * 0.3, -h, w * 0.35, -h * 0.96, w * 0.47, -h * 0.7, w * 0.44, 0]);
+    c.fillStyle = lg(c, -w / 2, 0, w / 2, 0, [[0, css(mulc(stone, 0.5))], [0.45, css(mixc(stone, '#e0dccc', 0.15))], [1, css(mulc(stone, 0.4))]]); c.fill();
+    c.strokeStyle = css(mulc(stone, 0.3), 0.75); c.lineWidth = Math.max(1, w * 0.02);
+    for (let row = 0; row < 6; row++) { // rows of carved signs
+      const y = -h * (0.82 - row * 0.12);
+      for (let x = -w * 0.32; x < w * 0.3; x += w * 0.13) {
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + h * 0.07);
+        const k = r.int(0, 3);
+        if (k === 0) { c.moveTo(x, y); c.lineTo(x + w * 0.06, y + h * 0.03); }
+        else if (k === 1) { c.moveTo(x, y + h * 0.035); c.lineTo(x + w * 0.06, y); }
+        else if (k === 2) { c.moveTo(x - w * 0.03, y + h * 0.02); c.lineTo(x + w * 0.04, y + h * 0.05); }
+        else { c.moveTo(x, y + h * 0.07); c.lineTo(x + w * 0.05, y + h * 0.05); }
+        c.stroke();
+      }
+    }
+    ell(c, 0, -h * 0.04, w * 0.5, h * 0.05); c.fillStyle = css('#3a4a22', 0.4); c.fill();
+  },
+  sacredOak(c, p, E) { // an ancient oak, its boughs hung with rags and ribbons; bread, honey and little bowls at the roots
+    const w = p.w, h = p.h, pal = E.pal, r = new RNG(p.seed), s = E.L.season;
+    const bark = mulc(pal.wood, 0.5);
+    shadow(c, 0, 0, w * 0.5, h * 0.05, 0.5);
+    // roots and trunk
+    poly(c, [-w * 0.22, 0, -w * 0.12, -h * 0.06, -w * 0.09, -h * 0.45, w * 0.08, -h * 0.47, w * 0.11, -h * 0.06, w * 0.24, 0, w * 0.06, -h * 0.02, -w * 0.05, -h * 0.02]);
+    c.fillStyle = lg(c, -w * 0.15, 0, w * 0.15, 0, [[0, css(mulc(bark, 0.6))], [0.45, css(mixc(bark, '#9a8a6a', 0.25))], [1, css(mulc(bark, 0.5))]]); c.fill();
+    c.strokeStyle = css(mulc(bark, 0.4), 0.7); c.lineWidth = Math.max(1, w * 0.005);
+    for (let i = 0; i < 7; i++) { const x = -w * 0.08 + i * w * 0.027; c.beginPath(); c.moveTo(x, -h * 0.03); c.bezierCurveTo(x + w * 0.01, -h * 0.18, x - w * 0.01, -h * 0.3, x + w * 0.005, -h * 0.44); c.stroke(); }
+    ell(c, w * 0.01, -h * 0.2, w * 0.03, h * 0.04); c.fillStyle = '#140c06'; c.fill(); // a hollow
+    // boughs
+    const boughs = [];
+    c.strokeStyle = css(bark); c.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const side = i % 2 ? 1 : -1, len = w * (0.22 + r.next() * 0.22), y0 = -h * (0.4 + r.next() * 0.08);
+      const ex = side * len, ey = y0 - h * (0.08 + r.next() * 0.22);
+      c.lineWidth = w * (0.035 - i * 0.003);
+      c.beginPath(); c.moveTo(0, y0); c.quadraticCurveTo(side * len * 0.4, y0 - h * 0.12, ex, ey); c.stroke();
+      boughs.push([side * len * 0.55, y0 - h * 0.08 + (ey - y0) * 0.35], [ex * 0.85, ey + h * 0.02]);
+    }
+    c.lineCap = 'butt';
+    // crown
+    if (s !== 'winter') {
+      const leaf = s === 'autumn' ? [C('#9a5a24'), C('#7a3a18'), C('#b8822a')] : s === 'spring' ? [C('#5a7a32'), C('#7a9a4a'), C('#4a6a2a')] : [C('#2e4a22'), C('#3e5a2a'), C('#24401c')];
+      for (let i = 0; i < 34; i++) {
+        const a = r.next() * Math.PI, rr = r.next();
+        const x = Math.cos(a) * w * 0.48 * (0.25 + rr * 0.75), y = -h * 0.68 - Math.sin(a) * h * 0.3 * (0.3 + rr * 0.7);
+        const sz = w * (0.07 + r.next() * 0.07);
+        ell(c, x, y, sz, sz * 0.8); c.fillStyle = css(mulc(r.pick(leaf), 0.7 + r.next() * 0.35)); c.fill();
+      }
+    } else {
+      c.strokeStyle = css(mulc(bark, 0.8)); c.lineWidth = Math.max(1, w * 0.006);
+      for (let i = 0; i < 26; i++) { const a = Math.PI * (0.05 + r.next() * 0.9), x0 = Math.cos(a) * w * 0.2, y0 = -h * 0.62; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + Math.cos(a) * w * 0.25, y0 - Math.sin(a) * h * 0.3); c.stroke(); }
+    }
+    // rags and ribbons, tied on for the dead and the hoped-for
+    const cols = p.c || pal.cloth;
+    for (const [bx, by] of boughs) {
+      for (let k = 0; k < 3; k++) {
+        const x = bx + (r.next() - 0.5) * w * 0.06, len = h * (0.05 + r.next() * 0.07), sway = (r.next() - 0.5) * w * 0.02;
+        c.strokeStyle = css(mixc(r.pick(cols), '#f0e6d0', r.next() * 0.4), 0.9); c.lineWidth = Math.max(1.5, w * 0.008);
+        c.beginPath(); c.moveTo(x, by); c.quadraticCurveTo(x + sway, by + len * 0.5, x - sway, by + len); c.stroke();
+      }
+    }
+    // offerings among the roots
+    for (const [x, kind] of [[-w * 0.17, 0], [-w * 0.13, 1], [w * 0.14, 2], [w * 0.18, 0]]) {
+      if (kind === 0) { ell(c, x, -h * 0.012, w * 0.022, h * 0.01); c.fillStyle = css(mixc(pal.gold, '#5a3a1a', 0.5)); c.fill(); }
+      else if (kind === 1) { ell(c, x, -h * 0.02, w * 0.028, h * 0.018); c.fillStyle = '#b0803a'; c.fill(); }
+      else { rrect(c, x - w * 0.012, -h * 0.05, w * 0.024, h * 0.05, 2); c.fillStyle = css('#c8902a', 0.9); c.fill(); }
     }
   },
   candleStand(c, p, E) { // a wrought iron stand, three arms; the flames are animated
@@ -3695,14 +3877,15 @@ export function openInterior(container, opts = {}) {
   const root = el('div', 'sk-int');
   root.dataset.kind = L.kind; root.dataset.culture = L.culture;
   root.setAttribute('role', 'region');
-  root.setAttribute('aria-label', [o.settlementName, tx(KIND_LABELS[L.kind])].filter(Boolean).join(' — '));
+  const kindName = o.kindLabel || KIND_LABELS[L.kind];
+  root.setAttribute('aria-label', [o.settlementName, tx(kindName)].filter(Boolean).join(' — '));
   root.tabIndex = -1;
   const stage = el('div', 'sk-int__stage');
   const canvas = el('canvas', 'sk-int__canvas');
   canvas.setAttribute('aria-hidden', 'true');
   const title = el('div', 'sk-int__title');
-  const tPlace = el('span', 'sk-int__place', o.settlementName || KIND_LABELS[L.kind]);
-  const tKind = el('span', 'sk-int__kind', o.settlementName ? KIND_LABELS[L.kind] : '');
+  const tPlace = el('span', 'sk-int__place', o.settlementName || kindName);
+  const tKind = el('span', 'sk-int__kind', o.settlementName ? kindName : '');
   const tMeta = el('span', 'sk-int__meta');
   title.append(tPlace, tKind, tMeta);
   const card = el('div', 'sk-int__card'); card.hidden = true; card.setAttribute('aria-hidden', 'true');

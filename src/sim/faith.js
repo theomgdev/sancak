@@ -86,6 +86,15 @@ export const FAITHS = {
 };
 export const faithOf = culture => FAITHS[culture] || FAITHS.west;
 
+// Where a faith keeps its learning. Most keep books; the highlanders read their old stones aloud, the forest
+// folk count the notches on an ancestor post and tell what each one stands for.
+const LORE_KEEPING = {
+  highland: { spot: 'Yazıtlı taş', intro: 'Taş Okuyucu eski işaretleri parmağıyla izleyip yüksek sesle okuyor. Dinlemek yarım gün sürer, ama anlatılanı bir daha unutmazsın.', leave: 'Taşın başından kalk', done: '“{p1}” anlatısını dinledin. {p2} becerin gelişti.', heard: 'Bu anlatıyı dinledin.' },
+  forest: { spot: 'Ata direği', intro: 'Koru Bilgesi direğin çentiklerini sayarak ataların anlattıklarını aktarıyor. Dinlemek yarım gün sürer, ama anlatılanı bir daha unutmazsın.', leave: 'Direğin başından kalk', done: '“{p1}” anlatısını dinledin. {p2} becerin gelişti.', heard: 'Bu anlatıyı dinledin.' },
+};
+const BOOK_KEEPING = { spot: 'Kitaplık', intro: 'Rahiplerin özenle sakladığı birkaç cilt. Okumak yarım gün sürer, ama içindekini bir daha unutmazsın.', leave: 'Kitaplıktan çık', done: '“{p1}” kitabını bitirdin. {p2} becerin gelişti.', heard: 'Bu kitabı okudun.' };
+export const loreKeeping = culture => LORE_KEEPING[culture] || BOOK_KEEPING;
+
 // ---- the calendar ---------------------------------------------------------------------------------
 const yearDay = (season, day) => SEASON_ORDER.indexOf(season) * DAYS_PER_SEASON + (day - 1);
 // the feast going on in this culture today, if any

@@ -37,7 +37,7 @@ import { addCrime } from '../sim/livelihood.js';
 import { innkeeperTalk, bardTalk, visitorPeople, visitorTalk } from './tavern.js';
 import { hostessOf, highRoller } from '../sim/loft.js';
 import { hostessTalk, hostessPortrait, highTable, thinWall } from './loft.js';
-import { faithOf, festivalAt, isMarketDay, joinedFeast, priestOf } from '../sim/faith.js';
+import { faithOf, loreKeeping, festivalAt, isMarketDay, joinedFeast, priestOf } from '../sim/faith.js';
 import { bathName, benchMate, isClean } from '../sim/bath.js';
 import { priestTalk, priestPortrait, altar, infirmary, almsBox, library, feast, feastCalendar, soak, barberChair, bathBench } from './temple.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
@@ -329,7 +329,7 @@ function inside(ctx, s) {
       if (v === 'court') list.push(H('recruit', 'recruit', 'Kışla'), H('storage', 'storage', 'Cephanelik'));
       if (v === 'dungeon') list.push(H('prison', 'prison', 'Hücreler'));
       if (v === 'smithy') list.push(H('forge', 'forge', 'Örs'), H('trade', 'trade', 'Silah rafları'));
-      if (v === 'temple') list.push(H('altar', 'throne', 'Sunak'), H('library', 'notice', 'Kitaplık'), H('heal', 'rest', 'Şifahane'), H('alms', 'storage', 'Sadaka sandığı'));
+      if (v === 'temple') list.push(H('altar', 'throne', 'Sunak'), H('library', 'notice', loreKeeping(culture).spot), H('heal', 'rest', 'Şifahane'), H('alms', 'storage', 'Sadaka sandığı'));
       if (v === 'bath') list.push(H('soak', 'rest', 'Yıkan'), H('bench', 'listen', 'Sıcak taş'), H('shave', 'trade', 'Berber koltuğu'));
       if (v === 'arena') list.push(H('arena', 'arena', isTournament(g, s) ? 'Turnuvaya katıl' : 'İdman dövüşü'));
       list.push(v === 'loft' ? H('downstairs', 'exit', 'Merdivenden in') : H('exit', 'exit', 'Dışarı çık'));
@@ -344,6 +344,7 @@ function inside(ctx, s) {
       scene = openInterior(stageHost, {
         kind: v, culture, wealth: Math.min(1, (s.kind === 'village' ? s.hearth / 700 : s.prosperity / 7000)), timeOfDay: g.hour,
         season: g.season || 'summer', weather, settlementName: s.name, seed: hash(hashStr(s.id), v.length),
+        kindLabel: v === 'temple' ? Tt(faithOf(culture).temple) : v === 'bath' ? Tt(bathName(s)) : '',
         people: personList(v), hotspots: hotspots(v), audio: ctx.audio,
         onPerson: id => person(id), onHotspot: id => hotspot(id),
       });

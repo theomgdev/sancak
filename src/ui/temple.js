@@ -10,7 +10,7 @@ import { RNG, hash, hashStr } from '../core/rng.js';
 import {
   faithOf, festivalAt, upcomingFestivals, joinFeast, joinFeastCheck, joinedFeast, priestOf, priestGreeting,
   canPray, pray, offeringCost, canOffer, makeOffering, woundedCount, healCost, healWounded, HEAL_PER,
-  ALMS, canAlms, giveAlms, penanceInfo, doPenance, libraryOf, readBook, BOOK_XP, weekday, isMarketDay, daysToMarket, WEEKDAYS, marketDayOf,
+  ALMS, canAlms, giveAlms, penanceInfo, doPenance, libraryOf, loreKeeping, readBook, BOOK_XP, weekday, isMarketDay, daysToMarket, WEEKDAYS, marketDayOf,
   MARKET_DAY_BUY, MARKET_DAY_SELL,
 } from '../sim/faith.js';
 import { bathName, bathStyle, BATH_LINE, bathCost, canBathe, bathe, isClean, BARBER_COST, canBarber, barber, benchMate, canBench, sitOnBench, BENCH_LINES } from '../sim/bath.js';
@@ -96,15 +96,15 @@ export async function almsBox(ctx, s, redraw = () => {}) {
 
 // --- the library --------------------------------------------------------------------------------------
 export async function library(ctx, s) {
-  const g = ctx.g;
+  const g = ctx.g, k = loreKeeping(s.culture);
   while (true) {
     const books = libraryOf(g, s);
-    const v = await choice('Kitaplık', `<p>${Tt('Rahiplerin özenle sakladığı birkaç cilt. Okumak yarım gün sürer, ama içindekini bir daha unutmazsın.')}</p>`, [
-      ...books.map(b => ({ label: `${Tt(b.title)}${b.read ? ' ✓' : ''}`, value: b.key, disabled: b.read, tip: b.read ? 'Bu kitabı okudun.' : Tt('{p1} +{p2} deneyim. Yarım gün.', { p1: skillName(b.skill), p2: BOOK_XP }) })),
-      { label: 'Kitaplıktan çık', value: 0 }]);
+    const v = await choice(k.spot, `<p>${Tt(k.intro)}</p>`, [
+      ...books.map(b => ({ label: `${Tt(b.title)}${b.read ? ' ✓' : ''}`, value: b.key, disabled: b.read, tip: b.read ? k.heard : Tt('{p1} +{p2} deneyim. Yarım gün.', { p1: skillName(b.skill), p2: BOOK_XP }) })),
+      { label: k.leave, value: 0 }]);
     if (!v) return;
     const r = readBook(g, s, v);
-    if (r.ok) { ctx.sim?.advance?.(6); toast(Tt('“{p1}” kitabını bitirdin. {p2} becerin gelişti.', { p1: Tt(r.book.title), p2: skillName(r.book.skill) }), 'good'); }
+    if (r.ok) { ctx.sim?.advance?.(6); toast(Tt(k.done, { p1: Tt(r.book.title), p2: skillName(r.book.skill) }), 'good'); }
   }
 }
 

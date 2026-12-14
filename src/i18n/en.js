@@ -6194,6 +6194,14 @@ export default {
   "Kuyu Bilgesi": "Well Sage",
   "Koru Bilgesi": "Grove Sage",
   "Bayram": "Feast",
+  "Yazıtlı taş": "Carved stone",
+  "Taş Okuyucu eski işaretleri parmağıyla izleyip yüksek sesle okuyor. Dinlemek yarım gün sürer, ama anlatılanı bir daha unutmazsın.": "The Stone Reader traces the old signs with a finger and reads them aloud. Listening takes half a day, but you never forget what is told.",
+  "Taşın başından kalk": "Rise from the stone",
+  "“{p1}” anlatısını dinledin. {p2} becerin gelişti.": "You listened to the telling of “{p1}”. Your {p2} skill improved.",
+  "Bu anlatıyı dinledin.": "You have heard this telling.",
+  "Ata direği": "Ancestor post",
+  "Koru Bilgesi direğin çentiklerini sayarak ataların anlattıklarını aktarıyor. Dinlemek yarım gün sürer, ama anlatılanı bir daha unutmazsın.": "The Grove Sage counts the notches on the post and passes on what the ancestors told. Listening takes half a day, but you never forget what is told.",
+  "Direğin başından kalk": "Rise from the post",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the
