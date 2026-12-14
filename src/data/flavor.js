@@ -51,6 +51,11 @@ export function suffix(word, kind, apostrophe = true) {
   return w + (apostrophe ? "'" : '') + s;
 }
 
+// {player} is always the player's own name; callers often pass it as {name}, so fall back to that and
+// then to the running game, so a raw "{player}" never reaches the screen.
+function livePlayerName() {
+  try { const g = globalThis.window?.__sancak?.g; const h = g && g.heroes?.[g.player?.heroId]; return h?.name ?? null; } catch (e) { return null; }
+}
 // Fill a template. Unknown placeholders are left intact so missing data is visible.
 // In another language the template is looked up in that language's dictionary first; a translated
 // template carries plain {name} slots (no Turkish case endings), and word values such as goods are
@@ -61,6 +66,7 @@ export function fill(template, vars = {}) {
   return tr.replace(/\{(\w+)(?:\|(~?)(\w+))?\}/g, (m, key, noApos, kind) => {
     let v = vars[key];
     if (typeof v === 'function') v = v();
+    if (v == null && key === 'player') v = vars.name ?? livePlayerName();
     if (v == null) return m;
     if (foreign) return typeof v === 'string' ? tx(v) : String(v);
     return kind ? suffix(v, kind, !noApos) : String(v);

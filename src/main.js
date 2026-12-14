@@ -372,11 +372,12 @@ function onMapHover(pick, ev) {
 const KIND_TR = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Haydut sığınağı' };
 function settlementTip(s) {
   const g = ctx.g, k = g.kingdomOfSettlement(s), c = g.clans[s.owner];
-  const rows = [el('h4', {}, s.name), el('div.muted', {}, `${KIND_TR[s.kind]}${k ? ' · ' + k.name : ''}`)];
+  const rows = [el('h4', {}, s.name), el('div.muted', {}, `${Tt(KIND_TR[s.kind])}${k ? ' · ' + TXm(k.name) : ''}`)];
   if (c) rows.push(el('div', {}, Tt('Sahibi: {p1}', { p1: TXm(c.name) })));
-  if (s.kind === 'town') rows.push(el('div', {}, `Refah ${fmt(s.prosperity)} · Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Milis ${fmt(s.militia)}`));
-  if (s.kind === 'castle') rows.push(el('div', {}, `Garnizon ${fmt(s.garrison.reduce((a, t) => a + t.count, 0))} · Sur ${s.wallLevel}. derece`));
-  if (s.kind === 'village') rows.push(el('div', {}, `${fmt(s.hearth)} hane · ${(s.produces || []).map(p => p.good).join(', ')}`));
+  const garr = () => fmt(s.garrison.reduce((a, t) => a + t.count, 0));
+  if (s.kind === 'town') rows.push(el('div', {}, Tt('Refah {p1} · Garnizon {p2} · Milis {p3}', { p1: fmt(s.prosperity), p2: garr(), p3: fmt(s.militia) })));
+  if (s.kind === 'castle') rows.push(el('div', {}, Tt('Garnizon {p1} · Sur {p2}. derece', { p1: garr(), p2: s.wallLevel })));
+  if (s.kind === 'village') rows.push(el('div', {}, Tt('{p1} hane · {p2}', { p1: fmt(s.hearth), p2: (s.produces || []).map(p => TXm(GOODS[p.good]?.name || p.good)).join(', ') })));
   if (s.siege) rows.push(el('div.neg', {}, 'Kuşatma altında!'));
   if (plagued(s)) rows.push(el('div.neg', {}, s.plague.quarantine ? 'Salgın var · kapılar kapalı' : 'Salgın var'));
   if (g.day < s.raidedUntil) rows.push(el('div.neg', {}, 'Yağmalanmış'));

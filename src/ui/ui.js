@@ -29,7 +29,23 @@ export const fmt = n => Math.round(n).toLocaleString(locale());
 export const sign = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 
 // ----- tooltips: value may be string | Node | () => string|Node -----------------------------
-let tipEl = null, tipFor = null;
+let tipEl = null, tipFor = null, tipWatch = 0, tipMoved = 0, tipMouse = true;
+// A tooltip stays only while its element is in the page and under the pointer. The usual way one got
+// stuck: the element was re-rendered or removed while hovered, so 'pointerleave' never came. A light
+// watchdog checks that, and as a last fallback hides a tip the pointer has not touched for 15 s.
+function watchTip() {
+  clearInterval(tipWatch);
+  tipWatch = setInterval(() => {
+    const f = tipFor;
+    if (!f || !f.isConnected || (tipMouse && !f.matches(':hover')) || performance.now() - tipMoved > (tipMouse ? 15000 : 4000)) hideTip();
+  }, 250);
+}
+if (typeof addEventListener !== 'undefined') {
+  addEventListener('pointerdown', e => { if (!tipFor || !tipFor.contains(e.target)) hideTip(); }, true);
+  addEventListener('wheel', () => hideTip(), { passive: true, capture: true });
+  addEventListener('blur', () => hideTip());
+  addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); }, true);
+}
 export function tip(target, content) {
   target._tip = content;
   target.addEventListener('pointerenter', showTip);
@@ -39,20 +55,21 @@ export function tip(target, content) {
 function showTip(ev) {
   const c = ev.currentTarget._tip; if (!c) return;
   if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
-  tipFor = ev.currentTarget;
+  tipFor = ev.currentTarget; tipMouse = ev.pointerType !== 'touch' && ev.pointerType !== 'pen';
   const v = typeof c === 'function' ? c() : c;
   clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = txHtml(v);
-  tipEl.classList.add('on'); moveTip(ev);
+  tipEl.classList.add('on'); tipMoved = performance.now(); moveTip(ev); watchTip();
 }
 function moveTip(ev) {
   if (!tipEl || tipFor !== ev.currentTarget) return;
+  tipMoved = performance.now();
   const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
   let x = ev.clientX + 16, y = ev.clientY + 14;
   if (x + w > innerWidth - 8) x = ev.clientX - w - 12;
   if (y + h > innerHeight - 8) y = ev.clientY - h - 10;
   tipEl.style.transform = `translate(${x}px,${y}px)`;
 }
-export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; }
+export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; clearInterval(tipWatch); tipWatch = 0; }
 // breakdown tooltip: title + [[label, value]] rows + total
 export function breakdown(title, rows, total, unit = '') {
   return el('div.sk-bd', {}, el('div.sk-bd__t', {}, title),
