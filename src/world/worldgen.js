@@ -15,6 +15,16 @@ BRIDGE_PROBE.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1
 export const BRIDGE_REACH = 6;
 // how each people bridges a river: stone arches, pointed arches, timber trestles, or a road of boats
 export const BRIDGE_STYLE = { west: 'stone', empire: 'stone', highland: 'stone', desert: 'pointed', north: 'timber', forest: 'timber', steppe: 'boats' };
+// deck height (world height units) at fraction t along a bridge: a hump for arches and trestles; a road of
+// boats rides the water, with a plank gangway down from each bank
+export function bridgeDeckAt(b, t) {
+  t = clamp(t, 0, 1);
+  if (b.style === 'boats') {
+    const s = t * b.len, e = 2.6, low = 0.45;
+    return s < e ? b.h0 + (low - b.h0) * (s / e) : s > b.len - e ? low + (b.h1 - low) * ((s - (b.len - e)) / e) : low;
+  }
+  return b.h0 + (b.h1 - b.h0) * t + b.rise * 4 * t * (1 - t);
+}
 const LEVELLED = [['town', TOWN_CELL, 0, 15, 22], ['castle', CASTLE_CELL, 0.5, 10, 15], ['village', VILLAGE_CELL, 0, 10, 15]];
 
 export const BIOMES = {
@@ -149,20 +159,40 @@ export class World {
     let out = null;
     if (P) {
       const water = (x, y) => this.height(x, y) < 0.15;
-      const reach = (ux, uy) => { for (let t = 0.75; t <= 80; t += 0.75) if (!water(P[0] + ux * t, P[1] + uy * t)) return t; return Infinity; };
-      let best = null;
+      // the far bank is where dry land begins and holds for a few steps (not a spit of sand mid-stream)
+      const reach = (ux, uy) => {
+        for (let t = 0.75; t <= 80; t += 0.75) if (!water(P[0] + ux * t, P[1] + uy * t)) {
+          let firm = true; for (let k = 1; k <= 5 && firm; k++) if (water(P[0] + ux * (t + k * 0.9), P[1] + uy * (t + k * 0.9))) firm = false;
+          if (firm) return t;
+        }
+        return Infinity;
+      };
+      let best = null, spans = [];
+      const maxBank = BRIDGE_STYLE[st.culture] === 'boats' ? 3 : BRIDGE_STYLE[st.culture] === 'timber' ? 5.5 : 7.5; // boats float at the waterline
+      const scan = () => { spans = []; for (let a = 0; a < 24; a++) { const ang = a * Math.PI / 24, ux = Math.cos(ang), uy = Math.sin(ang); spans.push([ux, uy, reach(ux, uy), reach(-ux, -uy)]); } };
+      // stand in midstream first (the nearest wet spot is often at the edge), then look again
+      scan();
+      { const m = spans.reduce((a, s) => (s[2] + s[3] < a[2] + a[3] ? s : a)); if (Number.isFinite(m[2] + m[3])) { P = [P[0] + m[0] * (m[2] - m[3]) / 2, P[1] + m[1] * (m[2] - m[3]) / 2]; scan(); } }
+      const Lmin = Math.min(...spans.map(([, , f, b]) => f + b));
+      // the river's own grain: its value grows away from midstream fastest straight across the water
+      let gx = 0, gy = 0, gl = 0;
       for (let a = 0; a < 24; a++) {
         const ang = a * Math.PI / 24, ux = Math.cos(ang), uy = Math.sin(ang);
-        const f = reach(ux, uy), b = reach(-ux, -uy), L = f + b;
-        if (!Number.isFinite(L)) continue;
+        const v = this.riverValue(P[0] + ux * 4, P[1] + uy * 4) + this.riverValue(P[0] - ux * 4, P[1] - uy * 4);
+        if (v > gl) { gl = v; gx = ux; gy = uy; }
+      }
+      for (const [ux, uy, f, b] of spans) {
+        const L = f + b;
+        // across the stream, not along it
+        if (!Number.isFinite(L) || L > Lmin * 1.3 + 1.5 || (gl > 1e-9 && Math.abs(ux * gx + uy * gy) < 0.8)) continue;
         // land on low banks of a like height: nobody bridges from a clifftop down to a meadow
-        const ha = this.height(P[0] - ux * (b + 1.4), P[1] - uy * (b + 1.4)), hb = this.height(P[0] + ux * (f + 1.4), P[1] + uy * (f + 1.4));
-        if (Math.max(ha, hb) > 7) continue;
-        const score = L + 4 * Math.max(0, Math.abs(ha - hb) - 1) + 3 * Math.max(0, Math.max(ha, hb) - 3);
+        const ha = this.height(P[0] - ux * (b + 2.4), P[1] - uy * (b + 2.4)), hb = this.height(P[0] + ux * (f + 2.4), P[1] + uy * (f + 2.4));
+        if (Math.max(ha, hb) > maxBank) continue;
+        const score = L + 2 * (L - Lmin) + 4 * Math.max(0, Math.abs(ha - hb) - 1) + 3 * Math.max(0, Math.max(ha, hb) - 3); // square to the stream if it can
         if (!best || score < best.score) best = { ux, uy, f, b, L, score };
       }
       if (best && best.L <= 72) {
-        const { ux, uy, f, b } = best, over = 1.4;
+        const { ux, uy, f, b } = best, over = 2.4;
         let x0 = P[0] - ux * (b + over), y0 = P[1] - uy * (b + over), x1 = P[0] + ux * (f + over), y1 = P[1] + uy * (f + over);
         // the near end (where the toll keeper sits) is the one facing the town
         if (Math.hypot(x1 - st.x, y1 - st.y) < Math.hypot(x0 - st.x, y0 - st.y)) [x0, y0, x1, y1] = [x1, y1, x0, y0];
@@ -195,10 +225,7 @@ export class World {
     return null;
   }
   // height of a bridge deck at a point along it (world height units), a gentle hump over the water
-  bridgeDeck(b, x, y) {
-    const t = clamp(((x - b.x0) * (b.x1 - b.x0) + (y - b.y0) * (b.y1 - b.y0)) / (b.len * b.len), 0, 1);
-    return b.h0 + (b.h1 - b.h0) * t + b.rise * 4 * t * (1 - t);
-  }
+  bridgeDeck(b, x, y) { return bridgeDeckAt(b, ((x - b.x0) * (b.x1 - b.x0) + (y - b.y0) * (b.y1 - b.y0)) / (b.len * b.len)); }
   bridgeAt(x, y) {
     const k = Math.floor(x / 3) + ',' + Math.floor(y / 3);
     let v = this._bridgeCache.get(k);

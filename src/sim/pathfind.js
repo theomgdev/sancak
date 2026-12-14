@@ -85,6 +85,12 @@ export class PathFinder {
     }
     return this.overBridges(x0, y0, out.length ? out : [[x1, y1]]);
   }
+  // no open water on a straight leg (a bridge deck counts as dry)
+  dryLine(x0, y0, x1, y1) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.5);
+    for (let k = 1; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; if (this.world.height(x, y) < 0 && !this.world.bridgeOn(x, y, 1.5)) return false; }
+    return true;
+  }
   // Where a leg of the path touches a bridge, walk the deck from end to end instead of wading beside it.
   overBridges(x0, y0, pts) {
     const w = this.world; if (!w.bridgeOn) return pts;
@@ -99,7 +105,13 @@ export class PathFinder {
         const nearA = Math.hypot(b.x0 - cx, b.y0 - cy) < Math.hypot(b.x1 - cx, b.y1 - cy);
         // step onto the deck from the bank, unless we are already standing on it
         if (Math.hypot((nearA ? b.x0 : b.x1) - cx, (nearA ? b.y0 : b.y1) - cy) > 0.5) out.push(nearA ? [b.x0, b.y0] : [b.x1, b.y1]);
-        out.push(nearA ? [b.x1, b.y1] : [b.x0, b.y0]);
+        const [ex, ey] = nearA ? [b.x1, b.y1] : [b.x0, b.y0], ux = (ex - (nearA ? b.x0 : b.x1)) / b.len, uy = (ey - (nearA ? b.y0 : b.y1)) / b.len;
+        out.push([ex, ey]);
+        // off the far end, walk on along the road a few steps if cutting the corner would wade the shallows
+        if (!this.dryLine(ex, ey, p[0], p[1])) for (const e of [2.5, 5, 8]) {
+          const qx = ex + ux * e, qy = ey + uy * e;
+          if (w.height(qx, qy) >= 0.2 && this.dryLine(qx, qy, p[0], p[1])) { out.push([qx, qy]); break; }
+        }
         break;
       }
       out.push(p); cx = p[0]; cy = p[1];

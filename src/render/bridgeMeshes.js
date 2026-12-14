@@ -10,6 +10,7 @@ import { MeshBuilder, hexToLinear, mulColor, mixColor, arraysToGeometry } from '
 import { ATLAS } from './textures.js';
 import { createObjectMaterial } from './shaders.js';
 import { HEIGHT_SCALE } from './terrain.js';
+import { bridgeDeckAt } from '../world/worldgen.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const L = (h) => hexToLinear(h);
@@ -36,8 +37,8 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE) {
   const C = CULTURES[br.culture] || CULTURES.west;
   const stone = L(C.stone), wood = L(C.wood);
   const len = br.len, half = len / 2, W = DECK_W, hw = W / 2;
-  const deck = (x) => { const t = clamp((x + half) / len, 0, 1); return (br.h0 + (br.h1 - br.h0) * t + br.rise * 4 * t * (1 - t)) * hs; };
-  const over = 1.4, wl = Math.max(1, len - over * 2); // the stretch over the water
+  const deck = (x) => bridgeDeckAt(br, (x + half) / len) * hs;
+  const over = 2.4, wl = Math.max(1, len - over * 2); // the stretch over the water
   const emitters = [];
   const glow = (x, y, z, s = 1) => emitters.push({ x, y, z, type: 2, size: s });
   const step = 0.35;
