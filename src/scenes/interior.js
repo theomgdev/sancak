@@ -459,7 +459,7 @@ function buildMarket(L, r) {
   anchor(L, 'exit', wprop(L, 'gate', 1430, fy + 4, 250, 255));
   const goods = ['fruit', 'cloth', 'pottery', 'spice', 'arms', 'fish', 'bread', 'rugs'];
   r.shuffle(goods);
-  const stallDefs = [[330, 600, 300, 230], [800, 585, 320, 230], [1270, 600, 300, 230], [215, 805, 340, 245], [1395, 795, 340, 245]];
+  const stallDefs = [[438, 600, 300, 230], [800, 585, 320, 230], [1162, 600, 300, 230], [185, 805, 340, 245], [1415, 795, 340, 245]];
   const stalls = stallDefs.map(([x, y, w, h], i) => fprop(L, 'stall', x, y, w, h, { goods: goods[i], c1: cc[i % 4], c2: i % 2 ? cc[2] : '#e9dfc6', flip: x > 800 }));
   for (const s of [stalls[1], stalls[0], stalls[2], stalls[3], stalls[4]]) anchor(L, 'trade', s);
   anchor(L, 'listen', fprop(L, 'well', 800, 742, 175, 165, { fountain: L.culture === 'desert' || L.culture === 'empire' }));
@@ -469,15 +469,21 @@ function buildMarket(L, r) {
   addAnim(L, 'bunting', 0, 640, { wy: 110, x0: -PAD_X, x1: W + PAD_X, sag: 70, c: [cc[0], cc[1], cc[3], '#e9dfc6'] });
   addAnim(L, 'bunting', 0, 590, { wy: 70, x0: -PAD_X, x1: W + PAD_X, sag: 50, c: [cc[1], cc[2], cc[0]] });
   for (const s of stalls) {
-    addAnim(L, 'lantern', s.x + s.w * 0.36 * (s.flip ? -1 : 1), s.y + 0.4, { wy: s.y - s.h * 0.92, len: 26, small: true, z: s.z + 0.4 });
+    // Keep the seller between the rear rack and the counter. Both layers share
+    // the same parallax, so the canopy cannot slide away from its supports.
+    const back = addProp(L, 'stallBack', s.x, s.y, s.w, s.sc * 348, {
+      z: s.z - 1, goods: s.goods, c1: s.c1, c2: s.c2, counterH: s.h,
+    });
+    s.hit = { x0: s.x - s.w * .5, x1: s.x + s.w * .5, y0: s.y - back.h, y1: s.y + 4 };
+    addAnim(L, 'lantern', s.x + s.w * 0.36 * (s.flip ? -1 : 1), s.y + 0.4, { wy: s.y - back.h * 0.82, len: 30, f: s.f, small: true, z: s.z + 0.4 });
     addLight(L, s.x, s.y - s.h * 0.75, 260, 0.6, 'night', 1, 1);
   }
   for (const x of [700, 900]) {
     addAnim(L, 'torchPost', x, 760, { wy: 760 - 220 * depthScale(L, 760) });
     addLight(L, x, 760 - 220 * depthScale(L, 760), 300, 0.55, 'night', 1, 1);
   }
-  stalls.forEach(s => slot(L, { x: s.x + (s.flip ? 1 : -1) * s.w * 0.12, y: s.y - 12, z: s.z - 0.5, tags: ['merchant', 'innkeeper', 'smith'], prio: 0, action: 'gesture', facing: s.x < 800 ? 1 : -1 }));
-  [[470, 655], [650, 625], [960, 640], [1130, 790], [640, 835], [880, 860], [360, 700], [1220, 710], [560, 770], [1010, 760]]
+  stalls.forEach(s => slot(L, { x: s.x + (s.flip ? -1 : 1) * s.w * (s.x === 800 ? 0 : s.y <= 600 ? .21 : .16), y: s.y - 12, z: s.z - 0.5, tags: ['merchant', 'innkeeper', 'smith'], prio: 0, action: 'gesture', facing: s.x < 800 ? 1 : -1 }));
+  [[573, 655], [663, 625], [954, 640], [1140, 820], [640, 835], [880, 860], [420, 846], [1059, 871], [544, 770], [1000, 739]]
     .forEach(([x, y], i) => slot(L, { x, y, tags: ['*', 'notable', 'wanderer', 'commoner', 'guard', 'bard', 'gambler', 'lord', 'lady'], prio: 4 + i * 0.05, action: ['idle', 'gesture', 'wait', 'idle', 'cross'][i % 5], facing: x < 800 ? 1 : -1 }));
   slot(L, { x: 1000, y: 838, pose: 'ground', tags: ['gambler'], prio: 0, action: 'dice', facing: -1 });
   slot(L, { x: 760, y: 742 - 2, tags: ['bard'], prio: 0, action: 'play', facing: -1, z: 744 });
@@ -571,7 +577,7 @@ function buildVillage(L, r) {
   anchor(L, 'trade', fprop(L, 'cart', 520, 775, 235, 140));
   anchor(L, 'notice', fprop(L, 'noticePost', 640, 640, 62, 200));
   anchor(L, 'exit', fprop(L, 'roadSign', 1505, 735, 115, 195));
-  const bench = anchor(L, 'recruit', fprop(L, 'bench', 430, 655, 150, 48));
+  const bench = anchor(L, 'recruit', fprop(L, 'bench', 430, 655, 150, 59));
   fprop(L, 'fence', 1080, 828, 330, 72);
   fprop(L, 'fence', 120, 690, 260, 68);
   fprop(L, 'tree', 60, 650, 270, 430);
@@ -589,8 +595,7 @@ function buildDungeon(L, r) {
   const fy = L.floorY;
   addWindow(L, 800, 40, 130, 46, 'grate');
   const bars = fprop(L, 'cellBars', 590, fy + 28, 860, 300);
-  const doors = [anchor(L, 'prison', addProp(L, 'cellDoor', 330, fy + 28, 120, 280 * bars.sc, { z: bars.z + 0.2 })), anchor(L, 'prison', addProp(L, 'cellDoor', 850, fy + 28, 120, 280 * bars.sc, { z: bars.z + 0.2 }))];
-  void doors;
+  for (const side of [-1, 1]) anchor(L, 'prison', addProp(L, 'cellDoor', bars.x + side * bars.w / 3, bars.y, bars.w / 3 - 40, 288 * bars.sc, { z: bars.z + 0.2 }));
   for (const x of [120, 1080, 1480]) { addAnim(L, 'torch', x, 300, { wy: 300, wall: true }); addLight(L, x, 280, 330, 0.85, 'always', 1, 1); addEmitter(L, 'smoke', x, 250, 0.5, { w: 8, f: L.wallF, small: true }); }
   anchor(L, 'exit', wprop(L, 'dungeonStairs', 1320, fy + 4, 270, 340));
   const table = anchor(L, 'notice', fprop(L, 'table', 1140, 795, 230, 95, { items: 'ledger' }));
@@ -600,7 +605,7 @@ function buildDungeon(L, r) {
   L.decals.push({ type: 'straw', X0: 180, X1: 1000, z0: 1.0, z1: 0.93, n: 26 }, { type: 'puddle', X0: 640, X1: 860, z0: 0.82, z1: 0.75 }, { type: 'puddle', X0: 300, X1: 420, z0: 0.7, z1: 0.66 });
   for (const x of [420, 930, 1250]) addEmitter(L, 'drip', x, 70, 0.35, { f: L.wallF, floor: 640 + (x % 7) * 25 });
   L.haze = { y: 140, amount: 0.5 };
-  for (const x of [330, 590, 850]) slot(L, { x: x + (x === 590 ? 0 : 60), y: fy + 14, z: bars.z - 0.5, pose: 'ground', tags: ['prisoner'], prio: 0, action: 'slump', facing: x < 600 ? 1 : -1 });
+  for (const x of [bars.x - bars.w / 3, bars.x, bars.x + bars.w / 3]) slot(L, { x, y: fy + 14, z: bars.z - 0.5, pose: 'ground', tags: ['prisoner'], prio: 0, action: 'slump', facing: x < 600 ? 1 : -1 });
   slot(L, { x: 1035, y: 770, tags: ['guard'], prio: 0, action: 'guard', facing: -1 });
   tableSeats(L, table, 1, ['guard', 'notable', '*'], 2, 'gesture');
   [[700, 790], [500, 860], [1320, 860], [900, 870]].forEach(([x, y], i) =>
@@ -620,17 +625,19 @@ function buildLoft(L, r) {
   const wall = anchor(L, 'listen', wprop(L, 'door', X(1080), fy, 110, 200));
   void wall;
   const high = anchor(L, 'gamble', fprop(L, 'roundTable', X(870), 800, 220, 105, { items: 'dice' }));
-  const screen = fprop(L, 'screen', X(1250), 650, 220, 210);
+  fprop(L, 'screen', X(1250), 650, 220, 210);
   const nook = fprop(L, 'table', X(1225), 720, 170, 90, { items: 'ledger', cloth: cc[0] });
   fprop(L, 'chest', X(150), 835, 120, 72);
   L.decals.push({ type: 'rug', X0: X(760) - 150, X1: X(760) + 150, z0: 0.95, z1: 0.78, colors: [cc[0], cc[3], cc[2]] });
   for (const t of [high, nook]) addCandles(L, t, t === high ? 3 : 1, r);
-  addAnim(L, 'candle', bed.x + (m ? -1 : 1) * bed.w * 0.6, bed.y, { wy: bed.y - bed.h * 0.9, z: bed.z + 0.2, f: bed.f, sc: bed.sc });
-  addLight(L, bed.x + (m ? -1 : 1) * bed.w * 0.6, bed.y - bed.h - 10, 220, 0.4, 'night', 1, 1);
+  const stand = fprop(L, 'nightstand', bed.x + (m ? -1 : 1) * bed.w * 0.6, bed.y, 56, 86);
+  const top = stand.y - stand.h;
+  addAnim(L, 'candle', stand.x, stand.y, { wy: top, z: stand.z + 0.2, f: stand.f, sc: stand.sc });
+  addLight(L, stand.x, top - 18 * stand.sc, 220, 0.4, 'night', 1, 1);
   addLight(L, X(800), 260, 520, 0.35, 'day', 0, 0);
   L.haze = { y: 110, amount: 0.35 };
   const facIn = x => (x < W / 2 ? 1 : -1);
-  slot(L, { x: nook.x + (m ? 1 : -1) * 20, y: nook.y - 12, z: Math.min(nook.z, screen.z) - 0.4, tags: ['lady'], prio: 0, action: 'gesture', facing: facIn(nook.x) });
+  slot(L, { x: nook.x + (m ? 1 : -1) * 20, y: nook.y - 12, z: nook.z - 0.4, tags: ['lady'], prio: 0, action: 'gesture', facing: facIn(nook.x) });
   for (const s of tableSeats(L, high, 2, ['merchant', 'gambler', 'lord', 'notable', '*'], 1, 'dice')) s.prio = s.tags[0] === 'merchant' ? 0 : 2;
   slot(L, { x: X(560) + (m ? -1 : 1) * 90, y: fy + 40, tags: ['commoner', 'wanderer', '*'], prio: 5, action: 'lean', facing: facIn(X(560)) });
   slot(L, { x: X(1080) - (m ? -1 : 1) * 80, y: fy + 46, tags: ['*', 'guard', 'commoner'], prio: 6, action: 'wait', facing: facIn(X(1080)) });
@@ -651,7 +658,7 @@ function buildCamp(L, r) {
   addLight(L, 800, 690, 680, 1, 'always', 1, 1);
   addEmitter(L, 'ember', 800, 700, 10, { w: 60 * fire.sc, f: fire.f, top: 250 });
   addEmitter(L, 'smoke', 800, 660, 1.4, { w: 40, f: fire.f, big: true });
-  const logs = [fprop(L, 'logSeat', 625, 772, 170, 40), fprop(L, 'logSeat', 985, 774, 170, 40, { flip: true }), fprop(L, 'logSeat', 800, 684, 185, 36)];
+  const logs = [fprop(L, 'logSeat', 625, 772, 170, 60), fprop(L, 'logSeat', 985, 774, 170, 60, { flip: true }), fprop(L, 'logSeat', 800, 684, 185, 60)];
   anchor(L, 'recruit', fprop(L, 'weaponRack', 1095, 642, 185, 155, { flip: true }));
   anchor(L, 'storage', fprop(L, 'crates', 190, 785, 175, 110));
   anchor(L, 'exit', fprop(L, 'horse', 1430, 712, 270, 205, { flip: true }));
@@ -708,13 +715,13 @@ function buildTemple(L, r) {
   const cot = anchor(L, 'rest', fprop(L, 'bed', 1250, 700, 330, 110, { flip: true }));
   fprop(L, 'bed', 1340, 846, 330, 110, { flip: true });
   anchor(L, 'storage', fprop(L, 'almsBox', 250, 830, 70, 92));
-  const pews = [fprop(L, 'bench', 700, 790, 200, 50), fprop(L, 'bench', 900, 790, 200, 50), fprop(L, 'bench', 690, 880, 220, 54), fprop(L, 'bench', 910, 880, 220, 54)];
+  const pews = [fprop(L, 'bench', 700, 790, 200, 59), fprop(L, 'bench', 900, 790, 200, 59), fprop(L, 'bench', 690, 880, 220, 59), fprop(L, 'bench', 910, 880, 220, 59)];
   L.decals.push({ type: 'runner', X0: 760, X1: 840, z0: 0.99, z1: 0.6, colors: [cc[0], cc[2], cc[3]] });
   L.haze = { y: 70, amount: 0.45 };
   // the priest by the altar; the faithful on the benches; a sick man on the cot; a beggar by the alms box
   slot(L, { x: 905, y: fy + 40, z: dais.z + 2, lift, tags: ['priest'], prio: 0, action: 'gesture', facing: -1 });
   slot(L, { x: 690, y: fy + 40, z: dais.z + 2, lift, tags: ['priest', 'commoner'], prio: 3, action: 'idle', facing: 1 });
-  pews.forEach((b, i) => slot(L, { x: b.x + (i % 2 ? 30 : -30) * b.sc, y: b.y + 1, z: b.z + 0.5, pose: 'sit', seat: 'bench', tags: ['*', 'notable', 'commoner', 'merchant', 'lady', 'lord'], prio: 3 + i * 0.1, action: 'idle', facing: -1 }));
+  pews.forEach((b, i) => slot(L, { x: b.x + (i % 2 ? 1 : -1) * (i < 2 ? -22 : 53) * b.sc, y: b.y + 1, z: b.z + 0.5, pose: 'sit', tags: ['*', 'notable', 'commoner', 'merchant', 'lady', 'lord'], prio: 3 + i * 0.1, action: 'idle', facing: -1 }));
   slot(L, { x: cot.x - 40, y: cot.y + 30, tags: ['wanderer', 'commoner', '*'], prio: 4, action: 'wait', facing: 1 });
   slot(L, { x: 330, y: 880, tags: ['commoner', 'wanderer', '*'], prio: 5, action: 'wait', facing: 1 });
   slot(L, { x: 560, y: fy + 150, tags: ['notable', 'merchant', '*'], prio: 4, action: 'cross', facing: 1 });
@@ -814,17 +821,17 @@ function buildBath(L, r) {
     addLight(L, lx, 40 + len * depthScale(L, d) / 0.66 + 30, 300, 0.45, 'lamp', 1, 1);
   }
   anchor(L, 'exit', wprop(L, 'door', 120, fy, 120, 215));
-  const bench = anchor(L, 'listen', fprop(L, 'bench', 430, 880, 300, 60));
-  const chair = anchor(L, 'trade', fprop(L, 'stool', 1180, 870, 60, 74));
+  const bench = anchor(L, 'listen', fprop(L, 'bench', 430, 880, 300, 59));
+  const chair = anchor(L, 'trade', fprop(L, 'stool', 1240, 848, 60, 74));
   fprop(L, 'towels', 1390, fy + 60, 110, 150);
   L.decals.push({ type: 'wet', X0: 420, X1: 1180, z0: 0.98, z1: 0.7, n: 18 });
   L.haze = { y: 60, amount: kind === 'steam' ? 0.75 : 0.6, steam: true };
   // the attendant by the water, the barber by his stool, the bathers on the bench and round the stone
   slot(L, { x: soak.x + soak.w * 0.55, y: soak.y + 10, tags: ['attendant', 'commoner'], prio: 0, action: 'wipe', facing: -1 });
   slot(L, { x: chair.x + 50 * chair.sc, y: chair.y + 6, tags: ['barber', 'commoner'], prio: 0, action: 'gesture', facing: -1 });
-  for (const dx of [-60, 60]) slot(L, { x: bench.x + dx * bench.sc, y: bench.y + 1, z: bench.z + 0.5, pose: 'sit', seat: 'bench', tags: ['notable', 'merchant', '*'], prio: 1, action: 'gesture', facing: dx < 0 ? 1 : -1 });
+  for (const dx of [-60, 60]) slot(L, { x: bench.x + dx * bench.sc, y: bench.y + 1, z: bench.z + 0.5, pose: 'sit', tags: ['notable', 'merchant', '*'], prio: 1, action: 'gesture', facing: dx < 0 ? 1 : -1 });
   [[soak.x - soak.w * 0.3, soak.y - 30], [soak.x + soak.w * 0.1, soak.y - 34], [soak.x - soak.w * 0.05, soak.y + 40]].forEach(([x, y], i) =>
-    slot(L, { x, y, pose: 'sit', tags: ['*', 'commoner', 'notable', 'merchant', 'lord'], prio: 3 + i * 0.1, action: 'idle', facing: i % 2 ? -1 : 1 }));
+    slot(L, { x, y, pose: 'sit', seat: i === 2 ? 'stool' : null, tags: ['*', 'commoner', 'notable', 'merchant', 'lord'], prio: 3 + i * 0.1, action: 'idle', facing: i % 2 ? -1 : 1 }));
   L.fbFloor.push({ x: 640, y: 880 }, { x: 980, y: 880 });
   L.fbWall.push(1450);
 }
@@ -962,10 +969,18 @@ function populate(L, people, r) {
   }
   if (L.crowdZone) {
     const z = L.crowdZone;
+    // Staff empty stalls first. A generic passer-by behind a high awning would
+    // otherwise be reduced to a stray cap or two feet on the cobbles.
+    const vacant = L.slots.filter(s => !s.used && s.tags[0] === 'merchant');
+    const racks = L.props.filter(p => p.type === 'stallBack');
     for (let i = 0; i < z.n; i++) {
       const x = z.x0 + (i + r.float(0.1, 0.9)) * (z.x1 - z.x0) / z.n, y = z.y0 + r.next() * (z.y1 - z.y0);
       const ep = { id: '~c' + i, name: '', title: '', role: 'commoner', colors: [cul.colors[r.int(0, 3)], cul.colors[r.int(0, 3)]], _i: 2000 + i };
-      L.extras.push(personPlacement(L, ep, { x, y, z: y, pose: 'stand', action: r.pick(['idle', 'wait', 'gesture']), facing: r.chance(0.5) ? 1 : -1, tags: [], key: 'crowd' + i }, r, true));
+      const post = vacant.pop();
+      if (post) post.used = true;
+      else if (racks.some(p => x > p.x - p.w * .6 && x < p.x + p.w * .6 && y < p.y)
+        || L.people.concat(L.extras).some(q => Math.abs(q.x - x) < 60 && Math.abs(q.y - y) < 170)) continue;
+      L.extras.push(personPlacement(L, ep, post || { x, y, z: y, pose: 'stand', action: r.pick(['idle', 'wait', 'gesture']), facing: r.chance(0.5) ? 1 : -1, tags: [], key: 'crowd' + i }, r, true));
     }
   }
   buildDrawList(L);
@@ -1423,19 +1438,26 @@ const DRAW = {
   },
   stairs(c, p, E) {
     const w = p.w, h = p.h, wd = E.pal.wood, r = new RNG(p.seed), dir = p.flip ? -1 : 1;
-    const n = 9;
-    // dark landing opening
-    fillR(c, -w / 2, -h, w, h * 0.3, 'rgba(10,6,4,0.85)');
+    const n = 9, rise = h / n, run = w / n;
+    // Build both flights from the same stringer: post tops follow the rail exactly.
+    c.save(); c.scale(dir, 1); c.translate(-w / 2, 0);
+    fillR(c, w * .54, -h * 1.16, w * .5, h * .47, 'rgba(10,6,4,0.82)');
+    line(c, 0, 0, w, -h, mulc(wd, .38), run * .94);
     for (let i = 0; i < n; i++) {
-      const sx = -w / 2 + (dir > 0 ? i : n - 1 - i) * (w / n), sy = -i * h / n;
-      plank(c, sx, sy - h / n * 0.45 - 6, w / n + 8, 10, mulc(wd, 0.75), r);
-      fillR(c, sx, sy - h / n * 0.45 + 4, w / n + 8, h / n * 0.45, css(mulc(wd, 0.4)));
+      const sx = i * run, sy = -(i + 1) * rise;
+      fillR(c, sx, sy, run + 1, rise + 1, mulc(wd, .53));
+      plank(c, sx - 3, sy, run + 6, rise * .26, wd, r);
+      line(c, sx - 2, sy, sx + run + 2, sy, mulc(wd, 1.4), 2);
+      if (i % 2 === 0) {
+        const x = sx + run / 2;
+        line(c, x, sy + 6, x, -x / w * h - h * .22, mulc(wd, .52), 6);
+      }
     }
-    c.strokeStyle = css(mulc(wd, 0.35)); c.lineWidth = 7;
-    const x0 = dir > 0 ? -w / 2 : w / 2, x1 = dir > 0 ? w / 2 : -w / 2;
-    c.beginPath(); c.moveTo(x0, -h * 0.2); c.lineTo(x1, -h * 1.05); c.stroke();
-    c.lineWidth = 3; for (let i = 0; i < n; i += 2) { const t = i / n; const x = lerp(x0, x1, t); c.beginPath(); c.moveTo(x, -t * h - h * 0.05); c.lineTo(x, -t * h - h * 0.24); c.stroke(); }
-    fillR(c, x0 - 6 * dir, -h * 0.25, 12 * dir, h * 0.25, css(mulc(wd, 0.4)));
+    line(c, 0, -h * .22, w, -h * 1.22, mulc(wd, .65), 9);
+    line(c, 0, -h * .22 - 4, w, -h * 1.22 - 4, mulc(wd, 1.5), 2);
+    fillR(c, -6, -h * .25, 12, h * .25, mulc(wd, .55));
+    ell(c, 0, -h * .25, 7, 7); c.fillStyle = css(E.pal.gold); c.fill();
+    c.restore();
   },
   column(c, p, E) {
     const w = p.w, h = p.h, pal = E.pal, st = p.style, r = new RNG(p.seed);
@@ -1539,7 +1561,7 @@ const DRAW = {
   bed(c, p, E) { // a rope bed with a straw tick, a wool blanket and a bolster; richer rooms get a canopy
     const w = p.w, h = p.h, pal = E.pal, wd = pal.wood, cc = pal.cloth, dir = p.flip ? -1 : 1;
     shadow(c, 0, 0, w * 0.55, h * 0.12, 0.45);
-    if (E.rich > 0.45) { // posts and a canopy cloth
+    if (E.rich > 0.45 && E.L.kind !== 'temple') { // posts and a canopy cloth in private rooms
       c.fillStyle = css(mulc(wd, 0.45)); for (const x of [-w * 0.47, w * 0.47]) c.fillRect(x - w * 0.015, -h * 1.9, w * 0.03, h * 1.9);
       poly(c, [-w * 0.5, -h * 1.92, w * 0.5, -h * 1.92, w * 0.46, -h * 1.7, -w * 0.46, -h * 1.7]); c.fillStyle = css(mulc(cc[0], 0.8)); c.fill();
       for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * w * 0.47, -h * 1.72); c.quadraticCurveTo(sd * w * 0.36, -h * 1.2, sd * w * 0.45, -h * 0.75); c.lineTo(sd * w * 0.49, -h * 0.75); c.lineTo(sd * w * 0.49, -h * 1.72); c.closePath(); c.fillStyle = css(mulc(cc[0], 0.65)); c.fill(); }
@@ -1554,6 +1576,15 @@ const DRAW = {
     c.fillStyle = lg(c, 0, -h * 0.8, 0, -h * 0.38, [[0, css(mixc(cc[1], '#ffffff', 0.1))], [1, css(mulc(cc[1], 0.7))]]); c.fill(); // blanket
     c.strokeStyle = css(mulc(cc[2] || cc[0], 0.9), 0.7); c.lineWidth = Math.max(1, h * 0.03);
     for (const t of [0.3, 0.6]) { c.beginPath(); c.moveTo(lerp(-w * 0.2, w * 0.47, t) * dir, -h * 0.78); c.lineTo(lerp(-w * 0.2, w * 0.47, t) * dir, -h * 0.4); c.stroke(); }
+  },
+  nightstand(c, p, E) {
+    const w = p.w, h = p.h, pal = E.pal;
+    shadow(c, 0, 0, w * .66, h * .09, .5);
+    for (const side of [-1, 1]) fillR(c, w * (side * .37 - .055), -h, w * .11, h, mulc(pal.wood, .65));
+    fillR(c, -w * .4, -h, w * .8, h * .32, pal.wood);
+    fillR(c, -w * .5, -h, w, h * .08, mulc(pal.wood, 1.4));
+    rosette(c, 0, -h * .8, w * .13, css(pal.gold));
+    fillR(c, -w * .4, -h * .25, w * .8, h * .05, pal.wood);
   },
   screen(c, p, E) { // a folding screen of three leaves: someone may be behind it
     const w = p.w, h = p.h, pal = E.pal, cc = pal.cloth, wd = pal.wood;
@@ -1592,22 +1623,7 @@ const DRAW = {
   },
   stall(c, p, E) {
     const w = p.w, h = p.h, pal = E.pal, r = new RNG(p.seed), c1 = C(p.c1), c2 = C(p.c2);
-    shadow(c, 0, 0, w * 0.56, h * 0.06, 0.45);
-    const ct = -h * 0.42;
-    // back wares rack
-    fillR(c, -w * 0.44, -h * 0.82, w * 0.88, h * 0.4, css(mulc(pal.wood, 0.3)));
-    // posts
-    for (const x of [-w * 0.47, w * 0.47]) fillR(c, x - w * 0.015, -h * 0.98, w * 0.03, h * 0.98, css(mulc(pal.wood, 0.45)));
-    // goods on display behind the counter
-    const g = p.goods;
-    for (let i = 0; i < 7; i++) {
-      const x = -w * 0.38 + i * w * 0.126, y = -h * 0.52;
-      if (g === 'cloth' || g === 'rugs') { fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.34, css(pal.cloth[i % 4])); fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.03, css(pal.goldHi, 0.6)); }
-      else if (g === 'pottery') { c.fillStyle = cylinderGrad(c, x - w * 0.04, x + w * 0.04, mixc('#a85a32', '#c8a070', r.next())); c.beginPath(); c.ellipse(x, y - h * 0.08, w * 0.04, h * 0.08, 0, 0, TAU); c.fill(); fillR(c, x - w * 0.015, y - h * 0.2, w * 0.03, h * 0.05, '#8a4a2a'); }
-      else if (g === 'arms') { line(c, x, -h * 0.45, x, -h * 0.85, '#b8c0c4', w * 0.012); line(c, x - w * 0.025, -h * 0.5, x + w * 0.025, -h * 0.5, pal.gold, w * 0.01); }
-      else if (g === 'fish') { ell(c, x, -h * 0.7 + (i % 2) * h * 0.1, w * 0.04, h * 0.02, 0.5); c.fillStyle = css('#8a9aa0'); c.fill(); }
-      else { ell(c, x, y - h * 0.05, w * 0.05, h * 0.05); c.fillStyle = css(r.pick(['#8a2a1a', '#b8862a', '#6a7a2a', '#a8642a', '#5a2a3a'])); c.fill(); }
-    }
+    const ct = -h * 0.42, g = p.goods;
     // counter
     fillR(c, -w * 0.5, ct, w, h * 0.42, css(mulc(pal.wood, 0.5)));
     for (let i = 0; i < 6; i++) line(c, -w * 0.5 + i * w / 6, ct, -w * 0.5 + i * w / 6, 0, css(mulc(pal.wood, 0.32)), 1.2);
@@ -1636,7 +1652,31 @@ const DRAW = {
       braid(c, x - w * .11, y, w * .22, 5);
     }
     if (g === 'spice') for (let i = 0; i < 4; i++) { const x = -w * 0.3 + i * w * 0.2; c.beginPath(); c.moveTo(x - w * 0.06, ct - h * 0.06); c.quadraticCurveTo(x, ct - h * 0.24, x + w * 0.06, ct - h * 0.06); c.fillStyle = css(['#a8401a', '#c8902a', '#7a5a1a', '#8a3a22'][i]); c.fill(); }
-    c.fillStyle = ramp(c, 0, -h * .8, 0, ct, '#100b0cd9', '#25191700'); c.fillRect(-w * .47, -h * .8, w * .94, h * .38);
+  },
+  stallBack(c, p, E) {
+    const w = p.w, h = p.h, pal = E.pal, r = new RNG(p.seed), c1 = C(p.c1), c2 = C(p.c2);
+    shadow(c, 0, 0, w * 0.56, h * 0.06, 0.45);
+    const ct = -p.counterH * 0.42;
+    // back wares rack
+    fillR(c, -w * 0.44, -h * 0.82, w * 0.88, h * 0.82 + ct, css(mulc(pal.wood, 0.3)));
+    // posts
+    for (const x of [-w * 0.47, w * 0.47]) fillR(c, x - w * 0.015, -h * 0.98, w * 0.03, h * 0.98, css(mulc(pal.wood, 0.45)));
+    // Each row has a wooden shelf. Keep the pottery at rest on its lower edge.
+    for (const level of [.52, .785]) plank(c, -w * .455, -h * level, w * .91, 6, pal.wood, r);
+    const g = p.goods;
+    for (let i = 0; i < 7; i++) {
+      const x = -w * 0.38 + i * w * 0.126, y = -h * 0.52;
+      if (g === 'cloth' || g === 'rugs') { fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.34, css(pal.cloth[i % 4])); fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.03, css(pal.goldHi, 0.6)); }
+      else if (g === 'pottery') { c.fillStyle = cylinderGrad(c, x - w * 0.04, x + w * 0.04, mixc('#a85a32', '#c8a070', r.next())); c.beginPath(); c.ellipse(x, y - h * 0.08, w * 0.04, h * 0.08, 0, 0, TAU); c.fill(); fillR(c, x - w * 0.015, y - h * 0.2, w * 0.03, h * 0.05, '#8a4a2a'); }
+      else if (g === 'arms') { line(c, x, -h * 0.45, x, -h * 0.85, '#b8c0c4', w * 0.012); line(c, x - w * 0.025, -h * 0.5, x + w * 0.025, -h * 0.5, pal.gold, w * 0.01); }
+      else if (g === 'fish') {
+        const fy = -h * .7 + (i % 2) * h * .1;
+        line(c, x, -h * .785, x, fy, '#b99261', 1.1);
+        ell(c, x, fy, w * .04, h * .02, .5); c.fillStyle = css('#8a9aa0'); c.fill();
+      }
+      else { ell(c, x, y - h * 0.05, w * 0.05, h * 0.05); c.fillStyle = css(r.pick(['#8a2a1a', '#b8862a', '#6a7a2a', '#a8642a', '#5a2a3a'])); c.fill(); }
+    }
+    c.fillStyle = ramp(c, 0, -h * .8, 0, ct, '#100b0cd9', '#25191700'); c.fillRect(-w * .47, -h * .8, w * .94, h * .8 + ct);
     // striped awning
     const at = -h, ab = -h * 0.8, n = 8;
     for (let i = 0; i < n; i++) {
@@ -1743,7 +1783,9 @@ const DRAW = {
     // hood & chimney
     poly(c, [-w * 0.18, -p.h, w * 0.18, -p.h, w * 0.2, -300, w * 0.52, -175, -w * 0.52, -175, -w * 0.2, -300]);
     c.fillStyle = lg(c, 0, -p.h, 0, -175, [[0, css(mulc(col, 0.4))], [1, css(mulc(col, 0.75))]]); c.fill();
+    c.save(); c.clip();
     for (let y = -190; y > -p.h; y -= 22) line(c, -w * 0.5, y, w * 0.5, y, css(mulc(col, 0.3), 0.6), 1.4);
+    c.restore();
     fillR(c, -w * 0.54, -182, w * 1.08, 14, css(mulc(col, 0.55)));
     // hearth block
     fillR(c, -w * 0.48, -108, w * 0.96, 108, css(mulc(col, 0.75)));
@@ -1810,7 +1852,16 @@ const DRAW = {
     line(c, d * w * 0.3, -h * 0.35, d * w * 0.62, -h * 0.05, mulc(pal.wood, 0.5), h * 0.05);
     fillR(c, -w * 0.42, -h * 0.62, w * 0.78, h * 0.3, css(mulc(pal.wood, 0.55)));
     for (let i = 0; i < 4; i++) line(c, -w * 0.42, -h * (0.62 - i * 0.08), w * 0.36, -h * (0.62 - i * 0.08), css(mulc(pal.wood, 0.38)), 1);
-    for (let i = 0; i < 9; i++) { ell(c, -w * 0.35 + r.next() * w * 0.65, -h * 0.66 - r.next() * h * 0.12, w * 0.05, h * 0.06); c.fillStyle = css(r.pick(['#8a2a1a', '#b8862a', '#6a7a2a', '#a89070', pal.cloth[1]])); c.fill(); }
+    // Two nested rows. Each upper item rests on the pair below it.
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 7 - row; i++) {
+      const x = w * ((i + row * .5 - 3) * .105 - .03), y = -h * (.66 + row * .087);
+      const col = C(r.pick(['#8a2a1a', '#b8862a', '#6a7a2a', '#a89070', pal.cloth[1]]));
+      ell(c, x, y, w * .054, h * .064);
+      c.fillStyle = rg(c, x - w * .016, y - h * .021, 0, h * .09, [[0, css(mixc(col, '#ffd690', .65))], [.42, css(col)], [1, css(mulc(col, .42))]]);
+      c.fill();
+    }
+    plank(c, -w * .43, -h * .65, w * .8, h * .055, pal.wood, r);
+    for (const x of [-w * .39, w * .31]) plank(c, x, -h * .66, w * .04, h * .36, pal.wood, r, true);
     ell(c, -w * 0.1, -h * 0.25, h * 0.25, h * 0.25); c.strokeStyle = css(mulc(pal.wood, 0.4)); c.lineWidth = h * 0.05; c.stroke();
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI; line(c, -w * 0.1 - Math.cos(a) * h * 0.24, -h * 0.25 - Math.sin(a) * h * 0.24, -w * 0.1 + Math.cos(a) * h * 0.24, -h * 0.25 + Math.sin(a) * h * 0.24, css(mulc(pal.wood, 0.4)), h * 0.025); }
   },
@@ -1841,7 +1892,8 @@ const DRAW = {
     for (const x of [-w / 2, -w / 6, w / 6, w / 2]) { fillR(c, x - 22, -h * 1.02, 44, h * 1.02, css(mulc(pal.stone, 0.55))); fillR(c, x - 22, -h * 1.02, 44, 4, css(mulc(pal.stone, 0.8))); }
     fillR(c, -w / 2, -h * 1.02, w, 18, css(mulc(pal.stone, 0.45)));
     const bars = (x0, x1) => { for (let x = x0 + 14; x < x1 - 8; x += 17) { c.fillStyle = cylinderGrad(c, x - 3, x + 3, '#4a4a4e'); c.fillRect(x - 3, -h * 0.98, 6, h * 0.98); } for (const t of [0.18, 0.6]) fillR(c, x0 + 10, -h * t - 4, x1 - x0 - 20, 8, '#2e2e32'); };
-    bars(-w / 2 + 22, -w / 6 - 22 - 0); bars(-w / 6 + 22, w / 6 - 22); bars(w / 6 + 22, w / 2 - 22);
+    // Outer bays have separate door sprites. Avoid a second, misaligned grille.
+    bars(-w / 6 + 22, w / 6 - 22);
   },
   cellDoor(c, p, E) {
     const w = p.w, h = p.h;
@@ -2251,17 +2303,56 @@ function drawTent(c, p, E) {
 function drawHorse(c, p, E) {
   const w = p.w, h = p.h, d = p.flip ? -1 : 1, pal = E.pal;
   const col = C(['#4a3022', '#2a2018', '#7a5a3a', '#8a8078'][p.seed % 4]);
+  // Horses face their tether regardless of the mirrored camp layout.
   shadow(c, 0, 0, w * 0.5, h * 0.05, 0.45);
   c.save(); c.scale(d, 1);
-  c.fillStyle = css(mulc(col, 0.8));
-  for (const [x, k] of [[-0.3, 0.75], [-0.22, 1], [0.24, 0.75], [0.32, 1]]) { c.fillStyle = css(mulc(col, k * 0.8)); c.fillRect(w * x - w * 0.025, -h * 0.5, w * 0.05, h * 0.5); }
-  ell(c, 0, -h * 0.58, w * 0.36, h * 0.17); c.fillStyle = lg(c, 0, -h * 0.75, 0, -h * 0.4, [[0, css(mixc(col, '#fff', 0.1))], [1, css(mulc(col, 0.6))]]); c.fill();
-  c.beginPath(); c.moveTo(w * 0.26, -h * 0.66); c.quadraticCurveTo(w * 0.36, -h * 0.95, w * 0.42, -h * 0.98); c.lineTo(w * 0.52, -h * 0.84); c.lineTo(w * 0.5, -h * 0.78); c.quadraticCurveTo(w * 0.4, -h * 0.72, w * 0.36, -h * 0.55); c.closePath(); c.fillStyle = css(col); c.fill();
-  c.strokeStyle = css(mulc(col, 0.35)); c.lineWidth = w * 0.025; c.beginPath(); c.moveTo(w * 0.26, -h * 0.7); c.quadraticCurveTo(w * 0.33, -h * 0.94, w * 0.42, -h * 0.98); c.stroke();
-  // saddle blanket
-  fillR(c, -w * 0.12, -h * 0.76, w * 0.24, h * 0.18, css(pal.cloth[0])); fillR(c, -w * 0.1, -h * 0.8, w * 0.2, h * 0.06, css(mulc(pal.leather, 0.8)));
+  // Work in horse-local coordinates. The hind legs bend at the hock, the
+  // forelegs at the knee, and all four hoof soles share the ground plane.
+  c.save(); c.scale(w / 270, h / 205);
+  const dark = mulc(col, .48), hair = mulc(col, .36);
+  c.lineJoin = c.lineCap = 'round';
+  for (const [x, knee, foot, shade] of [[-64, -67, -63, .6], [57, 57, 48, .6], [-73, -87, -84, .9], [75, 79, 80, .95]]) {
+    const coat = mulc(col, shade);
+    line(c, x, -108, x + (x < 0 ? 7 : -1), -80, coat, x < 0 ? 24 : 16);
+    line(c, x + (x < 0 ? 7 : -1), -80, knee, -50, coat, 12);
+    line(c, knee, -50, foot, -11, coat, 8);
+    ell(c, foot, -11, 5, 6); c.fillStyle = css(coat); c.fill();
+    poly(c, [foot - 4, -10, foot + 5, -10, foot + 10, 0, foot - 5, 0]);
+    c.fillStyle = css(hair); c.fill();
+  }
+  c.beginPath(); c.moveTo(-77, -146); c.bezierCurveTo(-111, -141, -92, -67, -121, -42);
+  c.bezierCurveTo(-88, -52, -107, -109, -67, -128);
+  c.fillStyle = css(hair); c.fill();
+  c.beginPath(); c.moveTo(-94, -110);
+  c.bezierCurveTo(-94, -181, -37, -134, 22, -147); c.lineTo(70, -154);
+  c.bezierCurveTo(117, -110, 66, -83, 5, -83);
+  c.bezierCurveTo(-28, -84, -68, -111, -82, -94); c.closePath();
+  c.fillStyle = ramp(c, 0, -155, 0, -83, css(mixc(col, '#f9d092', .23)), css(col), css(dark)); c.fill();
+  c.beginPath(); c.moveTo(39, -146);
+  c.quadraticCurveTo(65, -198, 98, -198); c.lineTo(109, -195);
+  c.lineTo(137, -158); c.quadraticCurveTo(139, -143, 126, -145);
+  c.lineTo(101, -162); c.quadraticCurveTo(89, -120, 66, -102); c.lineTo(39, -112);
+  c.fillStyle = ramp(c, 69, -194, 87, -108, css(col), css(mixc(col, '#ffc680', .12)), css(col)); c.fill();
+  c.beginPath(); c.moveTo(32, -143); c.quadraticCurveTo(67, -210, 103, -196);
+  c.quadraticCurveTo(76, -192, 50, -146); c.fillStyle = css(hair); c.fill();
+  poly(c, [88, -194, 87, -211, 99, -194, 103, -210, 109, -192]);
+  c.fillStyle = css(col); c.fill();
+  ell(c, 109, -180, 3.2, 2.3); c.fillStyle = '#100e0b'; c.fill();
+  ell(c, 110, -181, .9, .9); c.fillStyle = '#fff4cd'; c.fill();
+  ell(c, 132, -155, 2.8, 2); c.fillStyle = css(hair); c.fill();
+  line(c, 95, -194, 103, -165, pal.leather, 3);
+  line(c, 103, -165, 121, -155, pal.leather, 3);
+  line(c, 121, -155, 131, -165, pal.leather, 3);
+  ell(c, 121, -155, 3, 3); c.fillStyle = css(pal.gold); c.fill();
+  fillR(c, -37, -148, 75, 36, pal.cloth[0]);
+  braid(c, -37, -120, 75, 8, css(pal.goldHi));
+  fillR(c, -5, -144, 8, 61, mulc(pal.leather, .8));
+  rrect(c, -31, -156, 59, 13, 6); c.fillStyle = css(pal.leather); c.fill();
+  c.restore();
   // picket post & rope
-  fillR(c, w * 0.62, -h * 0.55, w * 0.03, h * 0.55, css(mulc(pal.wood, 0.5))); line(c, w * 0.48, -h * 0.82, w * 0.63, -h * 0.5, '#8a7a5a', 1);
+  fillR(c, w * 0.62, -h * 0.55, w * 0.03, h * 0.55, css(mulc(pal.wood, 0.5))); c.beginPath(); c.moveTo(w * 121 / 270, -h * 155 / 205);
+  c.quadraticCurveTo(w * .54, -h * .35, w * .63, -h * .5);
+  c.strokeStyle = '#b89d65'; c.lineWidth = 1.8; c.stroke();
   c.restore();
 }
 
@@ -2990,16 +3081,24 @@ function ik(sx, sy, hx, hy, a, b) {
   const ang = Math.atan2(dy, dx) + A;
   return [sx + Math.cos(ang) * a, sy + Math.sin(ang) * a, sx + dx, sy + dy];
 }
-function limb(c, sx, sy, hx, hy, upper, fore, w, colU, colF) {
-  const [ex, ey, x2, y2] = ik(sx, sy, hx, hy, upper, fore);
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = colU; c.lineWidth = w; c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); if (!colF || colF === colU) c.lineTo(x2, y2); c.stroke();
-  if (colF && colF !== colU) { c.strokeStyle = colF; c.lineWidth = w * 0.85; c.beginPath(); c.moveTo(ex, ey); c.lineTo(x2, y2); c.stroke(); }
-  return [x2, y2, ex, ey];
+function limb(c, shoulder, joint, w, colU, colF, trim) {
+  const [sx, sy] = shoulder, [ex, ey, x, y] = joint;
+  c.lineCap = 'round';
+  line(c, sx, sy, ex, ey, colU, w);
+  line(c, ex, ey, x, y, colF || colU, w * .84);
+  // A turned cuff follows the forearm, including reflected poses.
+  if (trim) {
+    const dx = (x - ex) / 42, dy = (y - ey) / 42;
+    const cx = x - 9 * dx, cy = y - 9 * dy;
+    c.lineCap = 'butt';
+    line(c, cx - 5 * dy, cy + 5 * dx, cx + 5 * dy, cy - 5 * dx, trim, 3);
+    c.lineCap = 'round';
+  }
 }
 export function hammerPhase(P, t) { return frac(t * 0.85 * P.speed + P.phase); }
 
-function armTargets(P, t, Sy, br) {
+const LUTE_ANGLE = -.55;
+function armTargets(P, t, Sy, br, hx, hy) {
   const ph = P.phase * TAU, sp = P.speed;
   const g = Math.sin(t * 1.25 * sp + ph), g2 = Math.sin(t * 2.3 * sp + ph * 1.3);
   const sw = Math.sin(t * 0.7 + ph) * 2;
@@ -3009,12 +3108,19 @@ function armTargets(P, t, Sy, br) {
     case 'drink': {
       const u = frac(t * 0.11 * sp + P.phase), rr = u < 0.16 ? Math.sin(u / 0.16 * Math.PI) : 0;
       // the cup swings out and up in an arc: a straight line would pass under the shoulder and spin the elbow round
-      return { n: [lerp(30, 16, rr) + Math.sin(rr * Math.PI) * 26, lerp(Sy + 60, Sy - 14, rr)], f: [26, Sy + 66], item: 'tankard', tilt: rr };
+      const tilt = rr * 1.1;
+      // At the top of the arc the near lip (-5, -14) meets the mouth.
+      const mx = hx + 14 + 5 * Math.cos(tilt) + 14 * Math.sin(tilt);
+      const my = hy + 9.4 - 5 * Math.sin(tilt) + 14 * Math.cos(tilt);
+      return { n: [lerp(30, mx, rr) + Math.sin(rr * Math.PI) * 15, lerp(Sy + 60, my, rr)], f: [18, Sy + 79], item: 'tankard', tilt };
     }
     case 'wipe': return { n: [30 + 10 * Math.sin(t * 3.1 + ph), Sy + 88], f: [22 + 8 * Math.sin(t * 3.1 + ph + 1.6), Sy + 90], item: 'rag' };
     case 'lean': return { n: [30, Sy + 84], f: [22, Sy + 86], item: 'tankard', tilt: 0 };
     case 'cross': return { n: [8, Sy + 44], f: [-2, Sy + 40], cross: true };
-    case 'play': return { n: [6 + 3 * Math.sin(t * 9.5), Sy + 60 + 4 * Math.sin(t * 9.5)], f: [46, Sy + 22 + Math.sin(t * 1.3) * 3], item: 'lute' };
+    case 'play': {
+      const fret = 37 + Math.sin(t * 1.3 + ph) * 4, strum = Math.sin(t * 9.5 + ph);
+      return { n: [9 + 3 * strum, Sy + 62 + 4 * strum], f: [12 + fret * Math.cos(LUTE_ANGLE), Sy + 62 + fret * Math.sin(LUTE_ANGLE)], item: 'lute' };
+    }
     case 'hammer': {
       const v = hammerPhase(P, t), top = [6, Sy - 36], sp2 = [52, Sy + 78];
       let n;
@@ -3030,7 +3136,9 @@ function armTargets(P, t, Sy, br) {
     case 'slump': return { n: [30, Sy + 54], f: [24, Sy + 58], chains: P.person.role === 'prisoner' };
     case 'dice': {
       const u = frac(t * 0.2 + P.phase);
-      const n = u < 0.25 ? [28 + 3 * Math.sin(t * 22), Sy + 44] : u < 0.32 ? [46, Sy + 62] : [30, Sy + 64];
+      const shake = smooth(0, .04, u) * (1 - smooth(.23, .28, u));
+      const toss = smooth(.23, .28, u) * (1 - smooth(.32, .40, u));
+      const n = [30 + shake * (3 * Math.sin(t * 22) - 2) + toss * 16, Sy + 64 - shake * 20 - toss * 2];
       return { n, f: [22, Sy + 66] };
     }
     default: return { n: [14 + sw * 0.3, Sy + 84 + br], f: [-12, Sy + 84] };
@@ -3066,7 +3174,7 @@ function drawHat(c, lk, k, hy, P) {
 }
 
 function drawHeldItem(c, item, x, y, k, P, at) {
-  if (item === 'tankard') { c.save(); c.translate(x, y); c.rotate(-(at.tilt || 0) * 1.1); fillR(c, -5, -14, 11, 15, k.wood); fillR(c, -5, -14, 11, 3, k.cloth); c.strokeStyle = k.wood; c.lineWidth = 2.4; c.beginPath(); c.arc(7, -7, 4, -1.4, 1.4); c.stroke(); c.restore(); }
+  if (item === 'tankard') { c.save(); c.translate(x, y); c.rotate(-(at.tilt || 0)); fillR(c, -5, -14, 11, 15, k.wood); fillR(c, -5, -14, 11, 3, k.cloth); c.strokeStyle = k.wood; c.lineWidth = 2.4; c.beginPath(); c.arc(7, -7, 4, -1.4, 1.4); c.stroke(); c.restore(); }
   else if (item === 'rag') { ell(c, x + 2, y + 2, 7, 3.5); c.fillStyle = k.apron; c.fill(); }
   else if (item === 'hammer') {
     const dx = x - 26, dy = y - (at.sy || y);
@@ -3076,31 +3184,49 @@ function drawHeldItem(c, item, x, y, k, P, at) {
   } else if (item === 'tongs') { line(c, x, y, x + 18, y + 6, k.metalD, 2.5); }
 }
 
+function boot(c, x, k) {
+  c.beginPath(); c.moveTo(x - 8, -25); c.lineTo(x + 8, -25);
+  c.lineTo(x + 7, -12); c.quadraticCurveTo(x + 18, -10, x + 17, -2);
+  c.lineTo(x - 8, -2); c.closePath();
+  c.fillStyle = k.boot; c.fill();
+  fillR(c, x - 8, -3, 25, 3, k.dark);
+  fillR(c, x - 8, -24, 16, 3, k.leather);
+  line(c, x + 5, -10, x + 11, -8, k.leather, 1.4);
+}
+
 function drawSeat(c, P, k, hipY) {
   if (P.seat === 'stool') { c.strokeStyle = k.wood; c.lineWidth = 5; c.beginPath(); c.moveTo(-14, 0); c.lineTo(-8, hipY + 6); c.moveTo(18, 0); c.lineTo(12, hipY + 6); c.stroke(); ell(c, 2, hipY + 6, 22, 5); c.fillStyle = k.wood; c.fill(); }
   else if (P.seat === 'bench') { fillR(c, -40, hipY + 4, 84, 8, k.wood); fillR(c, -34, hipY + 12, 6, -hipY - 12, k.dark); fillR(c, 30, hipY + 12, 6, -hipY - 12, k.dark); }
 }
 
-export function drawFigure(c, P, t, reduced = false) {
-  const k = P.k, lk = P.look;
-  if (!k || !lk) return;
+// Solve in the figure's local coordinates, then mirror the whole pose once.
+export function figurePose(P, t, reduced = false) {
   const tt = reduced ? t * 0.3 : t;
   const ph = P.phase * TAU, sp = P.speed;
   const br = Math.sin(tt * 1.6 * sp + ph);
-  const pose = P.pose, role = P.person.role;
+  const pose = P.pose;
   const oy = pose === 'sit' ? 40 : pose === 'kneel' ? 58 : pose === 'ground' ? 92 : 0;
   const hipY = -108 + oy;
   const slump = P.action === 'slump' || P.sad;
   const lean = P.action === 'lean' ? 6 : P.merry ? Math.sin(tt * 0.8 + ph) * 3 : 0;
   const Sy = -192 + oy + br * 0.9 + (slump ? 6 : 0);
   const hx = (slump ? 8 : 2) + lean, hy = Sy - 26 + br * 0.3 + (slump ? 8 : 0);
+  const at = armTargets(P, tt, Sy, br, hx, hy);
+  at.sy = Sy;
+  const sF = [14 + lean * .5, Sy + 8], sN = [(at.item === 'hammer' ? 16 : -14) + lean * .5, Sy + 8];
+  const far = ik(...sF, ...at.f, 44, 42), near = ik(...sN, ...at.n, 44, 42);
+  return { tt, ph, pose, hipY, lean, Sy, hx, hy, slump, at, sF, sN, far, near };
+}
+
+export function drawFigure(c, P, t, reduced = false) {
+  const k = P.k, lk = P.look, role = P.person.role;
+  if (!k || !lk) return;
+  const { tt, ph, pose, hipY, lean, Sy, hx, hy, slump, at, sF, sN, far, near } = figurePose(P, t, reduced);
   c.save();
   c.translate(P.x, P.y - P.lift);
   c.scale(P.sc * P.facing, P.sc);
   // contact shadow
   if (!P.lift || pose !== 'sit') shadow(c, 4, 0, pose === 'ground' ? 46 : 40, 8, 0.35);
-  const at = armTargets(P, tt, Sy, br);
-  at.sy = Sy;
   // cloak behind
   if (lk.cloak) {
     const hem = pose === 'stand' ? -6 : hipY + 24;
@@ -3110,34 +3236,40 @@ export function drawFigure(c, P, t, reduced = false) {
   // guard's shield on the far arm
   if (at.item === 'spear') { ell(c, -20, Sy + 70, 26, 32); c.fillStyle = k.trim; c.fill(); c.strokeStyle = k.dark; c.lineWidth = 3; c.stroke(); ell(c, -20, Sy + 70, 6, 6); c.fillStyle = k.metal; c.fill(); }
   // far arm (behind the body)
-  const sF = [-22, Sy + 8], sN = [24 + lean * 0.5, Sy + 8];
   const sleeveF = role === 'smith' || role === 'innkeeper' ? k.skinD : k.mainD;
-  const fh = limb(c, sF[0], sF[1], at.f[0], at.f[1], 44, 42, 11, k.mainD, sleeveF);
-  ell(c, fh[0], fh[1], 5.5, 5.5); c.fillStyle = k.skinD; c.fill();
-  if (at.behind) limb(c, sN[0] - 30, sN[1], at.n[0], at.n[1], 44, 42, 11, k.mainD);
-  if (P.action === 'hammer') drawHeldItem(c, 'tongs', fh[0], fh[1], k, P, at);
+  if (!at.cross) {
+    limb(c, sF, far, 14, k.mainD, sleeveF);
+    ell(c, far[2], far[3], 5.5, 5.5); c.fillStyle = k.skinD; c.fill();
+  }
+  if (at.behind) limb(c, sN, near, 14, k.mainD);
+  if (P.action === 'hammer') drawHeldItem(c, 'tongs', far[2], far[3], k, P, at);
   // seat
   if (pose === 'sit') drawSeat(c, P, k, hipY);
   // legs
   const legC = lk.robe && pose === 'stand' ? k.mainD : k.dark;
-  c.lineCap = 'round';
+  c.lineCap = c.lineJoin = 'round';
   if (pose === 'stand') {
     const wsh = Math.sin(tt * 0.4 + ph) * 1.5;
     if (!lk.robe) {
       c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-9, hipY); c.lineTo(-10 + wsh, -16); c.stroke();
       c.strokeStyle = legC; c.beginPath(); c.moveTo(9, hipY); c.lineTo(11 - wsh, -16); c.stroke();
     }
-    c.fillStyle = k.boot; rrect(c, -18 + wsh, -24, 18, 24, 5); c.fill(); rrect(c, 3 - wsh, -24, 21, 24, 5); c.fill();
+    boot(c, -12 + wsh, k); boot(c, 13 - wsh, k);
   } else if (pose === 'sit') {
+    // Offset the far leg so the bench leg never substitutes for a missing calf.
+    line(c, -7, hipY + 2, 17, hipY + 3, k.dark, 14);
+    line(c, 17, hipY + 3, 7, -13, k.dark, 13);
+    boot(c, 5, k);
     c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-4, hipY + 2); c.lineTo(30, hipY + 2); c.lineTo(32, -14); c.stroke();
-    c.fillStyle = k.boot; rrect(c, 24, -22, 22, 22, 5); c.fill();
+    boot(c, 32, k);
   } else if (pose === 'kneel') {
     c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-2, hipY); c.lineTo(-6, -6); c.lineTo(-36, -4); c.stroke();
     c.beginPath(); c.moveTo(6, hipY); c.lineTo(30, hipY - 2); c.lineTo(32, -14); c.stroke();
-    c.fillStyle = k.boot; rrect(c, 24, -20, 22, 20, 5); c.fill();
+    boot(c, 32, k);
   } else { // ground
     c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(0, hipY); c.lineTo(28, -54); c.lineTo(40, -10); c.stroke();
-    c.fillStyle = k.boot; rrect(c, 32, -18, 22, 18, 5); c.fill();
+    line(c, 6, hipY, 55, -11, k.dark, 14);
+    boot(c, 60, k); boot(c, 35, k);
   }
   // torso
   const shW = 29, waistW = 23;
@@ -3154,7 +3286,8 @@ export function drawFigure(c, P, t, reduced = false) {
   const gl = k.side > 0 ? [[0, k.mainD], [0.55, k.main], [1, k.mainL]] : [[0, k.mainL], [0.45, k.main], [1, k.mainD]];
   c.fillStyle = lg(c, -shW, 0, shW, 0, gl); c.fill();
   if (pose === 'sit' && lk.robe) { c.fillStyle = k.main; c.beginPath(); c.moveTo(-18, hipY - 8); c.lineTo(34, hipY - 6); c.lineTo(36, hipY + 10); c.lineTo(-18, hipY + 12); c.closePath(); c.fill(); }
-  // Stitched facings and a pleated hem, clipped to each pose.
+  // Restore the torso path after the seated lap panel before clipping its embroidery.
+  if (pose === 'sit' && lk.robe) bodyPath();
   c.save(); c.clip();
   if (role !== 'prisoner') {
     for (let i = -3; i <= 3; i++) {
@@ -3213,16 +3346,38 @@ export function drawFigure(c, P, t, reduced = false) {
   if (P.pipe) { line(c, hx + 14, hy + 9, hx + 26, hy + 13, k.wood, 2); fillR(c, hx + 24, hy + 7, 5, 7, k.wood); }
   c.save(); c.translate(hx - 2, 0); drawHat(c, lk, k, hy, P); c.restore();
   // held items that sit behind the near hand
-  if (at.item === 'lute') { c.save(); c.translate(12, Sy + 62); c.rotate(-0.55); ell(c, 0, 0, 20, 15); c.fillStyle = lg(c, -20, 0, 20, 0, [[0, k.wood], [1, k.mainD]]); c.fill(); ell(c, 2, -1, 4, 4); c.fillStyle = k.dark; c.fill(); fillR(c, 14, -3, 38, 6, k.wood); fillR(c, 50, -5, 8, 10, k.dark); c.restore(); }
+  if (at.item === 'lute') {
+    c.save(); c.translate(12, Sy + 62); c.rotate(LUTE_ANGLE);
+    ell(c, 0, 0, 20, 15); c.fillStyle = lg(c, -20, 0, 20, 0, [[0, k.wood], [1, k.leather]]); c.fill();
+    c.lineWidth = 1.5; c.strokeStyle = k.gold; c.stroke();
+    ell(c, 2, -1, 4, 4); c.fillStyle = k.dark; c.fill();
+    fillR(c, 14, -3, 38, 6, k.wood); fillR(c, 50, -5, 8, 10, k.dark);
+    for (const y of [-1, 1]) line(c, -11, y, 52, y, k.cloth, .65);
+    for (const x of [52, 56]) line(c, x, -7, x, 7, k.gold, 1.5);
+    c.restore();
+    ell(c, far[2], far[3], 5, 5); c.fillStyle = k.skinD; c.fill();
+  }
   if (at.item === 'spear') { line(c, at.n[0], Sy - 150, at.n[0] + 2, 0, k.wood, 4); poly(c, [at.n[0] - 5, Sy - 148, at.n[0], Sy - 178, at.n[0] + 5, Sy - 148]); c.fillStyle = k.metal; c.fill(); }
   if (at.item === 'staff') { line(c, at.n[0] + 1, Sy - 70, at.n[0] + 5, 0, k.wood, 5); }
+  if (at.cross) {
+    // The folded forearm belongs in front of the kaftan.
+    line(c, 24, Sy + 40, -7, Sy + 37, k.mainD, 12);
+    ell(c, -8, Sy + 37, 6, 5); c.fillStyle = k.skinD; c.fill();
+  }
   // near arm
-  if (!at.behind) {
+  if (at.behind) {
+    line(c, sN[0], sN[1], near[0], near[1], k.mainD, 15);
+    line(c, sN[0], sN[1], near[0], near[1], k.main, 11);
+  } else {
     const sleeveN = role === 'smith' || role === 'innkeeper' ? k.skin : k.main;
-    const nh = limb(c, sN[0], sN[1], at.n[0], at.n[1], 44, 42, 12, k.main, sleeveN);
-    ell(c, nh[0], nh[1], 6, 6); c.fillStyle = k.skin; c.fill();
-    if (at.item) drawHeldItem(c, at.item, nh[0], nh[1], k, P, at);
-    if (at.chains) { line(c, nh[0], nh[1], fh[0], fh[1], k.metalD, 2); }
+    limb(c, sN, near, 15, k.mainD, sleeveN, sleeveN === k.main ? k.trim : null);
+    line(c, sN[0], sN[1], near[0], near[1], k.main, 12);
+    if (at.item) drawHeldItem(c, at.item, near[2], near[3], k, P, at);
+    if (at.chains) line(c, near[2], near[3], far[2], far[3], k.metalD, 2);
+    ell(c, near[2], near[3], 6, 6); c.fillStyle = k.skin; c.fill();
+    if (at.item === 'tankard') {
+      line(c, near[2] - 3, near[3], near[2] + 2, near[3] - 1, k.skinD, 1);
+    }
   }
   c.restore();
 }
@@ -3260,6 +3415,7 @@ function drawAnim(c, a, R, t) {
     }
     case 'candle': {
       const s = a.sc * 1.0, x = a.x, y = a.wy;
+      ell(c, x, y, 7 * s, 2.3 * s); c.fillStyle = css(mulc(pal.gold, .7)); c.fill();
       fillR(c, x - 2.2 * s, y - 14 * s, 4.4 * s, 14 * s, css(mixc(pal.vellum, lit.darkTint, lit.dark * 0.6)));
       if (lightMult({ on: 'night' }, lit) > 0.05 || L.kind === 'dungeon') { const fl = 0.8 + 0.2 * nz(tt * 6, a.seed * 0.01); c.save(); c.globalCompositeOperation = 'lighter'; ell(c, x, y - 18 * s, 2.4 * s, 5.5 * s * fl); c.fillStyle = 'rgba(255,200,110,0.95)'; c.fill(); c.restore(); }
       break;
@@ -3538,7 +3694,7 @@ export const WEATHER_LABELS = { clear: 'Hava açık', cloudy: 'Bulutlu', rain: '
 export const SEASON_LABELS = { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' };
 
 function propBounds(p) {
-  const hx = p.w * 0.78 + 50, top = p.h * 1.5 + 80, bot = Math.max(34, p.h * 0.28 + 24);
+  const hx = p.w * 0.78 + 50, top = p.type === 'firepit' ? p.h * 3.2 + 12 : p.h * 1.5 + 80, bot = Math.max(34, p.h * 0.28 + 24);
   const by = p.y - (p.lift || 0);
   return { x0: p.x - hx, y0: by - top, w: hx * 2, h: top + bot };
 }
@@ -3920,7 +4076,7 @@ export function createRenderer(L, env = {}) {
         if (sel && o.kind === 'person') drawRing(ctx, o.x, o.y - o.lift + 2, 46 * o.sc, t, true);
         try { drawFigure(ctx, o, t, R.reduced); } catch (e) { if (env.onError) env.onError(e); }
         if (o.action === 'hammer' && o.strike) {
-          const ph = hammerPhase(o, R.reduced ? t * 0.3 : t);
+          const ph = hammerPhase(o, R.reduced ? t * 0.3 : t); // same clock as figurePose
           if (o._hp < 0.72 && ph >= 0.72) { spawnSparks(R, o.strike.x, o.strike.y, o.f, o.y + 6); R.strikes++; if (env.onStrike) env.onStrike(o.id); }
           o._hp = ph;
         }
@@ -3960,7 +4116,7 @@ export function createRenderer(L, env = {}) {
       ctx.globalCompositeOperation = 'screen';
       for (const sh of R.shafts) {
         const flick = R.reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 0.3 + sh[0] * 0.01);
-        ctx.fillStyle = lg(ctx, 0, sh[1], 0, sh[5], [[0, `rgba(255,238,200,${(0.31 * lit.shaft * flick).toFixed(3)})`], [0.7, `rgba(255,232,190,${(0.13 * lit.shaft).toFixed(3)})`], [1, 'rgba(255,232,190,0)']]);
+        ctx.fillStyle = lg(ctx, 0, sh[1], 0, sh[5], [[0, 'rgba(255,238,200,0)'], [0.22, `rgba(255,238,200,${(0.24 * lit.shaft * flick).toFixed(3)})`], [0.7, `rgba(255,232,190,${(0.13 * lit.shaft).toFixed(3)})`], [1, 'rgba(255,232,190,0)']]);
         poly(ctx, sh.slice(0, 8)); ctx.fill();
       }
       ctx.globalCompositeOperation = 'source-over';

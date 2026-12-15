@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldFrame, fieldMesh } from '../src/scenes/fieldRelief.js';
+import { fieldFrame, fieldMesh, standardBearer, standardRanks } from '../src/scenes/fieldRelief.js';
 import { shower, listeningDistance } from '../src/audio/audio.js';
 
 test('relief is seeded, indices fit 16 bits and gameplay lanes stay flat', () => {
@@ -35,6 +35,41 @@ test('camera follows active formations without chasing a routed detachment', () 
   assert.ok(get().z > a.z);
   for (const v of ranks) v.gone = true;
   assert.equal(get(), null);
+});
+
+test('planning frame fits the actual space between army plates and cards, including elevated ranks', () => {
+  for (const [width, height, top, bottom] of [[1024,768,150,515], [1920,1080,154,820], [390,844,205,540]]) {
+    const ranks = [{ ax: 700, ay: 184, d: 72, w: 260 }, { ax: 700, ay: 292, d: 10, w: 1160, onWall: true },
+      { ax: 692, ay: 710, d: 54, w: 360 }];
+    const pitch = .6;
+    const f = fieldFrame(ranks, width, height, pitch, { top, bottom, wall: 46 });
+    for (const r of ranks) {
+      const y = height * .53 + ((r.ay - f.y) * pitch - (r.onWall ? 46 : 0)) * f.z;
+      assert.ok(y - (r.d * pitch / 2 + 42) * f.z >= top - .01);
+      assert.ok(y + (r.d * pitch / 2 + 4) * f.z <= bottom + .01);
+      assert.ok((Math.abs(r.ax - f.x) + r.w / 2 + 20) * f.z <= width / 2);
+    }
+  }
+});
+
+test('a banner follows a living bearer in the rear rank, including when the formation breaks', () => {
+  const front = { st: 0, ox: 0, oy: -6 }, rear = { st: 0, ox: 1, oy: 6 };
+  const rank = { dir: -1, d: 18, sprites: [front, rear, { st: 2, ox: 0, oy: 6 }] };
+  assert.equal(standardBearer(rank), rear);
+  rear.st = 1;
+  assert.equal(standardBearer(rank), front);
+  front.st = 3;
+  assert.equal(standardBearer(rank), null);
+});
+
+test('small contingents sharing a class do not form a wall of identical banners', () => {
+  const rank = (cls, ...states) => ({ cls, sprites: states.map(st => ({ st })) });
+  const a = rank('inf',0,1,2), b = rank('inf',0,0), c = rank('arc',0);
+  assert.deepEqual(standardRanks([a,b,c]), [b,c]);
+  b.routing = true;
+  assert.deepEqual(standardRanks([a,b,c]), [a,c]);
+  a.sprites[0].st = 2;
+  assert.deepEqual(standardRanks([a,b,c]), [c]);
 });
 
 test('rain relents even at a fixed hour, shelter and music do not depend on zoom', () => {

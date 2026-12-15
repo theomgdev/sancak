@@ -437,16 +437,25 @@ function windmill(b, P, S, rng, x, z, gy, below, out) {
   b.setRect(roofRect(S.roof === 'felt' || S.roof === 'flat' ? 'thatch' : S.roof)).setColor((P.roofs[S.roof] || P.roofs.thatch)[0]);
   b.cone(x, gy + 1.9, z, 0.5, 0.55, 8, 1.4);
   // sails spin about local X axis through hub
-  const hx = x + 0.48, hy = gy + 1.7, hz = z;
+  const hx = x + 0.61, hy = gy + 1.7, hz = z;
+  b.setRect(ATLAS.wood).setColor(P.wood).box(x+.46, hy-.065, z, .34, .13, .13);
+  b.setRect(null).setColor(P.dark).box(hx, hy-.085, hz, .14, .17, .17);
   b.setHub(hx, hy, hz).setRect(ATLAS.cloth).setColor(L('#e7dcc6')).setAnim(0, -1, 0.9 + rng.next() * 0.5, 0);
   for (let k = 0; k < 4; k++) {
     const a = k * Math.PI / 2 + 0.3;
     const ca = Math.cos(a), sa = Math.sin(a);
-    const p = (r, t) => [hx + 0.02, hy + ca * r - sa * t, hz + sa * r + ca * t];
-    b.quad(p(0.15, -0.02), p(1.25, -0.02), p(1.25, 0.2), p(0.15, 0.2));
-    b.quad(p(0.15, 0.2), p(1.25, 0.2), p(1.25, -0.02), p(0.15, -0.02));
+    const p = (r, t, depth = 0) => [hx + depth, hy + ca * r - sa * t, hz + sa * r + ca * t];
+    const sheet = (r0, r1, t0, t1, depth) => {
+      const A = p(r0,t0,depth), B = p(r1,t0,depth), C = p(r1,t1,depth), D = p(r0,t1,depth);
+      b.quad(A,B,C,D).quad(D,C,B,A);
+    };
+    b.setRect(ATLAS.cloth).setColor(L('#e7dcc6'));
+    sheet(.2, 1.25, 0, .2, 0);
+    b.setRect(ATLAS.wood).setColor(P.wood);
+    sheet(.025, 1.29, -.025, .025, .014);
+    for (const r of [.21,.55,.89,1.23]) sheet(r-.01, r+.01, 0, .21, .016);
   }
-  b.setRect(null).setColor(mulColor(P.wood, 0.7)); b.box(hx, hy - 0.05, hz, 0.12, 0.1, 0.1);
+  b.setRect(null).setColor(mulColor(P.wood, 0.7)); b.box(hx+.064, hy - 0.05, hz, 0.065, 0.1, 0.1);
   b.setAnim(0, -1, 0, 0).setHub(0, 0, 0);
   return gy + 2.95;
 }
@@ -465,7 +474,14 @@ function fenceLoop(b, P, cx, cz, r, ground, n = 12) {
     const g0 = ground(x0, z0);
     b.box(x0, g0 - 0.2, z0, 0.06, 0.5, 0.06);
     const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
-    b.push().translate((x0 + x1) / 2, (g0 + ground(x1, z1)) / 2, (z0 + z1) / 2).rotateY(-ang); b.box(0, 0.18, 0, len, 0.04, 0.03); b.box(0, 0.05, 0, len, 0.04, 0.03); b.pop();
+    const rise = ground(x1, z1) - g0, span = Math.hypot(len, rise);
+    b.push().translate((x0 + x1) / 2, g0 + rise/2, (z0 + z1) / 2).rotateY(-ang);
+    for (const h of [.2, .075]) {
+      b.push().translate(0,h,0).rotateZ(Math.atan2(rise,len));
+      b.box(0,-.02,0,span,.04,.03);
+      b.pop();
+    }
+    b.pop();
   }
 }
 function tent(b, P, x, z, gy, r, color, ang = 0, ridge = false) {
@@ -785,9 +801,25 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   } else if (kind === 'castle') {
     const R = radius;
     const mound = 1.1;
-    // earth motte (deep skirt so steep hillsides never expose underside)
-    b.setRect(ATLAS.turf).setColor(mixColor(P.earth, P.turfTop, 0.5));
-    b.cylinder(0, -4.8, 0, R + 3.4, R + 1.2, 4.8 + mound, 16, true, false, 0.7);
+    // The paved summit has a stone retaining lip. Vary the toe with the
+    // actual hillside instead of putting the whole fort on a vertical drum.
+    const rim = R + 1.16, segments = 24;
+    b.setRect(ATLAS.ashlar).setColor(P.stone);
+    b.cylinder(0, mound-.28, 0, rim+.06, rim, .28, segments, true, false, 1);
+    const bank = [];
+    for (let i = 0; i < segments; i++) {
+      const a = i*TAU/segments, x = Math.cos(a), z = Math.sin(a);
+      const r = rim + 1.32 + (hash(seed,i,141) % 100) / 190;
+      const foot = Math.min(mound-.3, ground(x*r,z*r)-.26);
+      bank.push([[x*(rim+.06), mound-.28, z*(rim+.06)], [x*r, foot, z*r], [x*r, Math.min(-4.8,foot-.5), z*r]]);
+    }
+    for (let i = 0; i < segments; i++) {
+      const [a,b0,c] = bank[i], [d,e,f] = bank[(i+1)%segments];
+      const bankColor = culture === 'desert' ? P.mud : mixColor(L('#bba375'),L('#afba6a'),.15+(hash(seed,i,144)%6)*.12);
+      b.setRect(culture === 'desert' ? ATLAS.mud : ATLAS.turf).setColor(bankColor);
+      b.quad(a,d,e,b0,[0,0],[2,0],[2,2],[0,2]);
+      b.setRect(ATLAS.stone).setColor(P.earth).quad(b0,e,f,c);
+    }
     const g0 = mound; // everything on top of mound plateau
     const sides = rng.chance(0.5) ? 4 : rng.int(5, 7);
     const rot = rng.next() * TAU;
@@ -800,28 +832,53 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     for (let k = 0; k < sides; k++) top = Math.max(top, tower(b, P, S, pts[k][0], pts[k][1], g0, wallH + 1.1, 0.8, 0.5, out, S.tower === 'round'));
     // gatehouse on first wall
     const [ax, az] = pts[0], [bx, bz] = pts[1];
-    const gxm = (ax + bx) / 2, gzm = (az + bz) / 2, gang = Math.atan2(bz - az, bx - ax);
+    const gxm = (ax + bx) / 2, gzm = (az + bz) / 2;
+    // Local +Z points outwards from the centre for both the door and the ramp.
+    const yaw = Math.atan2(gxm, gzm), gateR = Math.hypot(gxm, gzm);
+    const rubble = new RNG(hash(seed, 0xae91));
+    for (let i = 0; i < 7; i++) {
+      const angle = yaw + .35 + i*(TAU-.85)/7 + rubble.float(0,.61);
+      const stones = rubble.int(1,5);
+      for (let j = 0; j < stones; j++) {
+        const a = angle + j*rubble.float(.034,.075);
+        const r = rim + rubble.float(1.04,1.88);
+        const x = Math.sin(a)*r, z = Math.cos(a)*r;
+        const scale = rubble.float(.14,.42);
+        const y = ground(x,z);
+        if (y < -1.5 || y > mound) continue;
+        b.setRect(ATLAS.stone).setColor(mulColor(P.stone,rubble.float(.76,1.3)));
+        b.blob(x,y+.025,z,scale*1.3,scale*.83,scale,1,i*5+j+1);
+      }
+    }
+    b.push().translate(gxm, g0, gzm).rotateY(yaw);
     b.setRect(S.wall === 'palisade' ? ATLAS.logs : ATLAS.ashlar).setColor(S.wall === 'palisade' ? P.wood : P.stone);
-    b.push().translate(gxm, 0, gzm).rotateY(-gang); b.box(0, g0 - 0.4, 0, 1.6, wallH + 1.3, 1.2, 1);
-    b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.5)); b.box(0, g0 - 0.2, 0.62, 0.8, 1.2, 0.05, 1.5); b.pop();
+    b.box(0, -.4, 0, 1.6, wallH + 1.3, 1.2, 1);
+    b.box(0,wallH+.86,0,1.75,.13,1.34);
+    for (let i=-1; i<=1; i++) b.box(i*.69,wallH+.98,.55,.28,.28,.21);
+    b.setRect(null).setColor(P.dark).box(0,0,.609,1.01,1.53,.04);
+    for (const side of [-1,1]) {
+      b.setRect(ATLAS.wood).setColor(P.wood).box(side*.221,0,.639,.43,1.42,.045,2);
+      b.setRect(null).setColor(P.dark);
+      for (const y of [.28,1.12]) b.box(side*.24,y,.668,.38,.055,.024);
+      b.setRect(ATLAS.ashlar).setColor(P.stone).box(side*.57,0,.61,.14,1.55,.2);
+    }
+    b.box(0,1.52,.61,1.35,.16,.22);
     out.glow(gxm, g0 + wallH + 1.4, gzm, 1.2);
-    // ramp down the mound from the gate, grounded into the outer hillside with stone abutment
-    const ox = Math.cos(gang - Math.PI / 2), oz = Math.sin(gang - Math.PI / 2);
-    const dirOut = (gxm * ox + gzm * oz) > 0 ? 1 : -1;
-    const rLen = 3.2;
-    const rx0 = gxm + ox * dirOut * 0.55, rz0 = gzm + oz * dirOut * 0.55;
-    const rx1 = gxm + ox * dirOut * (0.55 + rLen), rz1 = gzm + oz * dirOut * (0.55 + rLen);
-    const gEnd = Math.min(g0 - 0.25, ground(rx1, rz1));
-    const rdy = g0 - gEnd;
-    const rSlope = Math.atan2(rdy, rLen);
-    const rHyp = Math.hypot(rLen, rdy);
-    b.setRect(ATLAS.cobble).setColor(P.dirt);
-    b.push().translate((rx0 + rx1) / 2, (g0 + gEnd) / 2 - 0.1, (rz0 + rz1) / 2).rotateY(-gang).rotateX(rSlope * dirOut);
-    b.box(0, -0.25, 0, 1.05, 0.45, rHyp + 0.25, 1);
+    const lip = rim - gateR, len = 2.48, endR = rim + len;
+    const end = ground(Math.sin(yaw)*endR, Math.cos(yaw)*endR);
+    const drop = g0 + .04 - end, span = Math.hypot(len, drop);
+    b.setRect(ATLAS.cobble).setColor(P.cobble);
+    b.box(0,-.08,(lip+.58)/2,1.15,.12,lip-.56);
+    b.push().translate(0,.04,lip).rotateX(Math.atan2(drop,len));
+    b.box(0,-.22,span/2,1.15,.22,span);
+    b.setRect(ATLAS.ashlar).setColor(P.stone);
+    for (const side of [-1,1]) b.box(side*.52,-.18,span/2,.12,.32,span);
     b.pop();
-    b.setRect(ATLAS.stone).setColor(P.stone);
-    b.push().translate((rx0 + rx1) / 2, gEnd - 1.4, (rz0 + rz1) / 2).rotateY(-gang);
-    b.box(0, 0, 0, 0.96, Math.max(1.0, rdy * 0.55 + 1.4), rLen * 0.85, 1);
+    // Stepped abutments follow the road down to the ground.
+    for (let i=0; i<8; i++) {
+      const h = .04 - drop*(i+.5)/8;
+      b.box(0,Math.min(0,-drop)-1.4,lip+len*(i+.5)/8,1.03,h-Math.min(0,-drop)+1.3,len/8+.005);
+    }
     b.pop();
     const ks = 0.95 + size * 0.3;
     const kres = keep(b, P, S, rng, 0, 0, g0, ks, 0.3, out);

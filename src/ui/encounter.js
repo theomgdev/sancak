@@ -281,6 +281,12 @@ export function playerSide(ctx) {
 export function fight(ctx, q, attacker = 'player', extra = {}) {
   const g = ctx.g, p = playerParty(g);
   const me = playerSide(ctx), them = ctx.sim.sideFromParty(q);
+  // Resolve art only for the visible encounter. Keep simulation and saves canvas-free.
+  me.bannerCanvas = ctx.clanBannerCanvas?.(g.player.clan);
+  me.leader.portraitCanvas = ctx.heroPortrait?.(playerHero(g), 104);
+  const opponent = g.heroes[q.leader];
+  them.bannerCanvas = ctx.clanBannerCanvas?.(q.clan || opponent?.clan);
+  if (opponent?.genes) them.leader.portraitCanvas = ctx.heroPortrait?.(opponent, 104);
   // the player's own army marches into battle with them
   const joined = new Set();
   for (const a of armyMembers(g)) {

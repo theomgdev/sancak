@@ -214,14 +214,14 @@ function normOpts(g, o = {}) {
     size: Math.round(clamp(isFinite(+o.size) ? +o.size : 128, 16, 1024)),
     attire: { tier: Math.round(clamp(isFinite(+at.tier) ? +at.tier : 1, 0, 6)), colors: [cols[0] || C.colors[0], cols[1] || C.colors[1], cols[2] || C.colors[2], cols[3] || C.colors[3]], ruler: !!at.ruler },
     mood: ['neutral', 'happy', 'angry', 'sad'].includes(o.mood) ? o.mood : 'neutral',
-    dead: !!o.dead,
+    dead: !!o.dead, bareHead: !!o.bareHead,
     frame: ['none', 'round', 'shield'].includes(o.frame) ? o.frame : 'none',
   };
 }
 function keyOf(g, o) {
   const ks = Object.keys(g).sort();
   const parts = ks.map(k => k + ':' + (typeof g[k] === 'object' && g[k] ? JSON.stringify(g[k]) : g[k]));
-  return parts.join('|') + '#' + [Math.floor(o.age), o.female ? 1 : 0, o.culture, o.size, o.attire.tier, o.attire.colors.join(','), o.attire.ruler ? 1 : 0, o.mood, o.dead ? 1 : 0, o.frame].join('|');
+  return parts.join('|') + '#' + [Math.floor(o.age), o.female ? 1 : 0, o.culture, o.size, o.attire.tier, o.attire.colors.join(','), o.attire.ruler ? 1 : 0, o.mood, o.dead ? 1 : 0, o.bareHead ? 1 : 0, o.frame].join('|');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -517,7 +517,7 @@ function attireKind(o, G) {
 function paintPortrait(ctx, g, o) {
   const G = geometry(g, o), P = palette(g, o, G);
   const rng = new RNG(hash(g.seed, 77));
-  G.head = chooseHeadwear(g, o, G);
+  G.head = o.bareHead ? 'none' : chooseHeadwear(g, o, G);
   G.kind = attireKind(o, G);
   G.hairMode = COVERS_HAIR.has(G.head) ? 'covered' : COVERS_TOP.has(G.head) ? 'top' : 'free';
   G.style = hairStyleFor(g, o, G);
@@ -580,7 +580,7 @@ function finishing(ctx, G, P, o) {
   ctx.globalAlpha = 0.35; ctx.fillRect(0, 0, 100, 100);
   ctx.restore();
   // grain
-  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.16;
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = o.size >= 160 ? .11 : .16;
   const t = grainTile();
   ctx.drawImage(t, 0, 0, 50, 50); ctx.drawImage(t, 50, 0, 50, 50); ctx.drawImage(t, 0, 50, 50, 50); ctx.drawImage(t, 50, 50, 50, 50);
   ctx.restore();
@@ -633,7 +633,7 @@ function drawNeck(ctx, G, P) {
   ctx.save(); ctx.clip();
   // shadow cast by the jaw
   ctx.fillStyle = linGrad(ctx, 0, C - 4, 0, C + 6, [[0, rgba(P.skinD, 0.55)], [0.6, rgba(P.skinD, 0.18)], [1, rgba(P.skinD, 0)]]);
-  ctx.fillRect(ncx - nw * 3, top, nw * 6, 14);
+  ctx.fillRect(ncx - nw * 3, top, nw * 6, C + 6 - top);
   blob(ctx, ncx + nw * 0.7, C + 2, nw * 1.2, 5, P.skinD, 0.3);
   if (!G.female && G.child < 0.4) { // throat & cords
     blob(ctx, ncx - nw * 0.05, C + 3.6, 1.3, 2, P.skinL, 0.35);
@@ -722,6 +722,26 @@ function drawAttire(ctx, G, P, rng) {
       const nl = f ? { kind: wearChance(G.g, 'sq', 0.5) ? 'square' : 'round', depth: 5, w: 1.8 } : { kind: 'round', depth: 3.6, w: 1.4 };
       garment(ctx, G, P, cloth, nl);
       trim(ctx, G, P, nl, c1, 1.8, rng);
+      // A narrow woven placket and paired loop fastenings, stitched into the tunic.
+      const x = G.ncx, y = G.baseY + nl.depth;
+      ctx.save(); ctx.beginPath(); torsoPath(ctx, G, nl); ctx.clip();
+      ctx.fillStyle = linGrad(ctx, x - 2.3, 0, x + 2.3, 0, [
+        [0, shade(cloth, -.38)], [.14, shade(cloth, .18)], [.63, cloth], [1, shade(cloth, -.4)],
+      ]);
+      ctx.fillRect(x - 2.3, y + .85, 4.6, 30);
+      ctx.setLineDash([.45, .55]);
+      for (const s of [-1,1]) strokeLine(ctx, [[x + 1.6 * s, y + 1], [x + 1.6 * s, 103]], P.goldL, .72, .22);
+      ctx.setLineDash([]);
+      for (let i = 0; i < 3; i++) {
+        const cy = y + 3.6 + i * 5.6;
+        for (const s of [-1,1]) {
+          const end = x + s * 4.5;
+          strokeLine(ctx, [[x, cy - .4], [end, cy], [x, cy + .4]], shade(c1, -.5), .9, .7);
+          strokeLine(ctx, [[x, cy - .4], [end, cy], [x, cy + .4]], c1, .95, .35);
+        }
+        jewel(ctx, x, cy, .94, c1, P, false, rng);
+      }
+      ctx.restore();
       if (o.culture === 'highland') plaid(ctx, G, P, c0, c1);
       else if (wearChance(G.g, 'cloak', 0.55)) cloak(ctx, G, P, shade(mix(c1, '#4a3a2a', 0.45), -0.1), o.culture === 'north' || o.culture === 'forest');
       break;
@@ -1159,7 +1179,7 @@ function drawFace(ctx, G, P, rng) {
   blob(ctx, fx(-0.55, 0.85), G.cheekY - H * 0.01, hw * 0.32, H * 0.1, P.skinL, 0.38);
   // jaw underside & chin
   ctx.fillStyle = linGrad(ctx, 0, G.jawY - 4, 0, C + 0.5, [[0, rgba(P.skinS, 0)], [1, rgba(P.skinS, 0.35)]]);
-  ctx.fillRect(0, G.jawY - 4, 100, 12);
+  ctx.fillRect(0, G.jawY - 4, 100, C - G.jawY + 5);
   blob(ctx, fx(-0.05, 1), C - H * 0.05, hw * 0.18, H * 0.035, P.skinL, 0.35);
   // forehead light
   blob(ctx, cx - hw * 0.2 + sinT * 3, T + H * 0.27, hw * 0.55, H * 0.12, P.skinL, 0.45);
@@ -1313,7 +1333,8 @@ function drawEye(ctx, G, P, E) {
   blob(ctx, xo, yo, w * 0.6, h, P.skinS, 0.3); // corner shading
   blob(ctx, xi, yi, w * 0.4, h, '#b0605a', 0.25); // caruncle
   // iris
-  const ir = h * 1.02 * (1 + G.child * 0.08), ix = x - w * 0.06 + s * w * 0.03, iy = y + h * 0.08;
+  // Keep the pupil centred between the actual lids as expressions change.
+  const ir = h * 1.10 * (1 + G.child * 0.08), ix = x - w * .04, iy = y + (lo - up) * .31 - tilt * .12;
   ctx.fillStyle = radGrad(ctx, ix, iy, 0, ir, [[0, shade(P.eye, 0.25)], [0.4, mix(P.eye, '#c8a058', 0.15)], [0.75, P.eye], [1, shade(P.eye, -0.65)]]);
   ctx.beginPath(); ctx.arc(ix, iy, ir, 0, TAU); ctx.fill();
   // iris fibres
@@ -1341,7 +1362,7 @@ function drawEye(ctx, G, P, E) {
 function drawBrow(ctx, G, P, E, rng) {
   const { g, o, browY, H, sinT } = G;
   const s = E.s;
-  const len = E.w * 1.32 * (s > 0 ? 0.92 : 1.02);
+  const len = E.w * 1.32;
   const bx = E.x + s * E.w * 0.12;
   const th = (0.75 + g.browThick * 1.15) * (o.female ? 0.68 : 1) * (1 - G.child * 0.2) * (1 - G.elder * 0.15);
   let innerDy = 0, all = 0;
@@ -1359,7 +1380,7 @@ function drawBrow(ctx, G, P, E, rng) {
     c.quadraticCurveTo(inner[0] + s * len * 0.25, inner[1] + th * 0.4, inner[0], inner[1] + th * 0.5);
     c.closePath();
   };
-  ctx.beginPath(); p(ctx); ctx.fillStyle = rgba(mix(P.brow, P.skin, 0.25), 0.55); ctx.fill();
+  ctx.beginPath(); p(ctx); ctx.fillStyle = rgba(mix(P.brow, P.skin, .15), .8); ctx.fill();
   // hairs
   const r = rng.fork(s > 0 ? 'bR' : 'bL');
   ctx.strokeStyle = rgba(shade(P.brow, -0.2), 0.6); ctx.lineWidth = 0.22; ctx.lineCap = 'round'; ctx.beginPath();
@@ -1367,8 +1388,8 @@ function drawBrow(ctx, G, P, E, rng) {
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
     const a = t < 0.5 ? [lerp(inner[0], peak[0], t * 2), lerp(inner[1], peak[1], t * 2)] : [lerp(peak[0], tail[0], (t - 0.5) * 2), lerp(peak[1], tail[1], (t - 0.5) * 2)];
-    const ang = t < 0.2 ? -Math.PI / 2 + s * 0.4 : (s > 0 ? -0.35 : Math.PI + 0.35) + (t - 0.5) * s * 0.6;
-    const L = th * (1.3 - t * 0.6) * r.float(0.8, 1.2);
+    const ang = t < .2 ? -Math.PI / 2 + s * .55 : Math.atan2(t < .5 ? peak[1] - inner[1] : tail[1] - peak[1], s * len) - s * .22;
+    const L = th * (1.05 - t * .65) * r.float(.8, 1.2);
     const ox = a[0] + r.float(-0.3, 0.3), oy = a[1] + th * r.float(0.1, 0.45);
     ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(ang) * L, oy + Math.sin(ang) * L);
   }
@@ -1450,6 +1471,18 @@ function drawMarks(ctx, G, P, rng) {
 
 // ---------------------------------------------------------------------------------------------
 // Beard
+// One contour drives both the beard silhouette and the strand roots.
+// A parabolic approximation used to leave tufts floating below the jaw.
+function beardContour(G, len, side) {
+  const { fx, jawW, hw, chinW, jawY, C } = G;
+  return [
+    [fx(0, 1.02), C + len],
+    [fx(side * .15, 1) + side, C + len],
+    [fx(side * chinW / hw * 1.3, .9) + side, C + len * .5],
+    [fx(side * jawW / hw, .5) + side * .6, jawY + len * .2],
+  ];
+}
+
 function beardRegion(ctx, G, len, withMoustacheGap) {
   const { fx, jawY, jawW, hw, C, H, eyeY, tipY, mouthY, mcx, mw, sinT, ccx, crx } = G;
   const topY = eyeY + H * 0.04;
@@ -1457,8 +1490,18 @@ function beardRegion(ctx, G, len, withMoustacheGap) {
   const Lx = ccx - crx * 0.96, Rx = ccx + crx * 0.97;
   ctx.moveTo(Lx, topY);
   ctx.bezierCurveTo(Lx - 0.3, jawY - 6, fx(-jawW / hw, 0.5) - 1, jawY - 2, fx(-jawW / hw, 0.5) - 0.6, jawY + len * 0.2);
-  ctx.bezierCurveTo(fx(-G.chinW / hw * 1.3, 0.9) - 1, C + len * 0.5, fx(-0.15, 1) - 1, C + len, fx(0, 1.02), C + len);
-  ctx.bezierCurveTo(fx(0.15, 1) + 1, C + len, fx(G.chinW / hw * 1.3, 0.9) + 1, C + len * 0.5, fx(jawW / hw, 0.5) + 0.6, jawY + len * 0.2);
+  const left = beardContour(G, len, -1), right = beardContour(G, len, 1);
+  if (G.g.beard === 'forked' && len > 4) {
+    // Draw a single outline. Overlapping contours left even-odd holes in the fork.
+    const bx = fx(0, 1.02);
+    ctx.bezierCurveTo(...left[2], bx - 4.2, C + len * .87, bx - 2.2, C + len);
+    ctx.quadraticCurveTo(bx - .6, C + len * .7, bx, C + len * .5);
+    ctx.quadraticCurveTo(bx + .6, C + len * .7, bx + 2.2, C + len);
+    ctx.bezierCurveTo(bx + 4.2, C + len * .87, ...right[2], ...right[3]);
+  } else {
+    ctx.bezierCurveTo(...left[2], ...left[1], ...left[0]);
+    ctx.bezierCurveTo(...right[1], ...right[2], ...right[3]);
+  }
   ctx.bezierCurveTo(fx(jawW / hw, 0.5) + 1, jawY - 2, Rx + 0.3, jawY - 6, Rx, topY);
   // inner (cheek) edge back over the face
   const cheekLineY = tipY + H * 0.02;
@@ -1501,12 +1544,7 @@ function drawBeard(ctx, G, P, rng) {
   const full = ['short', 'full', 'long', 'forked', 'braided'].includes(style);
   if (full || style === 'chinstrap') {
     const path = (c) => {
-      if (style === 'forked') {
-        beardRegion(c, G, len * 0.55, true);
-        const bx = fx(0, 1.02);
-        c.moveTo(bx - 4.5, C + len * 0.4); c.quadraticCurveTo(bx - 4, C + len * 0.9, bx - 2.2, C + len); c.quadraticCurveTo(bx - 0.6, C + len * 0.7, bx, C + len * 0.5);
-        c.quadraticCurveTo(bx + 0.6, C + len * 0.7, bx + 2.2, C + len); c.quadraticCurveTo(bx + 4, C + len * 0.9, bx + 4.5, C + len * 0.4); c.closePath();
-      } else beardRegion(c, G, len, true);
+      beardRegion(c, G, len, true);
       // opening around the lower lip
       c.moveTo(mcx - mw * 0.85, mouthY + 0.2); c.bezierCurveTo(mcx - mw * 0.6, mouthY + 3.2, mcx + mw * 0.6, mouthY + 3.2, mcx + mw * 0.85, mouthY + 0.2); c.closePath();
     };
@@ -1515,10 +1553,8 @@ function drawBeard(ctx, G, P, rng) {
     // base colour, feathered toward the cheeks so the beard grows out of the skin
     ctx.fillStyle = linGrad(ctx, 0, fadeTop, 0, fadeBot, [[0, rgba(hc, 0)], [0.55, rgba(hc, 0.55 * dens)], [1, rgba(hc, 0.95 * dens)]]);
     ctx.fill('evenodd'); ctx.clip('evenodd');
-    ctx.save(); ctx.beginPath(); ctx.rect(0, fadeBot - 2, 100, 60); ctx.clip();
     ctx.fillStyle = radGrad(ctx, mcx - hw * 0.4, mouthY - 2, 1, hw * 1.3 + len, [[0, rgba(hl, 0.55)], [0.5, rgba(hc, 0)], [1, rgba(hd, 0.6)]]);
     ctx.fillRect(0, 0, 100, 105);
-    ctx.restore();
     const strands = [[], [], [], []];
     const n = Math.round(300 + len * 20);
     for (let i = 0; i < n; i++) {
@@ -1534,13 +1570,24 @@ function drawBeard(ctx, G, P, rng) {
     hairStrands(ctx, strands[2], hl, 0.5 * dens, 0.25);
     hairStrands(ctx, strands[3], hd, 0.3 * dens, 0.22);
     ctx.fillStyle = linGrad(ctx, fx(0, 1) - hw, 0, fx(0, 1) + hw, 0, [[0, rgba(hl, 0.12)], [0.5, rgba(hd, 0)], [1, rgba(hd, 0.4)]]);
-    ctx.fillRect(0, fadeBot - 2, 100, 62);
+    ctx.fillRect(0, 0, 100, 100);
     blob(ctx, mcx + 0.5, mouthY + 3.5, mw * 0.9, 1.4, hd, 0.4); // shadow under lower lip
     ctx.restore();
     // wispy edge on the bottom
     const tips = [];
-    for (let i = 0; i < 40; i++) { const t = r.float(-1, 1); const x = fx(t * 0.75, 1) , y = C + len * (1 - t * t * 0.55) - 0.5; tips.push([x, y, x + t * 0.6, y + 1.3, x + t * 1, y + 2.2]); }
-    if (len > 1) hairStrands(ctx, tips, hc, 0.45 * dens, 0.3);
+    if (len > 1 && style !== 'forked') {
+      for (const side of [-1, 1]) {
+        const edge = beardContour(G, len, side);
+        for (let i = 0; i < 32; i++) {
+          const t = r.float(.03, .96), u = 1 - t;
+          const at = j => u ** 3 * edge[0][j] + 3 * u * u * t * edge[1][j]
+            + 3 * u * t * t * edge[2][j] + t ** 3 * edge[3][j];
+          const x = at(0), y = at(1);
+          tips.push([x - side * .12, y - .55, x + side * .12, y, x + r.float(-.25, .25), y + r.float(.18, .95)]);
+        }
+      }
+      hairStrands(ctx, tips, hc, .6 * dens, .22);
+    }
     if (style === 'braided') {
       const bx = fx(0, 1.02);
       braid(ctx, [[bx, C + len * 0.6], [bx + 0.5, C + len + 4], [bx + 0.2, C + len + 10]], 2.2, P, rng, P.c1);
@@ -1550,11 +1597,11 @@ function drawBeard(ctx, G, P, rng) {
   if (style !== 'chinstrap') {
     const droop = style === 'droopy' ? 7 : style === 'long' || style === 'forked' ? 2.5 : 0.8;
     const thick = (1.1 + g.beardDensity * 0.9) * youth;
-    const top = tipY + H * 0.03;
+    const top = Math.max(tipY + H * .03, mouthY - 3.4);
     const wing = (s) => (c) => {
       const w = s < 0 ? mw * (1 + sinT * 0.5) : mw * (1 - sinT * 0.7);
-      c.moveTo(mcx, top);
-      c.bezierCurveTo(mcx + s * w * 0.6, top - 0.4, mcx + s * w * 1.15, mouthY - thick, mcx + s * (w + 1.3), mouthY + droop * 0.5);
+      c.moveTo(mcx, top + .45);
+      c.bezierCurveTo(mcx + s * w * 0.53, top - .85, mcx + s * w * 1.15, mouthY - thick, mcx + s * (w + 1.3), mouthY + droop * 0.5);
       if (droop > 3) c.quadraticCurveTo(mcx + s * (w + 1.6), mouthY + droop, mcx + s * (w + 0.8), mouthY + droop + 1.2);
       c.bezierCurveTo(mcx + s * w * 1.05, mouthY + droop * 0.3, mcx + s * w * 0.6, mouthY - 0.5, mcx, mouthY - 0.9);
       c.closePath();
@@ -1586,7 +1633,9 @@ function braid(ctx, pts, w, P, rng, tie) {
   const seg = []; let tot = 0;
   for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); seg.push(L); tot += L; }
   const at = (d) => { let i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; } const t = clamp(d / (seg[i] || 1), 0, 1); const a = pts[i], b = pts[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), Math.atan2(b[1] - a[1], b[0] - a[0])]; };
-  const step = w * 0.8; let k = 0;
+  // A continuous plait core joins the tapering knots right up to the tie.
+  strokeLine(ctx, pts, P.hairD, .95, w * .52);
+  const step = w * .66; let k = 0;
   for (let d = 0; d < tot - w * 0.4; d += step, k++) {
     const [x, y, ang] = at(d); const taper = 1 - (d / tot) * 0.35; const side = (k % 2 ? 1 : -1) * w * 0.22 * taper;
     ctx.save(); ctx.translate(x - Math.sin(ang) * side, y + Math.cos(ang) * side); ctx.rotate(ang + (k % 2 ? 0.5 : -0.5));
@@ -1634,7 +1683,7 @@ function capPath(ctx, G, hp, opts = {}) {
   ctx.ellipse(ccx, ccy, rx, ry, 0, aL, aR + TAU, false);
   // right side inner edge up to temple
   const faceX = (y, s) => ccx + s * crx * Math.sqrt(Math.max(0, 1 - ((y - ccy) / cry) ** 2)) - s * 0.4;
-  ctx.lineTo(faceX(sideY, 1) - 0.8, sideY);
+  ctx.quadraticCurveTo(faceX(sideY, 1) + vol * .6, sideY + 2.2, faceX(sideY, 1) - 0.8, sideY - 1.6);
   ctx.quadraticCurveTo(faceX(tY + 3, 1) - 0.6, (sideY + tY) / 2, faceX(tY, 1) - 1.6, tY);
   const mx = ccx + sinT * 3.5;
   if (fringe === 'bowl') {
@@ -1653,7 +1702,8 @@ function capPath(ctx, G, hp, opts = {}) {
     ctx.bezierCurveTo(mx + crx * 0.55, cY + 0.8 - rec * 2, mx + crx * 0.2, cY + 0.6, mx, cY + (rec > 0.3 ? 1.2 : 0.6));
     ctx.bezierCurveTo(mx - crx * 0.2, cY + 0.6, mx - crx * 0.55, cY + 0.8 - rec * 2, faceX(tY, -1) + 1.6, tY);
   }
-  ctx.quadraticCurveTo(faceX(tY + 3, -1) + 0.6, (sideY + tY) / 2, faceX(sideY, -1) + 0.8, sideY);
+  ctx.quadraticCurveTo(faceX(tY + 3, -1) + 0.6, (sideY + tY) / 2, faceX(sideY, -1) + 0.8, sideY - 1.6);
+  ctx.quadraticCurveTo(faceX(sideY, -1) - vol * .6, sideY + 2.2, ccx + Math.cos(aL) * rx, sideY);
   ctx.closePath();
   void T;
 }
@@ -1972,6 +2022,14 @@ function hoodShape(G, top, side, drape, oTop, oBot, oW, peak = 0) {
   };
 }
 function drawHeadwearBack(ctx, G, P) {
+  // A closed hood needs a lining, including the wedges between the jaw and neck.
+  if (['scarf', 'hood', 'chaperon', 'coif'].includes(G.head)) {
+    const col = G.head === 'scarf' ? veilColor(G, P) : G.head === 'coif' ? '#676868' : P.c0;
+    ctx.fillStyle = radGrad(ctx, G.ncx, G.C, 0, G.hw, [[0, shade(col, -.85)], [1, shade(col, -.52)]]);
+    ctx.beginPath();
+    ctx.ellipse(G.fx(0, .55), G.eyeY + 2, G.hw * 1.09, G.C + 3 - G.eyeY, 0, 0, Math.PI);
+    ctx.fill();
+  }
   if (G.head === 'veil' || G.head === 'wimple' || G.head === 'keffiyeh') {
     // fall of cloth behind the shoulders
     const { ccx, crx, T, C } = G;
@@ -2026,14 +2084,18 @@ function drawHeadwear(ctx, G, P, rng) {
         clothBlock(ctx, p, '#ece6da', G); ctx.restore(); inkOutline(ctx, p, 0.45, 0.45);
       }
       const isScarf = h === 'scarf';
-      const path = hoodShape(G, isScarf ? 2.6 : 3.4, isScarf ? 3 : 4.2, isScarf ? C + 12 : C + 24, hairlineY + (isScarf ? 0.5 : 1.5), C + (isScarf ? 3 : 6), G.hw * (isScarf ? 1.0 : 1.06));
+      const openTop = hairlineY + (isScarf ? 0.5 : 1.5), openBottom = C + (isScarf ? 3 : 6);
+      const openW = G.hw * (isScarf ? 1.0 : 1.06), openH = (openBottom - openTop) * .5;
+      const path = hoodShape(G, isScarf ? 2.6 : 3.4, isScarf ? 3 : 4.2, isScarf ? C + 12 : C + 24, openTop, openBottom, openW);
       clothBlock(ctx, path, col, G, 'evenodd');
       // drape folds
       for (const s of [-1, 1]) strokeLine(ctx, [[ccx + s * (crx + 2), eyeY], [ccx + s * (crx + 3.5), C + 4], [G.ncx + s * G.shW * 0.6, C + 20]], shade(col, -0.55), 0.3, 1.6);
       // embroidered edge
+      const thread = o.culture === 'desert' || o.culture === 'empire' ? P.gold : P.c1;
+      ctx.beginPath(); ctx.ellipse(fx(0, 0.55), openTop + openH, openW + 1.1, openH + 1.1, 0, 0, TAU);
+      ctx.strokeStyle = rgba(thread, .9); ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.setLineDash([.55, 1.1]); ctx.strokeStyle = rgba(shade(thread, .84), .8); ctx.lineWidth = .32; ctx.stroke();
       ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.ellipse(fx(0, 0.55), (hairlineY + 1.5 + C + 6) / 2, G.hw * (isScarf ? 1.0 : 1.06) + 0.8, (C + 6 - hairlineY - 1.5) / 2 + 0.8, 0, Math.PI * 0.95, Math.PI * 2.05);
-      ctx.strokeStyle = rgba(o.culture === 'desert' || o.culture === 'empire' ? P.gold : P.c1, 0.85); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
       inkOutline(ctx, path, 0.5, 0.45);
       if (o.culture === 'forest' && isScarf) { const kx = fx(0.1, 1), ky = C + 3.5; ctx.fillStyle = shade(col, -0.15); ctx.beginPath(); ctx.ellipse(kx, ky, 2, 1.4, 0.3, 0, TAU); ctx.fill(); inkOutline(ctx, c => c.ellipse(kx, ky, 2, 1.4, 0.3, 0, TAU), 0.5, 0.35); }
       if (o.attire.tier >= 5 && !isScarf) circlet(ctx, G, P, hairlineY + 1.8, false);
@@ -2087,7 +2149,7 @@ function drawHeadwear(ctx, G, P, rng) {
     case 'feltHat': case 'khanHat': {
       const royal = h === 'khanHat';
       const felt = royal ? P.c0 : ['#e3d9c2', '#c8b48a', P.c1, '#7a3424'][wearPick(G.g, 'feltc', 4)];
-      const bY = hairlineY + 0.5, top = T - H * (royal ? 0.24 : 0.28);
+      const bY = hairlineY + 0.5, top = Math.max(royal ? 6.8 : 4.6, T - H * (royal ? .24 : .28));
       const crown = (c) => { c.moveTo(ccx - crx - 1, bY - 1); c.bezierCurveTo(ccx - crx - 1.5, bY - H * 0.2, ccx - crx * 0.5, top + 1, ccx + 2, top); c.bezierCurveTo(ccx + crx * 0.6, top + 1, ccx + crx + 1.5, bY - H * 0.2, ccx + crx + 1, bY - 1); c.closePath(); };
       clothBlock(ctx, crown, felt, G);
       if (royal) for (let i = -2; i <= 2; i++) strokeLine(ctx, [[ccx + i * crx * 0.4, bY], [ccx + i * crx * 0.18 + 1, top + 2]], P.gold, 0.8, 0.6);
@@ -2158,7 +2220,7 @@ function drawHeadwear(ctx, G, P, rng) {
 function jewel(ctx, x, y, r, col, P, plume, rng) {
   if (plume) {
     const st = [];
-    for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + 0.35 + rng.float(-0.35, 0.35); const L = r * rng.float(3, 5); st.push([x, y - r * 0.5, x + Math.cos(a) * L * 0.5 - 0.6, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L]); }
+    for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + 0.35 + rng.float(-0.35, 0.35); const L = Math.min(y - 2.2, r * 5) * rng.float(.6, 1); st.push([x, y - r * 0.5, x + Math.cos(a) * L * 0.5 - 0.6, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L]); }
     hairStrands(ctx, st, '#f2eee4', 0.85, 0.45); hairStrands(ctx, st, '#8a8478', 0.3, 0.15);
   }
   ctx.fillStyle = radGrad(ctx, x - r * 0.3, y - r * 0.3, 0, r * 1.5, [[0, P.goldL], [0.6, P.gold], [1, P.goldD]]);

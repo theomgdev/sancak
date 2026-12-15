@@ -11,7 +11,7 @@ import { locale as Tloc, tx as TXb } from '../i18n/index.js';
 function trText(node) { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const v = n.nodeValue; if (v.trim()) { const r = TXb(v); if (r !== v) n.nodeValue = r; } } }
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
 import { house } from './atelier.js';
-import { fieldFrame, createRelief } from './fieldRelief.js';
+import { fieldFrame, createRelief, standardBearer, standardRanks } from './fieldRelief.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 
@@ -519,10 +519,17 @@ export function openBattleScene(container, setup, opts = {}) {
     const folded = $('.bt-chronicle').classList.toggle('folded');
     journal.setAttribute('aria-expanded', String(!folded));
   });
-  if (siege && window.innerWidth < 1280) journal.click();
+  if (siege || window.innerWidth < 1180) journal.click();
   const elPhase = $('.bt-phase'), elCond = $('.bt-cond'), elSiege = $('.bt-siege');
   const btnGo = $('.bt-go'), btnAuto = $('.bt-auto'), btnFlee = $('.bt-flee');
   const elResults = $('.bt-results');
+  const topBar = $('.bt-top'), bottomBar = $('.bt-bottom');
+  const space = { top: 150, bottom: 0, wall: WALL_H };
+  function measurePlates() {
+    space.top = topBar.offsetHeight + 10;
+    space.bottom = ch - bottomBar.offsetHeight - 12;
+    root.style.setProperty('--bt-head', space.top + 'px');
+  }
 
   // ---------------- graphics resources
   const banners = {}, atlases = {}, sideCulture = {};
@@ -535,7 +542,7 @@ export function openBattleScene(container, setup, opts = {}) {
   const stoneColor = (CULTURES[sideCulture.defender] || CULTURES.west).stone;
   const ground = paintGround(battle.terrain, seed, siege, stoneColor);
   const relief = createRelief(root, ground, { x: GX0, y: GY0, w: GW, h: GH }, battle, light);
-  root.style.background = 'linear-gradient(' + rgbStr(light.top) + ',' + rgbStr(light.hor) + ' 25%)';
+  root.style.background = 'linear-gradient(' + rgbStr(light.top) + ',' + rgbStr(light.hor) + ' 25%, #15130f 55%)';
   const decal = mkCanvas(ground.width, ground.height);
   const dctx = decal.getContext('2d');
   dctx.setTransform(GRES, 0, 0, GRES, -GX0 * GRES, -GY0 * GRES);
@@ -614,10 +621,13 @@ export function openBattleScene(container, setup, opts = {}) {
     }
   }
 
+  const standards = [];
   function layout(initial) {
+    standards.length = 0;
     for (const k of SIDES) {
       const near = k === nearKey, dir = near ? -1 : 1;
       const list = vstacks.filter(v => v.side === k && !v.gone && !v.routing);
+      standards.push(...standardRanks(list));
       const foot = list.filter(v => ['spear', 'shield', 'inf'].includes(v.cls));
       const shooters = list.filter(v => ['arc', 'xbow'].includes(v.cls));
       const skirm = list.filter(v => v.cls === 'skirm');
@@ -801,11 +811,12 @@ export function openBattleScene(container, setup, opts = {}) {
     const S = battle.sides[k];
     el.querySelector('.bt-name').textContent = S.name; el.querySelector('.bt-name').dataset.yours = TXb('Sizin sancağınız');
     el.querySelector('.bt-leader').textContent = `${S.leader.name} · ${TXb(siege ? (k === 'defender' ? 'Savunan' : 'Kuşatan') : (k === 'attacker' ? 'Saldıran' : 'Savunan'))}`;
+    for (const label of el.querySelectorAll('.bt-name, .bt-leader')) label.title = label.textContent;
     el.style.setProperty('--side', S.color);
-    const bc = mkCanvas(40, 52); bc.getContext('2d').drawImage(banners[k], 0, 0, 40, 52);
+    const bc = mkCanvas(80, 104); bc.getContext('2d').drawImage(banners[k], 0, 0, 80, 104);
     el.querySelector('.bt-banner').appendChild(bc);
     const pc = setupSides[k].leader && setupSides[k].leader.portraitCanvas;
-    if (pc && pc.width) { const c = mkCanvas(56, 56); c.getContext('2d').drawImage(pc, 0, 0, 56, 56); el.querySelector('.bt-portrait').appendChild(c); }
+    if (pc && pc.width) { const c = mkCanvas(104, 104); c.getContext('2d').drawImage(pc, 0, 0, 104, 104); el.querySelector('.bt-portrait').appendChild(c); }
     sideEls[k] = {
       count: el.querySelector('.bt-count b'), wounded: el.querySelector('.bt-count i'),
       morale: el.querySelector('.bt-morale span'), str: el.querySelector('.bt-str span'),
@@ -880,6 +891,7 @@ export function openBattleScene(container, setup, opts = {}) {
       b.type = 'button';
       b.className = 'bt-card' + (t.available ? '' : ' is-off') + (t.id === selected ? ' is-sel' : '') + (t.id === rec ? ' is-rec' : '');
       b.disabled = !t.available;
+      b.setAttribute('aria-pressed', String(t.id === selected));
       const hint = [t.beats.length ? Tt('Üstün: {p1}', { p1: t.beats.map(x => TXb(name(x))).join(', ') }) : '', t.losesTo.length ? Tt('Zayıf: {p1}', { p1: t.losesTo.map(x => TXb(name(x))).join(', ') }) : ''].filter(Boolean).join(' · ');
       b.innerHTML = `<span class="bt-key">${i + 1}</span><span class="bt-icon">${svgIcon(t.icon)}</span><span class="bt-cname"></span><span class="bt-cdesc"></span><span class="bt-chint"></span>${t.id === rec ? ('<span class="bt-rec">' + TXb('Kumandanın tavsiyesi') + '</span>') : ''}`;
       b.querySelector('.bt-cname').textContent = TXb(t.name);
@@ -895,7 +907,7 @@ export function openBattleScene(container, setup, opts = {}) {
     const sk = battle.sides[playerKey].leader.tactics / 300;
     const guess = aiChooseTactic(battle, enemyKey);
     const roll = hash01(seed, battle.phase + 1, 0x5c);
-    if (roll < 0.15 + sk * 0.7) elIntel.textContent = Tt('Öncüler, düşmanın {p1} hazırlığında olduğunu bildiriyor.', { p1: name(guess) });
+    if (roll < 0.15 + sk * 0.7) elIntel.textContent = Tt('Öncüler, düşmanın {p1} hazırlığında olduğunu bildiriyor.', { p1: TXb(name(guess)) });
     else elIntel.textContent = TXb('Öncüler düşmanın niyetini sezemedi.');
   }
   function selectTactic(id) {
@@ -903,7 +915,10 @@ export function openBattleScene(container, setup, opts = {}) {
     const c = cards.find(c => c.id === id);
     if (!c || !c.available) return;
     selected = id;
-    for (const cc of cards) cc.el.classList.toggle('is-sel', cc.id === id);
+    for (const cc of cards) {
+      cc.el.classList.toggle('is-sel', cc.id === id);
+      cc.el.setAttribute('aria-pressed', String(cc.id === id));
+    }
     sfx('march');
   }
   function setControls(on) {
@@ -913,11 +928,16 @@ export function openBattleScene(container, setup, opts = {}) {
     btnGo.querySelector('span').textContent = TXb(state === 'play' ? 'Hızlandır' : 'Safhayı Başlat');
     btnAuto.disabled = state === 'done' || state === 'results';
     btnFlee.disabled = !playerKey || !on;
+    if (on) measurePlates();
   }
 
   // ---------------- phase playback
   function startPhase() {
-    if (state === 'play') { speed = speed > 1 ? 1 : 4; return; }
+    if (state === 'play') {
+      speed = speed > 1 ? 1 : 4;
+      btnGo.querySelector('span').textContent = speed > 1 ? TXb('Normal hıza dön') : TXb('Hızlandır');
+      return;
+    }
     if (state !== 'plan' || battle.over) return;
     const tA = playerKey === 'attacker' ? selected : aiChooseTactic(battle, 'attacker');
     const tD = playerKey === 'defender' ? selected : aiChooseTactic(battle, 'defender');
@@ -966,10 +986,10 @@ export function openBattleScene(container, setup, opts = {}) {
       if (!engines.gateBroken) engines.gateOpen = 0;
       engines.towers.forEach((t, i) => { t.goal = battle.siege.towerProgress[i] ?? t.goal; });
     }
-    refreshTop();
     phaseRes = null;
-    if (battle.over) { finish(battleResult(battle), 1.6); return; }
+    if (battle.over) { finish(battleResult(battle), 1.6); refreshTop(); return; }
     state = 'plan';
+    refreshTop();
     for (const v of vstacks) if (!v.gone && !v.routing) v.climb = 0;
     layout(false);
     buildCards();
@@ -1316,22 +1336,24 @@ export function openBattleScene(container, setup, opts = {}) {
       tx += Math.sin(timeAcc * 0.11) * 30; ty += Math.cos(timeAcc * 0.08) * 12;
       tz = fitZ * (1.02 + Math.sin(timeAcc * 0.07) * 0.02);
     }
-    const frame = fieldFrame(vstacks, cw, ch, K);
+    const planning = state === 'plan';
+    const frame = fieldFrame(vstacks, cw, ch, K, planning ? space : null);
     if (frame && (state === 'plan' || state === 'intro' || state === 'play')) {
       const focus = state === 'play' && !reduced ? (duels.length ? .58 : .24) : 0;
       tx = lerp(frame.x, tx, focus);
       ty = lerp(frame.y, ty, focus);
-      tz = Math.max(fitZ, Math.min(siege ? fitZ * 1.5 : 3.6, frame.z)) * (1 + focus * .35);
+      tz = planning ? frame.z : Math.max(fitZ, Math.min(siege ? fitZ * 1.5 : 3.6, frame.z)) * (1 + focus * .35);
     }
-    if (state === 'plan' && ch <= 800) ty += 28 / tz;
-    tz = Math.max(tz, cw / GW, ch / (GH * K));
-    const k = 1 - Math.exp(-dt * (state === 'intro' ? 2.1 : 1.7));
+    const visibleH = planning ? Math.max(100, space.bottom - space.top) : ch;
+    tz = Math.max(tz, cw / GW, visibleH / (GH * K));
+    const k = reduced ? 1 : 1 - Math.exp(-dt * (planning ? 5 : state === 'intro' ? 2.1 : 1.7));
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
     // keep the ground in view
     const halfW = cw / 2 / cam.z;
     cam.x = halfW * 2 > GW ? FW / 2 : clamp(cam.x, GX0 + halfW, GX0 + GW - halfW);
-    const span = ch / (K * cam.z);
-    cam.y = span > GH ? FH / 2 : clamp(cam.y, GY0 + span * .53, GY0 + GH - span * .47);
+    const upper = GY0 + (ch * .53 - (planning ? space.top : 0)) / (K * cam.z);
+    const lower = GY0 + GH - ((planning ? space.bottom : ch) - ch * .53) / (K * cam.z);
+    cam.y = clamp(cam.y, upper, lower);
   }
 
   // ---------------- rendering
@@ -1368,11 +1390,20 @@ export function openBattleScene(container, setup, opts = {}) {
     ctx.drawImage(decal, GX0, GY0, GW, GH);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // haze where field meets sky
-    const [, syTop] = proj(0, GY0 + 40);
-    const hz = ctx.createLinearGradient(0, syTop - 2, 0, syTop + 130 * cam.z);
-    const fogA = battle.weather === 'fog' ? 0.85 : 0.5;
-    hz.addColorStop(0, rgbStr(light.hor, fogA)); hz.addColorStop(1, rgbStr(light.hor, 0));
-    ctx.fillStyle = hz; ctx.fillRect(0, syTop - 2, cw, 130 * cam.z + 4);
+    const [, syTop] = proj(0, GY0);
+    const [, syBase] = proj(0, GY0 + GH);
+    if (syTop + 170 * cam.z > 0) {
+      const hz = ctx.createLinearGradient(0, syTop, 0, syTop + 170 * cam.z);
+      hz.addColorStop(0, rgbStr(light.hor));
+      hz.addColorStop(.23, rgbStr(light.hor, battle.weather === 'fog' ? .85 : .5));
+      hz.addColorStop(1, rgbStr(light.hor, 0));
+      ctx.fillStyle = hz; ctx.fillRect(0, syTop - 2, cw, 170 * cam.z + 4);
+    }
+    if (syBase < ch + 90) {
+      const fade = ctx.createLinearGradient(0, syBase - 90, 0, syBase);
+      fade.addColorStop(0, 'rgba(21,19,15,0)'); fade.addColorStop(1, '#15130f');
+      ctx.fillStyle = fade; ctx.fillRect(0, syBase - 90, cw, ch - syBase + 90);
+    }
   }
 
   // drawables: {y, draw()}
@@ -1403,11 +1434,9 @@ export function openBattleScene(container, setup, opts = {}) {
   }
   function drawBanner(v) {
     if (v.gone) return;
-    const alive = v.sprites.filter(s => s.st === 0);
-    if (!alive.length) return;
-    // bearer: the sprite nearest the back-centre
-    let bx = v.ax, by = v.ay - v.dir * (v.d / 2 + 2), bh = alive[0].h;
-    const [px, py] = proj(bx, by, bh);
+    const bearer = standardBearer(v);
+    if (!bearer) return;
+    const [px, py] = proj(bearer.x, bearer.y, bearer.h + (bearer.hj || 0) + 3);
     const z = cam.z;
     const pole = (v.mounted ? 38 : 34) * z;
     ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = Math.max(1, 1.1 * z);
@@ -1704,7 +1733,14 @@ export function openBattleScene(container, setup, opts = {}) {
   function render(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const gpu = relief?.draw(cam, K, cw, ch, dpr, reduced ? 0 : timeAcc);
-    if (gpu) ctx.clearRect(0, 0, cw, ch); else drawSky();
+    if (gpu) {
+      ctx.clearRect(0, 0, cw, ch);
+      const horizon = proj(0, GY0)[1];
+      if (horizon > 0) {
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, cw, horizon); ctx.clip();
+        drawSky(); ctx.restore();
+      }
+    } else drawSky();
     drawGround(gpu);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // depth-sorted world objects
@@ -1731,7 +1767,7 @@ export function openBattleScene(container, setup, opts = {}) {
         case 7: drawTreb(d.o); break;
       }
     }
-    for (const v of vstacks) drawBanner(v);
+    for (const v of standards) drawBanner(v);
     for (const st of stones) drawStone(st);
     drawParts(false);
     for (const a of arrows) drawArrow(a);
@@ -1770,10 +1806,17 @@ export function openBattleScene(container, setup, opts = {}) {
     const visH = ch * 0.62;
     fitZ = Math.min(cw / (FW * 0.92), visH / ((FH - 120) * K));
     fitZ = clamp(fitZ, 0.35, 2.4);
+    measurePlates();
     if (!cam.init) { cam.z = Math.max(fitZ * 0.85, cw / GW, ch / (GH * K)); cam.init = true; }
   }
   let ro = null;
-  if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(resize); ro.observe(root); }
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(entries => {
+      if (entries.some(e => e.target === root)) resize();
+      else measurePlates();
+    });
+    for (const part of [root, topBar, bottomBar]) ro.observe(part);
+  }
   window.addEventListener('resize', resize);
   resize();
 
@@ -1835,7 +1878,7 @@ export function openBattleScene(container, setup, opts = {}) {
       <div class="bt-rsheet ${tone}">
         <div class="bt-seal"></div>
         <h2>${esc(TXb(title))}</h2>
-        <div class="bt-rtag">${esc(TXb(tag))} · ${esc(Tt('{p1} safha', { p1: result.phases }))}</div>
+        <div class="bt-rtag">${esc(TXb(tag))} · ${esc(result.phases === 1 ? Tt('1 safha') : Tt('{p1} safha', { p1: result.phases }))}</div>
         <p class="bt-rsub">${esc(sub)}</p>
         <div class="bt-rgrid">${tbl(leftKey)}${tbl(other(leftKey))}</div>
         <div class="bt-rspoils">
@@ -1905,6 +1948,7 @@ export function openBattleScene(container, setup, opts = {}) {
     if (state === 'results') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); done(); } return; }
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();
+      if (e.repeat) return;
       if (document.activeElement && root.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
       startPhase(); return;
     }

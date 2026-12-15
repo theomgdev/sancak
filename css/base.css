@@ -26,6 +26,25 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; letter-spacing: 
 .gold { color: var(--gold-hi); }
 .neg { color: #d06a52; } .pos { color: #8fc2a4; }
 .sc { font-family: var(--display); letter-spacing: .06em; }
+/* Cormorant SC draws a dotless small capital for both lowercase i's.
+   Let the browser shape Turkish small capitals before it selects the glyphs.
+   Keep body copy and keyboard shortcuts in their own type styles. */
+html:lang(tr) :where(
+  h1, h2, h3, h4, .sc, .sk-btn, .sk-tab, .sk-bd__t, .sk-announce__text, .sk-table th, .sk-section,
+  .sk-hud__date, .sk-hud__name, .sk-menu, .sk-hud__save, .sk-hud__region, .sk-title__sub, .sk-loading, .sk-here__head b,
+  .sk-town__clock, .sk-town__venue, .sk-town__act, .sk-qcard__head, .sk-tlog__l.big,
+  .sk-ws__name, .sk-cv__kn, .fd-site__name, .skinv-stat > span, .skinv-grow__c, .skinv-slotk,
+  .tr-side, .tr-recall__t, .tr-recall th, .tr-chip, .pt-tree__t, .pt-role__n,
+  .skc-steps__lab, .skc-ccard__name, .skc-cdetail__origin b, .skc-thread__lab, .skc-face__plate span, .skc-face__age,
+  .skc-seg button, .skch-seg button, .skc-groups button, .skc-pick__lab, .skc-trow > span,
+  .skc-page__title span, .skc-field > span, .skc-input, .skch-side__dead, .skch-side__title, .skch-meter > span,
+  .skch-facts b, .skch-acard__code, .skch-acard__t b, .skch-plist__b b, .skch-perk__n, .skch-perk__s,
+  .skch-inv__slot, .skch-persona__lead, .skch-trait__name, .cx-textbtn, .cx-cat, .cx-grp, .cx-title, .cx-stamp,
+  .cx-sec__t, .cx-h4, .cx-fact dt, .cx-details summary, .cx-card--power, .cx-tier, .cx-hero__pt figcaption,
+  .cx-trait, .cx-attr small, .cx-chron__d, .cx-tg__col, .rl-tier, .rl-mem__n, .rl-tot td, .rl-rank, .rl-bd__tot,
+  .rl-war__names, .rl-vellum__head, .rl-year__w, .rl-ent__d, .rl-ent.first, .cn-dec__q, .ar-std__cap b,
+  .ar-row__main b, .sk-heir__epi, .sk-heir__card b, .ln-head > span:first-child, .ln-gen, .ln-card b, .tn-l.big
+) { font-variant-caps: small-caps; }
 .hidden { display: none !important; }
 
 /* ---------- buttons ---------- */

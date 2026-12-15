@@ -179,6 +179,12 @@ const SCAR_NAMES = { cheek: 'Yanak', brow: 'Kaş', lip: 'Dudak', chin: 'Çene', 
 const HAIR_COLORS = ['#120d0a', '#1b1410', '#2b1d14', '#3a2a1c', '#4a2f1d', '#5a3a22', '#6a4a2a', '#8b5a2b', '#8a3e1c', '#a0522d', '#b0602a', '#c46a2a', '#c09a5a', '#c8a46a', '#d9a066', '#d8b878', '#d9c08a', '#8a8278'];
 const MOODS = [['neutral', 'Sakin'], ['happy', 'Güler'], ['angry', 'Öfkeli'], ['sad', 'Hüzünlü']];
 
+// The creator allows ages 18–40. Keep the first future portrait at least a decade away.
+export function previewAges(age) {
+  const next = Math.max(38, age + 10);
+  return [age, next, next + 14, next + 28];
+}
+
 export function hairStylesFor(culture, female) {
   const tbl = female ? PORTRAIT_INFO.hairStylesFemale : PORTRAIT_INFO.hairStylesMale;
   const own = tbl[culture] || [];
@@ -493,7 +499,11 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     genes: null, banner: null, name: '', clanName: '', picks: {}, stage: 0, group: 'face', mood: 'neutral',
     nameTouched: false, clanTouched: false, done: false,
   };
-  function rollFace() { st.genes = randomFaceForCreator(hash(seed, ++rc), st.culture, st.female); }
+  let originalHair;
+  function rollFace() {
+    st.genes = randomFaceForCreator(hash(seed, ++rc), st.culture, st.female);
+    originalHair = st.genes.hairColor;
+  }
   function rollBanner() { st.banner = makeBanner(rr('banner'), { culture: st.culture }); bd && bd.setBanner(st.banner); }
   function rollName(force) { if (force || !st.nameTouched) st.name = makeName(rr('name'), st.culture, st.female); }
   function rollClan(force) { if (force || !st.clanTouched) st.clanName = clanName(rr('clan'), st.culture); }
@@ -523,7 +533,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   const attire = () => ({ tier: 1, colors: CULTURES[st.culture].colors });
   function drawPortraitInto(cv, size, extra = {}) {
     try {
-      const src = renderPortrait(st.genes, { age: st.age, female: st.female, culture: st.culture, size, attire: attire(), mood: st.mood, ...extra });
+      const src = renderPortrait(st.genes, { age: st.age, female: st.female, culture: st.culture, size, attire: attire(), bareHead: stylingHair(), mood: st.mood, ...extra });
       const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height);
     } catch (e) { console.warn(e); }
   }
@@ -624,6 +634,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
 
   // =========================================================================================
   // STEP 3 — face
+  // Show the hair itself while editing it, even under a scarf or hat.
+  const stylingHair = () => st.step === 2 && st.group === 'hair';
   let faceCv = null, faceQueued = false, agesStrip = null;
   function queueFace() {
     if (faceQueued) return; faceQueued = true;
@@ -634,27 +646,26 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function renderAges() {
     if (!agesStrip || !agesStrip.isConnected) return;
     clear(agesStrip);
-    for (const a of [st.age, 38, 52, 66]) agesStrip.append(el('figure', {}, portraitCanvas(84, '', { age: a, mood: 'neutral' }), el('figcaption', {}, a === st.age ? 'Bugün' : Tt('{p1} yaşında', { p1: a }))));
+    for (const a of previewAges(st.age)) agesStrip.append(el('figure', {}, portraitCanvas(116, '', { age: a, mood: 'neutral' }), el('figcaption', {}, a === st.age ? 'Bugün' : Tt('{p1} yaşında', { p1: a }))));
   }
   function renderFace() {
     faceCv = el('canvas.skc-face__cv', { width: 440, height: 440 });
     drawPortraitInto(faceCv, 440);
     agesStrip = el('div.skc-ages');
-    setTimeout(renderAges, 60);
+    clearTimeout(agesTimer); agesTimer = setTimeout(renderAges, 60);
     const ageVal = el('b', {}, String(st.age));
     const ageSl = el('input.skc-range', { type: 'range', min: 18, max: 40, step: 1, value: st.age });
-    ageSl.oninput = () => { st.age = +ageSl.value; ageVal.textContent = st.age; queueFace(); };
-    ageSl.onchange = queueAges;
+    ageSl.oninput = () => { st.age = +ageSl.value; ageVal.textContent = st.age; syncSub(ageSubtitle()); queueFace(); queueAges(); };
     const sexBtns = el('div.skc-seg', {}, [[false, LANGk === 'en' ? 'Male' : 'Erkek'], [true, LANGk === 'en' ? 'Female' : 'Kadın']].map(([f, lab]) => el('button' + (st.female === f ? '.on' : ''), {
       onclick: () => {
         if (st.female === f) return;
         const keep = { skin: st.genes.skin, skinHue: st.genes.skinHue, eyeColor: st.genes.eyeColor, hairColor: st.genes.hairColor, freckles: st.genes.freckles };
-        st.female = f; rollFace(); Object.assign(st.genes, keep); rollName(); refresh();
+        st.female = f; rollFace(); Object.assign(st.genes, keep); originalHair = keep.hairColor; rollName(); refresh();
       },
     }, lab)));
     const moodBtns = el('div.skc-seg.small', {}, MOODS.map(([m, lab]) => el('button' + (st.mood === m ? '.on' : ''), { onclick: () => { st.mood = m; refresh(); } }, lab)));
     const left = el('div.skc-face__left', {},
-      el('div.skc-face__frame', {}, faceCv, el('div.skc-face__plate', {}, el('span', {}, st.name || '…'), el('small', {}, CULTURES[st.culture].people))),
+      el('div.skc-face__frame', {}, faceCv, el('div.skc-face__plate', {}, el('span', { text: st.name || '…' }), el('small', {}, CULTURES[st.culture].people))),
       el('div.skc-face__row', {}, sexBtns, moodBtns),
       el('label.skc-face__age', {}, el('span', {}, 'Yaş'), ageSl, ageVal),
       el('div.skc-mini', {}, 'Yıllar geçtikçe'), agesStrip);
@@ -692,10 +703,10 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const setG = (k, v) => { st.genes[k] = v; refresh(); };
     if (kind === 'eyeColor') {
       wrap.append(el('span.skc-pick__lab', {}, 'Göz rengi'), el('div.skc-swatches', {}, Object.entries(PORTRAIT_INFO.eyeColors).map(([id, hex]) =>
-        el('button.skc-sw' + (st.genes.eyeColor === hex ? '.on' : ''), { style: { background: hex }, tip: EYE_NAMES[id] || id, onclick: () => setG('eyeColor', hex) }))));
+        el('button.skc-sw' + (st.genes.eyeColor === hex ? '.on' : ''), { style: { background: hex }, 'aria-label': EYE_NAMES[id] || id, 'aria-pressed': String(st.genes.eyeColor === hex), tip: EYE_NAMES[id] || id, onclick: () => setG('eyeColor', hex) }))));
     } else if (kind === 'hairColor') {
-      wrap.append(el('span.skc-pick__lab', {}, 'Saç rengi'), el('div.skc-swatches', {}, HAIR_COLORS.map(hex =>
-        el('button.skc-sw' + (String(st.genes.hairColor).toLowerCase() === hex ? '.on' : ''), { style: { background: hex }, onclick: () => setG('hairColor', hex) }))));
+      wrap.append(el('span.skc-pick__lab', {}, 'Saç rengi'), el('div.skc-swatches', {}, [...new Set([originalHair, ...HAIR_COLORS])].map(hex =>
+        el('button.skc-sw' + (String(st.genes.hairColor).toLowerCase() === hex ? '.on' : ''), { style: { background: hex }, 'aria-label': TXk('Saç rengi') + ' ' + hex, 'aria-pressed': String(st.genes.hairColor === hex), onclick: () => setG('hairColor', hex) }))));
     } else if (kind === 'hairStyle') {
       const own = new Set((st.female ? PORTRAIT_INFO.hairStylesFemale : PORTRAIT_INFO.hairStylesMale)[st.culture] || []);
       wrap.append(el('span.skc-pick__lab', {}, 'Saç biçimi'), el('div.skc-tags', {}, hairStylesFor(st.culture, st.female).map(id =>
@@ -773,10 +784,10 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const kit = pickStartingKit(st.culture, list);
     const C = CULTURES[st.culture];
     const nameIn = el('input.skc-input', { type: 'text', value: st.name, maxlength: 24, spellcheck: 'false', 'aria-label': 'İsim' });
-    nameIn.oninput = () => { st.name = nameIn.value; st.nameTouched = true; plate.textContent = st.name || '…'; updateFoot(); };
+    nameIn.oninput = () => { st.name = nameIn.value; st.nameTouched = true; plate.textContent = st.name || '…'; syncSub(plate.textContent); updateFoot(); };
     const clanIn = el('input.skc-input', { type: 'text', value: st.clanTouched ? st.clanName : TXk(st.clanName), maxlength: 32, spellcheck: 'false', 'aria-label': 'Hanedan adı' });
     clanIn.oninput = () => { st.clanName = clanIn.value; st.clanTouched = true; clanPlate.textContent = st.clanName || '…'; updateFoot(); };
-    const plate = el('span', {}, st.name || '…'), clanPlate = el('small', {}, st.clanName);
+    const plate = el('span', { text: st.name || '…' }), clanPlate = el('small', { text: clanIn.value });
     const story = list.map(b => TXk(b.text)).join(' ');
     const page = el('div.skc-page', {},
       el('div.skc-page__art', {}, portraitCanvas(200, 'skc-page__face'), shieldCanvas(st.banner, 86, 'skc-page__shield')),
@@ -784,7 +795,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('p.skc-page__story', {}, el('span.skc-drop', {}, story.charAt(0)), story.slice(1)),
       el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: CXk(C.people) }))));
     const fields = el('div.skc-fields', {},
-      el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; updateFoot(); } }, '⚄'))),
+      el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; syncSub(plate.textContent); updateFoot(); } }, '⚄'))),
       el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); updateFoot(); } }, '⚄'))));
     const attrs = el('div.skc-sumattrs', {}, ATTRIBUTES.map(a => el('div', { tip: a.desc }, el('b', {}, tot.attrs[a.id]), el('span', {}, a.name))));
     const skills = el('div.skc-sumskills', {}, SKILLS.map(s => {
@@ -808,13 +819,20 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     if (i === 4) return !!(st.name || '').trim() && !!(st.clanName || '').trim();
     return true;
   }
+  function ageSubtitle() {
+    return (LANGk === 'en' ? (st.female ? 'Female' : 'Male') : (st.female ? 'Kadın' : 'Erkek')) + ', ' + st.age;
+  }
+  function syncSub(text) {
+    const sub = rail.querySelector('li.on .skc-steps__sub');
+    if (sub) sub.textContent = text;
+  }
   function renderRail() {
     clear(rail);
     STEPS.forEach((s, i) => {
       const reachable = i <= st.step || STEPS.slice(0, i).every((_, j) => stepValid(j));
-      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? Tt('{p1}/4 seçim', { p1: STAGE_IDS.slice(1).filter(id => st.picks[id]).length }) : i === 2 ? (LANGk === 'en' ? (st.female ? 'Female' : 'Male') : (st.female ? 'Kadın' : 'Erkek')) + ', ' + st.age : i === 3 ? TXk(BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
+      const sub = i === 0 ? CULTURES[st.culture].name : i === 1 ? Tt('{p1}/4 seçim', { p1: STAGE_IDS.slice(1).filter(id => st.picks[id]).length }) : i === 2 ? ageSubtitle() : i === 3 ? TXk(BANNER_OPTIONS.charges.find(c => c.id === st.banner.charge)?.name || '') : (st.name || '');
       rail.append(el('li' + (i === st.step ? '.on' : '') + (i < st.step ? '.done' : ''), {},
-        el('button', { disabled: reachable ? null : true, onclick: () => go(i) }, el('span.skc-steps__num', {}, el('span', {}, ROMAN[i])), el('span.skc-steps__lab', {}, s.label), el('span.skc-steps__sub', {}, sub))));
+        el('button', { disabled: reachable ? null : true, onclick: () => go(i) }, el('span.skc-steps__num', {}, el('span', {}, ROMAN[i])), el('span.skc-steps__lab', {}, s.label), el('span.skc-steps__sub', { text: i === 4 ? sub : TXk(sub) }))));
     });
   }
   function updateFoot() {
@@ -840,6 +858,9 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     pane = fresh; stage.append(fresh); fresh.scrollTop = keepScroll;
     if (animate) requestAnimationFrame(() => requestAnimationFrame(() => fresh.classList.remove('enter')));
     renderRail(); updateFoot();
+    if (rail.scrollWidth > rail.clientWidth) {
+      rail.querySelector('li.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     bd.setStep(st.step + (st.step === 1 ? st.stage * 0.15 : 0));
   }
   function go(i) { if (i === st.step) return; const dir = i > st.step; st.step = clamp(i, 0, STEPS.length - 1); if (st.step === 1 && dir) st.stage = Math.min(st.stage, firstOpenStage()); refresh(true); }
@@ -864,7 +885,9 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function onKey(e) {
     if (!root.isConnected || st.done || (anyPanel && anyPanel())) return;
     const tg = e.target, isText = tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && tg.type === 'text'));
+    if (e.isComposing) return;
     if (e.key === 'Enter') {
+      if (tg?.tagName === 'BUTTON' && root.contains(tg)) return;
       e.preventDefault();
       if (isText && st.step === STEPS.length - 1 && pane) {
         const inputs = [...pane.querySelectorAll('.skc-input')];
@@ -880,7 +903,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       if (o && stg.id !== 'origin') { e.preventDefault(); pane.querySelectorAll('.skc-bgcard')[+e.key - 1]?.click(); }
     }
   }
-  function cleanup() { removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
+  function cleanup() { clearTimeout(agesTimer); removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
   addEventListener('keydown', onKey);
   refresh(false);
   root.classList.add('on');

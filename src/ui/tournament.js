@@ -24,7 +24,7 @@ export const MIN_HP = 40;
 // a fighter's face, from his own blood if he is a lord, from the fighter's own luck otherwise
 function faceOf(e, size = 64) {
   try {
-    const genes = e.hero?.genes || makeGenes(new RNG(e.look || 1), { culture: e.culture, female: !!e.female });
+    const genes = e.genes;
     const src = renderPortrait(genes, { age: e.hero ? undefined : 28, female: e.hero ? e.hero.female : !!e.female, culture: e.culture, size, attire: { tier: e.tier || 3, colors: [e.color, ...(CULTURES[e.culture]?.colors || []).slice(1)] }, frame: true });
     const c = document.createElement('canvas'); c.width = size; c.height = size; c.getContext('2d').drawImage(src, 0, 0, size, size); return c;
   } catch (er) { return el('div.tn-noface'); }
@@ -62,37 +62,41 @@ export function runTournament(ctx, s) {
       const say = (t, cls = '') => { E.log.prepend(el('div.tn-l', { class: cls }, t)); while (E.log.children.length > 80) E.log.lastChild.remove(); };
       function drawBracket(focus = []) {
         clear(E.bracket);
-        // every round stays in view: rounds already fought narrow to make room, the one being fought and the ones
-        // ahead keep their width, so a five-column tree still fits the side panel
+        // Preserve readable names across rounds. Open on the latest column.
         const cur = T.done ? T.rounds.length - 1 : T.round;
-        E.bracket.style.gridTemplateColumns = T.rounds.map((_, i) => i < cur ? 'minmax(0, .78fr)' : 'minmax(0, 1fr)').join(' ');
+        E.bracket.style.gridTemplateColumns = T.rounds.map((_, i) => i < cur ? 'minmax(92px, .78fr)' : 'minmax(110px, 1fr)').join(' ');
         T.rounds.forEach((ids, i) => {
           const col = el('div.tn-col', { class: i < cur ? 'past' : '' }, el('div.tn-colh', {}, ROUND_NAMES[i]));
           for (let k = 0; k < ids.length; k += 2) {
             const pair = el('div.tn-pair', { class: focus.some(f => ids.slice(k, k + 2).includes(f)) ? 'now' : '' });
             for (const id of ids.slice(k, k + 2)) {
               const e = T.entrants.find(x => x.id === id), out = T.rounds[i + 1] && !T.rounds[i + 1].includes(id);
-              pair.append(el('div.tn-ent', { class: (e.isMe ? 'me ' : '') + (out ? 'out ' : '') + (e.hero ? 'lord' : ''), style: { '--c': e.color } }, el('i'), el('span', {}, e.name)));
+              pair.append(el('div.tn-ent', { class: (e.isMe ? 'me ' : '') + (out ? 'out ' : '') + (e.hero ? 'lord' : ''), title: e.name }, el('i', { style: { backgroundColor: e.color } }), el('span', {}, e.name)));
             }
             col.append(pair);
           }
           E.bracket.append(col);
         });
+        E.bracket.scrollLeft = E.bracket.scrollWidth;
         E.round.textContent = T.done ? Tt('Şampiyon belli oldu') : Tt(ROUND_NAMES[T.round]);
       }
       // the colours two fighters wear for one bout, so that the pair can be told apart in the sand
       const tint = new Map();
       function pairUp(a, b) { tint.clear(); if (a && b) tint.set(b.id, sideColours(a.color, b.color)[1]); }
-      const dressed = e => e && tint.has(e.id) && tint.get(e.id) !== e.color ? { ...e, color: tint.get(e.id) } : e;
+      const dressed = e => e ? {
+        ...e, color: tint.get(e.id) || e.color,
+        genes: e.hero?.genes ?? makeGenes(new RNG(e.look || 1), { culture: e.culture, female: !!e.female }),
+      } : e;
       function stage(a, b, opts) { return sc.setFighters(dressed(a), dressed(b), T.disc, opts); }
       function plate(side, e, b, i) {
+        e = dressed(e);
         clear(side); if (!e) { side.hidden = true; return; }
         side.hidden = false; side.style.setProperty('--side', tint.get(e.id) || e.color);
         side.classList.toggle('is-me', !!e.isMe);
         const hp = b ? b.hp[i] : 100, br = b ? b.st[i] : 100, used = b ? b.used[i] : false;
         side.append(el('div.tn-face', {}, faceOf(e, 64)),
           el('div.tn-pbody', {},
-            el('div.tn-name', {}, shieldOf(g, e, 22), el('span', {}, e.name), e.isMe ? el('em', {}, 'Sen') : null),
+            el('div.tn-name', {}, shieldOf(g, e, 22), el('span', { title: e.name }, e.name), e.isMe ? el('em', {}, 'Sen') : null),
             el('div.tn-meta', {}, Tt('Güç {p1}', { p1: e.power }) + (e.hero && !e.isMe ? ' · ' + Tt('soylu') : '')),
             el('div.tn-bar.hp', { title: Tt('Dayanma gücü') }, el('label', {}, 'Can'), el('div', {}, el('span', { style: { width: hp + '%' } })), el('b', {}, String(Math.round(hp)))),
             el('div.tn-bar.st', { title: Tt('Nefes') }, el('label', {}, 'Nefes'), el('div', {}, el('span', { style: { width: br + '%' }, class: br < EXHAUSTED ? 'low' : br < SPECIAL_COST ? 'mid' : '' })), el('b', {}, String(Math.round(br)))),
@@ -116,14 +120,14 @@ export function runTournament(ctx, s) {
           if (a.isMe || b.isMe) { const o = a.isMe ? b : a, [om] = oddsPair(T, meOf(T), o); if (om) list.push({ who: meOf(T), vs: o, odds: om }); continue; }
           const [oa, ob] = oddsPair(T, a, b); if (oa) list.push({ who: a, vs: b, odds: oa }); if (ob) list.push({ who: b, vs: a, odds: ob });
         }
-        if (!betOn || !list.some(x => x.who === betOn.who)) betOn = list[0] || null;
+        betOn = list.find(x => x.who === betOn?.who) || list[0] || null;
         const steps = stakeSteps(T, g.player.gold);
         if (!list.length || steps.length < 2) return null;
-        const sel = el('select.tn-sel', { onchange: e => { betOn = list[+e.target.value]; betOdds = betOn.odds; } },
+        const sel = el('select.tn-sel', { 'aria-label': 'Bahis', onchange: e => { betOn = list[+e.target.value]; betOdds = betOn.odds; } },
           list.map((x, i) => el('option', { value: i, selected: x === betOn }, `${x.who.isMe ? Tt('Kendine') : x.who.name} (${Tt('karşısında')} ${x.vs.name}) · ${x.odds.toFixed(1)}×`)));
         betOdds = betOn.odds;
-        const stakeRow = el('div.tn-stakes', {}, steps.map(v => el('button.tn-chip' + (v === stake ? '.on' : ''), { type: 'button', onclick: ev => { stake = v; ev.currentTarget.parentNode.querySelectorAll('.tn-chip').forEach(x => x.classList.toggle('on', x === ev.currentTarget)); } }, v ? fmt(v) : Tt('Yok'))));
         if (!steps.includes(stake)) stake = 0;
+        const stakeRow = el('div.tn-stakes', {}, steps.map(v => el('button.tn-chip' + (v === stake ? '.on' : ''), { type: 'button', onclick: ev => { stake = v; ev.currentTarget.parentNode.querySelectorAll('.tn-chip').forEach(x => x.classList.toggle('on', x === ev.currentTarget)); } }, v ? fmt(v) : Tt('Yok'))));
         return el('div.tn-bet', {}, el('label', {}, 'Bahis'), sel, stakeRow, el('div.tn-betnote.muted', {}, Tt('Bahisçi her eşleşmeyi sınar ve payını alır. Kendi aleyhine bahis yok.')));
       }
       function takeStake() {
@@ -196,7 +200,7 @@ export function runTournament(ctx, s) {
         const it = bout.pending, m = meOf(T); bout.pending = null;
         const r = exchange(T, bout, k, it.move, { playerSide: 0 });
         if (r.outcome === 'a') wonEx++;
-        const phrase = r.outcome === 'a' ? (isSpecial(k) ? Tt('{p1} tuttu!', { p1: Tt(T.disc.special.name) }) : Tt('Açığını yakaladın!')) : r.outcome === 'b' ? (isSpecial(it.move) ? Tt('{p1} seni hazırlıksız yakaladı!', { p1: Tt(T.disc.special.name) }) : Tt('Seni okudu!')) : Tt('Silahlar birbirine kilitlendi.');
+        const phrase = r.outcome === 'a' ? (isSpecial(k) ? Tt('{p1} tuttu!', { p1: Tt(T.disc.special.name) }) : Tt('Açığını yakaladın!')) : r.outcome === 'b' ? (isSpecial(it.move) ? Tt('{p1} seni hazırlıksız yakaladı!', { p1: Tt(T.disc.special.name) }) : Tt('Seni okudu!')) : T.disc.weapon === 'wrestle' ? Tt('Pehlivanlar birbirine kenetlendi.') : Tt('Silahlar birbirine kilitlendi.');
         say(`${Tt(moveName(T, r.moveA))} · ${Tt(moveName(T, r.moveB))}: ${phrase} (${Tt('vurdun {p1}, yedin {p2}', { p1: r.dA, p2: r.dB })})`, r.outcome === 'a' ? 'good' : r.outcome === 'b' ? 'bad' : 'muted');
         if (r.favourDelta <= -6) say(Tt('Kalabalık ıslık çalıyor: geri çekilenden hoşlanmazlar.'), 'bad');
         else if (r.favourDelta >= 7) say(Tt('Kalabalık ayağa kalktı!'), 'good');
@@ -331,7 +335,8 @@ export function runTournament(ctx, s) {
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); return leave(); }
         if (busy) return;
-        if (st === 'bout' && bout && !bout.over && /^[1-4]$/.test(e.key)) { const k = [...STANCE_IDS, 'special'][+e.key - 1]; if (canMove(bout, 0, k)) choose(k); return; }
+        if (e.target?.matches?.('select, input, button') && e.key === 'Enter') return;
+        if (st === 'bout' && bout && !bout.over && E.ctl.querySelector('.tn-move') && /^[1-4]$/.test(e.key)) { const k = [...STANCE_IDS, 'special'][+e.key - 1]; if (canMove(bout, 0, k)) choose(k); return; }
         if (e.key === 'Enter') { const b = (E.results.hidden ? E.ctl : E.results).querySelector('.tn-btn.primary'); if (b && !b.closest('[hidden]')) { e.preventDefault(); b.click(); } }
       }
       addEventListener('keydown', onKey);

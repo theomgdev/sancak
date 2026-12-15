@@ -41,16 +41,49 @@ export function fieldMesh(seed, terrain, rect, siege) {
 
 // A continuous frame for the two formations, including standard bearers. Reserve
 // space for both the top plates and the card hand, independent of screen ratio.
-export function fieldFrame(stacks, width, height, pitch) {
+export function fieldFrame(stacks, width, height, pitch, space = null) {
   let l = Infinity, r = -Infinity, a = Infinity, b = -Infinity;
   for (const v of stacks) {
     if (v.gone || v.routing) continue;
     l = Math.min(l, v.ax - v.w / 2); r = Math.max(r, v.ax + v.w / 2);
-    a = Math.min(a, v.ay - v.d / 2); b = Math.max(b, v.ay + v.d / 2);
+    const lift = v.onWall ? (space?.wall || 0) / pitch : 0;
+    a = Math.min(a, v.ay - v.d / 2 - lift); b = Math.max(b, v.ay + v.d / 2 - lift);
   }
   if (b < a) return null;
+  if (space) {
+    const top = a * pitch - 42, base = b * pitch + 6;
+    const gap = Math.max(60, space.bottom - space.top);
+    const z = Math.min(3.6, (width - 24) / (r - l + 50), gap / (base - top));
+    const offset = (height * .53 - (space.top + gap / 2)) / z;
+    return { x: (l + r) / 2, y: ((top + base) / 2 + offset) / pitch, z };
+  }
   const z = Math.min(3.6, width * 0.58 / (r - l + 50), height * 0.56 / ((b - a) * pitch + 52));
   return { x: (l + r) / 2, y: (a + b) / 2 + (height * 0.064 / z - 14) / pitch, z };
+}
+
+// A lord can bring many tiny contingents of the same class. Reserve one
+// standard for the strongest group of each class, even for a very small party.
+export function standardRanks(stacks) {
+  const ranks = new Map();
+  for (const stack of stacks) {
+    if (stack.gone || stack.routing) continue;
+    let count = 0;
+    for (const s of stack.sprites) if (s.st === 0) count++;
+    if (count > (ranks.get(stack.cls)?.count || 0)) ranks.set(stack.cls, { stack, count });
+  }
+  return Array.from(ranks.values(), r => r.stack);
+}
+
+// Choose by slot, never by the jittered screen position. The cloth stays
+// attached to one figure as the formation moves or a rank disappears.
+export function standardBearer(rank) {
+  let best = null, score = Infinity;
+  for (const s of rank.sprites) {
+    if (s.st !== 0) continue;
+    const d = s.ox ** 2 + (s.oy + rank.dir * rank.d / 2) ** 2;
+    if (d < score) { best = s; score = d; }
+  }
+  return best;
 }
 
 const vertex = `#version 300 es

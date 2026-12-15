@@ -55,22 +55,22 @@
 .battle-root .bt-banner canvas { display: block; width: 40px; height: 52px; }
 .battle-root .bt-portrait { flex: none; width: 56px; height: 56px; padding: 2px; background: var(--b-gold); clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
 .battle-root .bt-portrait canvas { display: block; width: 52px; height: 52px; }
-.battle-root .bt-sidebody { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.battle-root .bt-sidebody { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
 .battle-root .bt-name {
   font-family: var(--b-display); font-variant: small-caps; letter-spacing: .06em; font-size: 19px; line-height: 1.05;
   color: var(--b-vel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 #000;
 }
 .battle-root .bt-leader { font-size: 13px; color: var(--b-vel2); opacity: .92; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.battle-root .bt-count { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: var(--b-veld); }
+.battle-root .bt-count { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; font-size: 12px; color: var(--b-veld); }
 .battle-root .bt-right .bt-count { justify-content: flex-end; }
 .battle-root .bt-count b { font-family: var(--b-display); font-size: 22px; font-weight: normal; color: var(--b-goldh); line-height: 1; transition: color .3s; }
-.battle-root .bt-count i { color: var(--b-oxh); font-style: italic; }
+.battle-root .bt-count i { color: #efa18b; font-style: italic; }
 .battle-root .bt-bar { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
 .battle-root .bt-right .bt-bar { grid-template-columns: 1fr 74px; }
 .battle-root .bt-right .bt-bar label { order: 2; }
 .battle-root .bt-bar label { font-family: var(--b-display); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--b-veld); }
 .battle-root .bt-bar > div {
-  position: relative; height: 9px; min-width: 96px; background: #0c0a08;
+  position: relative; height: 9px; min-width: 0; background: #0c0a08;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 1px rgba(184,144,62,.38);
 }
 .battle-root .bt-bar > div::after {
@@ -105,7 +105,7 @@
 
 /* ---------------------------------------------------------------- chronicle */
 .battle-root .bt-chronicle {
-  position: absolute; right: 18px; top: 150px; width: 300px; max-height: calc(100% - 420px); min-height: 120px;
+  position: absolute; right: 18px; top: var(--bt-head,150px); width: 300px; max-height: calc(100% - 420px); min-height: 120px;
   display: flex; flex-direction: column;
   color: var(--b-ink); background: var(--b-fibre), var(--b-grain), linear-gradient(170deg, #efe5cd, #ddcfab 70%, #cdbd95);
   box-shadow: 0 10px 26px rgba(0,0,0,.55), inset 0 0 30px rgba(110,80,40,.35), inset 0 0 0 1px rgba(80,56,30,.35);
@@ -154,7 +154,7 @@
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 16px; align-items: end;
   transition: transform .5s ease, opacity .5s;
 }
-.battle-root .bt-intel { grid-column: 1 / -1; text-align: center; font-style: italic; font-size: 14px; color: var(--b-vel2); text-shadow: 0 1px 3px #000; min-height: 18px; }
+.battle-root .bt-intel { grid-column: 1 / -1; text-align: center; font-style: italic; font-size: 14px; color: var(--b-vel2); text-shadow: 0 1px 3px #000; min-height: 18px; margin-bottom: 7px; }
 .battle-root .bt-intel::before { content: "❧ "; color: var(--b-gold); font-style: normal; }
 .battle-root .bt-intel:empty::before { content: ""; }
 .battle-root .bt-tactics { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: flex-end; }
@@ -192,10 +192,10 @@
 .battle-root .bt-cname { font-family: var(--b-display); font-variant: small-caps; letter-spacing: .05em; font-size: 17px; line-height: 1.05; color: #1e1710; }
 .battle-root .bt-cdesc { font-size: 12.5px; line-height: 1.25; color: #3a2e20; }
 .battle-root .bt-card.is-off .bt-cdesc { font-style: italic; color: var(--b-ox); }
-.battle-root .bt-chint { font-size: 11px; line-height: 1.2; font-style: italic; color: var(--b-ver); border-top: 1px solid rgba(90,62,34,.3); padding-top: 4px; }
+.battle-root .bt-chint { font-size: 11.5px; line-height: 1.2; font-style: italic; color: #284d43; border-top: 1px solid rgba(90,62,34,.3); padding-top: 4px; }
 .battle-root .bt-chint:empty { display: none; }
 .battle-root .bt-rec {
-  position: absolute; left: -2px; top: -1px; padding: 1px 8px 1px 12px; font-family: var(--b-display); font-size: 9.5px; letter-spacing: .1em;
+  position: absolute; left: 0; top: 0; padding: 2px 9px 2px 11px; font-family: var(--b-display); font-size: 10px; line-height: 1.1; letter-spacing: .04em;
   text-transform: uppercase; color: #f3e6c6; background: var(--b-ver);
   clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
@@ -295,8 +295,7 @@
   .battle-root .bt-bottom { grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; }
   .battle-root .bt-tactics { flex-wrap: nowrap; align-items: stretch; gap: clamp(4px, .6vw, 10px); }
   .battle-root .bt-card { min-width: 0; overflow-wrap: anywhere; }
-  .battle-root .bt-rec { max-width: calc(100% - 31px); font-size: 9px; line-height: 1.05; }
-  .battle-root .is-rec .bt-icon { margin-top: 9px; height: 21px; }
+  .battle-root .bt-rec { font-size: 9px; }
 }
 @media (min-width: 901px) and (max-width: 1180px) {
   .battle-root .bt-bottom { padding-inline: 9px; }
@@ -337,7 +336,7 @@
   color: #ffedc8;
 }
 .battle-root.is-playing .bt-tactics { opacity: 0; transform: translateY(48px); }
-.battle-root .bt-card:focus-visible { outline: 2px solid #ffe198; outline-offset: 3px; }
+.battle-root .bt-card:focus-visible::after { border: 2px solid var(--b-ver); }
 @media (min-width: 1380px) and (min-height: 840px) {
   .battle-root .bt-cdesc { font-size: 14px; }
   .battle-root .bt-card { width: clamp(170px,11.8vw,202px); }
@@ -348,6 +347,84 @@
 
 .battle-root .bt-chronicle h3 button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: none; cursor: pointer; }
 .battle-root .bt-chronicle h3 button::after { content: '  ▴'; }
-.battle-root .bt-chronicle.folded { min-height: 0; padding-bottom: 4px; width: min(210px, 28vw); }
+.battle-root .bt-chronicle.folded { min-height: 0; padding-bottom: 4px; width: min(176px, 24vw); }
+.battle-root .bt-chronicle.folded h3 { padding: 6px 10px 3px; font-size: 15px; }
 .battle-root .bt-chronicle.folded h3 button::after { content: '  ▾'; }
 .battle-root .bt-chronicle.folded .bt-log { display: none; }
+
+/* The advice is an extra row above the icon. Leave room even when a
+   translated ribbon spans three lines or a fallback font is wider. */
+.battle-root .bt-bottom { background: linear-gradient(transparent, #15130fba 45%, #15130ff2); }
+.battle-root.is-playing .bt-bottom { background: none; }
+.battle-root .bt-card { grid-template-columns: minmax(0,1fr); }
+.battle-root .is-rec .bt-rec { position: static; grid-area: 1 / 1; align-self: start; justify-self: start;
+  margin: -14px 0 0 -12px; max-width: calc(100% - 10px); }
+.battle-root .is-rec .bt-icon { grid-area: 2 / 1; margin-top: 0; height: 22px; }
+.battle-root .is-rec { grid-template-rows: auto auto auto 1fr auto; }
+.battle-root .bt-rsheet h2 { padding-inline: 80px; overflow-wrap: anywhere; }
+.battle-root .bt-rside { min-width: 0; }
+.battle-root .bt-rside h4 { overflow-wrap: anywhere; }
+.battle-root .bt-rside th { letter-spacing: .065em; }
+@media (max-width: 1240px) {
+  .battle-root .bt-top { gap: 10px; padding-inline: 10px; }
+  .battle-root .bt-side { gap: 7px; padding-inline: 10px; }
+  .battle-root .bt-siege { max-width: 295px; gap: 2px 9px; }
+  .battle-root .bt-portrait { width: 44px; height: 44px; }
+  .battle-root .bt-portrait canvas { width: 40px; height: 40px; }
+  .battle-root .bt-bar label { letter-spacing: .07em; }
+  .battle-root .bt-bar { grid-template-columns: 65px 1fr; }
+  .battle-root .bt-right .bt-bar { grid-template-columns: 1fr 65px; }
+  .battle-root .bt-name { font-size: 17px; letter-spacing: .025em; }
+}
+@media (max-width: 1180px) {
+  .battle-root .is-rec .bt-rec { margin-left: -10px; }
+  .battle-root .bt-chint { font-size: 11px; }
+}
+@media (max-width: 900px) {
+  .battle-root .bt-top { gap: 4px; padding: 6px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .battle-root .bt-side { padding-block: 7px; }
+  .battle-root .bt-sidebody { gap: 1px; }
+  .battle-root .bt-mid { padding: 2px 12px 6px; min-width: 0; justify-self: center; }
+  .battle-root .bt-phase b { font-size: 21px; }
+  .battle-root .bt-siege { max-width: none; font-size: 10px; }
+  .battle-root .bt-bottom { padding: 0 7px 8px; gap: 4px; grid-template-columns: minmax(0,1fr); }
+  .battle-root .bt-tactics { gap: 5px; align-items: stretch; }
+  .battle-root .bt-card { padding: 10px; width: min(15.8%, 136px); grid-template-rows: auto 1fr auto; overflow-wrap: anywhere; }
+  .battle-root .is-rec { grid-template-rows: auto auto 1fr auto; }
+  .battle-root .is-rec .bt-rec { margin-top: -10px; font-size: 9px; }
+  .battle-root .bt-icon, .battle-root .is-rec .bt-icon { height: 21px; width: 21px; }
+  .battle-root .bt-key { width: 17px; height: 17px; }
+  .battle-root .bt-cname { font-size: 14px; }
+  .battle-root .bt-actions button { font-size: 14px; padding: 10px; }
+  .battle-root .bt-rsheet h2 { font-size: 42px; }
+}
+@media (max-width: 680px) {
+  .battle-root .bt-portrait, .battle-root .bt-actions kbd { display: none; }
+  .battle-root .bt-banner, .battle-root .bt-banner canvas { width: 24px; height: 32px; }
+  .battle-root .bt-name { font-size: 15px; }
+  .battle-root .bt-side.is-player .bt-name::after { letter-spacing: .06em; }
+  .battle-root .bt-count b { font-size: 18px; }
+  .battle-root .bt-bar label { font-size: 9px; letter-spacing: .02em; }
+  .battle-root .bt-bar { grid-template-columns: 54px 1fr; gap: 3px; }
+  .battle-root .bt-right .bt-bar { grid-template-columns: 1fr 54px; }
+  .battle-root .bt-actions { gap: 4px; }
+  .battle-root .bt-actions button { min-width: 0; flex: 1; justify-content: center; letter-spacing: .02em; padding-inline: 5px; }
+  .battle-root .bt-tactics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .battle-root .bt-tactics:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .battle-root .bt-spectate { grid-column: 1 / -1; }
+  .battle-root .bt-card { width: auto; }
+  .battle-root .bt-card.is-sel, .battle-root .bt-card:hover:not(:disabled), .battle-root .bt-card:focus-visible { transform: none; }
+  .battle-root .bt-intel:not(:empty) { padding: 3px 12px; margin: 0; }
+  .battle-root .bt-results { padding: 8px; grid-template-columns: minmax(0,1fr); }
+  .battle-root .bt-rsheet { padding: 22px 18px; max-height: calc(100dvh - 16px); }
+  .battle-root .bt-rsheet::before { inset: 9px; }
+  .battle-root .bt-rsheet h2 { padding-inline: 35px; font-size: 34px; }
+  .battle-root .bt-seal { width: 32px; height: 32px; right: 17px; top: 15px; }
+  .battle-root .bt-seal::after { font-size: 16px; }
+  .battle-root .bt-rtag { letter-spacing: .1em; font-size: 11px; }
+  .battle-root .bt-rside th { font-size: 9px; letter-spacing: 0; }
+  .battle-root .bt-rside :is(th, td) { padding-inline: 2px; }
+  .battle-root .bt-rspoils { gap: 4px; }
+  .battle-root .bt-rspoils > div { min-width: 0; flex: 1; padding: 6px 2px; }
+  .battle-root .bt-rspoils label { font-size: 10px; letter-spacing: .05em; }
+}
