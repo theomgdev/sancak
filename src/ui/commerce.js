@@ -57,7 +57,8 @@ export function openWorkshops(ctx, s, onChange) {
           el('div.sk-ws__flow', {}, el('span', {}, goodsLine(def.inputs)), el('span.arr', {}, ' ⟶ '), el('span', {}, goodsLine(def.outputs)), el('span.muted', {}, (' ' + Tt('(×{p1}/gün)', { p1: (w.level || 1) * 2 })))),
           el('div.sk-ws__row', {}, owner(w),
             el('span', { class: 'sk-ws__est ' + (est.profit >= 0 ? 'pos' : 'neg') }, Tt('Tahmini: {p1}{p2}/gün', { p1: est.profit >= 0 ? '+' : '', p2: fmt(est.profit) })),
-            est.short.length ? el('span.sk-chip.red', {}, Tt('Eksik: {p1}', { p1: est.short.map(gid => Tt(GOODS[gid]?.name || gid)).join(', ') })) : null),
+            est.short.length ? el('span.sk-chip.red', {}, Tt('Eksik: {p1}', { p1: est.short.map(gid => Tt(GOODS[gid]?.name || gid)).join(', ') })) : null,
+            isMine && w.idle ? el('span.sk-chip.red', { tip: 'Zarar eden bir günü karşılayacak paran yok. Kesen dolunca usta kapıyı yeniden açar.' }, 'Durdu') : null),
           el('div.sk-ws__row', {}, el('span.muted', {}, 'Son 14 gün'), spark(w.history || []))),
         el('div.sk-ws__acts', {}, ...actions(w)));
       grid.append(card);

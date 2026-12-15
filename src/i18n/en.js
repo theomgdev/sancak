@@ -7749,6 +7749,10 @@ export default {
   "<p class=\"neg\">Berabere. Masanın âdeti: {p1} altın masayı kuranda kalır.</p>": "<p class=\"neg\">A tie. By the table's custom, {p1} gold goes to the house.</p>",
   "Bu gece kesesini yeterince hafiflettin. Karşındaki kalkıp gitti; masaya kimse oturmuyor.": "You've lightened enough purses tonight. Your opponent got up and left; nobody else sits down.",
   "Mumlar dibine indi. Bu masa bir gecede üç elden fazla oynamaz; yarın yine gel.": "The candles have burned low. This table plays no more than three hands a night; come back tomorrow.",
+  "{p1} şehrindeki {p2} durdu: kesende bugünkü malzemeyi karşılayacak para yok. Usta kapıyı kapattı, para gelince yeniden açar.": "Your {p2} in {p1} has stopped: your purse can't cover today's materials. The foreman has shut the door and will open again once there is money.",
+  "{p1} şehrindeki {p2} yeniden çalışıyor.": "Your {p2} in {p1} is working again.",
+  "Zarar eden bir günü karşılayacak paran yok. Kesen dolunca usta kapıyı yeniden açar.": "You can't cover a losing day. The foreman opens again once your purse fills.",
+  "Durdu": "Stopped",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

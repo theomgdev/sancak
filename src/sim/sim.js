@@ -936,6 +936,15 @@ export class Sim {
         // workshops
         ensureWorkshops(g, s);
         for (const w of s.workshops) {
+          // A losing day is paid from the owner purse. When the purse cannot cover it, the foreman
+          // buys no materials and the looms stand still: no debt, no output, one word to the owner.
+          const mine = w.owner === 'player', est = mine ? workshopDay(this, s, w, false).profit : 0;
+          if (mine && est < 0 && g.player.gold < -est) {
+            w.lastProfit = 0; (w.history ||= []).push(0); if (w.history.length > 14) w.history.shift();
+            if (!w.idle) g.notify(Tt('{p1} şehrindeki {p2} durdu: kesende bugünkü malzemeyi karşılayacak para yok. Usta kapıyı kapattı, para gelince yeniden açar.', { p1: s.name, p2: WORKSHOP_INDEX[w.type]?.name || 'atölyen' }), 'war', { type: 'settlement', id: s.id });
+            w.idle = true; continue;
+          }
+          if (w.idle) { w.idle = false; if (mine) g.notify(Tt('{p1} şehrindeki {p2} yeniden çalışıyor.', { p1: s.name, p2: WORKSHOP_INDEX[w.type]?.name || 'atölyen' }), 'info', { type: 'settlement', id: s.id }); }
           const { profit } = workshopDay(this, s, w, true);
           w.lastProfit = profit;
           (w.history ||= []).push(profit); if (w.history.length > 14) w.history.shift();
