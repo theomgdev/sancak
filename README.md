@@ -1,10 +1,18 @@
 # Sancak
 
-**An endless medieval sandbox RPG that runs in your browser.** Raise a band, trade between towns, swear an oath to a ruler or carve out your own realm, marry, raise heirs, and watch a procedurally generated world of kingdoms, clans and lords live on around you.
+[**Play in your browser**](https://theomgdev.github.io/sancak/) · [How the world works](https://theomgdev.github.io/projects/sancak/) · [Türkçe](README_TR.md)
 
-▶ **Play:** https://theomgdev.github.io/sancak/ (desktop Chrome, Edge or Firefox recommended)
+[![Sancak title screen with a mountain citadel at sunset](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)
 
-**English** · [Türkçe](README_TR.md)
+Start with a small company at a town gate. Take wool to the next market, back a claimant in a restless province or follow a rumour to a ruined sanctuary. A generation later, your heir will live with your decisions.
+
+Sancak is a single-player medieval sandbox RPG inspired by Anatolia. It runs in JavaScript and WebGL, with an illustrated atlas available on devices without WebGL. No install or account required. Campaigns stay in your browser profile.
+
+| Gelanburg on the river | Dotekkent after sunset |
+| --- | --- |
+| ![A bridge at Gelanburg](docs/gallery/gelanburg.jpg) | ![Lamplight on the wooden walls of Dotekkent](docs/gallery/dotekkent.jpg) |
+
+Press **H** to pause and hide the interface, **M** for the atlas and **F** to find your company again. For the best view, use a desktop browser.
 
 ## What it is
 

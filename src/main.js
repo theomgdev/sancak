@@ -425,7 +425,7 @@ function onMapHover(pick, ev) {
   else if (q) hoverTip.append(partyTip(q));
   else { hoverTip.classList.remove('on'); return; }
   hoverTip.classList.add('on');
-  const x = Math.min(ev.clientX + 18, innerWidth - hoverTip.offsetWidth - 10), y = Math.min(ev.clientY + 16, innerHeight - hoverTip.offsetHeight - 10);
+  const x = Math.max(6, Math.min(ev.clientX + 18, innerWidth - hoverTip.offsetWidth - 10)), y = Math.max(6, Math.min(ev.clientY + 16, innerHeight - hoverTip.offsetHeight - 10));
   hoverTip.style.transform = `translate(${x}px,${y}px)`;
 }
 const KIND_TR = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Haydut sığınağı' };
