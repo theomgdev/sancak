@@ -17,15 +17,15 @@ const other = k => (k === 'attacker' ? 'defender' : 'attacker');
 // cat: matchup category. melee/ranged: per-man weight. guard: toughness weight.
 // arrowTaken: multiplier on missile damage received.
 export const CLASSES = {
-  inf:    { name: 'Piyade',          cat: 'inf',    melee: 1.00, ranged: 0,    guard: 1.00, arrowTaken: 1.00, mounted: false },
-  spear:  { name: 'Mızrakçı',        cat: 'spear',  melee: 0.95, ranged: 0,    guard: 1.05, arrowTaken: 0.95, mounted: false },
-  shield: { name: 'Kalkanlı',        cat: 'shield', melee: 0.90, ranged: 0,    guard: 1.25, arrowTaken: 0.50, mounted: false },
-  arc:    { name: 'Okçu',            cat: 'ranged', melee: 0.50, ranged: 1.00, guard: 0.75, arrowTaken: 1.15, mounted: false },
-  xbow:   { name: 'Tatarcı',         cat: 'ranged', melee: 0.55, ranged: 1.10, guard: 0.85, arrowTaken: 0.95, mounted: false, pierce: 1.35 },
-  cav:    { name: 'Süvari',          cat: 'cav',    melee: 1.35, ranged: 0,    guard: 1.00, arrowTaken: 0.90, mounted: true },
-  hcav:   { name: 'Ağır Süvari',     cat: 'cav',    melee: 1.60, ranged: 0,    guard: 1.30, arrowTaken: 0.65, mounted: true },
-  harc:   { name: 'Atlı Okçu',       cat: 'harc',   melee: 0.70, ranged: 0.95, guard: 0.85, arrowTaken: 0.75, mounted: true },
-  skirm:  { name: 'Akıncı Yayası',   cat: 'ranged', melee: 0.75, ranged: 0.80, guard: 0.80, arrowTaken: 1.00, mounted: false },
+  inf:    { name: 'Piyade',          cat: 'inf',    melee: 1.08, ranged: 0,    guard: 1.05, arrowTaken: 1.00, mounted: false },
+  spear:  { name: 'Mızrakçı',        cat: 'spear',  melee: 1.12, ranged: 0,    guard: 1.22, arrowTaken: 0.90, mounted: false },
+  shield: { name: 'Kalkanlı',        cat: 'shield', melee: 0.98, ranged: 0.45, guard: 1.26, arrowTaken: 0.50, mounted: false },
+  arc:    { name: 'Okçu',            cat: 'ranged', melee: 0.55, ranged: 1.16, guard: 0.82, arrowTaken: 1.10, mounted: false },
+  xbow:   { name: 'Tatarcı',         cat: 'ranged', melee: 0.55, ranged: 1.12, guard: 0.86, arrowTaken: 0.95, mounted: false, pierce: 1.35 },
+  cav:    { name: 'Süvari',          cat: 'cav',    melee: 1.26, ranged: 0,    guard: 0.98, arrowTaken: 0.90, mounted: true },
+  hcav:   { name: 'Ağır Süvari',     cat: 'cav',    melee: 1.36, ranged: 0,    guard: 1.15, arrowTaken: 0.70, mounted: true },
+  harc:   { name: 'Atlı Okçu',       cat: 'harc',   melee: 0.72, ranged: 1.00, guard: 0.88, arrowTaken: 0.78, mounted: true },
+  skirm:  { name: 'Akıncı Yayası',   cat: 'ranged', melee: 0.92, ranged: 1.00, guard: 0.96, arrowTaken: 0.92, mounted: false },
 };
 const CLS_IDS = Object.keys(CLASSES);
 const RANGED_CLS = new Set(['arc', 'xbow', 'harc', 'skirm']);
@@ -33,15 +33,15 @@ const FOOT_LINE = new Set(['inf', 'spear', 'shield']);
 
 // Melee effectiveness of attacker class vs target category.
 const MATCH = {
-  inf:    { inf: 1.00, spear: 1.05, shield: 0.90, ranged: 1.30, cav: 0.85, harc: 0.40 },
-  spear:  { inf: 0.95, spear: 1.00, shield: 0.90, ranged: 1.20, cav: 1.75, harc: 0.50 },
-  shield: { inf: 1.05, spear: 1.05, shield: 1.00, ranged: 1.20, cav: 1.00, harc: 0.40 },
+  inf:    { inf: 1.00, spear: 1.05, shield: 0.95, ranged: 1.30, cav: 0.95, harc: 0.45 },
+  spear:  { inf: 0.95, spear: 1.00, shield: 0.90, ranged: 1.20, cav: 1.75, harc: 0.55 },
+  shield: { inf: 1.05, spear: 1.05, shield: 1.00, ranged: 1.20, cav: 1.08, harc: 0.45 },
   arc:    { inf: 0.80, spear: 0.80, shield: 0.70, ranged: 1.00, cav: 0.60, harc: 0.60 },
   xbow:   { inf: 0.85, spear: 0.85, shield: 0.75, ranged: 1.00, cav: 0.70, harc: 0.60 },
-  cav:    { inf: 1.15, spear: 0.60, shield: 0.90, ranged: 1.85, cav: 1.00, harc: 0.80 },
-  hcav:   { inf: 1.25, spear: 0.65, shield: 1.00, ranged: 1.95, cav: 1.10, harc: 0.75 },
+  cav:    { inf: 1.10, spear: 0.60, shield: 0.88, ranged: 1.85, cav: 1.00, harc: 0.80 },
+  hcav:   { inf: 1.15, spear: 0.60, shield: 0.92, ranged: 1.90, cav: 1.08, harc: 0.75 },
   harc:   { inf: 0.80, spear: 0.60, shield: 0.70, ranged: 1.30, cav: 0.70, harc: 1.00 },
-  skirm:  { inf: 0.90, spear: 0.90, shield: 0.80, ranged: 1.20, cav: 0.80, harc: 0.70 },
+  skirm:  { inf: 0.92, spear: 0.92, shield: 0.85, ranged: 1.20, cav: 0.85, harc: 0.70 },
 };
 // Melee target preference (who a class tends to end up fighting).
 const PREF_FOOT = { inf: 1.6, spear: 1.6, shield: 1.7, ranged: 0.55, cav: 0.8, harc: 0.25 };
@@ -52,13 +52,13 @@ const PREF_RANGED = { inf: 1.3, spear: 1.3, shield: 1.3, ranged: 0.9, cav: 1.1, 
 // Terrain, weather, time
 export const TERRAIN = {
   plains: { name: 'Ova',          gen: 'açık ovada',       mounted: 1.10, ranged: 1.00, tempo: 1.00, frontage: 1.00, defBonus: 1.00, defRanged: 1.00, open: true,  harc: 1.10 },
-  forest: { name: 'Orman',        gen: 'sık ormanda',      mounted: 0.65, ranged: 0.75, tempo: 0.90, frontage: 0.75, defBonus: 1.10, defRanged: 1.05, open: false, harc: 0.70 },
-  hills:  { name: 'Tepeler',      gen: 'engebeli tepelerde', mounted: 0.88, ranged: 1.05, tempo: 0.90, frontage: 0.90, defBonus: 1.18, defRanged: 1.18, open: false, harc: 0.90 },
-  snow:   { name: 'Karlı Düzlük', gen: 'karlı düzlükte',   mounted: 0.80, ranged: 0.92, tempo: 0.80, frontage: 1.00, defBonus: 1.05, defRanged: 1.00, open: true,  harc: 0.90 },
+  forest: { name: 'Orman',        gen: 'sık ormanda',      mounted: 0.58, ranged: 0.75, tempo: 0.90, frontage: 0.75, defBonus: 1.10, defRanged: 1.05, open: false, harc: 0.65 },
+  hills:  { name: 'Tepeler',      gen: 'engebeli tepelerde', mounted: 0.76, ranged: 1.05, tempo: 0.90, frontage: 0.90, defBonus: 1.18, defRanged: 1.18, open: false, harc: 0.82 },
+  snow:   { name: 'Karlı Düzlük', gen: 'karlı düzlükte',   mounted: 0.76, ranged: 0.92, tempo: 0.80, frontage: 1.00, defBonus: 1.05, defRanged: 1.00, open: true,  harc: 0.85 },
   desert: { name: 'Çöl',          gen: 'kızgın çölde',     mounted: 1.05, ranged: 1.00, tempo: 0.95, frontage: 1.05, defBonus: 1.00, defRanged: 1.00, open: true,  harc: 1.15, heavy: 0.90 },
   steppe: { name: 'Bozkır',       gen: 'uçsuz bozkırda',   mounted: 1.15, ranged: 1.00, tempo: 1.05, frontage: 1.15, defBonus: 0.95, defRanged: 1.00, open: true,  harc: 1.25 },
-  marsh:  { name: 'Bataklık',     gen: 'çamurlu bataklıkta', mounted: 0.60, ranged: 0.95, tempo: 0.75, frontage: 0.80, defBonus: 1.10, defRanged: 1.00, open: false, harc: 0.65 },
-  taiga:  { name: 'Tayga',        gen: 'karanlık taygada', mounted: 0.75, ranged: 0.85, tempo: 0.85, frontage: 0.80, defBonus: 1.08, defRanged: 1.05, open: false, harc: 0.75 },
+  marsh:  { name: 'Bataklık',     gen: 'çamurlu bataklıkta', mounted: 0.55, ranged: 0.95, tempo: 0.75, frontage: 0.80, defBonus: 1.10, defRanged: 1.00, open: false, harc: 0.60 },
+  taiga:  { name: 'Tayga',        gen: 'karanlık taygada', mounted: 0.68, ranged: 0.85, tempo: 0.85, frontage: 0.80, defBonus: 1.08, defRanged: 1.05, open: false, harc: 0.70 },
 };
 export const WEATHER = {
   clear: { name: 'Açık',   bow: 1.00, xbow: 1.00, tempo: 1.00, mounted: 1.00, vis: 1.0 },
@@ -104,13 +104,13 @@ export const TACTICS = {
     mods: { melee: { '*': 1.05, cav: 1.3, hcav: 1.3, harc: 1.15 }, ranged: { '*': 0.85 }, taken: { '*': 1.02 } }, tempo: 1.1, req: { minMen: 24 } }),
   volley: T({ id: 'volley', name: 'Ok Yağmuru', icon: P.volley, siege: 'both',
     desc: 'Okçular gökyüzünü karartır, piyade yerinde bekler. Hücuma ve süvari baskınına açıktır.',
-    mods: { melee: { '*': 0.55, cav: 0.7, hcav: 0.7 }, ranged: { '*': 1.65 }, taken: { '*': 0.95, arc: 1.15, xbow: 1.1 } }, tempo: 0.85, req: { ranged: 0.1 } }),
+    mods: { melee: { '*': 0.62, cav: 0.75, hcav: 0.75 }, ranged: { '*': 1.78 }, taken: { '*': 0.92, arc: 1.08, xbow: 1.04 } }, tempo: 0.85, req: { ranged: 0.1 } }),
   cavalry: T({ id: 'cavalry', name: 'Süvari Baskını', icon: P.cavalry, siege: null,
     desc: 'Atlılar düşmanın okçularına ve gevşek saflarına dalar. Mızrak duvarına çarparsa kırılır.',
-    mods: { melee: { '*': 0.75, cav: 1.6, hcav: 1.6, harc: 1.3 }, ranged: { '*': 0.85 }, taken: { '*': 1.0, cav: 1.08, hcav: 1.05 } }, tempo: 1.1, req: { mounted: 0.1 } }),
+    mods: { melee: { '*': 0.75, cav: 1.42, hcav: 1.42, harc: 1.25 }, ranged: { '*': 0.85 }, taken: { '*': 1.0, cav: 1.14, hcav: 1.12 } }, tempo: 1.1, req: { mounted: 0.1 } }),
   feint: T({ id: 'feint', name: 'Sahte Ricat', icon: P.feint, siege: null,
     desc: 'Geri çekilir gibi yapıp kovalayanı tuzağa düşürmek. Hücumu cezalandırır; atlılar yakalarsa felaket olur.',
-    mods: { melee: { '*': 0.85, cav: 1.15, hcav: 1.15, harc: 1.2 }, ranged: { '*': 0.9, harc: 1.2 }, taken: { '*': 0.92 } }, tempo: 0.9, req: { feint: true } }),
+    mods: { melee: { '*': 0.95, cav: 1.20, hcav: 1.20, harc: 1.25 }, ranged: { '*': 1.00, harc: 1.25 }, taken: { '*': 0.86 } }, tempo: 0.9, req: { feint: true } }),
   assault: T({ id: 'assault', name: 'Duvarlara Hücum', icon: P.assault, siege: 'attacker',
     desc: 'Merdivenler ve kuleler surlara dayanır. Burçları tutan savunucuya karşı ağır bedel ödenir.',
     mods: { melee: { '*': 1.3 }, ranged: { '*': 0.8 }, taken: { '*': 1.15 } }, tempo: 1.2, req: null }),
@@ -206,6 +206,9 @@ function normSide(s, key) {
     color: typeof s.color === 'string' ? s.color : (key === 'attacker' ? '#7a1f1f' : '#2e4a6b'),
     isPlayer: !!s.isPlayer,
     taken: clamp(num(s.taken, 1), 0.3, 3),
+    powerMul: clamp(num(s.powerMul, 1), 0.5, 2.5),
+    clsPower: s.clsPower && typeof s.clsPower === 'object' ? { ...s.clsPower } : {},
+    woundRateBonus: clamp(num(s.woundRateBonus, 0), 0, 0.25),
     leader: { name: String(L.name ?? 'Kumandan'), tactics: clamp(num(L.tactics, 0), 0, 300), leadership: clamp(num(L.leadership, 0), 0, 300) },
     heroes: (Array.isArray(s.heroes) ? s.heroes : []).filter(Boolean).map((h, i) => ({
       id: String(h.id ?? `${key}_hero_${i}`), name: String(h.name ?? 'Yiğit'), power: Math.max(0, num(h.power, 20)),
@@ -222,7 +225,7 @@ function normSide(s, key) {
 const tierMul = t => 0.75 + 0.25 * t;
 function offPerMan(s) { return (1 + s.atk / 10) * tierMul(s.tier); }
 function rangedPerMan(s) {
-  if (!RANGED_CLS.has(s.cls)) return 0;
+  if (!RANGED_CLS.has(s.cls) && !(s.cls === 'shield' && s.rng > 0)) return 0;
   const r = s.rng > 0 ? s.rng : s.atk * 0.8;
   return (1 + r / 10) * tierMul(s.tier);
 }
@@ -247,6 +250,8 @@ function startStrength(S) {
   return v;
 }
 function fitTotal(S) { let n = 0; for (const s of S.troops) n += s.fit; return n; }
+function fitHeroes(S) { let n = 0; for (const h of S.heroes) if (h.hp > 15) n++; return n; }
+function fitFighters(S) { return fitTotal(S) + fitHeroes(S); }
 function composition(S) {
   const c = { inf: 0, spear: 0, shield: 0, ranged: 0, cav: 0, harc: 0, mounted: 0, rangedAll: 0, total: 0 };
   for (const s of S.troops) {
@@ -290,10 +295,10 @@ export function createBattle(setup) {
   b.sides.attacker.str0 = startStrength(b.sides.attacker);
   b.sides.defender.str0 = startStrength(b.sides.defender);
   b.log.push(openingLine(b));
-  // An empty side cannot fight.
+  // An empty side cannot fight (solo fit heroes can still fight).
   for (const k of SIDES) {
-    if (fitTotal(b.sides[k]) <= 0) {
-      b.over = true; b.winner = fitTotal(b.sides[other(k)]) > 0 ? other(k) : null; b.endReason = 'empty';
+    if (fitFighters(b.sides[k]) <= 0) {
+      b.over = true; b.winner = fitFighters(b.sides[other(k)]) > 0 ? other(k) : null; b.endReason = 'empty';
       b.log.push(Tt('{p1} savaşacak asker bulamadı.', { p1: b.sides[k].name }));
       break;
     }
@@ -310,7 +315,7 @@ function tacticPool(battle, sideKey) {
 function checkReq(battle, sideKey, id) {
   const S = battle.sides[sideKey], t = TACTICS[id], r = t.req;
   const c = composition(S);
-  if (c.total <= 0) return 'Savaşacak asker kalmadı';
+  if (c.total + fitHeroes(S) <= 0) return 'Savaşacak asker kalmadı';
   if (!r) return null;
   if (r.minMen && c.total < r.minMen) return Tt('En az {p1} savaşçı gerekir', { p1: r.minMen });
   if (r.ranged && c.rangedAll < Math.max(5, c.total * r.ranged)) return 'Yeterli okçu yok';
@@ -410,8 +415,8 @@ function siegeAccess(sg, tA) {
   if (!sg) return 1;
   let a = 0.08;
   if (tA === 'assault') {
-    a += Math.min(0.35, sg.engines.ladders * 0.025);
-    a += sg.towerProgress.filter(p => p >= 1).length * 0.15;
+    a += Math.min(0.64, sg.engines.ladders * 0.10);
+    a += sg.towerProgress.filter(p => p >= 1).length * 0.18;
   } else if (tA === 'gate') a += 0.04;
   else if (tA === 'bombard') a = 0.02;
   else if (tA === 'volley') a = 0.04;
@@ -498,7 +503,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       dmg *= modOf(TACTICS[tac[toKey]].mods.taken, s.cls);
       dmg *= Tgt.taken ?? 1; // difficulty: how hard the blows land on the player's men
       if (sg && toKey === 'defender') {
-        const cover = kind === 'ranged' ? (1 + 0.6 * W * wallCover) : (1 + 0.45 * W * wallCover * (1 - access * 0.5));
+        const cover = kind === 'ranged' ? (1 + 0.55 * W * wallCover) : (1 + 0.22 * W * wallCover * (1 - access * 0.6));
         dmg /= cover * (1 + sg.defenderAdvantage * wallCover);
       }
       const cas = dmg / tough[toKey + ':' + s.id];
@@ -515,43 +520,49 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     }
   }
 
+  const soloHeroDmg = { attacker: 0, defender: 0 };
   for (const k of SIDES) {
     const S = battle.sides[k], Ek = other(k), Tm = TACTICS[tac[k]].mods;
     const morMul = 0.65 + 0.35 * S.morale / 100;
-    const common = outMul[k] * luck[k] * morMul * intensity;
+    const common = outMul[k] * luck[k] * morMul * intensity * (S.powerMul || 1);
+    const foeHasTroops = fitStart[Ek] > 0;
     for (const s of S.troops) {
       if (s.fit <= 0) continue;
       s.phases++;
       const c = CLASSES[s.cls];
+      const clsMul = 1 + (S.clsPower?.[s.cls] || 0);
       const n = s.fit * scale[k];
-      // missile fire
-      const rp = rangedPerMan(s);
+      // missile fire (shield units with thrown weapons like pila/throwing axes hurl in opening phases)
+      const rp = (s.cls === 'shield' && ph > 2) ? 0 : rangedPerMan(s);
       if (rp > 0) {
         let rm = c.ranged * modOf(Tm.ranged, s.cls) * terr.ranged * (1 - 0.4 * night);
         rm *= s.cls === 'xbow' ? wx.xbow : wx.bow;
         if (k === 'defender') rm *= terr.defRanged;
         if (sg && k === 'defender') rm *= 1 + 0.15 * W * wallCover;
         if (s.cls === 'harc') rm *= terr.harc * (sg ? 0.6 : 1);
-        const power = n * rp * rm * common * KR;
+        const power = n * rp * rm * common * clsMul * KR;
         const pierce = c.pierce || 1;
         const harcOpen = s.cls === 'harc' ? (terr.open ? 1.35 : 0.85) : 1;
-        deliver(k, s, power, 'ranged', PREF_RANGED, t => {
-          let at = CLASSES[t.cls].arrowTaken;
-          if (pierce > 1 && at < 1) at = Math.min(1, at * pierce);
-          if (s.cls === 'harc' && FOOT_LINE.has(t.cls)) at *= harcOpen;
-          return at;
-        });
+        if (foeHasTroops) {
+          deliver(k, s, power, 'ranged', PREF_RANGED, t => {
+            let at = CLASSES[t.cls].arrowTaken;
+            if (pierce > 1 && at < 1) at = Math.min(1, at * pierce);
+            if (s.cls === 'harc' && FOOT_LINE.has(t.cls)) at *= harcOpen;
+            return at;
+          });
+        } else soloHeroDmg[Ek] += power;
       }
       // melee
       let mm = c.melee * modOf(Tm.melee, s.cls);
       if (s.mounted) mm *= terr.mounted * wx.mounted * (sg ? 0.55 : 1);
-      if (sg && k === 'attacker' && tac.defender !== 'sally') mm *= 0.2 + 0.8 * access;
+      if (sg && k === 'attacker' && tac.defender !== 'sally') mm *= access <= 0.15 ? (0.2 + 0.8 * access) : (0.35 + 0.85 * access);
       if (sg && k === 'defender' && tac.defender !== 'sally') mm *= Math.max(access, 0.25) * 1.1;
       if (k === 'attacker' && battle.terrain === 'hills' && tac.attacker === 'charge') mm *= 0.9;
-      const power = n * offPerMan(s) * mm * common * KM;
+      const power = n * offPerMan(s) * mm * common * clsMul * KM;
       if (power > 0) {
         const pref = s.mounted && s.cls !== 'harc' ? PREF_CAV : PREF_FOOT;
-        deliver(k, s, power, 'melee', pref, t => MATCH[s.cls][CLASSES[t.cls].cat]);
+        if (foeHasTroops) deliver(k, s, power, 'melee', pref, t => MATCH[s.cls][CLASSES[t.cls].cat]);
+        else soloHeroDmg[Ek] += power;
       }
     }
     // heroes fight at the front
@@ -560,9 +571,10 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     if (hp > 0) {
       let hm = modOf(Tm.melee, 'inf');
       if (sg && k === 'attacker' && tac.defender !== 'sally') hm *= Math.max(access, 0.3);
-      deliver(k, null, hp * 0.09 * hm * common, 'melee', PREF_FOOT, () => 1);
+      const hPow = hp * 0.09 * hm * common;
+      if (foeHasTroops) deliver(k, null, hPow, 'melee', PREF_FOOT, () => 1);
+      else soloHeroDmg[Ek] += hPow;
     }
-    void Ek;
   }
 
   // ---- siege machinery
@@ -609,7 +621,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
         return np;
       });
       if (tac.defender === 'man_walls' && sg.engines.ladders > 0) {
-        const lost = Math.min(sg.engines.ladders, Math.round(sg.engines.ladders * rng.float(0.1, 0.3)));
+        const lost = Math.min(Math.max(0, sg.engines.ladders - 2), Math.floor(sg.engines.ladders * rng.float(0.05, 0.18)));
         if (lost > 0) { sg.engines.ladders -= lost; ev(0.6, 'engine_burned', { side: 'attacker', engine: 'ladder', count: lost }); siegeNotes.push(`Savunucular ${lost} merdiveni surlardan itip devirdi.`); }
       }
     }
@@ -648,7 +660,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
 
   // ---- integer casualties (deterministic stochastic rounding)
   const cas = { attacker: {}, defender: {} };
-  const woundBase = k => battle.sides[k].isPlayer ? 0.6 : 0.45;
+  const woundBase = k => clamp((battle.sides[k].isPlayer ? 0.6 : 0.45) + (battle.sides[k].woundRateBonus || 0), 0.2, 0.8);
   const intLoss = {};
   for (const k of SIDES) {
     for (const s of battle.sides[k].troops) {
@@ -775,15 +787,18 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   // stacks credited for what they dealt
   for (const k of SIDES) for (const s of battle.sides[k].troops) s.dealt += contrib[k][s.id];
 
-  // hero wounds from the general melee
+  // hero wounds from the general melee (or direct fire when fighting solo without troops)
   const lostNow = {};
   for (const k of SIDES) {
     let n = 0; for (const id in cas[k]) n += cas[k][id].killed + cas[k][id].wounded;
     lostNow[k] = n;
     const frac = fitStart[k] > 0 ? n / fitStart[k] : 0;
-    for (const h of battle.sides[k].heroes) {
-      if (h.hp <= 0) continue;
-      const l = Math.round(frac * 55 * rng.float(0.4, 1.4));
+    const activeHeroes = battle.sides[k].heroes.filter(h => h.hp > 0);
+    const directPerHero = (!fitStart[k] && activeHeroes.length && soloHeroDmg[k] > 0) ? soloHeroDmg[k] / activeHeroes.length : 0;
+    for (const h of activeHeroes) {
+      const l = fitStart[k] > 0
+        ? Math.round(frac * 55 * rng.float(0.4, 1.4))
+        : Math.max(1, Math.round(directPerHero * 3.5 * rng.float(0.7, 1.3) * (battle.sides[k].taken ?? 1)));
       h.hp = Math.max(0, h.hp - l);
     }
   }
@@ -812,7 +827,8 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     if (sg && k === 'attacker' && events.some(x => x.type === 'breach')) d += 8;
     if (sg && k === 'attacker' && events.some(x => x.type === 'engine_burned')) d -= 3 * lead;
     if (sg && k === 'attacker' && ph > 5) d -= 1.5 * lead;
-    if (sg && k === 'defender' && tac.attacker === 'assault' && sg.towerProgress.some(p => p >= 1)) d -= 3 * lead; // enemy on the battlements // the weariness of a long siege
+    if (sg && k === 'defender' && tac.attacker === 'assault' && sg.towerProgress.some(p => p >= 1)) d -= 3 * lead; // enemy on the battlements
+    if (sg && k === 'defender' && tac.attacker === 'assault' && sg.engines.ladders >= 4) d -= 4.5 * lead; // ladders swarming the wall
     d = Math.round(d * 10) / 10;
     const before = S.morale;
     S.morale = clamp(S.morale + d, 0, 100);
@@ -823,12 +839,12 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   const broken = {};
   for (const k of SIDES) {
     const S = battle.sides[k];
-    const ff = S.fit0 > 0 ? fitTotal(S) / S.fit0 : 0;
+    const ff = S.fit0 > 0 ? fitTotal(S) / S.fit0 : (fitHeroes(S) > 0 ? 1 : 0);
     const ratio = (strNow[k] + 0.01) / (strNow[other(k)] + 0.01);
-    broken[k] = fitTotal(S) <= 0 || S.morale <= 12 || ff <= 0.12 || ratio < 0.1;
+    broken[k] = fitFighters(S) <= 0 || S.morale <= 12 || (S.fit0 > 0 && ff <= 0.12) || ratio < 0.1;
     // Behind intact walls a garrison does not simply run: the enemy must be inside first.
-    if (sg && k === 'defender' && broken[k] && fitTotal(S) > 0) {
-      const inside = sg.gateBroken || sg.wallHp < 0.35 || sg.towerProgress.some(p => p >= 1) || access >= 0.3;
+    if (sg && k === 'defender' && broken[k] && fitFighters(S) > 0) {
+      const inside = sg.gateBroken || sg.wallHp < 0.35 || sg.towerProgress.some(p => p >= 1) || access >= 0.25 || sg.engines.ladders >= 4;
       if (!inside && ff > 0.12) { broken[k] = false; S.morale = Math.max(S.morale, 13); }
     }
     S.ff = ff;
@@ -893,11 +909,22 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
     else log.push(Tt('{p1} safları çözüldü; askerler canını kurtarmak için kaçışmaya başladı.', { p1: Lz.name }));
     log.push(Tt('Gün {p1} tarafının oldu.', { p1: Wn.name }));
   } else if (ph >= battle.maxPhases) {
-    ev(0.9, 'withdraw', { side: 'attacker' });
-    ev(0.95, 'cheer', { side: 'defender' });
-    battle.over = true; battle.winner = 'defender'; battle.endReason = 'timeout';
+    let winKey = 'defender';
+    if (!sg) {
+      const aRatio = strNow.attacker / Math.max(0.01, A.str0);
+      const dRatio = strNow.defender / Math.max(0.01, D.str0);
+      const aScore = aRatio * 0.65 + (A.morale / 100) * 0.35;
+      const dScore = dRatio * 0.65 + (D.morale / 100) * 0.35;
+      if (strNow.attacker > strNow.defender * 1.05 || aScore > dScore + 0.02) winKey = 'attacker';
+    }
+    const loseKey = other(winKey);
+    ev(0.9, 'withdraw', { side: loseKey });
+    ev(0.95, 'cheer', { side: winKey });
+    battle.over = true; battle.winner = winKey; battle.endReason = 'timeout';
     log.push(sg ? Tt('Günler süren kuşatmadan sonra {p1} yorgun düştü ve çekildi; {p2} kaleyi korudu.', { p1: Sa, p2: Sd })
-      : Tt('Akşam çökerken {p1} saldırıdan vazgeçti; {p2} mevzisini korudu.', { p1: Sa, p2: Sd }));
+      : winKey === 'attacker'
+        ? Tt('Akşam çökerken {p1} ağır kayıplarla meydandan çekildi; {p2} üstünlüğü elinde tuttu.', { p1: Sd, p2: Sa })
+        : Tt('Akşam çökerken {p1} saldırıdan vazgeçti; {p2} mevzisini korudu.', { p1: Sa, p2: Sd }));
   }
   if (battle.over) battle.decisive = computeDecisive(battle);
 
@@ -985,42 +1012,46 @@ export function battleResult(battle) {
     decisive: !!battle.decisive, prisoners: { attacker: 0, defender: 0 }, loot: 0,
     totals: { attacker: { killed: 0, wounded: 0, captured: 0, men: 0 }, defender: { killed: 0, wounded: 0, captured: 0, men: 0 } },
   };
+  const loserKey = res.winner ? other(res.winner) : null;
+  const capFrac = loserKey ? (res.decisive ? 0.25 : 0.12) : 0;
   for (const k of SIDES) {
     const S = battle.sides[k], Et = battle.sides[other(k)];
     let eTierSum = 0, eN = 0;
     for (const s of Et.troops) { eTierSum += s.tier * (s.killed + s.wounded + s.captured); eN += s.killed + s.wounded + s.captured; }
     let dealtTot = 0; for (const s of S.troops) dealtTot += s.dealt;
     for (const s of S.troops) {
-      const c = { killed: s.killed, wounded: s.wounded };
-      if (s.captured) c.captured = s.captured;
+      const capW = (k === loserKey && capFrac > 0) ? Math.min(s.wounded, Math.round(s.wounded * capFrac)) : 0;
+      const woundedLeft = s.wounded - capW;
+      const capturedTot = s.captured + capW;
+      const c = { killed: s.killed, wounded: woundedLeft };
+      if (capturedTot) c.captured = capturedTot;
       // allied parties can field the same troop type: one line per type, summed
       const sum = res.casualties[k][s.srcId] ||= { killed: 0, wounded: 0 };
       for (const key of Object.keys(c)) sum[key] = (sum[key] || 0) + c[key];
-      const total = s.count0 - s.killed - s.captured;
+      const total = s.count0 - s.killed - capturedTot;
       const tot = res.totals[k];
-      tot.killed += s.killed; tot.wounded += s.wounded; tot.captured += s.captured; tot.men += s.count0;
+      tot.killed += s.killed; tot.wounded += woundedLeft; tot.captured += capturedTot; tot.men += s.count0;
       if (total > 0) {
         res.survivors[k].push({
           id: s.srcId, name: s.name, tier: s.tier, cls: s.cls, mounted: s.mounted, hp: s.hp, atk: s.atk, def: s.def, rng: s.rng, spd: s.spd,
-          culture: s.culture, count: total, wounded: clamp(s.wounded0 + s.wounded, 0, total),
+          culture: s.culture, count: total, wounded: clamp(s.wounded0 + woundedLeft, 0, total),
         });
       }
       const share = dealtTot > 0 ? s.dealt / dealtTot : 0;
-      const alive = s.fit + s.wounded;
+      const alive = s.fit + woundedLeft;
       const xp = alive > 0 ? Math.round(eN * (eTierSum / Math.max(1, eN)) * 6 * share + s.phases * 2 + (res.winner === k ? 10 : 0)) : 0;
       res.xp[k][s.srcId] = Math.max(res.xp[k][s.srcId] || 0, xp); // per stack, not summed: every party fielding it earns this
     }
     for (const h of S.heroes) res.heroWounds[h.id] = Math.max(0, Math.round(h.hp0 - h.hp));
   }
   if (res.winner) {
-    const W = battle.sides[res.winner], L = battle.sides[other(res.winner)];
+    const W = battle.sides[res.winner], L = battle.sides[loserKey];
     const ratio = (L.str0 + 1) / (W.str0 + 1);
     let r = Math.pow(Math.max(1, L.men0), 0.6) * clamp(0.4 + ratio, 0.3, 3) * (res.decisive ? 1.3 : 1) * (battle.siege ? 1.5 : 1);
     if (battle.endReason === 'retreat' || battle.endReason === 'timeout') r *= 0.5;
     res.renown = Math.round(clamp(r, 1, 250));
-    const lt = res.totals[other(res.winner)];
-    // placeholder: some of the loser's freshly wounded are taken prisoner, plus captured rearguard
-    res.prisoners[res.winner] = Math.round(lt.wounded * (res.decisive ? 0.35 : 0.15)) + lt.captured;
+    const lt = res.totals[loserKey];
+    res.prisoners[res.winner] = lt.captured;
     res.loot = Math.round((lt.killed + lt.wounded) * 6 + res.prisoners[res.winner] * 4);
   }
   return res;

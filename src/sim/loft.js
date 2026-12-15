@@ -9,7 +9,7 @@ import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { makeName } from '../data/cultures.js';
 import { SECRETS } from './intrigue.js';
 import { hasPleasureHouse } from './tavern.js';
-import { troopCount } from './game.js';
+import { troopCount, healthyCount } from './game.js';
 
 const week = g => Math.floor(g.day / 7);
 const book = g => (g.player.loft ||= {});
@@ -144,16 +144,17 @@ export function favorOdds(g, check) {
 }
 export function favorChoice(g, s, offer, optId) {
   const f = FAVORS[offer.id]; const o = f?.opts.find(x => x.id === optId); if (!o) return null;
+  if (o.cost && g.player.gold < o.cost) return null;
+  const p = partyOf(g);
+  if (o.men && healthyCount(p) < o.men) return null;
   const b = at(g, s); b.favorWeek = week(g);
   const r = new RNG(hash(offer.seed, hashStr(optId)));
   const out = { ok: true, rel: 0, gold: 0, crime: 0, honor: 0, renown: 0, wounded: 0, line: '' };
   if (o.cost) {
-    if (g.player.gold < o.cost) return null;
     g.player.gold -= o.cost; out.gold = -o.cost; out.rel = 8;
     if (offer.id === 'noble') out.renown = 15;
     out.line = 'Altın elden ele geçti; iş sessizce kapandı.';
   } else if (o.men) {
-    const p = partyOf(g); if (troopCount(p) < o.men) return null;
     out.rel = 14;
     if (r.next() < 0.35) { for (const t of p.troops) { if (t.count - t.wounded > 0) { t.wounded += 1; out.wounded = 1; break; } } }
     out.line = out.wounded ? 'Gece yarısı karanlıkta bir boğuşma oldu; adamlarından biri hafif yaralandı ama kundakçılar kaçtı. Sabah kapıda yalnızca bir paçavra kaldı.' : 'Bütün gece sokak başında fener yaktınız. Kimse gelmedi; gelmeyi de düşünmedi.';

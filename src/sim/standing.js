@@ -3,6 +3,7 @@
 // for help. Small, steady pressures rather than walls; each one shows up as a named row somewhere.
 import { clamp, RNG, hash, hashStr } from '../core/rng.js';
 import { troopCount } from './game.js';
+import { perkEffects } from './player.js';
 
 const hero = g => g.heroes[g.player.heroId];
 export const honorOf = g => hero(g)?.traits?.honor || 0;
@@ -95,7 +96,8 @@ export function petitionTurn(g, lord, appealId, turn) {
   const rel = (lord.relation || 0) / 3;
   const doubt = lordDoubt(g, lord), edge = a.skill === 'charm' ? charmEdge(g, lord) : 0;
   const lie = appealId === 'greed' && honorOf(g) < 0 ? 10 : 0;  // a known liar's promises sound thin
-  const score = 35 + fit + sk + rel + edge - doubt - lie + rng.int(-15, 15);
+  const pers = (perkEffects(g).persuasion || 0) * 100;
+  const score = 35 + fit + sk + rel + edge + pers - doubt - lie + rng.int(-15, 15);
   return { win: score >= 50, score: Math.round(score) };
 }
 export function petitionResult(g, lord, wins, want) {

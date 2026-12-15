@@ -6,6 +6,7 @@ import { t as Tt } from '../i18n/index.js';
 import { clamp, hashStr } from '../core/rng.js';
 import { TROOPS, recruitsFor } from '../data/troops.js';
 import { lawRows, lawMod } from './council.js';
+import { perkEffects } from './player.js';
 
 export const BUILDINGS = {
   walls:    { name: 'Surlar',          icon: '♜', kinds: ['town', 'castle'], cost: 160, max: 3, desc: 'Kuşatmada savunmanın en büyük dayanağı. Her seviye kuşatanların işini zorlaştırır.', eff: lv => `Sur seviyesi ${lv}` },
@@ -115,6 +116,10 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
     if (s.daily === 'housing' && !s.build.queue.length) add('prosperity', 'Mahalle inşası', 1);
     add('prosperity', `Vergi: ${tax.name}`, tax.prosperity);
     if (gov) add('prosperity', Tt('Vali: {p1} (Kâhyalık)', { p1: gov.name }), Math.min(2, (gov.skills.steward || 0) / 120));
+    if (owner && owner.id === g.player?.clan) {
+      const pp = perkEffects(g).prosperity || 0;
+      if (pp > 0) add('prosperity', 'Yetenekler', pp * 40);
+    }
     for (const [l, v] of lawRows(g, K, 'prosperity')) add('prosperity', l, v);
     if (s.loyalty < 25) add('prosperity', 'Huzursuz halk', -2);
     if ((s.security || 50) < 20) add('prosperity', 'Sokaklarda haydutlar', -1);

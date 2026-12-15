@@ -220,7 +220,7 @@ function tower(b, P, S, x, z, gy, h, r, below, out, roofed = true) {
 
 function keep(b, P, S, rng, x, z, gy, scale, below, out) {
   const s = scale;
-  let top = gy;
+  let top = gy, bx = x, bz = z;
   switch (S.keep) {
     case 'donjon': {
       b.setRect(ATLAS.ashlar).setColor(P.stone); b.box(x, gy - below, z, 2.2 * s, 4.2 * s + below, 2.2 * s, 0.8);
@@ -234,7 +234,7 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       }
       b.setRect(null).setColor(P.window).setAnim(1, -1, 0, 0);
       b.box(x, gy + 2.6 * s, z + 1.11 * s, 0.22, 0.34, 0.04); b.box(x + 1.11 * s, gy + 3.1 * s, z, 0.04, 0.34, 0.22); b.setAnim(0, -1, 0, 0);
-      top = gy + 4.45 * s; break;
+      top = gy + 4.32 * s; break;
     }
     case 'palace': {
       b.setRect(ATLAS.plaster).setColor(mixColor(P.plaster, L('#efe2c6'), 0.5)); b.box(x, gy - below, z, 3.2 * s, 1.9 * s + below, 2.4 * s, 1);
@@ -245,7 +245,7 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       for (let k = -2; k <= 2; k++) b.cylinder(x + k * 0.55 * s, gy, z + 1.3 * s, 0.07, 0.07, 1.4 * s, 6, true); // colonnade
       b.setRect(ATLAS.tile).setColor(P.roofs.tile[1]); b.box(x, gy + 1.4 * s, z + 1.3 * s, 2.8 * s, 0.1, 0.5 * s, 1.5);
       windowsOn(b, P, 3.0 * s, 1.9 * s, 2.4 * s, 4);
-      top = gy + 4.1 * s; break;
+      bx = x + 1.0 * s; bz = z - 0.5 * s; top = gy + 4.1 * s; break;
     }
     case 'citadel': {
       b.setRect(ATLAS.mud).setColor(P.mud); b.box(x, gy - below, z, 2.6 * s, 3.0 * s + below, 2.6 * s, 0.9);
@@ -254,7 +254,7 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       crenels(b, x - e, z - e, x - e, z + e, gy + 3.0 * s, 0.14, 0.36); crenels(b, x + e, z - e, x + e, z + e, gy + 3.0 * s, 0.14, 0.36);
       b.setRect(ATLAS.copper).setColor(L(S.dome || '#e9e2d0')); b.cylinder(x, gy + 3.0 * s, z, 0.8 * s, 0.8 * s, 0.4 * s, 12, false); b.dome(x, gy + 3.4 * s, z, 0.8 * s, 12, 4, 1.5, 1.15);
       b.setRect(null).setColor(P.window).setAnim(1, -1, 0, 0); b.box(x, gy + 2.0 * s, z + 1.31 * s, 0.2, 0.4, 0.04); b.setAnim(0, -1, 0, 0);
-      top = gy + 4.4 * s; break;
+      top = gy + 4.32 * s; break;
     }
     case 'woodtower': {
       b.setRect(ATLAS.logs).setColor(P.wood); b.box(x, gy - below, z, 2.8 * s, 1.1 * s + below, 1.6 * s, 1.3);
@@ -263,7 +263,7 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.7)); b.box(x + 0.9 * s, gy + 3.4 * s, z + 0.9 * s, 1.3 * s, 0.12, 1.3 * s, 1.5);
       b.setRect(roofRect(S.roof)).setColor(P.roofs[S.roof][1]); b.hip(x + 0.9 * s, gy + 3.85 * s, z + 0.9 * s, 1.35 * s, 1.35 * s, 0.9 * s, 0.05, 1.3);
       out.glow(x + 0.9 * s, gy + 3.6 * s, z + 0.9 * s, 1);
-      top = gy + 4.75 * s; break;
+      bx = x + 0.9 * s; bz = z + 0.9 * s; top = gy + 4.75 * s; break;
     }
     case 'greatyurt': {
       const r = 1.5 * s;
@@ -277,7 +277,7 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.box(x + 2.0 * s, gy + 3.2 * s, z - 0.6 * s, 1.0 * s, 0.1, 1.0 * s, 1.5);
       b.setRect(ATLAS.felt).setColor(L('#d8c9a8')); b.cone(x + 2.0 * s, gy + 3.3 * s, z - 0.6 * s, 0.7 * s, 0.6 * s, 6, 1);
       out.smoke(x, gy + 0.9 * s + r * 0.7, z);
-      top = gy + 3.9 * s; break;
+      bx = x + 2.0 * s; bz = z - 0.6 * s; top = gy + 3.9 * s; break;
     }
     case 'roundkeep': default: {
       const r = 1.2 * s;
@@ -287,10 +287,10 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.setRect(ATLAS.thatch).setColor(P.roofs.thatch[0]); b.box(x - 1.6 * s, gy - below, z + 0.4 * s, 1.6 * s, 0.8 * s + below, 1.1 * s, 1.3);
       b.gable(x - 1.6 * s, gy + 0.8 * s, z + 0.4 * s, 1.6 * s, 1.1 * s, 0.8 * s, 0.15, 1.3);
       b.setRect(null).setColor(P.window).setAnim(1, -1, 0, 0); b.box(x, gy + 2.4 * s, z + r * 1.0, 0.2, 0.3, 0.06); b.setAnim(0, -1, 0, 0);
-      top = gy + 4.25 * s; break;
+      top = gy + 4.0 * s; break;
     }
   }
-  return top;
+  return { top, bx, bz };
 }
 
 function temple(b, P, S, rng, x, z, gy, s, below, ang, out) {
@@ -546,10 +546,10 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     const kx = Math.cos(ka) * kr, kz = Math.sin(ka) * kr;
     const kScale = 0.85 + size * 0.35;
     yield 0;
-    const ktop = keep(b, P, S, rng, kx, kz, ground(kx, kz), kScale, 1.0, out);
+    const kres = keep(b, P, S, rng, kx, kz, ground(kx, kz), kScale, 1.0, out);
     occupy(kx, kz, 2.5 * kScale);
-    banner(kx, kz, ktop - 0.1, 1.5, 1.0, 0.65);
-    top = Math.max(top, ktop + 1.6);
+    banner(kres.bx, kres.bz, kres.top - 0.15, 1.5, 1.0, 0.65);
+    top = Math.max(top, kres.top + 1.6);
     // temple
     const tr = R * 0.45, ta = onLand(ka + (rng.chance(0.5) ? 1 : -1) * (1.3 + rng.next() * 0.6), tr);
     const tx = Math.cos(ta) * tr, tz = Math.sin(ta) * tr;
@@ -596,9 +596,9 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   } else if (kind === 'castle') {
     const R = radius;
     const mound = 1.1;
-    // earth motte
+    // earth motte (deep skirt so steep hillsides never expose underside)
     b.setRect(ATLAS.turf).setColor(mixColor(P.earth, P.turfTop, 0.5));
-    b.cylinder(0, -2.5, 0, R + 3.0, R + 1.2, 2.5 + mound, 16, true, false, 0.7);
+    b.cylinder(0, -4.8, 0, R + 3.4, R + 1.2, 4.8 + mound, 16, true, false, 0.7);
     const g0 = mound; // everything on top of mound plateau
     const sides = rng.chance(0.5) ? 4 : rng.int(5, 7);
     const rot = rng.next() * TAU;
@@ -616,15 +616,28 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     b.push().translate(gxm, 0, gzm).rotateY(-gang); b.box(0, g0 - 0.4, 0, 1.6, wallH + 1.3, 1.2, 1);
     b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.5)); b.box(0, g0 - 0.2, 0.62, 0.8, 1.2, 0.05, 1.5); b.pop();
     out.glow(gxm, g0 + wallH + 1.4, gzm, 1.2);
-    // ramp down the mound from the gate
+    // ramp down the mound from the gate, grounded into the outer hillside with stone abutment
     const ox = Math.cos(gang - Math.PI / 2), oz = Math.sin(gang - Math.PI / 2);
     const dirOut = (gxm * ox + gzm * oz) > 0 ? 1 : -1;
+    const rLen = 3.2;
+    const rx0 = gxm + ox * dirOut * 0.55, rz0 = gzm + oz * dirOut * 0.55;
+    const rx1 = gxm + ox * dirOut * (0.55 + rLen), rz1 = gzm + oz * dirOut * (0.55 + rLen);
+    const gEnd = Math.min(g0 - 0.25, ground(rx1, rz1));
+    const rdy = g0 - gEnd;
+    const rSlope = Math.atan2(rdy, rLen);
+    const rHyp = Math.hypot(rLen, rdy);
     b.setRect(ATLAS.cobble).setColor(P.dirt);
-    b.push().translate(gxm + ox * dirOut * 2.0, 0, gzm + oz * dirOut * 2.0).rotateY(-gang).rotateX(0.32 * dirOut); b.box(0, -0.3, 0, 1.0, 0.4, 3.0, 1); b.pop();
+    b.push().translate((rx0 + rx1) / 2, (g0 + gEnd) / 2 - 0.1, (rz0 + rz1) / 2).rotateY(-gang).rotateX(rSlope * dirOut);
+    b.box(0, -0.25, 0, 1.05, 0.45, rHyp + 0.25, 1);
+    b.pop();
+    b.setRect(ATLAS.stone).setColor(P.stone);
+    b.push().translate((rx0 + rx1) / 2, gEnd - 1.4, (rz0 + rz1) / 2).rotateY(-gang);
+    b.box(0, 0, 0, 0.96, Math.max(1.0, rdy * 0.55 + 1.4), rLen * 0.85, 1);
+    b.pop();
     const ks = 0.95 + size * 0.3;
-    const ktop = keep(b, P, S, rng, 0, 0, g0, ks, 0.3, out);
-    banner(0, 0, ktop - 0.1, 1.8, 1.1, 0.7);
-    top = Math.max(top, ktop + 1.9);
+    const kres = keep(b, P, S, rng, 0, 0, g0, ks, 0.3, out);
+    banner(kres.bx, kres.bz, kres.top - 0.15, 1.8, 1.1, 0.7);
+    top = Math.max(top, kres.top + 1.9);
     // a few buildings against the walls
     for (let k = 0; k < 2 + Math.round(size * 3); k++) {
       const a = rot + (k + 0.5) / (2 + size * 3) * TAU + 0.4, r = R * 0.68;
@@ -805,7 +818,7 @@ export class SettlementLayer {
   _finish(e, res) {
     const d = e.pending.desc;
     if (e.mesh) { e.group.remove(e.mesh); e.mesh.geometry.dispose(); }
-    for (const bm of e.banners) e.group.remove(bm);
+    for (const bm of e.banners) { e.group.remove(bm); bm.geometry && bm.geometry.dispose(); }
     e.banners = [];
     const geo = arraysToGeometry(res.arrays);
     if (!e.mat) e.mat = createObjectMaterial(this.U, this.atlas);
@@ -831,10 +844,16 @@ export class SettlementLayer {
     e.pending = null;
     this.emitterVersion++;
   }
-  update(deadline, camPos, windAngle) {
-    // progress pending builds, nearest first
+  update(deadline, camPos, windAngle, focusPos = null) {
+    // progress pending builds: nearest to camera look-at target first (so starting/centered towns finish first)
+    const fx = focusPos ? focusPos.x : camPos.x;
+    const fz = focusPos ? focusPos.y : camPos.z;
     const pend = [];
-    for (const e of this.entries.values()) if (e.pending) pend.push([Math.hypot(e.desc.x - camPos.x, e.desc.y - camPos.z), e]);
+    for (const e of this.entries.values()) if (e.pending) {
+      const dist = Math.hypot(e.desc.x - fx, e.desc.y - fz);
+      const bias = e.desc.kind === 'town' ? 0.72 : e.desc.kind === 'castle' ? 0.85 : 1.0;
+      pend.push([dist * bias, e]);
+    }
     pend.sort((a, b) => a[0] - b[0]);
     let first = true;
     for (const [, e] of pend) {
@@ -893,6 +912,8 @@ export class SettlementLayer {
   pendingCount() { let n = 0; for (const e of this.entries.values()) if (e.pending) n++; return n; }
   _dispose(e) {
     if (e.mesh) e.mesh.geometry.dispose();
+    for (const bm of e.banners) bm.geometry && bm.geometry.dispose();
+    e.banners = [];
     if (e.mat) e.mat.dispose();
     if (e.bannerMat) e.bannerMat.dispose();
     this.group.remove(e.group);

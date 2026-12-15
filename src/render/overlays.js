@@ -284,11 +284,11 @@ export class ParticleField {
 const LABEL_CSS = `
 .map-label-layer{position:absolute;pointer-events:none;overflow:hidden;z-index:2;contain:layout style;}
 .map-label{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:50% 100%;will-change:transform;
- font-family:"Sancak Display","IM Fell English SC",Georgia,serif;font-variant:small-caps;letter-spacing:.06em;
+ font-family:"Cormorant SC","EB Garamond",Georgia,serif;font-variant:small-caps;letter-spacing:.06em;
  font-size:12px;line-height:1;color:var(--vellum,#e9dfc6);padding:3px 7px 4px;
  background:linear-gradient(rgba(21,19,15,.82),rgba(34,30,24,.78));border:1px solid rgba(184,144,62,.55);
  box-shadow:0 1px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(21,19,15,.6);text-shadow:0 1px 1px #000;transition:opacity .25s;}
-.map-label .ml-size{font-family:"Sancak Text","EB Garamond",Georgia,serif;font-variant:normal;font-variant-numeric:tabular-nums;
+.map-label .ml-size{font-family:"EB Garamond",Georgia,serif;font-variant:normal;font-variant-numeric:tabular-nums;
  color:var(--gold-hi,#e0bd6a);margin-left:6px;font-size:11px;letter-spacing:0;}
 .map-label .ml-mark{display:inline-block;width:7px;height:7px;margin-right:5px;vertical-align:0;border:1px solid rgba(233,223,198,.6);}
 .map-label--town{font-size:15px;padding:4px 9px 5px;border-color:rgba(224,189,106,.8);}
@@ -296,7 +296,7 @@ const LABEL_CSS = `
 .map-label--village{font-size:11px;background:rgba(21,19,15,.62);border-color:rgba(168,154,122,.45);}
 .map-label--hideout{font-size:11px;color:#d8cba9;background:rgba(40,20,18,.72);border-color:rgba(122,31,31,.7);}
 .map-label--party{font-size:11px;background:rgba(21,19,15,.7);border-color:rgba(125,138,143,.5);}
-.map-label--feature{background:none;border:none;box-shadow:none;padding:0;font-family:"Sancak Text","EB Garamond",Georgia,serif;font-style:italic;font-variant:normal;
+.map-label--feature{background:none;border:none;box-shadow:none;padding:0;font-family:"EB Garamond",Georgia,serif;font-style:italic;font-variant:normal;
  font-size:15px;letter-spacing:.22em;color:rgba(58,42,26,.78);text-shadow:0 0 3px rgba(232,220,188,.95),0 0 6px rgba(232,220,188,.7);}
 .map-label--f-river,.map-label--f-marsh{color:rgba(34,64,82,.85);}
 .map-label--f-bridge{font-size:12px;letter-spacing:.08em;}

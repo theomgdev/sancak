@@ -84,11 +84,18 @@ export function herdsOf(s) {
   return out.length ? out : ['sheep'];
 }
 export function rustle(g, s, what) {
+  const done = (g.player.rustled ||= {});
+  if (done[s.id] === g.day) return { tired: true };
+  done[s.id] = g.day;
   const rng = rollFor(g, s, 'rustle' + what);
   const ok = rng.next() < rustleOdds(g, s);
   if (ok) {
-    const n = what === 'grain' ? rng.int(3, 7) : what === 'cattle' ? rng.int(1, 3) : what === 'horses' ? rng.int(1, 2) : rng.int(2, 6);
-    if (s.store) s.store[what] = Math.max(0, (s.store[what] || 0) - n);
+    let n = what === 'grain' ? rng.int(3, 7) : what === 'cattle' ? rng.int(1, 3) : what === 'horses' ? rng.int(1, 2) : rng.int(2, 6);
+    if (s.store && s.store[what] != null) {
+      const avail = Math.floor(s.store[what]);
+      n = avail > 0 ? Math.min(n, avail) : 1;
+      s.store[what] = Math.max(0, s.store[what] - n);
+    }
     g.player.inventory.goods[what] = (g.player.inventory.goods[what] || 0) + n;
     // the village finds out in the morning, even if no one saw your face
     notablesShift(s, -2);

@@ -410,11 +410,26 @@ export class TerrainManager {
     this.frame++;
     const sel = selectNodes({ x: camPos.x, y: camPos.y, z: camPos.z }, target, range, groundY);
     this.selected = sel;
-    // schedule jobs: nearest first; nodes behind the camera last
+    // schedule jobs: coarse cover ancestors first so holes never linger, then nearest selected nodes
     const need = [];
+    const coverAdded = new Set();
     for (const s of sel) {
       const n = this.nodes.get(s.key);
       if (n) { n.lastUsed = this.frame; continue; }
+      const hasAnc = !!this._builtAncestor(s.L, s.i, s.j);
+      if (!hasAnc && s.L < MAX_LEVEL) {
+        const cL = Math.min(MAX_LEVEL, s.L < 3 ? 3 : s.L + 1);
+        const shift = 1 << (cL - s.L);
+        const ci = Math.floor(s.i / shift), cj = Math.floor(s.j / shift);
+        const ck = nodeKey(cL, ci, cj);
+        if (!this.nodes.has(ck) && !coverAdded.has(ck)) {
+          coverAdded.add(ck);
+          const cSize = nodeSize(cL);
+          const cx0 = ci * cSize, cy0 = cj * cSize;
+          const cd = Math.hypot(cx0 + cSize / 2 - target.x, cy0 + cSize / 2 - target.y);
+          need.push([-10 + cd / cSize, { key: ck, L: cL, i: ci, j: cj, x0: cx0, y0: cy0, size: cSize, dist: cd }]);
+        }
+      }
       let pri = s.dist / s.size;
       if (camDir) {
         const cx = s.x0 + s.size / 2 - camPos.x, cz = s.y0 + s.size / 2 - camPos.z;
@@ -423,7 +438,7 @@ export class TerrainManager {
         if (dot < -0.2 && s.dist > s.size) pri += 3;
       }
       // nodes with no built ancestor cover holes -> urgent
-      if (!this._builtAncestor(s.L, s.i, s.j)) pri -= 2;
+      if (!hasAnc) pri -= 2;
       need.push([pri, s]);
     }
     need.sort((a, b) => a[0] - b[0]);
@@ -507,7 +522,13 @@ export class TerrainManager {
   _evict() {
     if (this.nodes.size <= this.maxCache) return;
     const keep = new Set(this.displayed);
-    for (const s of this.selected) keep.add(s.key);
+    for (const s of this.selected) {
+      keep.add(s.key);
+      for (let l = s.L + 1, a = s.i, b = s.j; l <= MAX_LEVEL; l++) {
+        a = Math.floor(a / 2); b = Math.floor(b / 2);
+        if (l >= 3) keep.add(nodeKey(l, a, b));
+      }
+    }
     const cand = [...this.nodes.values()].filter((n) => !keep.has(n.key)).sort((a, b) => a.lastUsed - b.lastUsed);
     let extra = this.nodes.size - this.maxCache;
     for (const n of cand) {

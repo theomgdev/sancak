@@ -2,7 +2,7 @@
 // (break down weapons you carry, learning their parts) and the anvil (assemble a weapon part by
 // part, watch it take shape, name it). Each smith (you or a companion) has their own stamina.
 import { t as Tt } from '../i18n/index.js';
-import { el, panel, toast, fmt, clear, choice, tabs, bar } from './ui.js';
+import { el, panel, toast, fmt, clear, choice, tabs, bar, esc } from './ui.js';
 import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower, ARMOR_PIECES, ARMOR_STYLES, ARMOR_METALS, armorCost, craftArmor } from '../data/items.js';
 import { playerHero, giveSkillXp, perkEffects, addItem, removeItem } from '../sim/player.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
@@ -304,9 +304,10 @@ export function openSmithy(ctx, s) {
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
     const q = edge < -1 ? 'crude' : edge < 0.6 ? 'normal' : edge < 1.4 ? 'fine' : edge < 2.2 ? 'masterwork' : 'legendary';
-    const item = craftArmor(arm.piece, arm.style, metal, { quality: q, name: customName.trim() || undefined });
+    const cleanName = customName.replace(/[<>]/g, '').trim();
+    const item = craftArmor(arm.piece, arm.style, metal, { quality: q, name: cleanName || undefined });
     if (!item) return;
-    if (customName.trim()) item.id = item.id + '_' + hashStr(customName.trim()).toString(36);
+    if (cleanName) item.id = item.id + '_' + hashStr(cleanName).toString(36);
     for (const [m, n] of Object.entries(cost.materials)) addMat(g, m, -n);
     spend(g, smithId, sc);
     ITEMS[item.id] = item; (g.player.craftedItems ||= {})[item.id] = item;
@@ -314,7 +315,7 @@ export function openSmithy(ctx, s) {
     giveSkillXp(g, 'smithing', 25 + cost.difficulty, smithId);
     ctx.audio?.sfx?.('hammer'); cv.classList.add('sk-sm__spark');
     const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
-    choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: item.name, p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
+    choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: esc(item.name), p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
     customName = ''; draw(); ctx.refresh?.();
   }
 
@@ -352,9 +353,10 @@ export function openSmithy(ctx, s) {
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
     const q = edge < -1 ? 'crude' : edge < 0.6 ? 'normal' : edge < 1.4 ? 'fine' : edge < 2.2 ? 'masterwork' : 'legendary';
-    const item = craftWeapon(Object.values(ids), { quality: q, name: customName.trim() || undefined });
+    const cleanName = customName.replace(/[<>]/g, '').trim();
+    const item = craftWeapon(Object.values(ids), { quality: q, name: cleanName || undefined });
     if (!item) return;
-    if (customName.trim()) item.id = item.id + '_' + hashStr(customName.trim()).toString(36);
+    if (cleanName) item.id = item.id + '_' + hashStr(cleanName).toString(36);
     for (const [m, n] of Object.entries(cost.materials)) addMat(g, m, -n);
     spend(g, smithId, sc);
     ITEMS[item.id] = item; (g.player.craftedItems ||= {})[item.id] = item;
@@ -364,7 +366,7 @@ export function openSmithy(ctx, s) {
     ctx.audio?.sfx?.('hammer');
     cv.classList.add('sk-sm__spark');
     const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
-    choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: item.name, p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' Dövdükçe öğrendin: ' + learned.map(p => p.name).join(', ') + '.' : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
+    choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: esc(item.name), p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' Dövdükçe öğrendin: ' + learned.map(p => p.name).join(', ') + '.' : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
     customName = '';
   }
 

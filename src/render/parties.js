@@ -308,7 +308,7 @@ export class PartyLayer {
   }
   _rebuild(e, kind, p) {
     if (e.mesh) { e.inner.remove(e.mesh); releasePartyGeometry(e.geo); e.mesh = null; }
-    if (e.banner) { e.inner.remove(e.banner); e.banner = null; }
+    if (e.banner) { e.inner.remove(e.banner); e.banner.geometry?.dispose(); e.banner = null; }
     const comp = partyComposition(kind, p.size);
     e.geoKey = kind + '|' + comp.foot + '|' + comp.cav + '|' + (comp.wagons || 0) + '|' + (p.color || '');
     e.geo = partyGeometry(kind, p.size, p.color || '#7a1f1f', e.id);
@@ -379,6 +379,7 @@ export class PartyLayer {
   }
   _dispose(e) {
     if (e.mesh) releasePartyGeometry(e.geo);
+    if (e.banner) { e.banner.geometry?.dispose(); e.banner = null; }
     if (e.mat) e.mat.dispose();
     if (e.bannerMat) e.bannerMat.dispose();
     e.ringMat.dispose();

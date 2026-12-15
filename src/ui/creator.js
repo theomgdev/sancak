@@ -151,9 +151,10 @@ export function pickStartingKit(culture, background = []) {
 export function buildCreatorResult(st) {
   const background = chosenBackground(st.culture, st.picks);
   const totals = backgroundTotals(background);
+  const cleanName = s => String(s || '').replace(/[<>]/g, '').trim();
   return {
     culture: st.culture, female: !!st.female, age: Math.round(clamp(st.age ?? 22, 18, 40)),
-    name: (st.name || '').trim() || 'Adsız', clanName: (st.clanName || '').trim() || 'Adsız Hanedan',
+    name: cleanName(st.name) || 'Adsız', clanName: cleanName(st.clanName) || 'Adsız Hanedan',
     genes: { ...st.genes }, banner: { ...st.banner }, bannerColor: bannerColors(st.banner).primary,
     background, kit: pickStartingKit(st.culture, background), gold: totals.gold, renown: totals.renown,
     startTroops: totals.troops, startGoods: totals.goods,
@@ -775,7 +776,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const nameIn = el('input.skc-input', { type: 'text', value: st.name, maxlength: 24, spellcheck: 'false', 'aria-label': 'İsim' });
     nameIn.oninput = () => { st.name = nameIn.value; st.nameTouched = true; plate.textContent = st.name || '…'; updateFoot(); };
     const clanIn = el('input.skc-input', { type: 'text', value: st.clanTouched ? st.clanName : TXk(st.clanName), maxlength: 32, spellcheck: 'false', 'aria-label': 'Hanedan adı' });
-    clanIn.oninput = () => { st.clanName = clanIn.value; st.clanTouched = true; clanPlate.textContent = st.clanName || '…'; };
+    clanIn.oninput = () => { st.clanName = clanIn.value; st.clanTouched = true; clanPlate.textContent = st.clanName || '…'; updateFoot(); };
     const plate = el('span', {}, st.name || '…'), clanPlate = el('small', {}, st.clanName);
     const story = list.map(b => TXk(b.text)).join(' ');
     const page = el('div.skc-page', {},
@@ -785,7 +786,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: CXk(C.people) }))));
     const fields = el('div.skc-fields', {},
       el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; updateFoot(); } }, '⚄'))),
-      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); } }, '⚄'))));
+      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); updateFoot(); } }, '⚄'))));
     const attrs = el('div.skc-sumattrs', {}, ATTRIBUTES.map(a => el('div', { tip: a.desc }, el('b', {}, tot.attrs[a.id]), el('span', {}, a.name))));
     const skills = el('div.skc-sumskills', {}, SKILLS.map(s => {
       const v = tot.skills[s.id], f = tot.focus[s.id];
@@ -805,7 +806,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   let pane = null;
   function stepValid(i) {
     if (i === 1) return STAGE_IDS.slice(1).every(id => st.picks[id]);
-    if (i === 4) return !!(st.name || '').trim();
+    if (i === 4) return !!(st.name || '').trim() && !!(st.clanName || '').trim();
     return true;
   }
   function renderRail() {
@@ -864,7 +865,16 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function onKey(e) {
     if (!root.isConnected || st.done || (anyPanel && anyPanel())) return;
     const tg = e.target, isText = tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && tg.type === 'text'));
-    if (e.key === 'Enter') { e.preventDefault(); if (tg && tg.blur && tg !== document.body) tg.blur(); next(); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (isText && st.step === STEPS.length - 1 && pane) {
+        const inputs = [...pane.querySelectorAll('.skc-input')];
+        const idx = inputs.indexOf(tg);
+        if (idx === 0 && inputs[1]) { inputs[1].focus(); inputs[1].select(); return; }
+      }
+      if (tg && tg.blur && tg !== document.body) tg.blur();
+      next();
+    }
     else if (e.key === 'Backspace' && !isText) { e.preventDefault(); back(); }
     else if (!isText && st.step === 1 && /^[1-9]$/.test(e.key)) {
       const stg = backgroundStages(st.culture)[st.stage]; const o = stg?.options[+e.key - 1];

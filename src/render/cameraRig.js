@@ -150,11 +150,12 @@ export class CameraRig {
     this.goalDist = nd;
   }
   _key(e, down) {
+    if (!this.enabled) { if (this.keys.size) this.keys.clear(); return; }
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = (e.key || '').toLowerCase();
-    const map = { w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', q: 'rotl', e: 'rotr' };
+    const map = { w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', z: 'rotl', e: 'rotr' };
     const a = map[k]; if (!a) return;
     if (down) this.keys.add(a); else this.keys.delete(a);
   }

@@ -1184,10 +1184,13 @@ function loadVol() {
   try {
     if (typeof localStorage === 'undefined') return;
     const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-    if (j && typeof j === 'object') for (const k of Object.keys(st.vol)) if (Number.isFinite(j[k])) st.vol[k] = clamp(j[k], 0, 1);
+    if (j && typeof j === 'object') {
+      for (const k of Object.keys(st.vol)) if (Number.isFinite(j[k])) st.vol[k] = clamp(j[k], 0, 1);
+      if (typeof j.muted === 'boolean') st.muted = j.muted;
+    }
   } catch (e) { }
 }
-function saveVol() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(LS_KEY, JSON.stringify(st.vol)); } catch (e) { } }
+function saveVol() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(LS_KEY, JSON.stringify({ ...st.vol, muted: st.muted })); } catch (e) { } }
 function arm() {
   if (st.armed || typeof window === 'undefined' || !window.addEventListener || !getAC()) return;
   st.armed = true;
@@ -1222,7 +1225,18 @@ export const audio = {
     if (st.want.mood) e.setMusic(st.want.mood, st.want.culture, 2);
     if (st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e2) { } }
     st.timer = setInterval(tick, TICK_MS);
-    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (st.ctx && st.ctx.state !== 'running') arm(); tick(); });
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (!st.ctx) return;
+        if (document.hidden) {
+          if (st.ctx.state === 'running' && st.ctx.suspend) { try { const p = st.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+        } else {
+          if (!st.muted && st.ctx.state === 'suspended' && st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+          else if (st.ctx.state !== 'running') arm();
+          tick();
+        }
+      });
+    }
     const pw = [['click', 0], ['click', 1], ['click', 2], ['hover'], ['open'], ['close'], ['page', 0], ['coins', 0], ['white'], ['pink'], ['brown'], ['error'],
       ['coinsPouch'], ['coinDrop'], ['murmur'], ['choirSwell', 0, Math.round(e.style().tonic * 2)], ['horn', 0, 110], ['bell', 0, 196], ['cheer'], ['cymbal']];
     for (const k of ['davulDum', 'davulTek', 'frameDum', 'frameTek', 'tabor', 'taborLow', 'bodhran', 'bodhranTek', 'sword', 'step', 'coins', 'hammer', 'jingle'])
@@ -1272,7 +1286,15 @@ export const audio = {
     });
   },
   setTimeScale(k) { st.timeScale = clamp(fin(+k, 1), 0, 64); if (st.eng) st.eng.timeScale = st.timeScale; },
-  mute(b = true) { st.muted = !!b; if (st.eng) guard(() => st.eng.setVolumes(st.vol, st.muted)); },
+  mute(b = true) {
+    loadVol();
+    st.muted = !!b;
+    saveVol();
+    if (st.eng) guard(() => st.eng.setVolumes(st.vol, st.muted));
+    if (!st.muted && st.ctx && st.ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden) && st.ctx.resume) {
+      try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
+  },
   get muted() { return st.muted; },
 };
 export default audio;

@@ -13,14 +13,14 @@ import { audio } from './audio/audio.js';
 import { overloadFactor } from './sim/load.js';
 import { foodRows } from './sim/realism.js';
 import { GOODS, FOOD_IDS } from './data/goods.js';
-import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar, t as T } from './ui/ui.js';
+import { el, $, clear, fmt, tip, breakdown, toast, panel, anyPanel, closeAllPanels, choice, canvasCopy, bar, esc, t as T } from './ui/ui.js';
 import { LANG, LANGS, setLang, dsep } from './i18n/index.js';
 import { rankOf, RANKS, LEAVE_AFTER, canTakeLeave, discharge } from './sim/enlist.js';
 import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
 import { REALM_CELL } from './world/worldgen.js';
 import { CULTURES } from './data/cultures.js';
-import { coalesce, saveGame, loadGame, deleteSave, listCampaigns, newCampaignId } from './sim/save.js';
+import { coalesce, saveGame, loadGame, deleteSave, listCampaigns, newCampaignId, resetCraftedItems } from './sim/save.js';
 import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
@@ -145,7 +145,7 @@ async function showCampaigns(titleEl) {
         el('div.sk-camp__acts', {},
           el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
           el('button.sk-btn.danger.small', { onclick: async () => {
-            const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: c.name }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
+            const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: esc(c.name) }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
             if (ok) { await deleteSave(c.id); draw(); }
           } }, 'Sil'))));
     }
@@ -157,7 +157,7 @@ const ABOUT_EN = `
     <p>All graphics, portraits, coats of arms, interiors, music and sound are generated in code inside the game; no ready-made images or audio are used.</p>
     <h3>Credits</h3>
     <ul><li>three.js (MIT licence): 3D map engine</li>
-    <li>IM Fell English SC and EB Garamond typefaces (SIL Open Font License), via Google Fonts</li>
+    <li>Cormorant SC and EB Garamond typefaces (SIL Open Font License), via Google Fonts</li>
     <li>Game design, code, art and music: the Sancak team</li></ul>
     <h3>Licence</h3>
     <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License 1.0 (PolyForm Noncommercial 1.0.0 with the Sancak Additional Terms). Free for non-commercial use with attribution; forks stay open.</p>
@@ -170,7 +170,7 @@ function showAbout() {
     <p>Bütün grafikler, portreler, armalar, iç mekânlar, müzik ve sesler oyun içinde kodla üretilir; dışarıdan hazır görsel veya ses kullanılmaz.</p>
     <h3>Emeği geçenler</h3>
     <ul><li>three.js (MIT lisansı) — 3D harita motoru</li>
-    <li>IM Fell English SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
+    <li>Cormorant SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
     <li>Oyun tasarımı, kod, sanat ve müzik: Sancak ekibi</li></ul>
     <h3>Lisans</h3>
     <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı 1.0 ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve Sancak Ek Koşulları). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
@@ -186,6 +186,7 @@ async function newGame(auto = false, difficulty = 1) {
     onDone: async (res) => {
       showLoading('Dünya doğuyor…');
       await new Promise(r => setTimeout(r, 30));
+      resetCraftedItems();
       const g = new Game(seed);
       // find a realm of the chosen culture near the origin
       let start = null;
@@ -265,6 +266,7 @@ try {
   new PerformanceObserver(list => { for (const en of list.getEntries()) if (en.duration > 400) { window.__slow.push({ ms: Math.round(en.duration), after: lastAction, at: new Date().toLocaleTimeString() }); if (window.__slow.length > 50) window.__slow.shift(); if (/[?&]dev=1/.test(location.search)) console.warn('[yavaş]', Math.round(en.duration) + ' ms', lastAction); } }).observe({ type: 'longtask', buffered: false });
 } catch (e) { /* longtask timing is not available in every browser */ }
 function startGame(g) {
+  bannerCache.clear();
   ctx.g = g; ctx.sim = new Sim(g);
   preloadScreens();
   initMap(g);
@@ -315,7 +317,11 @@ function openRef(ref) {
 }
 
 const autosave = coalesce(async () => {
-  try { await saveGame(ctx.g); hud.flashSave(); } catch (e) { console.warn('save failed', e); }
+  try {
+    const ok = await saveGame(ctx.g);
+    if (ok !== false) hud.flashSave();
+    else toast('Kayıt yazılamadı: tarayıcı depolama alanı dolu olabilir.', 'war');
+  } catch (e) { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); }
 });
 ctx.save = autosave;
 
@@ -439,7 +445,7 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: dead.name, p2: yrs, p3: TXm(c.name), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
+    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: esc(dead.name), p2: yrs, p3: esc(TXm(c.name)), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
     return;
   }
   const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
@@ -492,6 +498,13 @@ function loop(t) {
     if (p && g.day !== lastRealmCheck) { lastRealmCheck = g.day; if (g.ensureRealmsAround(p.x, p.y)) settDirty = true; }
   }
   // the town and battle screens cover the whole map: skip drawing it so they get the GPU to themselves
+  const uiBlocking = anyPanel() || !!document.querySelector('.battle-root, .sk-creator, .sk-title, .sk-town');
+  if (ctx.map?.rig) {
+    ctx.map.rig.enabled = !uiBlocking;
+    if (uiBlocking && ctx.map.rig.keys?.size) ctx.map.rig.keys.clear();
+  }
+  const hideLabels = !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
+  if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
   const covered = !!document.querySelector('.sk-town:not(.closing), .battle-root');
   if (ctx.map && !covered) {
     if (g) {
@@ -561,9 +574,16 @@ function syncMap(g) {
       label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
   }
   m.setParties(list);
-  // settlements state changes (siege flags) a few times per second
+  // only refresh settlements when siege/raid/known/count state actually changed (QA-020)
   syncAcc++;
-  if (syncAcc % 120 === 0) settDirty = true;
+  if (syncAcc % 30 === 0) {
+    let sSig = '';
+    for (const s of Object.values(g.settlements)) {
+      const st = (s.siege ? 1 : 0) | (g.day < s.raidedUntil ? 2 : 0) | (s.cleared ? 4 : 0) | (g.player?.known?.[s.id] ? 8 : 0);
+      if (st || s.owner) sSig += s.id + ':' + (s.owner || '') + ':' + st + ';';
+    }
+    if (sSig !== syncMap._sSig) { syncMap._sSig = sSig; settDirty = true; }
+  }
 }
 ctx.markSettlementsDirty = () => { settDirty = true; };
 
@@ -723,9 +743,11 @@ function openSettings() {
   const p = panel('Ayarlar');
   const v = audio.getVolume();
   const slider = (label, key) => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: v[key] ?? 0.7 }); i.oninput = () => audio.setVolume({ [key]: +i.value }); return el('label.sk-set', {}, el('span', {}, label), i); };
+  const muteBtn = el('button.sk-btn.small', { onclick: () => { audio.mute(!audio.muted); muteBtn.textContent = TXm(audio.muted ? 'Sesi aç' : 'Sesi kapat'); } }, audio.muted ? 'Sesi aç' : 'Sesi kapat');
   p.body.append(
     el('div.sk-section', {}, 'Ses'),
     ...Object.keys(v).filter(k => k !== 'muted').map(k => slider({ master: 'Genel', music: 'Müzik', sfx: 'Efektler', ambience: 'Ortam', amb: 'Ortam', ui: 'Arayüz' }[k] || k, k)),
+    el('div', { style: { marginTop: '6px' } }, muteBtn),
     el('div.sk-section', {}, 'Harita'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
       el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close && p.close(); } }, mapMode() === 'atlas' ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)'),

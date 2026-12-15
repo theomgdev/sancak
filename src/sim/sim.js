@@ -32,6 +32,7 @@ import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWork
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
 import { inheritGenes } from '../gfx/portrait.js';
+import { perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
 
 export class Sim {
   constructor(game) {
@@ -91,7 +92,12 @@ export class Sim {
     if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
     if (p.kind === 'hunter') mul('Ödül avcıları', HUNTER_SPEED);
     if (p.kind === 'player' && g.player.escort) mul('Kervanla birlikte', 0.85);
-    if (p.kind === 'player' && g.player.speedBonus) mul('Beceriler', 1 + g.player.speedBonus);
+    if (p.kind === 'player') {
+      const scoutSpd = roleSkill(g, 'scout', 'scouting') / 1500;
+      const perkSpd = perkEffects(g).partySpeed || 0;
+      const totalBonus = (g.player.speedBonus || 0) + scoutSpd + perkSpd;
+      if (totalBonus) mul('Beceriler', 1 + totalBonus);
+    }
     if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
     const capped = (p.army && this.g.parties[p.army]) || (p.kind === 'player' && (g.player.army || []).length);
     if (capped && s > ARMY_SPEED_CAP) add('Ordu düzeni', ARMY_SPEED_CAP - s);
@@ -106,7 +112,10 @@ export class Sim {
     return { rows, total: s, weather: w };
   }
   setDestination(p, x, y, target = null) {
-    if (p.kind === 'player' && this.interrupt && this.interrupt.type === 'arrive') this.interrupt = null; // a new order replaces a stale arrival
+    if (p.kind === 'player') {
+      if (this.interrupt && this.interrupt.type === 'arrive') this.interrupt = null; // a new order replaces a stale arrival
+      if (p.besieging) p.besieging = null;
+    }
     p.target = target; p.tx = x; p.ty = y;
     p.path = this.pf.find(p.x, p.y, x, y, p.kind === 'player' ? 20000 : 5000);
     p.inSettlement = null;
@@ -223,7 +232,13 @@ export class Sim {
 
   eat(p, days) {
     const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5;
-    const need = n * 0.05 * days * (p.kind === 'player' ? (1 - (this.g.player.foodSave || 0)) * foodFactor(this.g, p, this.pf.biomeAt(p.x, p.y)) : 1);
+    let pFoodMul = 1;
+    if (p.kind === 'player') {
+      const qmSave = Math.min(0.25, roleSkill(this.g, 'quartermaster', 'steward') / 1000);
+      const ef = perkEffects(this.g);
+      pFoodMul = Math.max(0.4, (1 - (this.g.player.foodSave || 0)) * (1 - qmSave) * Math.max(0.5, 1 + (ef.foodUse || 0))) * foodFactor(this.g, p, this.pf.biomeAt(p.x, p.y));
+    }
+    const need = n * 0.05 * days * pFoodMul;
     if (p.kind === 'player') {
       const inv = this.g.player.inventory;
       let left = need;
@@ -272,8 +287,10 @@ export class Sim {
     return out;
   }
   sight(p) {
-    const base = (this.g.isNight ? 7 : 12) * (p.kind === 'player' ? 1 + (this.g.player.sightBonus || 0) : 1);
-    if (p.kind !== 'player') return base;
+    const isP = p.kind === 'player';
+    const scoutBonus = isP ? (roleSkill(this.g, 'scout', 'scouting') / 500 + Math.max(0, perkEffects(this.g).viewRange || 0)) : 0;
+    const base = (this.g.isNight ? 7 : 12) * (isP ? 1 + (this.g.player.sightBonus || 0) + scoutBonus : 1);
+    if (!isP) return base;
     return base * (this.g.isNight && hasDog(this.g) ? 1 + DOG_SIGHT : 1) * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt ? this.g.weatherAt(p.x, p.y) : 'clear');
   }
 
@@ -283,7 +300,8 @@ export class Sim {
     let threat = null, tp = 0;
     for (const q of this.nearbyParties(p, this.sight(p))) {
       if (!this.g.hostile(p, q) || q.inSettlement) continue;
-      const qp = partyPower(q, this.g) + (q.army ? 0 : 0);
+      const leader = q.army && this.g.parties[q.army] ? this.g.parties[q.army] : q;
+      const qp = this.armyPower(leader);
       if (qp > my * 1.25 && qp > tp) { tp = qp; threat = q; }
     }
     if (threat) {
@@ -680,7 +698,7 @@ export class Sim {
   }
   assault(p, s) {
     const g = this.g;
-    const followers = Object.values(g.parties).filter(q => q.army === p.id);
+    const followers = Object.values(g.parties).filter(q => q !== p && (q.army === p.id || (q.besieging === s.id && !g.hostile(p, q))));
     const att = this.sideFromParty(p);
     for (const q of followers) att.troops.push(...q.troops.map(stackFor).filter(Boolean));
     const def = {
@@ -726,7 +744,14 @@ export class Sim {
   }
   endSiege(s) {
     const g = this.g;
-    if (s.siege) { const p = g.parties[s.siege.by]; if (p) { p.besieging = null; p.mode = 'idle'; p.armyFormed = null; for (const q of Object.values(g.parties)) if (q.army === p.id) { q.besieging = null; q.army = null; q.mode = 'idle'; } } }
+    if (s.siege) {
+      const p = g.parties[s.siege.by];
+      if (p) {
+        p.besieging = null; p.mode = 'idle'; p.armyFormed = null;
+        for (const q of Object.values(g.parties)) if (q.army === p.id) { q.besieging = null; q.army = null; q.mode = 'idle'; }
+      }
+      for (const q of Object.values(g.parties)) if (q.besieging === s.id) q.besieging = null;
+    }
     s.siege = null;
   }
   raids() {
@@ -955,8 +980,8 @@ export class Sim {
       // wages from clan
       const c0 = g.clans[p.clan];
       // wages from clan: same purse rules as the player; arrears are counted and bleed men
-      if (lordPayday(g, p, this.rng)) p.morale = clamp(p.morale + 1, 0, 90); else p.morale -= 3;
-      if (p.starving) p.morale -= 4; // hunger bites a lord's men as it bites yours
+      if (lordPayday(g, p, this.rng)) p.morale = clamp(p.morale + 1, 0, 90); else p.morale = clamp(p.morale - 3, 0, 90);
+      if (p.starving) p.morale = clamp(p.morale - 4, 0, 90); // hunger bites a lord's men as it bites yours
       // a younger son whose men have gone a week unpaid sends them home and returns to the family hall
       if ((p.unpaid || 0) >= 6 && c0 && c0.leader !== p.leader && !p.army && !p.besieging && !Object.values(g.parties).some(q => q.army === p.id)) {
         const h = g.heroes[p.leader]; g.removeParty(p); if (h) h.location = c0.fiefs[0] || null; continue;
@@ -965,6 +990,24 @@ export class Sim {
       for (const t of p.troops) { t.wounded = Math.max(0, t.wounded - Math.ceil(t.wounded * 0.1)); t.xp += 1; this.upgradeStack(p, t); }
       if (p.leader) { const h = g.heroes[p.leader]; if (h) h.hp = Math.min(100, h.hp + 8); }
       if (p.morale < 15 && this.rng.chance(0.3)) { const lose = Math.ceil(troopCount(p) * 0.05); for (let i = 0; i < lose; i++) { const t = this.rng.pick(p.troops); if (t) removeTroops(p, t.id, 1); } }
+    }
+    // scouting XP for player scout role while travelling + prisonerEscape perk for player-held noble prisoners
+    if (g.player) {
+      const pp = g.parties[g.player.partyId];
+      if (pp && !pp.inSettlement) {
+        const sc = roleHolder(g, 'scout');
+        if (sc) giveSkillXp(g, 'scouting', 6, sc.id);
+      }
+      const escMul = Math.max(0.25, 1 + (perkEffects(g).prisonerEscape || 0));
+      for (const pid of (g.player.prisonerHeroes || []).slice()) {
+        const h = g.heroes[pid];
+        if (!h || !h.alive) { g.player.prisonerHeroes = g.player.prisonerHeroes.filter(x => x !== pid); continue; }
+        if (this.rng.chance(0.025 * escMul)) {
+          h.prisonerOf = null;
+          g.player.prisonerHeroes = g.player.prisonerHeroes.filter(x => x !== pid);
+          g.notify(Tt('Esirin {p1} gece karanlığında kaçtı!', { p1: h.name }), 'war', { type: 'hero', id: h.id });
+        }
+      }
     }
     // respawn lord parties for free lords
     for (const h of Object.values(g.heroes)) {

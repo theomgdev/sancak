@@ -3,7 +3,7 @@ import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dedicationOptions, dedicate } from '../sim/dedicate.js';
-import { playerHero, playerClan, addRenown, giveSkillXp, addItem, changeRelation } from '../sim/player.js';
+import { playerHero, playerClan, addRenown, giveSkillXp, addItem, changeRelation, perkEffects } from '../sim/player.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { TOURNAMENT_LINES, fill, pickLine } from '../data/flavor.js';
 import { makeName } from '../data/cultures.js';
@@ -50,7 +50,7 @@ export function runTournament(ctx, s) {
   while (entrants.length < 16) { const tier = rng.int(1, 5); entrants.push({ id: 'x' + entrants.length, name: makeName(rng, rng.chance(0.7) ? s.culture : rng.pick(['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland']), false), power: 40 + tier * 22 + rng.int(-10, 15), tier }); }
   rng.shuffle(entrants);
   const disc = DISCIPLINES[s.culture] || DISCIPLINES.empire;
-  const skillPow = h => h ? Math.round((h.power || 80) * (0.75 + disc.skills.reduce((a, k) => a + (h.skills?.[k] || 0), 0) / disc.skills.length / 400)) : null;
+  const skillPow = h => h ? Math.round((h.power || 80) * (0.75 + disc.skills.reduce((a, k) => a + (h.skills?.[k] || 0), 0) / disc.skills.length / 400) * (h.id === me.id ? 1 + Math.max(0, perkEffects(g).tournamentPower || 0) : 1)) : null;
   for (const e of entrants) if (e.hero) e.power = skillPow(e.hero);
   const prizeGold = Math.round(200 + s.prosperity * 0.06);
   const pool = ITEM_IDS.filter(id => ['1h', '2h', 'polearm', 'body', 'head', 'horse', 'shield'].includes(ITEMS[id].type) && ITEMS[id].tier >= 4 && (!ITEMS[id].culture || ITEMS[id].culture === s.culture));
@@ -61,7 +61,7 @@ export function runTournament(ctx, s) {
     pn.body.append(el('div.sk-tourney__wrap', {}, bracket, el('div.sk-tourney__right', {}, el('div.sk-tourney__prize', {}, el('b', {}, ITEMS[prizeItem].name), el('div.muted', {}, ITEMS[prizeItem].desc || '')), log, controls)));
     let round = 0, alive = entrants.slice(), bet = 0, betOn = null, purse = 0;
     const rounds = [alive.slice()];
-    const say = (t, cls = '') => { log.prepend(el('div.sk-tlog__l', { class: cls }, t)); ctx.audio?.sfx && ctx.audio.sfx('crowd'); };
+    const say = (t, cls = '') => { log.prepend(el('div.sk-tlog__l', { class: cls }, t)); ctx.audio?.sfx && ctx.audio.sfx('cheer'); };
     say(pickLine(rng, TOURNAMENT_LINES.open, { town: s.name, gold: fmt(prizeGold) }), 'big');
     function drawBracket() {
       clear(bracket);
@@ -153,7 +153,7 @@ export function runTournament(ctx, s) {
         for (const h of lords) changeRelation(g, h, 2);
         toast(Tt('{p1} turnuvasının şampiyonu oldun!', { p1: s.name }), 'good');
         const opts = dedicationOptions(g, s, lords);
-        rounds.push([champ]); drawBracket();
+        drawBracket();
         choice('Zaferini kime adarsın?', '<p>Kalabalık susup bekliyor. Şampiyon, zaferini birine adayabilir.</p>', opts.map((o, i) => ({ label: o.label, value: i, primary: i === 0 })), { locked: true }).then(i => {
           const o = opts[i] ?? opts[opts.length - 1];
           say(dedicate(g, s, o, lords), 'good');
@@ -161,7 +161,7 @@ export function runTournament(ctx, s) {
         });
         return;
       } else { say(Tt('Şampiyon: {p1}!', { p1: champ.name }), 'big'); g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı.', { p1: champ.name, p2: s.name })); }
-      rounds.push([champ]); drawBracket();
+      drawBracket();
       controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
     }
     drawBracket(); nextRound();

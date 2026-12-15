@@ -35,7 +35,7 @@ export function warPriceMul(g, s, gid) {
 // daily nudge to a town's wealth: peace grows it, war bleeds it
 export function prosperityDrift(g, s) {
   const w = warPressure(g, s);
-  return w ? -2.5 * w : 1.2;
+  return w ? -1.4 * w : 1.6;
 }
 // how much more often robbers gather on the roads
 export const banditMul = (g, s) => 1 + 1.2 * warPressure(g, s);

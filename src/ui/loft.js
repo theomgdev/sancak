@@ -2,7 +2,7 @@
 import { t as Tt } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, addTrait, addRenown, giveSkillXp } from '../sim/player.js';
-import { troopCount } from '../sim/game.js';
+import { troopCount, healthyCount } from '../sim/game.js';
 import { renderPortrait, makeGenes } from '../gfx/portrait.js';
 import { CULTURES } from '../data/cultures.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
@@ -66,7 +66,7 @@ export async function hostessTalk(ctx, s) {
 
 async function favor(ctx, s, fav, title, portrait) {
   const g = ctx.g, f = FAVORS[fav.id];
-  const men = troopCount(g.parties[g.player.partyId]);
+  const men = healthyCount(g.parties[g.player.partyId]);
   const opts = f.opts.map(o => ({
     label: o.cost ? Tt('{p1} ({p2} altın)', { p1: Tt(o.label), p2: o.cost }) : o.check ? Tt('{p1} (aşağı yukarı %{p2})', { p1: Tt(o.label), p2: Math.round(favorOdds(g, o.check) * 100) }) : Tt(o.label),
     value: o.id, disabled: (o.cost && g.player.gold < o.cost) || (o.men && men < o.men), tip: Tt(o.tip),
@@ -138,7 +138,7 @@ export async function thinWall(ctx, s) {
   else if (out.kind === 'secret') html = Tt('<p>Duvarın öbür yanında iki adam fısıldaşıyor. Biri bir isim söylüyor: {p1}. Sonra {p2} hakkında anlatıyor. {p3}</p><p class="pos">Bir sır öğrendin. {p4} ile konuşurken kullanabilirsin.</p>', { p1: out.lord.name, p2: Tt(SECRETS[out.secret].name), p3: Tt(SECRETS[out.secret].blurb), p4: out.lord.name });
   else if (out.kind === 'trade') html = `<p>${Tt(WALL_TRADE[out.line], { p1: out.town.name })}</p><p class="muted">${Tt('{p1} haritana işaretlendi.', { p1: out.town.name })}</p>`;
   else html = `<p>${Tt(WALL_NOTHING[out.line])}</p>`;
-  giveSkillXp(g, 'roguery', 8);
+  if (out.kind !== 'again') giveSkillXp(g, 'roguery', 8);
   await choice('İnce duvar', html, [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
   ctx.refresh();
 }

@@ -2,8 +2,9 @@
 // you, and the odd visitors a town turns up. Adult matters stay off-stage: a line, a cost, a consequence.
 import { t as Tt } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
-import { playerHero, playerParty, addRenown, addTrait, giveSkillXp } from '../sim/player.js';
-import { troopCount } from '../sim/game.js';
+import { playerHero, playerParty, addRenown, addTrait, giveSkillXp, partyLimit } from '../sim/player.js';
+import { troopCount, addTroops } from '../sim/game.js';
+import { recruitsFor } from '../data/troops.js';
 import { strainsOf, strainLine, noteIntel } from '../sim/strain.js';
 import { chiefRumors, bounty, famed, TEMPERS } from '../sim/chiefs.js';
 import { fill } from '../data/flavor.js';
@@ -148,8 +149,10 @@ export async function bardTalk(ctx, s, { oldBard }) {
   if (v === 'play') return oldBard();
   if (v === 'mine') {
     const lines = songLines(g, known);
-    addRenown(g, 1);
-    await choice('Senin türkün', Tt('<blockquote class="sk-song">{p1}</blockquote><p class="muted">Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.</p>', { p1: lines }), [{ label: 'Bir altın da benden', primary: true, value: 'tip' }, { label: 'Dinledim', value: 'x' }])
+    const bday = (g.player.bardSongDay ||= {});
+    const fresh = bday[s.id] !== g.day;
+    if (fresh) { bday[s.id] = g.day; addRenown(g, 1); }
+    await choice('Senin türkün', Tt('<blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2}</p>', { p1: lines, p2: fresh ? 'Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.' : 'Türkü yeniden çalınıyor; meyhanedekiler bugün zaten yeterince dinledi.' }), [{ label: 'Bir altın da benden', primary: true, value: 'tip' }, { label: 'Dinledim', value: 'x' }])
       .then(r => { if (r === 'tip' && g.player.gold >= 1) g.player.gold -= 1; });
     return;
   }
@@ -212,11 +215,18 @@ export async function visitorTalk(ctx, s, v) {
     ctx.refresh(); return;
   }
   if (v.id === 'deserter') {
+    const p = playerParty(g), full = troopCount(p) >= partyLimit(g);
     const r = await choice('Asker kaçağı', '<p>Masaya eğilip fısıldıyor: <i>“Beyimin ordusundan kaçtım. Ücret yok, ekmek yok. Seninle gelirim, beş altına; ya da kılıcımı satarım.”</i></p>',
-      [{ label: 'Bölüğe al (5 altın)', value: 'join', disabled: g.player.gold < 5 || met[key] }, { label: 'Kılıcını al (40 altın)', value: 'sword', disabled: g.player.gold < 40 || met[key] }, { label: 'Git başımdan', value: 0, primary: true }], { cls: 'sk-enc' });
+      [{ label: 'Bölüğe al (5 altın)', value: 'join', disabled: g.player.gold < 5 || met[key] || full, tip: full ? 'Bölük dolu.' : null }, { label: 'Kılıcını al (40 altın)', value: 'sword', disabled: g.player.gold < 40 || met[key] }, { label: 'Git başımdan', value: 0, primary: true }], { cls: 'sk-enc' });
     if (!r) return;
     met[key] = true;
-    if (r === 'join') { g.player.gold -= 5; const p = playerParty(g); const tid = p.troops.slice().sort((a, b) => b.count - a.count)[0]?.id; if (tid) { p.troops.find(t => t.id === tid).count++; } toast('Kaçak bölüğe katıldı. Eski beyi onu ararsa diye başını eğik tutuyor.'); addTrait(g, 'honor', -1); }
+    if (r === 'join') {
+      g.player.gold -= 5;
+      const tid = recruitsFor(s.culture, false)[0] || 'peasant';
+      addTroops(p, tid, 1);
+      toast('Kaçak bölüğe katıldı. Eski beyi onu ararsa diye başını eğik tutuyor.');
+      addTrait(g, 'honor', -1);
+    }
     if (r === 'sword') { g.player.gold -= 40; g.player.inventory.goods.tools = (g.player.inventory.goods.tools || 0) + 1; toast('Kılıcı aldın; çarşıda alet olarak bile iyi para eder.'); }
     ctx.refresh(); return;
   }

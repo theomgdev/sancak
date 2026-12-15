@@ -179,11 +179,14 @@ void main() {
   col = mix(col, col * vec3(1.10, 1.02, 0.78), veg * uSeason.y * 0.35 * smoothstep(-0.2, 0.4, temp));
   col = mix(col, col * vec3(0.95, 1.12, 0.92), veg * uSeason.x * 0.5);
   col = mix(col, vec3(lum) * vec3(0.95, 0.92, 0.85), veg * uSeason.w * 0.45);
-  // spring meadow flowers
+  // spring meadow flowers (organic jittered dots instead of whole-cell squares)
   if (uSeason.x > 0.01 && fine > 0.5) {
-    vec2 fc = floor(xz * 1.6);
-    float fl = step(0.975, hash12(fc)) * veg * (1.0 - slope * 3.0);
-    vec3 flc = mix(s2l(vec3(0.85, 0.80, 0.35)), s2l(vec3(0.75, 0.40, 0.55)), hash12(fc + 3.1));
+    vec2 fp = xz * 1.6;
+    vec2 fc = floor(fp);
+    vec2 jit = (vec2(hash12(fc + 1.7), hash12(fc + 5.3)) - 0.5) * 0.42;
+    float petal = 1.0 - smoothstep(0.06, 0.22, length(fract(fp) - 0.5 - jit));
+    float fl = step(0.955, hash12(fc)) * petal * veg * (1.0 - slope * 3.0);
+    vec3 flc = mix(s2l(vec3(0.88, 0.82, 0.36)), s2l(vec3(0.78, 0.42, 0.56)), hash12(fc + 3.1));
     col = mix(col, flc, clamp(fl, 0.0, 1.0) * uSeason.x * (fine - 0.5) * 2.0);
   }
 

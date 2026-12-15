@@ -3,6 +3,9 @@
 // translation shows translated without the caller knowing; in Turkish nothing changes.
 import { tx, txHtml, locale } from '../i18n/index.js';
 export { t } from '../i18n/index.js';
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
 const TX_ATTRS = new Set(['title', 'aria-label', 'placeholder']);
 export function el(tag, attrs = {}, ...kids) {
   const [t, ...cls] = tag.split('.');
@@ -88,9 +91,10 @@ export function panel(title, { wide = false, onClose = null, cls = '', sub = '',
     el('div.sk-panel__sheet', {},
       el('header.sk-panel__head', {}, el('h2', {}, title), sub ? el('span.sk-panel__sub', {}, sub) : null, closeBtn),
       body));
+  let closed = false;
   const api = {
     root, body, locked,
-    close() { if (!root.isConnected) return; root.classList.add('closing'); setTimeout(() => root.remove(), 160); const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); hideTip(); onClose && onClose(); },
+    close() { if (closed || !root.isConnected) return; closed = true; root.classList.add('closing'); setTimeout(() => root.remove(), 160); const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); hideTip(); onClose && onClose(); },
     setTitle(t) { root.querySelector('h2').textContent = t; },
   };
   if (closeBtn) closeBtn.onclick = () => api.close();
@@ -163,7 +167,12 @@ export function choice(title, text, options, { portrait = null, banner = null, c
       // a closed option says why in a short line, so a phone (no hover) learns it too
       o.disabled && o.tip && o.tip.length <= 90 ? el('small.sk-choice__why', {}, o.tip) : null)));
     p.body.append(el('div.sk-choice__wrap', {}, portrait || banner ? left : null, el('div.sk-choice__main', {}, typeof text === 'string' ? el('div.sk-choice__text', { html: text }) : text, opts)));
-    const key = e => { const n = +e.key; if (n >= 1 && n <= options.length && !options[n - 1].disabled && p.root.isConnected && topPanel() === p) { e.preventDefault(); opts.children[n - 1].click(); } };
+    const key = e => {
+      const tg = e.target;
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
+      const n = +e.key;
+      if (n >= 1 && n <= options.length && !options[n - 1].disabled && p.root.isConnected && topPanel() === p) { e.preventDefault(); opts.children[n - 1].click(); }
+    };
     addEventListener('keydown', key); const oc = p.close; p.close = () => { removeEventListener('keydown', key); oc(); };
   });
 }

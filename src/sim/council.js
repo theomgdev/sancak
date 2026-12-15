@@ -1,6 +1,6 @@
 // Kingdom council (Divan): laws with real effects, proposals by clans, influence-weighted votes,
 // the ruler's right to overrule. The player votes as a vassal and decides as a ruler.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, tx as TXc } from '../i18n/index.js';
 import { clamp, hashStr, dist } from '../core/rng.js';
 
 // Each law: who tends to like it (ruler / lords / commons, -1..1) and what it changes.
@@ -29,7 +29,7 @@ export const VOTE_LEVELS = [{ id: 0, name: 'Sözlü destek', cost: 0, w: 1 }, { 
 export function lawsOf(k) { return (k?.policies || []).map(x => typeof x === 'string' ? x : x?.id).filter(id => LAWS[id]); }
 // Sum of a modifier over the laws of the kingdom that owns settlement/clan.
 export function lawMod(g, k, key) { if (!k) return 0; let v = 0; for (const id of lawsOf(k)) v += LAWS[id].mods[key] || 0; return v; }
-export function lawRows(g, k, key, scale = 1) { const rows = []; if (!k) return rows; for (const id of lawsOf(k)) { const m = LAWS[id].mods[key]; if (m) rows.push([`Kanun: ${LAWS[id].name}`, m * scale]); } return rows; }
+export function lawRows(g, k, key, scale = 1) { const rows = []; if (!k) return rows; for (const id of lawsOf(k)) { const m = LAWS[id].mods[key]; if (m) rows.push([Tt('Kanun: {p1}', { p1: TXc(LAWS[id].name) }), m * scale]); } return rows; }
 
 function personality(c) { const h = hashStr(c.id); return ((h % 1000) / 1000 - 0.5); } // -0.5..0.5
 function isRuler(k, c) { return k.ruler === c.id; }
@@ -56,8 +56,8 @@ function leaderRelation(g, a, b) { const ha = g.heroes[a.leader], hb = g.heroes[
 
 export function describeDecision(g, d) {
   const o = g.kingdoms[d.target];
-  if (d.type === 'enact') return Tt('{p1} yürürlüğe girsin mi?', { p1: LAWS[d.law]?.name });
-  if (d.type === 'repeal') return Tt('{p1} kaldırılsın mı?', { p1: LAWS[d.law]?.name });
+  if (d.type === 'enact') return Tt('{p1} yürürlüğe girsin mi?', { p1: TXc(LAWS[d.law]?.name || '') });
+  if (d.type === 'repeal') return Tt('{p1} kaldırılsın mı?', { p1: TXc(LAWS[d.law]?.name || '') });
   if (d.type === 'war') return Tt('{p1} üzerine savaş ilan edilsin mi?', { p1: o?.name || '?' });
   if (d.type === 'peace') return Tt('{p1} ile barış yapılsın mı?', { p1: o?.name || '?' });
   return '?';
@@ -115,7 +115,7 @@ export function resolve(g, sim, k, overrule = null) {
   k.pending = null;
   if (g.player && k.clans.includes(g.player.clan)) {
     const mine = d.votes[g.player.clan];
-    g.notify(Tt('Divan kararı: {p1} — {p2}{p3}.{p4}', { p1: rec.text.replace(/ mi\?$| mı\?$/, ''), p2: passes ? 'KABUL' : 'RED', p3: rec.overruled ? ' (hükümdar iradesiyle)' : '', p4: mine ? (mine.yes === passes ? ' Senin dediğin oldu.' : ' Sesin bu kez duyulmadı.') : '' }), passes ? 'good' : 'info', { type: 'council', id: k.id });
+    g.notify(Tt('Divan kararı: {p1} — {p2}{p3}.{p4}', { p1: rec.text.replace(/ mi\?$| mı\?$/, ''), p2: TXc(passes ? 'KABUL' : 'RED'), p3: rec.overruled ? ' ' + TXc('(hükümdar iradesiyle)') : '', p4: mine ? ' ' + TXc(mine.yes === passes ? 'Senin dediğin oldu.' : 'Sesin bu kez duyulmadı.') : '' }), passes ? 'good' : 'info', { type: 'council', id: k.id });
   }
   return rec;
 }

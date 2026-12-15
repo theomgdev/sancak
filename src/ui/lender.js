@@ -87,14 +87,16 @@ export function openSarraf(ctx, s, onChange) {
     } else {
       loanAmt = Math.min(Math.max(50, loanAmt || Math.min(o.max, 500)), o.max);
       const out = el('div.sk-lend__calc');
+      const takeBtn = el('button.sk-btn.primary', { onclick: () => { const l = takeLoan(g, s, loanAmt); if (!l) return; ctx.audio?.sfx?.('coins'); toast(Tt('{p1} altın kesende. İlk taksit {p2} gün sonra: {p3} altın.', { p1: fmt(l.principal), p2: 7, p3: fmt(l.inst) }), 'good'); changed(); } }, '');
       const paint = () => { clear(out); const owed = Math.round(loanAmt * (1 + o.rate)); out.append(
         el('div', {}, el('span.muted', {}, 'Alacağın'), el('b', {}, fmt(loanAmt))),
         el('div', {}, el('span.muted', {}, Tt('Faiz (%{p1})', { p1: Math.round(o.rate * 100) })), el('b', {}, '+' + fmt(owed - loanAmt))),
-        el('div', {}, el('span.muted', {}, Tt('{p1} hafta, haftada', { p1: LOAN_WEEKS })), el('b', {}, fmt(Math.ceil(owed / LOAN_WEEKS))))); };
+        el('div', {}, el('span.muted', {}, Tt('{p1} hafta, haftada', { p1: LOAN_WEEKS })), el('b', {}, fmt(Math.ceil(owed / LOAN_WEEKS)))));
+        takeBtn.textContent = Tt('Defteri imzala, {p1} altını al', { p1: fmt(loanAmt) }); };
       paint();
       bor.append(el('p.muted', {}, Tt('Adına güvenip en çok {p1} altın verir. Taksit her hafta kesenden kendiliğinden alınır.', { p1: fmt(o.max) })),
         slider(50, o.max, 50, loanAmt, v => { loanAmt = v; paint(); }), out,
-        el('button.sk-btn.primary', { onclick: () => { const l = takeLoan(g, s, loanAmt); if (!l) return; ctx.audio?.sfx?.('coins'); toast(Tt('{p1} altın kesende. İlk taksit {p2} gün sonra: {p3} altın.', { p1: fmt(l.principal), p2: 7, p3: fmt(l.inst) }), 'good'); changed(); } }, Tt('Defteri imzala, {p1} altını al', { p1: fmt(loanAmt) })),
+        takeBtn,
         el('p.muted.sk-lend__fine', {}, 'Ödenmeyen taksit önce bir mektup, sonra kapıda bir tahsildar, sonra haciz, en sonunda başına ödül getirir.'));
     }
     cols.append(bor);
@@ -148,7 +150,7 @@ export async function collectorAtGate(ctx, s) {
     { label: 'Yükten mal ver', value: 'goods', disabled: !hasGoods, tip: 'Heybedeki en değerli mallar piyasanın altında sayılır.' },
     { label: 'Bir hafta mühlet iste', value: 'plead', tip: 'Cazibe ve Ticaret işe yarar; sözünün eri olarak biliniyorsan dinler.' },
     { label: 'Adamları kovala', value: 'drive', danger: true, tip: 'Şehirde suç sayılır ve sarraf hemen hacze gider.' },
-  ], { cls: 'sk-enc' });
+  ], { cls: 'sk-enc', locked: true });
   if (!v) return true;
   const res = settleCollector(g, l, v, hashStr(s.id));
   if (v === 'pay' && res.ok) toast(Tt('Tahsildar parayı saydı, deftere işledi. Borç takvimi yeniden işliyor.'), 'good');

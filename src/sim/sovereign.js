@@ -43,9 +43,12 @@ export function foundKingdom(g, sim, name, short) {
   const fiefs = (c.fiefs || []).map(id => g.settlements[id]).filter(Boolean);
   const cx = fiefs.length ? fiefs.reduce((a, s) => a + s.x, 0) / fiefs.length : playerParty(g).x;
   const cy = fiefs.length ? fiefs.reduce((a, s) => a + s.y, 0) / fiefs.length : playerParty(g).y;
+  const sug = suggestKingdomName(g);
+  const clean = String(name || '').replace(/[<>]/g, '').trim().slice(0, 40) || sug.name;
+  const cleanShort = String(short || '').replace(/[<>]/g, '').trim().slice(0, 20) || clean.split(' ')[0];
   const id = 'pk' + g.day + '_' + (Object.keys(g.kingdoms).length);
   const k = {
-    id, name, short: short || name.split(' ')[0], culture: h.culture, x: cx, y: cy, banner: c.banner, color: c.color,
+    id, name: clean, short: cleanShort, culture: h.culture, x: cx, y: cy, banner: c.banner, color: c.color,
     ruler: c.id, clans: [c.id], wars: [], truces: {}, exhaustion: {}, alive: true, founded: g.day, policies: [], marshal: h.id, playerFounded: true,
   };
   g.kingdoms[id] = k;
@@ -97,9 +100,12 @@ export function peaceTerms(g, sim, k, o) {
 }
 export function playerMakePeace(g, sim, k, o, tribute) {
   const c = playerClan(g);
+  const pay = Math.max(0, tribute || 0);
+  if ((c.influence || 0) < PEACE_INFLUENCE || g.player.gold < pay) return false;
   c.influence = (c.influence || 0) - PEACE_INFLUENCE;
-  if (tribute) g.player.gold -= tribute;
+  if (pay) g.player.gold -= pay;
   sim.makePeace(k, o);
+  return true;
 }
 
 // Winning a clan over: landless clans come for gold and friendship; landed clans bring their

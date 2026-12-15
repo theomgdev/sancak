@@ -20,9 +20,10 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   if (s.kind === 'village') {
     opts.push({ label: 'Tarlada çalış (yarım gün)', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
       tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
+    const rustled = g.player.rustled?.[s.id] === g.day;
     for (const what of [...herdsOf(s), 'grain']) {
-      opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: GOODS[what]?.name?.toLowerCase() || what }), value: 'rustle:' + what, disabled: !night,
-        tip: !night ? 'Bunun için gece olmalı.' : Tt('Başarı şansı aşağı yukarı {p1}. Yakalanırsan köy ve diyarın sana düşman olur.{p2}', { p1: pct(rustleOdds(g, s)), p2: rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : '' }) });
+      opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: GOODS[what]?.name?.toLowerCase() || what }), value: 'rustle:' + what, disabled: !night || rustled,
+        tip: !night ? 'Bunun için gece olmalı.' : rustled ? 'Bu gece burada zaten iş çevirdin; köpekler ayakta.' : Tt('Başarı şansı aşağı yukarı {p1}. Yakalanırsan köy ve diyarın sana düşman olur.{p2}', { p1: pct(rustleOdds(g, s)), p2: rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : '' }) });
     }
   }
   if (s.kind === 'town') {
@@ -55,7 +56,8 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     await choice('Tarla', Tt('<p>Güneş tepeye çıkana dek orak salladınız.{p1} Akşamüstü köyün kâhyası {p2} altını avucuna sayıyor.</p>{p3}', { p1: r.hands ? (' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1: r.hands })) : '', p2: fmt(r.gold), p3: r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : '' }), [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
   } else if (v.startsWith('rustle:')) {
     const what = v.slice(7);
-    const r = rustle(g, s, what); giveSkillXp(g, 'roguery', 40);
+    const r = rustle(g, s, what); if (!r || r.tired) return;
+    giveSkillXp(g, 'roguery', 40);
     await wait(3);
     if (r.ok) {
       addTrait(g, 'honor', -2); await companionsJudge(ctx, 'theft');

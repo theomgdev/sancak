@@ -10,7 +10,7 @@ import { strainsOf, strainSeen, strainLine, lureOffer, lureOdds, lure } from '..
 import { companionsJudge } from './livelihood.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
-import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit, perkEffects, roleHolder } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor, shareCasualties } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
@@ -263,11 +263,17 @@ export function declareHostile(ctx, q) {
 // --------------------------------------------------------------------------------------------
 export function playerSide(ctx) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
+  const ef = perkEffects(g);
+  const clsPower = {};
+  for (const [k, v] of Object.entries(ef)) if (k.startsWith('battlePowerCls:')) clsPower[k.slice(15)] = v;
+  const surgeon = roleHolder(g, 'surgeon') || h;
+  const woundRateBonus = Math.min(0.18, (surgeon?.skills?.medicine || 0) / 1200);
   const heroes = [h, ...g.player.companions.map(id => g.heroes[id]).filter(x => x && x.alive && x.hp > 20)].map(x => ({ id: x.id, name: x.name, power: x.power, hp: x.hp }));
   return {
     name: playerClan(g).name, color: playerClan(g).color || '#7a1f1f', isPlayer: true,
     leader: { name: h.name, tactics: h.skills.tactics, leadership: h.skills.leadership },
     heroes, troops: p.troops.map(stackFor).filter(Boolean), morale: p.morale, taken: difficultyOf(g).taken,
+    powerMul: 1 + (ef.battlePower || 0), clsPower, woundRateBonus,
   };
 }
 export function fight(ctx, q, attacker = 'player', extra = {}) {
@@ -314,10 +320,16 @@ async function aftermath(ctx, q, result, side, extra) {
   const won = result.winner === side;
   const pre = Object.fromEntries(p.troops.map(t => [t.id, t.count])), preHurt = Object.fromEntries(p.troops.map(t => [t.id, t.wounded || 0]));
   const allies = (extra.allies || []).map(id => g.parties[id]).filter(Boolean);
+  const ef = perkEffects(g);
+  const surgeon = roleHolder(g, 'surgeon') || h;
+  if (ef.xpGain && result.xp?.[side]) {
+    const xm = 1 + Math.max(0, ef.xpGain);
+    for (const id of Object.keys(result.xp[side])) result.xp[side][id] = Math.round(result.xp[side][id] * xm);
+  }
   const [lost] = shareCasualties([p, ...allies], result, side);
   // the veterans' odds come from what our own stacks lost, not the whole side's
   const cas = Object.fromEntries(Object.keys(pre).map(id => { const t = p.troops.find(x => x.id === id); return [id, { killed: pre[id] - (t?.count || 0), wounded: Math.max(0, (t?.wounded || 0) - preHurt[id]) }]; }));
-  vetNews(ctx, veteransAfterBattle(g, new RNG(hash(g.day, g.hour | 0, 313)), { pre, cas, won, medicine: h.skills?.medicine || 0, battles: g.player.stats.battles || 0 }));
+  vetNews(ctx, veteransAfterBattle(g, new RNG(hash(g.day, g.hour | 0, 313)), { pre, cas, won, medicine: surgeon?.skills?.medicine || 0, battles: g.player.stats.battles || 0 }));
   { const d = dogAfterBattle(g, won, () => new RNG(hash(g.day, g.hour | 0, 919)).next()); if (d) g.notify(Tt('{p1} savaştan dönmedi. Ordugâhta ateşin yanındaki yeri boş.', { p1: d.name }), 'war'); }
   syncVeterans(g, p);
   for (const a of allies) { if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
@@ -331,7 +343,7 @@ async function aftermath(ctx, q, result, side, extra) {
   const xpHero = Math.round((enemyTotals.killed || 0) * 4 + (enemyTotals.wounded || 0) * 2);
   giveSkillXp(g, 'tactics', xpHero * 0.8); giveSkillXp(g, 'leadership', xpHero * 0.5);
   giveSkillXp(g, h.equip?.horse ? 'riding' : 'athletics', xpHero * 0.4);
-  const wskill = ['oneHanded', 'twoHanded', 'polearm', 'bow'].sort((a, b) => h.skills[b] - h.skills[a])[0]; giveSkillXp(g, wskill, xpHero * 0.9);
+  const wskill = ['oneHanded', 'twoHanded', 'polearm', 'bow', 'crossbow', 'throwing'].sort((a, b) => (h.skills[b] || 0) - (h.skills[a] || 0))[0]; giveSkillXp(g, wskill, xpHero * 0.9);
   if (won) {
     g.player.stats.won++; g.player.recentWins = (g.player.recentWins || 0) + 1;
     // a deed the bards can sing: where, against whom, how many fell
@@ -362,12 +374,14 @@ async function aftermath(ctx, q, result, side, extra) {
 async function loot(ctx, q, result, totals, extra) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
   const rng = new RNG(hash(g.day, q.id.length, g.hour * 10 | 0));
-  const gold = Math.round((q.gold || 0) * 0.7 + (result.loot || 0) * (1 + (h.skills.roguery || 0) / 300));
+  const ef = perkEffects(g);
+  const lootMul = 1 + Math.max(0, ef.lootQuality || 0);
+  const gold = Math.round(((q.gold || 0) * 0.7 + (result.loot || 0) * (1 + (h.skills.roguery || 0) / 300)) * lootMul);
   g.player.gold += gold; q.gold = 0;
   const items = [];
   for (const st of q.troops.concat(Object.keys(result.casualties?.[result.winner === 'attacker' ? 'defender' : 'attacker'] || {}).map(id => ({ id, count: 2 })))) {
     const tr = TROOPS[st.id]; if (!tr?.gear) continue;
-    for (const gid of tr.gear) if (ITEMS[gid] && rng.chance(0.06 + (h.skills.roguery || 0) / 2000)) items.push(gid);
+    for (const gid of tr.gear) if (ITEMS[gid] && rng.chance((0.06 + (h.skills.roguery || 0) / 2000) * lootMul)) items.push(gid);
   }
   const uniq = [...new Set(items)].slice(0, 6);
   for (const id of uniq) addItem(g, id);

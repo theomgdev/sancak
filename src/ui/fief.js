@@ -4,8 +4,8 @@
 import { t as Tt } from '../i18n/index.js';
 import { el, panel, tabs, tip, breakdown, toast, fmt, sign, clear, bar } from './ui.js';
 import * as F from '../sim/fief.js';
-import { playerParty, playerHero } from '../sim/player.js';
-import { addTroops, removeTroops, healthyCount } from '../sim/game.js';
+import { playerParty, playerHero, partyLimit } from '../sim/player.js';
+import { addTroops, removeTroops, healthyCount, troopCount } from '../sim/game.js';
 import { TROOPS } from '../data/troops.js';
 import { CULTURES } from '../data/cultures.js';
 import { hashStr } from '../core/rng.js';
@@ -191,25 +191,42 @@ function garrisonTab(ctx, s, changed) {
   const here = playerHereAt(g, s);
   if (!here) root.append(el('p.muted', {}, 'Asker bırakmak ya da almak için bu yerleşimde bulunmalısın.'));
   const cols = el('div.fv-cols');
+  const garCap = F.garrisonCap(s), garRoom = Math.max(0, garCap - F.garrisonCount(s));
   const list = (title, troops, dir) => {
     const box = el('div.sk-card', {}, el('div.sk-section', {}, title));
     if (!troops.length) box.append(el('p.muted', {}, 'Kimse yok.'));
     for (const t of troops) {
       const tr = TROOPS[t.id]; if (!tr) continue;
       const free = t.count - (t.wounded || 0);
+      const maxDrop = Math.min(free, garRoom);
       const move = n => {
-        n = Math.min(n, free); if (n <= 0) return;
-        if (dir === 'drop') { removeTroops(p, t.id, n); const st = s.garrison.find(x => x.id === t.id); if (st) st.count += n; else s.garrison.push({ id: t.id, count: n, wounded: 0, xp: 0 }); }
-        else { t.count -= n; s.garrison = s.garrison.filter(x => x.count > 0); addTroops(p, t.id, n); }
+        const cap = dir === 'drop' ? maxDrop : free;
+        n = Math.min(n, cap);
+        if (n <= 0) { if (dir === 'drop' && garRoom <= 0) toast('Garnizon dolu; daha fazla asker sığmaz.', 'war'); return; }
+        const moveXp = Math.round((t.xp || 0) * n / Math.max(1, t.count));
+        t.xp = Math.max(0, (t.xp || 0) - moveXp);
+        if (dir === 'drop') {
+          removeTroops(p, t.id, n);
+          const st = s.garrison.find(x => x.id === t.id);
+          if (st) { st.count += n; st.xp = (st.xp || 0) + moveXp; }
+          else s.garrison.push({ id: t.id, count: n, wounded: 0, xp: moveXp });
+        } else {
+          t.count -= n; s.garrison = s.garrison.filter(x => x.count > 0);
+          addTroops(p, t.id, n, 0, moveXp);
+          if (troopCount(p) > partyLimit(g)) toast('Bölük sınırı aşıldı; hız ve moral düşebilir.', 'war');
+        }
         changed();
       };
+      const noRoom = dir === 'drop' && maxDrop < 1;
       box.append(el('div.fv-tr', {},
         el('span.fv-tr__t', {}, '◆'.repeat(tr.tier || 1)), el('span.fv-tr__n', {}, tr.name), el('b', {}, fmt(t.count)), t.wounded ? el('span.neg.small', {}, (' ' + Tt('({p1} yaralı)', { p1: t.wounded }))) : null,
-        here ? el('span.fv-tr__b', {}, el('button.sk-btn.small', { onclick: () => move(1), disabled: free < 1 ? true : null }, dir === 'drop' ? '1 ⟶' : '⟵ 1'), el('button.sk-btn.small', { onclick: () => move(free), disabled: free < 1 ? true : null }, dir === 'drop' ? 'hepsi ⟶' : '⟵ hepsi')) : null));
+        here ? el('span.fv-tr__b', {},
+          el('button.sk-btn.small', { onclick: () => move(1), disabled: (free < 1 || noRoom) ? true : null, tip: noRoom ? 'Garnizon dolu' : null }, dir === 'drop' ? '1 ⟶' : '⟵ 1'),
+          el('button.sk-btn.small', { onclick: () => move(dir === 'drop' ? maxDrop : free), disabled: (free < 1 || noRoom) ? true : null, tip: noRoom ? 'Garnizon dolu' : null }, dir === 'drop' ? 'hepsi ⟶' : '⟵ hepsi')) : null));
     }
     return box;
   };
-  cols.append(list(Tt('Bölüğün ({p1} sağlam)', { p1: fmt(healthyCount(p)) }), p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${F.garrisonCap(s)})`, s.garrison, 'take'));
+  cols.append(list(Tt('Bölüğün ({p1} sağlam)', { p1: fmt(healthyCount(p)) }) + ` · ${fmt(troopCount(p))}/${fmt(partyLimit(g))}`, p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${garCap})`, s.garrison, 'take'));
   root.append(cols);
   let wage = 0; for (const t of s.garrison) wage += t.count * (TROOPS[t.id]?.wage || 1) * 0.5;
   root.append(el('p.muted', {}, Tt('Garnizonun günlük ücreti: {p1} altın (sahra ücretinin yarısı). Kışla her gün yeni asker yazar; talim meydanı onları yükseltir.', { p1: fmt(wage) })));

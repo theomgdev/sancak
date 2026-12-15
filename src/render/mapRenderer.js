@@ -13,7 +13,7 @@ import { PathOverlay, RoadsOverlay, RingFX, ParticleField, LabelLayer } from './
 import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
-import { getAtlasTexture } from './textures.js';
+import { getAtlasTexture, disposeTextures } from './textures.js';
 import { hash01 } from '../core/rng.js';
 import { t as Tt } from '../i18n/index.js';
 
@@ -43,6 +43,11 @@ export class MapRenderer {
     if (canUseWebGL(canvas) && opts.headless !== true) {
       try {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? true, powerPreference: 'high-performance', alpha: false, stencil: false });
+        const gl = this.renderer.getContext && this.renderer.getContext();
+        if (gl && gl.pixelStorei) {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.maxPixelRatio ?? 2));
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -68,7 +73,10 @@ export class MapRenderer {
     // (on a bridge, the deck)
     this.groundY = (x, y) => {
       const h = this.world.height(x, y);
-      if (h < 0.4 && this.world.bridgeOn) { const b = this.world.bridgeOn(x, y, 1.3); if (b) return this.world.bridgeDeck(b, x, y) * this.hs; }
+      if (h < 8.5 && this.world.bridgeOn) {
+        const b = this.world.bridgeOn(x, y, 1.3);
+        if (b) { const d = this.world.bridgeDeck(b, x, y); if (d > h) return d * this.hs; }
+      }
       return (Number.isFinite(h) ? Math.max(h, 0) : 0) * this.hs;
     };
     this.terrainY = (x, y) => { const h = this.world.height(x, y); return (Number.isFinite(h) ? h : 0) * this.hs; };
@@ -107,7 +115,7 @@ export class MapRenderer {
     this._hover = null; this._hoverPending = null;
     this._emitSig = ''; this._emitTimer = 0;
     this._ray = new THREE.Raycaster();
-    this._v3 = new THREE.Vector3(); this._v2 = new THREE.Vector2();
+    this._v3 = new THREE.Vector3(); this._v2 = new THREE.Vector2(); this._camDir = new THREE.Vector3();
     this._settlementList = [];
     this._partyList = [];
     this.stats = { terrainNodes: 0, pendingTerrain: 0, vegInstances: 0, settlements: 0, parties: 0, frameMs: 0 };
@@ -184,7 +192,7 @@ export class MapRenderer {
     const t0 = now();
     dt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.1);
     this.time += dt;
-    this.U.uTime.value = this.time % 1800;
+    this.U.uTime.value = this.time % (Math.PI * 2 * 300);
     this.rig.update(dt);
     const cam = this.camera, camPos = cam.position;
     const dist = this.rig.dist;
@@ -205,10 +213,10 @@ export class MapRenderer {
     // streaming within a time budget (boosted while holes are visible)
     const budget = this.terrain.coverageOk ? this.budgetMs : this.budgetMs * 3;
     const deadline = t0 + budget;
-    const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
-    this.terrain.update(camPos, target, range, this.rig.targetY, deadline, camDir);
+    cam.getWorldDirection(this._camDir);
+    this.terrain.update(camPos, target, range, this.rig.targetY, deadline, this._camDir);
     const windAngle = Math.atan2(this.U.uWind.value.y, this.U.uWind.value.x);
-    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle);
+    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, target);
     this.veg.update(cam, target, dist, deadline);
     this.parties.update(dt, dist);
     this.bridges.update(camPos);
@@ -285,7 +293,15 @@ export class MapRenderer {
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
     this.terrainMat.dispose(); this.waterMat.dispose();
-    if (this.renderer) { this.renderer.dispose(); this.renderer = null; }
+    if (this.renderer) {
+      const gl = this.renderer.getContext && this.renderer.getContext();
+      if (gl && gl.pixelStorei) {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      }
+      disposeTextures();
+      this.renderer.dispose(); this.renderer = null;
+    }
   }
 
   // ------------------------------------------------------------------ internals
@@ -293,11 +309,11 @@ export class MapRenderer {
     const idx = this.settIndex, field = this.fieldFn, roads = this.roads, world = this.world;
     const seed = (this.world.seed ?? 1) >>> 0;
     return (x, y) => {
-      const near = idx.query(x, y, 6);
+      const near = idx.query(x, y, 20);
       for (const s of near) { if (Math.hypot(x - s.x, y - s.y) < s.r + 1.0) return true; }
       if (field) { const f = field(x, y); if (f > 0.3 && hash01(Math.floor(x * 3), Math.floor(y * 3), seed, 77) > 0.05) return true; }
       if (roads && roads.distance(x, y) < 1.5) return true;
-      if (world.bridgeOn && world.height(x, y) < 2.5 && world.bridgeOn(x, y, 2.6)) return true; // keep the bridgeheads clear
+      if (world.bridgeOn && world.height(x, y) < 8.5 && world.bridgeOn(x, y, 2.6)) return true; // keep the bridgeheads clear
       return false;
     };
   }
@@ -381,8 +397,10 @@ export class MapRenderer {
 
   _updateLabels(dist) {
     if (!this.labels || !this.labels.el) return;
-    const items = [];
+    const raw = [];
     const cam = this.camera.position;
+    const w = (this.canvas && this.canvas.clientWidth) || this.width || 1;
+    const h = (this.canvas && this.canvas.clientHeight) || this.height || 1;
     const hoverKey = this._hover ? String(this._hover.id) : null;
     for (const s of this._settlementList) {
       if (s.hidden) continue;
@@ -404,13 +422,16 @@ export class MapRenderer {
       if (isHover) cls += ' is-hover';
       if (s.underSiege) cls += ' is-siege';
       if (s.raided) cls += ' is-raided';
-      items.push({ key: 's:' + s.id, text: s.name || '', cls, sx: scr.x, sy: scr.y, visible: true, z: s.kind === 'town' ? 30 : s.kind === 'castle' ? 20 : 10, color: s.ownerColor || null });
+      const pri = isHover ? 1000 : s.kind === 'town' ? 500 : s.kind === 'castle' ? 400 : s.kind === 'village' ? 200 : 180;
+      const bw = Math.max(54, (s.name || '').length * (s.kind === 'town' ? 9.2 : 7.6) + 28);
+      const bh = s.kind === 'town' ? 26 : 22;
+      raw.push({ key: 's:' + s.id, text: s.name || '', cls, sx: scr.x, sy: scr.y, visible: true, z: s.kind === 'town' ? 30 : s.kind === 'castle' ? 20 : 10, color: s.ownerColor || null, pri, dc, bw, bh, force: isHover });
     }
     if (dist > 700) {
       const t = this.rig.target;
       for (const f of featuresNear(this.world, t.x, t.y, dist * 2.2, 2)) {
         const scr = this._project(this._v3.set(f.x, this.groundY(f.x, f.y) + 2, f.y)); if (!scr.visible) continue;
-        items.push({ key: 'f:' + f.id, text: f.name, cls: 'map-label--feature map-label--3d map-label--f-' + f.kind, sx: scr.x, sy: scr.y, visible: true, z: 5 });
+        raw.push({ key: 'f:' + f.id, text: f.name, cls: 'map-label--feature map-label--3d map-label--f-' + f.kind, sx: scr.x, sy: scr.y, visible: true, z: 5, pri: 100, dc: Math.hypot(f.x - cam.x, f.y - cam.z), bw: Math.max(60, (f.name || '').length * 10), bh: 20, force: false });
       }
     }
     // bridge names, close up
@@ -419,7 +440,7 @@ export class MapRenderer {
       const scr = this._project(this._v3.set(br.cx, this.world.bridgeDeck(br, br.cx, br.cy) * this.hs + 1.4, br.cy)); if (!scr.visible) continue;
       const name = Tt('{p1} Köprüsü', { p1: br.name || '' }), pat = this.bridges.patronOf(br);
       const text = this.bridges.isBroken(br) ? name + ' · ' + Tt('yıkık') : pat ? name + ' · ' + Tt('{p1} onarttı', { p1: pat }) : name;
-      items.push({ key: 'b:' + br.id, text, cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6 });
+      raw.push({ key: 'b:' + br.id, text, cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6, pri: 150, dc, bw: Math.max(60, text.length * 7.2), bh: 18, force: false });
     }
     const ps = this.parties.scale;
     for (const p of this._partyList) {
@@ -435,7 +456,29 @@ export class MapRenderer {
       if (p.hostile) cls += ' is-hostile';
       if (isPlayer) cls += ' is-player';
       if (isHover) cls += ' is-hover';
-      items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: scr.x, sy: scr.y, visible: true, z: isPlayer ? 60 : isHover ? 70 : 40 });
+      const label = p.label || '';
+      const pri = isHover ? 1050 : isPlayer ? 900 : p.hostile ? 340 : 300;
+      raw.push({ key: 'p:' + p.id, text: label, size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: scr.x, sy: scr.y, visible: true, z: isPlayer ? 60 : isHover ? 70 : 40, pri, dc, bw: Math.max(52, label.length * 7.2 + 34), bh: 21, force: isHover || isPlayer });
+    }
+    // Screen-space decluttering & HUD safe margins (QA-012)
+    raw.sort((a, b) => (b.pri - a.pri) || (a.dc - b.dc));
+    const placed = [];
+    const items = [];
+    const padX = 4, padY = 3;
+    const minY = 74, maxY = Math.max(minY + 40, h - 76), minX = 28, maxX = Math.max(minX + 40, w - 28);
+    for (const it of raw) {
+      if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < minX || it.sx > maxX)) continue;
+      const x0 = it.sx - it.bw * 0.5 - padX, x1 = it.sx + it.bw * 0.5 + padX;
+      const y0 = it.sy - it.bh - padY, y1 = it.sy + padY;
+      let hit = false;
+      if (!it.force) {
+        for (const b of placed) {
+          if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) { hit = true; break; }
+        }
+      }
+      if (hit) continue;
+      placed.push([x0, y0, x1, y1]);
+      items.push(it);
     }
     this.labels.sync(items);
   }

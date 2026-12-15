@@ -1,7 +1,7 @@
 // Player sieges: camp, engines, starvation, assault (auto-resolved with siege rules), capture.
 import { t as Tt } from '../i18n/index.js';
 import { el, choice, toast, fmt } from './ui.js';
-import { playerHero, playerParty, playerClan, giveSkillXp, addRenown, addTrait } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, giveSkillXp, addRenown, addTrait, perkEffects, roleHolder } from '../sim/player.js';
 import { healthyCount, troopCount, addTroops } from '../sim/game.js';
 import { MILITIA } from '../data/troops.js';
 import { fight } from './encounter.js';
@@ -26,8 +26,14 @@ export async function beginPlayerSiege(ctx, s) {
 
 function garrisonCount(s) { return s.garrison.reduce((a, t) => a + t.count, 0) + Math.round(s.militia || 0); }
 
+function engineBuildDays(g, baseDays) {
+  const eng = roleHolder(g, 'engineer')?.skills?.engineering || 0;
+  const spd = 1 + Math.max(0, perkEffects(g).siegeSpeed || 0);
+  return Math.max(1, Math.round(baseDays * (1 - Math.min(0.65, eng / 400)) / spd));
+}
+
 async function siegeCamp(ctx, s) {
-  const g = ctx.g, p = playerParty(g), me = playerHero(g);
+  const g = ctx.g, p = playerParty(g);
   const sg = s.siege;
   while (s.siege && s.siege.byPlayer) {
     const eng = sg.engines;
@@ -39,23 +45,23 @@ async function siegeCamp(ctx, s) {
     for (const e of ENGINES) {
       const have = e.id === 'ram' ? (eng.ram ? 1 : 0) : eng[e.id];
       if (have >= e.max) continue;
-      const d = Math.max(1, Math.round(e.days * (1 - (me.skills.engineering || 0) / 400)));
+      const d = engineBuildDays(g, e.days);
       opts.push({ label: Tt('{p1} inşa et ({p2} gün)', { p1: e.name, p2: d }), value: 'b:' + e.id, tip: e.desc });
     }
     opts.push({ label: 'Bir gün bekle, kuşatmayı sıkılaştır', value: 'wait' });
     opts.push({ label: 'Saldırı emri ver!', value: 'assault', primary: true, disabled: eng.ladders < 2 && !eng.ram && !eng.towers });
     opts.push({ label: 'Kuşatmayı kaldır', value: 'lift', danger: true });
-    const v = await choice(Tt('{p1} kuşatması', { p1: s.name }), txt, opts, { cls: 'sk-siege' });
-    if (v == null) return;
+    const v = await choice(Tt('{p1} kuşatması', { p1: s.name }), txt, opts, { cls: 'sk-siege', locked: true });
+    if (v == null || v === 'lift') { s.siege = null; p.besieging = null; toast('Kuşatmayı kaldırdın.'); return; }
     if (v.startsWith && v.startsWith('b:')) {
       const e = ENGINES.find(x => x.id === v.slice(2));
-      const d = Math.max(1, Math.round(e.days * (1 - (me.skills.engineering || 0) / 400)));
+      const d = engineBuildDays(g, e.days);
       for (let i = 0; i < d; i++) passDay(ctx, s);
       if (e.id === 'ram') eng.ram = true; else eng[e.id] = Math.min(e.max, eng[e.id] + e.step);
-      giveSkillXp(g, 'engineering', 80 * d);
+      const engineer = roleHolder(g, 'engineer') || playerHero(g);
+      giveSkillXp(g, 'engineering', 80 * d, engineer.id);
       toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
     } else if (v === 'wait') passDay(ctx, s);
-    else if (v === 'lift') { s.siege = null; p.besieging = null; toast('Kuşatmayı kaldırdın.'); return; }
     else if (v === 'assault') { await assault(ctx, s); return; }
     if (!s.siege) return;
   }
@@ -65,7 +71,9 @@ function passDay(ctx, s) {
   for (let h = 0; h < 24; h += 4) { g.player.safeUntil = g.day * 24 + g.hour + 5; ctx.sim.advance(4); }
   s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
   if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(Tt('{p1} açlıktan kırılıyor!', { p1: s.name }), 'war'); }
-  sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0));
+  const eng = roleHolder(g, 'engineer')?.skills?.engineering || 0;
+  const spd = 1 + Math.max(0, perkEffects(g).siegeSpeed || 0);
+  sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0) * (1 + eng / 500) * spd);
   ctx.refresh();
 }
 async function assault(ctx, s) {

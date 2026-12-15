@@ -329,12 +329,17 @@ function deriveStats(d, gear) {
   const armorW = items.filter(i => ['head', 'body', 'hands', 'legs'].includes(i.type)).reduce((a, i) => a + i.weight, 0);
   const T = d.tier;
   const heavyFoot = ['inf', 'shield', 'spear'].includes(d.cls);
-  const hp = 40 + T * 10 + (heavyFoot ? 6 : 0) + (d.noble ? 6 : 0) + (d.opts.boss ? 15 : 0);
+  const twoHandFoot = !!d.opts.twoHand && !MOUNTED_CLS.has(d.cls);
+  const nobleFoot = !!d.noble && !MOUNTED_CLS.has(d.cls);
+  const footElite = twoHandFoot || nobleFoot;
+  const hp = 40 + T * 10 + (heavyFoot ? 6 : 0) + (footElite ? 6 : 0) + (d.noble ? 6 : 0) + (d.opts.boss ? 15 : 0);
   // Scale chosen to match src/sim/combat.js expectations: atk/def/rng ~ 4 + tier*4, spd foot ~4-5, mounted ~7-11.
   let atk = 2 + T * 3 + (melee ? itemPower(melee) * 0.18 : 2);
   if (d.cls === 'cav' || d.cls === 'hcav') atk += (horse ? horse.stats.charge : 0) * 0.1;
+  if (footElite) atk += 1.5 + T * 0.6;
   if (['arc', 'xbow', 'harc'].includes(d.cls)) atk *= 0.8;
-  const def = 1 + armor * 0.16 + (shield ? shield.stats.armor * 0.4 + shield.stats.block * 0.04 : 0) + (harness ? harness.stats.armor * 0.05 : 0);
+  const def = 1 + armor * 0.16 + (shield ? shield.stats.armor * 0.4 + shield.stats.block * 0.04 : 0) + (harness ? harness.stats.armor * 0.05 : 0)
+    + (footElite ? 1 + T * 0.35 : 0);
   let rng = 0;
   if (ranged) rng = 2 + T * 2.5 + itemPower(ranged) * 0.22 + (ammo ? ammo.stats.dmg * 0.5 : 0);
   const spd = horse ? (horse.stats.horseSpeed - (harness ? harness.stats.armor / 12 : 0)) / 5 : Math.max(2.5, 3.6 + T * 0.15 - armorW * 0.03);

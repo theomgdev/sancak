@@ -5,13 +5,19 @@ import { ITEMS } from '../data/items.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
 const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
+const BASE_ITEM_IDS = new Set(Object.keys(ITEMS));
+
+export function resetCraftedItems() {
+  for (const id of Object.keys(ITEMS)) if (!BASE_ITEM_IDS.has(id)) delete ITEMS[id];
+}
 
 function openDB() {
   return new Promise((res, rej) => {
     if (typeof indexedDB === 'undefined') return rej(new Error('no idb'));
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); res(db); };
+    r.onerror = () => rej(r.error);
   });
 }
 export function serialize(g) {
@@ -23,6 +29,7 @@ export function serialize(g) {
 }
 export function deserialize(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
+  resetCraftedItems();
   const g = new Game(o.seed);
   for (const f of FIELDS) if (o[f] !== undefined) g[f] = o[f];
   g.activeRealms = new Set(o.activeRealms || []);
@@ -38,9 +45,9 @@ const LIST = 'sancak.campaigns';
 const slotKey = id => 'camp_' + id;
 function readList() { try { return JSON.parse(localStorage.getItem(LIST) || '[]'); } catch (e) { return []; } }
 function writeList(l) { try { localStorage.setItem(LIST, JSON.stringify(l)); } catch (e) { } }
-async function idbPut(key, data) { const db = await openDB(); await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(data, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
-async function idbGet(key) { const db = await openDB(); return new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).get(key); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
-async function idbDel(key) { const db = await openDB(); await new Promise(res => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = res; tx.onerror = res; }); }
+async function idbPut(key, data) { const db = await openDB(); try { await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(data, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
+async function idbGet(key) { const db = await openDB(); try { return await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).get(key); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } finally { db.close(); } }
+async function idbDel(key) { const db = await openDB(); try { await new Promise(res => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = res; tx.onerror = res; }); } finally { db.close(); } }
 export function newCampaignId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 // the old single slot becomes the first campaign in the list
 async function migrate() {
@@ -78,9 +85,14 @@ export async function saveGame(g) {
   const h = g.heroes[pl.heroId], c = g.clans[pl.clan];
   const entry = { id: pl.campaignId, name: h?.name || 'Adsız', clan: c?.name || '', day: g.day, at: Date.now(), difficulty: pl.difficulty ?? 1, renown: Math.round(c?.renown || 0), female: !!h?.female };
   // keep only one copy: a stale one left in the other store would be loaded in place of this one
-  try { await idbPut(slotKey(entry.id), data); try { localStorage.removeItem('sancak.' + slotKey(entry.id)); } catch (e) { } }
-  catch (e) { localStorage.setItem('sancak.' + slotKey(entry.id), data); try { await idbDel(slotKey(entry.id)); } catch (e2) { } }
-  writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
+  let ok = false;
+  try { await idbPut(slotKey(entry.id), data); ok = true; try { localStorage.removeItem('sancak.' + slotKey(entry.id)); } catch (e) { } }
+  catch (e) {
+    try { localStorage.setItem('sancak.' + slotKey(entry.id), data); ok = true; try { await idbDel(slotKey(entry.id)); } catch (e2) { } }
+    catch (e2) { console.error('Save failed in both IndexedDB and localStorage:', e, e2); return false; }
+  }
+  if (ok) writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
+  return ok;
 }
 export async function loadGame(id) {
   await migrate();

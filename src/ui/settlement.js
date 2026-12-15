@@ -15,7 +15,7 @@ import { remember } from '../sim/memory.js';
 import { chiefParty, bounty, chiefRumors } from '../sim/chiefs.js';
 import { songworthyDeed } from '../sim/tavern.js';
 import { attireSneak, gateLine, DISGUISES, DISGUISE_COST, wearDisguise, attireOf } from '../sim/attire.js';
-import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, rememberPrices, wanderersIn, hireCompanion, sellPrisoners, ransomValue, changeRelation, giveSkillXp, addTrait, addRenown, marketPrice, partyLimit, perkEffects } from '../sim/player.js';
 import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { renderShield } from '../gfx/heraldry.js';
@@ -105,7 +105,7 @@ async function gate(ctx, s) {
         !enemyOfBesiegers ? { label: 'Kuşatmaya katıl', value: 'join', primary: true } : null,
         { label: 'Uzaklaş', value: 'leave' }].filter(Boolean));
       if (v === 'attack') { await fight(ctx, by, 'player'); return false; }
-      if (v === 'join') { p.besieging = s.id; toast('Kuşatma kampına katıldın. Saldırı başlarsa yanlarında olacaksın.'); return false; }
+      if (v === 'join') { p.besieging = s.id; toast('Kuşatma kampına katıldın. Saldırı başlarsa yanlarında olacaksın; ayrılmak için haritada başka bir yere tıkla.'); return false; }
       return false;
     }
   }
@@ -164,7 +164,10 @@ function inside(ctx, s) {
     ctx.inTown = { s, root };
     let scene = null, venue = null;
     const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon' || v === 'temple') ? 'castle' : 'town';
+    let closed = false;
     function close() {
+      if (closed) return; closed = true;
+      removeEventListener('keydown', onKey);
       if (scene) scene.close(); scene = null;
       root.classList.add('closing'); setTimeout(() => root.remove(), 220);
       p.inSettlement = null; ctx.inTown = null;
@@ -172,7 +175,7 @@ function inside(ctx, s) {
       g.player.safeUntil = g.day * 24 + g.hour + 1;
       ctx.refresh(); resolve();
     }
-    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.sk-panel')) { e.preventDefault(); removeEventListener('keydown', onKey); close(); } };
+    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.sk-panel')) { e.preventDefault(); close(); } };
     addEventListener('keydown', onKey);
     function drawHead() {
       clear(head);
@@ -206,7 +209,7 @@ function inside(ctx, s) {
       for (const v of venueList(g, s)) rail.append(el('button.sk-town__venue', { class: (venue === v.id || (venue === 'loft' && v.id === 'tavern') ? 'on' : '') + (v.hot ? ' hot' : ''), onclick: () => go(v.id) }, el('span.ico', {}, v.icon), el('span', {}, v.label)));
       rail.append(el('div.sk-town__sep'));
       const act = (label, fn, o = {}) => rail.append(el('button.sk-town__act', { onclick: fn, tip: o.tip || null, disabled: o.disabled ? true : null }, label));
-      if (s.kind !== 'castle' || s.owner === g.player.clan) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
+      if (s.kind !== 'castle' || s.market) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
       act('Asker topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
       act('Bölüğü yönet', () => ctx.openParty());
       act('Envanter', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
@@ -383,7 +386,7 @@ function inside(ctx, s) {
       else if (rid === 'broker') await broker(ctx, s);
       else if (rid === 'sarraf') { openSarraf(ctx, s, () => { drawSide(); drawHead(); }); return; }
       else if (rid === 'merchant') ctx.openTrade(s);
-      else if (rid === 'smith') ctx.openTrade(s);
+      else if (rid === 'smith') { const m = await import('./smithy.js').catch(() => null); if (m?.openSmithy) m.openSmithy(ctx, s); else ctx.openTrade(s); }
       else if (rid === 'herald') await arena(ctx, s);
       else if (rid === 'priest') await priestTalk(ctx, s, () => { drawHead(); drawSide(); drawRail(); });
       else if (rid === 'attendant') await soak(ctx, s, () => { drawHead(); drawSide(); });
@@ -650,8 +653,9 @@ async function raidVillage(ctx, s) {
     if (g.parties[fake.id]) g.removeParty(fake);
     if (res?.winner !== 'attacker') return;
   }
-  const loot = {}; for (const [id, n] of Object.entries(s.store || {})) { const k = Math.floor(n * 0.8); if (k > 0) { loot[id] = k; s.store[id] -= k; g.player.inventory.goods[id] = (g.player.inventory.goods[id] || 0) + k; } }
-  const gold = Math.round(s.hearth * 0.6); g.player.gold += gold;
+  const raidMul = 1 + Math.max(0, perkEffects(g).raidSpeed || 0);
+  const loot = {}; for (const [id, n] of Object.entries(s.store || {})) { const k = Math.min(Math.floor(n), Math.floor(n * Math.min(1, 0.8 * raidMul))); if (k > 0) { loot[id] = k; s.store[id] -= k; g.player.inventory.goods[id] = (g.player.inventory.goods[id] || 0) + k; } }
+  const gold = Math.round(s.hearth * 0.6 * raidMul); g.player.gold += gold;
   s.raided = g.day; s.raidedUntil = g.day + 14; s.hearth = Math.max(80, s.hearth - 60); s.loyalty = Math.max(0, (s.loyalty || 50) - 20);
   addTrait(g, 'mercy', -5); await companionsJudge(ctx, 'raid');
   g.chronicle(Tt('{p1}, {p2} köyünü yağmaladı.', { p1: playerHero(g).name, p2: s.name }));

@@ -3,6 +3,7 @@
 import { t as Tt } from '../i18n/index.js';
 import { TROOPS } from '../data/troops.js';
 import { healthyCount, addTroops } from './game.js';
+import { perkEffects } from './player.js';
 
 const hero = g => g.heroes[g.player.heroId];
 const ownerHero = (g, s) => g.heroes[g.clans[s.owner]?.leader];
@@ -10,7 +11,8 @@ const playerKingdom = g => g.playerKingdomId ? g.playerKingdomId() : null;
 const ownerKingdom = (g, s) => g.kingdomOfClan(s.owner)?.id || null;
 
 export function bribeCost(g, s) {
-  return Math.round(120 + Math.min(400, (s.prosperity || 2000) / 25));
+  const base = 120 + Math.min(400, (s.prosperity || 2000) / 25);
+  return Math.max(30, Math.round(base * Math.max(0.4, 1 + (perkEffects(g).bribe || 0))));
 }
 // chance that a guard takes the money and actually keeps his word
 export function bribeOdds(g, s) {

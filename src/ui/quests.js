@@ -2,7 +2,7 @@
 import { sagaJournal } from './sagas.js';
 import { t as Tt } from '../i18n/index.js';
 import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
-import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, findNotable } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, findNotable, perkEffects } from '../sim/player.js';
 import { troopCount, healthyCount, addTroops, removeTroops } from '../sim/game.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { QUESTS, fill, RELATIVES, RELICS, NOTABLE_TYPES } from '../data/flavor.js';
@@ -225,32 +225,35 @@ export async function questsOnArrive(ctx, s) {
     }
     else if (q.kind === 'smuggle' && q.to === s.id) {
       const rog = h.skills.roguery || 0; const rng = new RNG(hash(hashStr(q.id), g.day));
-      const v = await choice(q.title, `<p>Kapıdaki muhafızlar arabaları tek tek arıyor. Sandık hâlâ yükün altında.</p>`, [{ label: Tt('Gözlerinden kaçır (Hilekârlık {p1})', { p1: rog }), value: 'sneak', primary: true }, { label: 'Muhafıza 60 altın rüşvet ver', value: 'bribe', disabled: g.player.gold < 60 }, { label: 'Sandığı yol kenarına at', value: 'drop', danger: true }]);
+      const bCost = Math.max(15, Math.round(60 * Math.max(0.4, 1 + (perkEffects(g).bribe || 0))));
+      const v = await choice(q.title, `<p>Kapıdaki muhafızlar arabaları tek tek arıyor. Sandık hâlâ yükün altında.</p>`, [{ label: Tt('Gözlerinden kaçır (Hilekârlık {p1})', { p1: rog }), value: 'sneak', primary: true }, { label: Tt('Muhafıza {p1} altın rüşvet ver', { p1: bCost }), value: 'bribe', disabled: g.player.gold < bCost }, { label: 'Sandığı yol kenarına at', value: 'drop', danger: true }], { locked: true });
       if (v === 'sneak') { giveSkillXp(g, 'roguery', 60); if (rng.int(0, 100) < 40 + rog * 0.4) { await choice(q.title, Tt('<p>Sandık kimsenin dikkatini çekmeden içeri girdi.</p><p><i>“{p1}”</i></p>', { p1: q.successText }), [{ label: 'Tamam', primary: true }]); finish(ctx, q, true); addTrait(g, 'honor', -3); } else { g.player.gold = Math.max(0, g.player.gold - 150); g.player.crimes ||= {}; const kid = g.kingdomOfSettlement(s)?.id; if (kid) g.player.crimes[kid] = (g.player.crimes[kid] || 0) + 15; await choice(q.title, `<p>Muhafızlar sandığı buldu. 150 altın ceza ödedin ve adın kara listeye yazıldı.</p>`, [{ label: 'Lanet olsun', primary: true }]); finish(ctx, q, false); } }
-      else if (v === 'bribe') { g.player.gold -= 60; finish(ctx, q, true); addTrait(g, 'honor', -4); }
+      else if (v === 'bribe') { g.player.gold -= bCost; finish(ctx, q, true); addTrait(g, 'honor', -4); }
       else finish(ctx, q, false);
     }
     else if (q.kind === 'find_person' && q.to === s.id && q.stage === 'go') {
-      const rng = new RNG(hash(hashStr(q.id), 5));
+      const rng = new RNG(hash(hashStr(q.id), g.day, 5));
+      const tried = q.lastTryDay === g.day;
       const v = await choice(q.title, Tt('<p>Handaki yaşlı bir garson, tarifini verdiğin kişiyi tanıyor: <b>{p1}</b> arka odalardan birinde kalıyormuş. Kapıyı açan yorgun bir yüz…</p><p><i>“Beni geri götürmeye mi geldin? Dönmek istemiyorum.”</i></p>', { p1: q.person }), [
-        { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
-      if (v === 'charm') { giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4) { q.stage = 'return'; toast(Tt('{p1} seninle dönmeyi kabul etti. {p2} yoluna düş.', { p1: q.person, p2: g.settlements[q.from].name }), 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
+        { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true, disabled: tried, tip: tried ? 'Bugün zaten ikna etmeyi denedin; yarın yeniden dene.' : null }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
+      if (v === 'charm') { q.lastTryDay = g.day; giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4 + (perkEffects(g).persuasion || 0) * 100) { q.stage = 'return'; toast(Tt('{p1} seninle dönmeyi kabul etti. {p2} yoluna düş.', { p1: q.person, p2: g.settlements[q.from].name }), 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
       else if (v === 'pay') { g.player.gold -= 100; q.stage = 'return'; toast(`${q.person} seninle geliyor.`, 'good'); }
       else if (v === 'force') { q.stage = 'return'; addTrait(g, 'mercy', -6); toast(Tt('{p1} arabaya bağlandı.', { p1: q.person }), 'war'); }
     }
     else if (q.kind === 'retrieve_debt' && q.to === s.id && q.stage === 'go') {
-      const rng = new RNG(hash(hashStr(q.id), 6));
+      const rng = new RNG(hash(hashStr(q.id), g.day, 6));
       const v = await choice(q.title, Tt('<p><b>{p1}</b> seni görünce benzi atıyor. <i>“O parayı ödeyecektim, yemin ederim!”</i></p>', { p1: q.person }), [
-        { label: Tt('Konuşarak ikna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: Tt('Tehdit et (Hilekârlık {p1})', { p1: h.skills.roguery || 0 }), value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }]);
+        { label: Tt('Konuşarak ikna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: Tt('Tehdit et (Hilekârlık {p1})', { p1: h.skills.roguery || 0 }), value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }], { locked: true });
       if (v === 'charm' || v === 'threat') {
         const sk = v === 'charm' ? 'charm' : 'roguery'; giveSkillXp(g, sk, 50);
-        if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(Tt('{p1} altını tahsil ettin. {p2} şehrine götür.', { p1: fmt(q.debt), p2: g.settlements[q.from].name }), 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
+        const pers = v === 'charm' ? (perkEffects(g).persuasion || 0) * 100 : 0;
+        if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + pers + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(Tt('{p1} altını tahsil ettin. {p2} şehrine götür.', { p1: fmt(q.debt), p2: g.settlements[q.from].name }), 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
         else { q.carry = Math.round(q.debt * 0.4); g.player.gold += q.carry; q.stage = 'return'; toast(Tt('Ancak {p1} altın koparabildin.', { p1: fmt(q.carry) }), 'war'); }
       } else if (v === 'mercy') { addTrait(g, 'mercy', 8); addTrait(g, 'generosity', 4); finish(ctx, q, false); }
     }
     else if (q.from === s.id && q.stage === 'return') {
       if (q.kind === 'retrieve_debt') {
-        const v = await choice(q.title, Tt('<p>{p1} tahsil ettiğin parayı bekliyor: {p2} altın.</p>', { p1: gName, p2: fmt(q.carry) }), [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }]);
+        const v = await choice(q.title, Tt('<p>{p1} tahsil ettiğin parayı bekliyor: {p2} altın.</p>', { p1: gName, p2: fmt(q.carry) }), [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }], { locked: true });
         if (v === 'y') { g.player.gold -= q.carry; finish(ctx, q, true, { gold: Math.round(q.carry * 0.15) }); addTrait(g, 'honor', 2); }
         else { addTrait(g, 'honor', -12); finish(ctx, q, false); if (giver) changeRelation(g, giver, -25); }
       } else {
@@ -282,12 +285,13 @@ export function questActionsAt(ctx, s) {
 async function rivalDispute(ctx, q) {
   const g = ctx.g, h = playerHero(g), p = playerParty(g);
   const rng = new RNG(hash(hashStr(q.id), g.day));
+  const tried = q.lastTryDay === g.day;
   const v = await choice(q.title, Tt('<p><b>{p1}</b> konağının kapısında, iki iri uşağıyla seni karşılıyor. <i>“{p2} seni mi gönderdi? Gülünç.”</i></p>', { p1: q.person, p2: q.giverName }), [
-    { label: Tt('Aklını başına getir (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true },
+    { label: Tt('Aklını başına getir (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true, disabled: tried, tip: tried ? 'Bugün zaten denedin; yarın yeniden dene.' : null },
     { label: Tt('Adamlarını göster ({p1} kişi)', { p1: healthyCount(p) }), value: 'force' },
     { label: 'Ona 200 altın ver, meseleyi kapat', value: 'pay', disabled: g.player.gold < 200 },
     { label: 'Vazgeç', value: 'n' }]);
-  if (v === 'charm') { giveSkillXp(g, 'charm', 60); if (rng.int(0, 100) < 30 + (h.skills.charm || 0) * 0.45) { finish(ctx, q, true); addTrait(g, 'calculating', 3); } else toast('Laf dinlemiyor. Başka bir gün yeniden dene.', 'war'); }
+  if (v === 'charm') { q.lastTryDay = g.day; giveSkillXp(g, 'charm', 60); if (rng.int(0, 100) < 30 + (h.skills.charm || 0) * 0.45 + (perkEffects(g).persuasion || 0) * 100) { finish(ctx, q, true); addTrait(g, 'calculating', 3); } else toast('Laf dinlemiyor. Başka bir gün yeniden dene.', 'war'); }
   else if (v === 'force') { if (healthyCount(p) >= 15) { addTrait(g, 'mercy', -4); finish(ctx, q, true); } else toast('Adamların onu korkutmaya yetmedi.', 'war'); }
   else if (v === 'pay') { g.player.gold -= 200; addTrait(g, 'generosity', 3); finish(ctx, q, true); }
 }

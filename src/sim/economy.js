@@ -5,6 +5,7 @@ import { WORKSHOPS, WORKSHOP_INDEX, GOODS, GOOD_IDS } from '../data/goods.js';
 import { CARAVAN } from '../data/troops.js';
 import { RNG, hash, clamp } from '../core/rng.js';
 import { addTroops, troopCount } from './game.js';
+import { perkEffects } from './player.js';
 
 export const MAX_WS_LEVEL = 3;
 
@@ -18,7 +19,7 @@ export function ensureWorkshops(g, s) {
   s.workshops = s.workshops || [];
   const r = new RNG(hash(s.seed >>> 0, 991));
   const local = new Set();
-  for (const vid of s.villages || []) for (const gid of g.settlements[vid]?.produces || []) local.add(gid);
+  for (const vid of s.villages || []) for (const p of g.settlements[vid]?.produces || []) local.add(typeof p === 'string' ? p : p.good);
   const weightOf = w => 1 + w.inputs.filter(i => local.has(i.good)).length * 4;
   const owners = (s.notables || []).filter(n => n.type === 'merchant' || n.type === 'artisan');
   const n = workshopSlots(s) - (r.chance(0.35) ? 1 : 0);
@@ -47,7 +48,8 @@ export function workshopDay(sim, s, w, apply = false, type = w.type) {
     if (apply) s.market[inp.good] = (s.market[inp.good] || 0) - have;
   }
   for (const out of def.outputs) { value += sim.price(s, out.good) * out.n * lv; if (apply) s.market[out.good] = (s.market[out.good] || 0) + out.n * lv; }
-  const profit = Math.round((value - cost) * WORKSHOP_MARGIN);
+  const wsMul = w.owner === 'player' ? (1 + Math.max(0, perkEffects(sim.g).workshopProfit || 0)) : 1;
+  const profit = Math.round((value - cost) * WORKSHOP_MARGIN * wsMul);
   if (apply && s.prosperity) s.prosperity += 0.5 * lv; // workshops feed the town
   return { profit, ok: !short.length, short };
 }
@@ -79,6 +81,7 @@ export function upgradeCost(g, s, w) { return Math.round(WORKSHOP_INDEX[w.type].
 export function convertCost(g, s, w, to) { return Math.round(WORKSHOP_INDEX[to].cost * 0.35); }
 
 export function buyWorkshop(g, s, w) {
+  if (!w || w.owner === 'player') return { ok: false, why: 'Bu atölye zaten senin.' };
   const price = workshopPrice(g, s, w);
   if (g.player.gold < price) return { ok: false, why: Tt('{p1} altın gerek.', { p1: price }) };
   if (playerWorkshops(g).length >= maxWorkshops(g)) return { ok: false, why: Tt('Hanedan katmanın en çok {p1} atölyeye yetiyor.', { p1: maxWorkshops(g) }) };
@@ -89,6 +92,7 @@ export function buyWorkshop(g, s, w) {
   return { ok: true, price };
 }
 export function sellWorkshop(g, s, w) {
+  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
   const price = Math.round(workshopPrice(g, s, w) * 0.7);
   const buyer = (s.notables || []).filter(n => n.type === 'merchant' || n.type === 'artisan').sort((a, b) => (b.power || 0) - (a.power || 0))[0];
   g.player.gold += price;
@@ -96,6 +100,7 @@ export function sellWorkshop(g, s, w) {
   return { ok: true, price };
 }
 export function upgradeWorkshop(g, s, w) {
+  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
   if ((w.level || 1) >= MAX_WS_LEVEL) return { ok: false, why: 'En üst seviyede.' };
   const c = upgradeCost(g, s, w);
   if (g.player.gold < c) return { ok: false, why: Tt('{p1} altın gerek.', { p1: c }) };
@@ -103,6 +108,7 @@ export function upgradeWorkshop(g, s, w) {
   return { ok: true, price: c };
 }
 export function convertWorkshop(g, s, w, to) {
+  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
   if (to === w.type) return { ok: false, why: 'Zaten bu atölye.' };
   if ((s.workshops || []).some(x => x !== w && x.type === to)) return { ok: false, why: 'Şehirde bu türden bir atölye zaten var.' };
   const c = convertCost(g, s, w, to);
@@ -159,7 +165,8 @@ export function disbandCaravan(g, p) {
 export function caravanProfitMul(g, p) {
   const cap = p.captain && g.heroes[p.captain];
   const trade = cap?.skills?.trade || 0;
-  return (p.caravanKind === 'large' ? 1.35 : 1) * (1 + trade / 250);
+  const cvPerk = p.owner === 'player' ? (1 + Math.max(0, perkEffects(g).caravanProfit || 0)) : 1;
+  return (p.caravanKind === 'large' ? 1.35 : 1) * (1 + trade / 250) * cvPerk;
 }
 
 export function recentIncome(log, days = 7, today = 0) {

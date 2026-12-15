@@ -346,11 +346,14 @@ export class Game {
     if (pa.kind === 'refugee' || pb.kind === 'refugee') { const r = pa.kind === 'refugee' ? pa : pb, o = r === pa ? pb : pa; return bandit(o) || (o.kind === 'player' && !!this.player.hostileTo?.includes(r.id)); } // nobody's war but the wolves'
     if (bandit(pa) || bandit(pb)) return true;
     const ka = this.partyKingdomId(pa), kb = this.partyKingdomId(pb);
-    if ((pa.owner === 'player' && pb.kind === 'player') || (pb.owner === 'player' && pa.kind === 'player')) return false;
-    if (pa.kind === 'player' || pb.kind === 'player') {
-      const other = pa.kind === 'player' ? pb : pa;
-      if (this.player.hostileTo?.includes(other.id)) return true;
-      return this.atWar(this.playerKingdomId(), this.partyKingdomId(other));
+    const isPl = p => p.kind === 'player' || p.owner === 'player';
+    if (isPl(pa) && isPl(pb)) return false;
+    if (isPl(pa) || isPl(pb)) {
+      const other = isPl(pa) ? pb : pa;
+      if (this.player?.hostileTo?.includes(other.id)) return true;
+      const ok = this.partyKingdomId(other);
+      if (ok && (this.player?.hostileKingdoms?.includes(ok) || this.player?.rebelFrom === ok)) return true;
+      return this.atWar(this.playerKingdomId(), ok);
     }
     return this.atWar(ka, kb);
   }
@@ -385,11 +388,12 @@ export function clanName(rng, culture) {
   return fmt(base);
 }
 
-export function addTroops(p, id, count, wounded = 0) {
+export function addTroops(p, id, count, wounded = 0, xp = 0) {
   if (count <= 0) return;
   let st = p.troops.find(t => t.id === id);
   if (!st) { st = { id, count: 0, wounded: 0, xp: 0 }; p.troops.push(st); }
   st.count += count; st.wounded += wounded;
+  if (xp > 0) st.xp = (st.xp || 0) + xp;
 }
 export function removeTroops(p, id, count) {
   const st = p.troops.find(t => t.id === id); if (!st) return 0;
