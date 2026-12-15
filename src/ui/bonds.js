@@ -34,7 +34,7 @@ export function bondsPage(ctx, root, refresh) {
       'Their story begins on the road. Hire at least two companions at a tavern and keep them with your party.')));
     return;
   }
-  const v = bondMorale(g, rows);
+  const v = bondMorale(g);
   root.append(el('div.df-card', {},
     el('strong', {}, say('Bölük morali ', 'Party morale ') + sign(v)),
     el('div.df-note', {}, say('Dostluk ve sevda moral verir, rekabet düşürür. Toplam etki en çok ±3. Zafer ve ordugâh yakınlaştırır, açlık ve ödenmeyen ücretler arayı bozar.',

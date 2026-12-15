@@ -156,3 +156,19 @@ test('the actual camp speakers react to favouritism and reconciliation before th
   assert.equal(g.player.cheer.length, 0);
   assert.equal(g.player.annals.length, 1);
 });
+
+test('a sworn veteran can make friends and rivals, but keeps the oath even during a feud', () => {
+  const g = setup(3);
+  delete g.heroes.a.wanderer;
+  g.heroes.a.rise = { rank: 'companion' };
+  g.heroes.a.relation = -5;
+  clash(g);
+  run(g, 60);
+  assert.equal(bondRows(g).find(({ b }) => b.id === 'b').kind, 'rivals');
+  assert.equal(bondRows(g).find(({ a, b }) => a.id === 'a' && b.id === 'c').kind, 'friends');
+  assert.equal(g.notices.length, 0);
+  g.parties.p.prisonerHold = 12;
+  run(g, 5);
+  assert.equal(g.player.cheer.length, 0);
+  assert.ok(g.player.bonds.every(r => r.days === 60));
+});

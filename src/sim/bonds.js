@@ -36,8 +36,9 @@ export function bondRows(g) {
 
 // One capped entry, refreshed in place of yesterday's. Use the same three-day
 // weight as a fresh camp memory so a +1 friendship actually counts as +1.
-export function bondMorale(g, rows = bondRows(g)) {
-  return free(g) ? clamp(rows.reduce((n, row) => n + row.morale, 0), -3, 3) : 0;
+export function bondMorale(g) {
+  if (!free(g) || !g.player.bonds?.length) return 0;
+  return clamp(g.player.bonds.reduce((n, r) => n + (travelling(g, r) ? morale(r) : 0), 0), -3, 3);
 }
 function updateMorale(g) {
   const p = g.player;

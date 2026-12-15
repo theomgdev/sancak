@@ -61,7 +61,9 @@ export function housesPage(ctx, root, refresh) {
       card.append(el('div.df-row', {}, el('span', {}, bearer.name),
         el(mark.applied < 0 ? 'strong.neg' : 'strong.pos', {}, say('İlişki ', 'Relation ') + sign(mark.applied))));
     }
-    if (tie.settled) card.append(el('p.df-note', {}, tie.settled.method === 'called'
+    if (tie.settled?.method === 'personal') card.append(el('p.df-note', {},
+      say('İyiliğinin karşılığını aldın.', 'Your favour was repaid.')));
+    else if (tie.settled) card.append(el('p.df-note', {}, tie.settled.method === 'called'
       ? say('Başka iki ocağı barıştırarak borcunu ödedi.', 'The house repaid its debt by mediating peace.')
       : say('İki hane helalleşti.', 'The two houses made peace.')));
     else if (tie.score >= 3) card.append(el('p.df-note', {}, say('Bir kan davasında araya girmelerini isteyebilirsin.', 'You can ask them to mediate a blood feud.')));
