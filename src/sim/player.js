@@ -3,6 +3,7 @@ import { t as T, locale } from '../i18n/index.js';
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
 import { catchSickness, healMul, SICK_DAYS } from './plague.js';
 import { holdings, holdingsIncome, holdingsDaily, HOLDINGS } from './homestead.js';
+import { hasPact } from './pacts.js';
 import { veteranMorale } from './veterans.js';
 import { relicMorale, succession } from './annals.js';
 import { attirePriceMul } from './attire.js';
@@ -134,7 +135,8 @@ export function marketPrice(g, sim, s, gid, buying) {
     const base = sim.price(buy ? s : { ...s, market: { ...s.market, [gid]: (s.market?.[gid] || 0) + 1 } }, gid);
     const trade = playerHero(g)?.skills.trade || 0;
     const tp = clamp(perkEffects(g).tradePrice || 0, 0, 0.35);
-    const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
+    const discount = g.player?.pacts?.length && hasPact(g,g.kingdomOfSettlement(s)?.id,'trade');
+    const spread = 0.1 * (1 - Math.min(0.6, trade / 450)) * (discount ? 0.5 : 1);
     const mul = buy ? (1 + spread) * (1 - tp) : (1 - spread) * (1 + tp);
     return Math.max(1, Math.round(base * mul * attirePriceMul(g, playerHero(g), buy) * marketDayMul(g, s, buy)));
   };

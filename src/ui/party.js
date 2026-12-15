@@ -6,6 +6,8 @@ import { TROOPS, TROOP_CLASSES, CLASS_NAMES } from '../data/troops.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
 import { renderPortrait } from '../gfx/portrait.js';
+import { renderShield } from '../gfx/heraldry.js';
+import { corpsBanner } from '../sim/corps.js';
 import { troopCount } from '../sim/game.js';
 import { honorSlot, femaleNotableSlot } from '../sim/standing.js';
 import { exchangeList, ransomFor, freeCaptive } from '../sim/captives.js';
@@ -14,7 +16,7 @@ import { taleLine, openTale } from './tales.js';
 import { veteransOf, syncVeterans, veteranTitle, veteranTip, SCARS } from '../sim/veterans.js';
 import audio from '../audio/audio.js';
 import {
-  playerHero, playerParty, playerClan, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
+  playerHero, playerParty, playerClan, perkEffects, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
   ransomValue, sellPrisoners, wageBreakdown, incomeBreakdown, moraleBreakdown, foodDays, foodDaysText,
 } from '../sim/player.js';
 import { ensureTradeCss, troopBadge, glyphURL } from './trade.js';
@@ -49,7 +51,10 @@ export function roleHolder(g, role) {
   return h && h.alive !== false ? h : playerHero(g);
 }
 // Mirrors player.js upgradeTroops' price so the button never lies.
-export function upgradeCostOf(fromId, toId) { return TROOPS[fromId]?.upgradeCost || 10; }
+export function upgradeCostOf(fromId, toId, g) {
+  const base = TROOPS[fromId]?.upgradeCost || 10;
+  return g ? Math.max(1, Math.round(base * Math.max(0.5, 1 + (perkEffects(g).upgradeCost || 0)))) : base;
+}
 export function groupByClass(stacks) {
   const out = [];
   for (const cls of TROOP_CLASSES) {
@@ -225,10 +230,11 @@ export function openParty(ctx) {
   function troopRow(p, st) {
     const t = TROOPS[st.id] || { name: st.id, tier: 1, upgrades: [], xpToUpgrade: 0 };
     const ready = upgradeable(p, st);
+    const corps = t.corps && t.corps === g.player.corps?.school ? g.player.corps : null;
     const need = t.xpToUpgrade || 0;
     const progress = need ? Math.min(1, (st.xp % need) / need) : 1;
     const ups = (t.upgrades || []).map(to => {
-      const T = TROOPS[to]; const cost = upgradeCostOf(st.id, to);
+      const T = TROOPS[to]; const cost = upgradeCostOf(st.id, to, g);
       const can = ready > 0 && g.player.gold >= cost;
       return el('button.pt-up' + (can ? '' : '.off'), { 'aria-disabled': can ? null : 'true', tip: () => treeTip(st.id, to), onclick: ev => {
         if (!ready) { sfx('error'); toast(st.wounded >= st.count ? 'Yaralılar terfi edemez.' : 'Henüz yeterli deneyim yok.', 'war'); return; }
@@ -239,8 +245,8 @@ export function openParty(ctx) {
     });
     const healthy = st.count - st.wounded;
     return el('div.pt-row', {},
-      el('span.tr-icobox', { tip: () => troopTip(st.id) }, troopBadge(t, 32)),
-      el('div.pt-row__name', { tip: () => troopTip(st.id) }, el('b', {}, t.name), el('span.pt-row__sub', {}, stars(t.tier, 6), t.noble ? el('span.pt-noble', {}, 'soylu') : null)),
+      el('span.tr-icobox', { tip: () => troopTip(st.id) }, corps ? canvasCopy(renderShield(corpsBanner(corps), 64), 32, 32) : troopBadge(t, 32)),
+      el('div.pt-row__name', { tip: () => troopTip(st.id) }, el('b', {}, t.name), corps ? el('small.df-note', { text: corps.name, style: { overflowWrap: 'anywhere' } }) : null, el('span.pt-row__sub', {}, stars(t.tier, 6), t.noble ? el('span.pt-noble', {}, 'soylu') : null)),
       el('div.pt-row__count', {}, el('b', {}, fmt(st.count)), st.wounded ? el('span.neg', { tip: Tt('{p1} yaralı, {p2} sağlam', { p1: st.wounded, p2: healthy }) }, (' ' + Tt('({p1} yaralı)', { p1: st.wounded }))) : null),
       el('div.pt-row__xp', { tip: need ? Tt('Deneyim havuzu: {p1} · her terfi {p2} ister · {p3} asker hazır', { p1: fmt(st.xp), p2: fmt(need), p3: ready }) : 'Bu asker en yüksek kademede.' },
         need ? bar(progress * 100, 100, ready ? 'green' : '') : el('span.muted', {}, 'son kademe'), need && ready ? el('span.pt-ready', {}, Tt('{p1} hazır', { p1: ready })) : null),

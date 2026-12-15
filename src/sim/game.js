@@ -9,6 +9,7 @@ import { GOODS, GOOD_IDS, pickVillageType, TOWN_CONSUMPTION } from '../data/good
 import { SKILL_IDS, ATTRIBUTES } from '../data/skills.js';
 import { makeGenes } from '../gfx/portrait.js';
 import { recordLand } from './annals.js';
+import { hasPact } from './pacts.js';
 import { makeBanner, bannerColors } from '../gfx/heraldry.js';
 import { NOTABLE_TYPES } from '../data/flavor.js';
 
@@ -274,6 +275,7 @@ export class Game {
       delete settlement.revolt;
       settlement.truceUntil = this.day + 42;
     }
+    if (prev?.id !== clan.id) delete settlement.writ;
     settlement.owner = clan.id; clan.fiefs.push(settlement.id);
     for (const vid of settlement.villages || []) {
       const v = this.settlements[vid]; if (!v) continue;
@@ -379,6 +381,7 @@ export class Game {
       const other = isPl(pa) ? pb : pa;
       if (this.player?.hostileTo?.includes(other.id)) return true;
       const ok = this.partyKingdomId(other);
+      if (ok && hasPact(this,ok,'passage')) return false;
       if (ok && (this.player?.hostileKingdoms?.includes(ok) || this.player?.rebelFrom === ok)) return true;
       return this.atWar(this.playerKingdomId(), ok);
     }

@@ -1,6 +1,8 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { t as Tt, tx as TXe } from '../i18n/index.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
+import { breachAgainst } from '../sim/pacts.js';
+import { campaignWin } from '../sim/expedition.js';
 import { witness, loseRelic } from '../sim/annals.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear, esc } from './ui.js';
 import { remember } from '../sim/memory.js';
@@ -124,6 +126,7 @@ export async function openEncounter(ctx, partyId, forced) {
   }
   if (v === 'talk') { await openLordTalk(ctx, h, { party: q }); if (g.parties[q.id] && g.hostile(p, q) && forced) return openEncounter(ctx, partyId, true); return; }
   if (v === 'extort') {
+    breachAgainst(g,g.partyKingdomId(q));
     const ratio = partyPower(p, g) / Math.max(1, partyPower(q, g));
     if (ratio > 1.3) {
       const take = Math.round(q.gold * 0.5) + 80; q.gold = Math.max(0, q.gold - take); g.player.gold += take;
@@ -252,6 +255,7 @@ export function declareHostile(ctx, q) {
   const g = ctx.g;
   const kid = g.partyKingdomId(q);
   if (q.kind === 'bandit' || q.kind === 'deserter') return;
+  breachAgainst(g,kid);
   if (!g.player.hostileTo.includes(q.id)) g.player.hostileTo.push(q.id);
   const k = g.kingdoms[kid];
   if (k && !g.atWar(g.playerKingdomId(), kid)) {
@@ -361,6 +365,7 @@ async function aftermath(ctx, q, result, side, extra) {
     { const near = g.settlementsNear(p.x, p.y, 60, ['town', 'castle', 'village'])[0];
       (g.player.deeds ||= []).push({ day: g.day, kind: 'victory', place: near?.name || '', foe: partyName(g, q), count: (enemyTotals.killed || 0) + (enemyTotals.wounded || 0), strong: partyPower(q, g) > partyPower(p, g) });
       witness(g, near?.name, partyName(g, q));
+      campaignWin(g,q);
       if (g.player.deeds.length > 30) g.player.deeds.shift(); }
     addRenown(g, result.renown || 1);
     if (q.kind === 'bandit') {

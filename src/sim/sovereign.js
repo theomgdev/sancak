@@ -1,6 +1,6 @@
 // Player sovereignty: founding a kingdom, ruling it (war, peace, tribute) and winning
 // other clans over to the player's banner.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
 import { CULTURES } from '../data/cultures.js';
 import { playerClan, playerHero, playerParty, changeRelation, addRenown } from './player.js';
 import { troopCount } from './game.js';
@@ -78,15 +78,20 @@ export function neighbours(g, k, r = 2600) {
 export function warCheck(g, k, o) {
   const c = playerClan(g);
   if (k.wars.includes(o.id)) return { ok: false, why: Tt('Zaten savaştasınız.') };
+  if (g.player.pacts?.some(p => p.target === o.id && p.until > g.day)) return {
+    ok: false, why: locale().startsWith('en') ? 'First break the pact in the ledger under Embassies.' : 'Önce Sancak defterindeki Elçiler sayfasından ahdi bozmalısın.',
+  };
   if ((k.truces[o.id] || -1) >= g.day) return { ok: false, why: Tt('Ateşkes {p1} gün daha sürüyor.', { p1: k.truces[o.id] - g.day }) };
   if ((c.influence || 0) < WAR_INFLUENCE) return { ok: false, why: Tt('{p1} nüfuz gerekir.', { p1: WAR_INFLUENCE }) };
   return { ok: true };
 }
 export function playerDeclareWar(g, sim, k, o) {
+  if (playerRulesKingdom(g) !== k || !o?.alive || k === o || !warCheck(g,k,o).ok) return false;
   const c = playerClan(g);
   c.influence -= WAR_INFLUENCE;
   sim.declareWar(k, o);
   const ruler = g.heroes[g.clans[o.ruler]?.leader]; if (ruler) changeRelation(g, ruler, -15);
+  return true;
 }
 
 // What the other crown wants for peace: nothing if it is weary or weaker, tribute otherwise.

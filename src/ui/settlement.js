@@ -1,3 +1,4 @@
+import { breachAgainst } from '../sim/pacts.js';
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
 import { openSarraf, collectorAtGate } from './lender.js';
@@ -106,7 +107,7 @@ async function gate(ctx, s) {
         !enemyOfBesiegers ? { label: 'Kuşatmaya katıl', value: 'join', primary: true } : null,
         { label: 'Uzaklaş', value: 'leave' }].filter(Boolean));
       if (v === 'attack') { await fight(ctx, by, 'player'); return false; }
-      if (v === 'join') { p.besieging = s.id; toast('Kuşatma kampına katıldın. Saldırı başlarsa yanlarında olacaksın; ayrılmak için haritada başka bir yere tıkla.'); return false; }
+      if (v === 'join') { breachAgainst(g,g.kingdomOfSettlement(s)?.id); p.besieging = s.id; toast('Kuşatma kampına katıldın. Saldırı başlarsa yanlarında olacaksın; ayrılmak için haritada başka bir yere tıkla.'); return false; }
       return false;
     }
   }

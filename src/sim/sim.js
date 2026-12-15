@@ -1,4 +1,7 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
+import { expeditionDay, writsDay } from './expedition.js';
+import { pactsDay, pactWar, hasPact } from './pacts.js';
+import { civiliansDay } from './civilians.js';
 import { lenderDay } from './lender.js';
 import { riseDaily } from './rise.js';
 import { bondsDay } from './bonds.js';
@@ -229,6 +232,7 @@ export class Sim {
     if (s.owner === g.player.clan) return;
     if (s.bridgePatron && s.bridgePatron === g.player.clan) { g.notify(Tt('{p1} köprüsünün bekçisi seni tanıdı, şapkasını çıkarıp bariyeri kaldırdı: bu köprüyü sen yaptırdın.', { p1: s.name }), 'info', { type: 'settlement', id: s.id }); return; }
     const k = g.kingdomOfSettlement(s), pk = g.playerKingdomId();
+    if (k && hasPact(g,k.id,'passage')) return;
     if (k && pk && g.atWar(pk, k.id)) { g.notify(Tt('{p1} köprüsündeki bekçiler sancağını görünce kaçtı.', { p1: s.name }), 'info'); return; }
     const toll = 2 + Math.ceil(troopCount(pp) / 8);
     if (g.player.gold >= toll) { g.player.gold -= toll; g.notify(Tt('{p1} köprüsünden geçtin: {p2} altın köprü parası.', { p1: s.name, p2: toll }), 'info', { type: 'settlement', id: s.id }); }
@@ -531,7 +535,9 @@ export class Sim {
       const sk = g.kingdomOfSettlement(s); if (!sk || !k.wars.includes(sk.id)) continue;
       const def = this.garrisonPower(s);
       const army = this.armyPower(p);
-      const score = army / (def + 1) * 50 - dist(s.x, s.y, p.x, p.y) * 0.2 + (s.kind === 'town' ? 15 : 0);
+      const order = g.player?.expedition;
+      const priority = order?.realm === k.id && order.target === s.id ? 12 + order.supplies * 3 : 0;
+      const score = army / (def + 1) * 50 - dist(s.x, s.y, p.x, p.y) * 0.2 + (s.kind === 'town' ? 15 : 0) + priority;
       if (army > def * 1.2 && score > bs) { bs = score; best = s; }
     }
     if (best) {
@@ -809,6 +815,7 @@ export class Sim {
     }
     if (!newClan) return;
     g.setOwner(s, newClan);
+    if (byPlayer && g.player?.expedition?.joined && g.player.expedition.target === s.id) g.player.expedition.taken = true;
     s.loyalty = 30; s.garrison = []; s.militia = Math.round((s.militia || 0) * 0.3);
     // leave some troops as garrison
     const n = Math.min(40, Math.floor(troopCount(p) * 0.2));
@@ -882,11 +889,15 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) {
+    if (g.player && g.clans[g.player.clan] && g.parties[g.player.partyId]) {
       educationDay(g);
       riseDaily(g);
       bondsDay(g);
       housesDay(g);
+      expeditionDay(g,this);
+      writsDay(g,this);
+      pactsDay(g,this);
+      civiliansDay(g,this);
     }
     this.plagueDaily();
     if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); settlersDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
@@ -1190,6 +1201,7 @@ export class Sim {
     g.chronicle(Tt('{p1}, {p2} üzerine savaş ilan etti.', { p1: k.name, p2: o.name }));
     { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, Tt('{p1} ile {p2} arasında savaş başladı!', { p1: k.short || k.name, p2: o.short || o.name }), 'war', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
     g.emit('war', { a: k.id, b: o.id });
+    pactWar(g,this,k,o);
   }
   makePeace(k, o) {
     const g = this.g;

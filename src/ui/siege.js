@@ -1,5 +1,6 @@
 // Player sieges: camp, engines, starvation, assault (auto-resolved with siege rules), capture.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
+import { openCivilians } from './civilians.js';
 import { el, choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, playerClan, giveSkillXp, addRenown, addTrait, perkEffects, roleHolder } from '../sim/player.js';
 import { healthyCount, troopCount, addTroops } from '../sim/game.js';
@@ -13,9 +14,11 @@ const ENGINES = [
   { id: 'trebuchets', name: 'Mancınık', days: 3, max: 3, step: 1, desc: 'Her gün surları dövüp gediği büyütür.' },
 ];
 
+import { breachAgainst } from '../sim/pacts.js';
 export async function beginPlayerSiege(ctx, s) {
   const g = ctx.g, p = playerParty(g);
   if (!s.siege) {
+    breachAgainst(g,g.kingdomOfSettlement(s)?.id);
     s.siege = { by: p.id, byPlayer: true, kingdom: g.playerKingdomId(), start: g.day * 24 + g.hour, progress: 0, engines: { ladders: 0, ram: false, towers: 0, trebuchets: 0 }, wallHp: 1 };
     p.besieging = s.id;
     g.chronicle(Tt('{p1}, {p2} kuşatmasına başladı.', { p1: playerHero(g).name, p2: s.name }));
@@ -48,6 +51,7 @@ async function siegeCamp(ctx, s) {
       const d = engineBuildDays(g, e.days);
       opts.push({ label: Tt('{p1} inşa et ({p2} gün)', { p1: e.name, p2: d }), value: 'b:' + e.id, tip: e.desc });
     }
+    opts.push({ label: locale().startsWith('en') ? 'Siege council · Civilian relief' : 'Kuşatma divanı · Halka yardım', value: 'council' });
     opts.push({ label: 'Bir gün bekle, kuşatmayı sıkılaştır', value: 'wait' });
     opts.push({ label: 'Saldırı emri ver!', value: 'assault', primary: true, disabled: eng.ladders < 2 && !eng.ram && !eng.towers });
     opts.push({ label: 'Kuşatmayı kaldır', value: 'lift', danger: true });
@@ -68,7 +72,8 @@ async function siegeCamp(ctx, s) {
         giveSkillXp(g, 'engineering', 80 * d, engineer.id);
         toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
       }
-    } else if (v === 'wait') { await passDay(ctx, s); }
+    } else if (v === 'council') { await openCivilians(ctx, s); }
+    else if (v === 'wait') { await passDay(ctx, s); }
     else if (v === 'assault') { await assault(ctx, s); return; }
     if (!s.siege || p.besieging !== s.id) return;
   }
@@ -91,7 +96,15 @@ async function passDay(ctx, s) {
     if (!s.siege) return { lifted: true };
   }
   s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
-  if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(Tt('{p1} açlıktan kırılıyor!', { p1: s.name }), 'war'); }
+  if (s.foodStock <= 0) {
+    for (const t of s.garrison) {
+      t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06));
+      t.wounded = Math.min(t.wounded || 0, t.count);
+    }
+    s.garrison = s.garrison.filter(t => t.count > 0);
+    s.militia = Math.max(0, (s.militia || 0) * 0.9);
+    toast(Tt('{p1} açlıktan kırılıyor!', { p1: s.name }), 'war');
+  }
   const eng = roleHolder(g, 'engineer')?.skills?.engineering || 0;
   const spd = 1 + Math.max(0, perkEffects(g).siegeSpeed || 0);
   sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0) * (1 + eng / 500) * spd);
@@ -114,10 +127,10 @@ async function assault(ctx, s) {
   if (res?.winner === 'attacker') {
     ctx.sim.captureSettlement(p, s, true);
     addRenown(g, s.kind === 'town' ? 60 : 35);
-    const v = await choice(Tt('{p1} düştü!', { p1: s.name }), Tt('<p>Sancağın {p1} burçlarında dalgalanıyor. Halk kapılarını kapatmış, ne yapacağını bekliyor.</p>', { p1: s.name }), [
+    const v = sg.civilians?.safe ? 'mercy' : await choice(Tt('{p1} düştü!', { p1: s.name }), Tt('<p>Sancağın {p1} burçlarında dalgalanıyor. Halk kapılarını kapatmış, ne yapacağını bekliyor.</p>', { p1: s.name }), [
       { label: 'Halka dokunma, düzeni sağla', value: 'mercy', primary: true }, { label: 'Askerlere üç gün yağma izni ver', value: 'sack', danger: true }]);
     if (v === 'sack') { const gold = Math.round(s.prosperity * 0.4); g.player.gold += gold; s.prosperity = Math.round(s.prosperity * 0.7); s.loyalty = 5; addTrait(g, 'mercy', -15); p.morale = Math.min(100, p.morale + 15); toast(Tt('Yağmadan {p1} altın toplandı.', { p1: fmt(gold) }), 'war'); }
-    else { addTrait(g, 'mercy', 8); s.loyalty = 40; }
+    else { addTrait(g, 'mercy', 8); s.loyalty = sg.civilians?.safe ? 45 : 40; }
     if (!g.playerKingdomId()) g.notify('Bağımsız bir hanedan olarak toprak tuttun. Bir krallık ilan etmek için Hanedan ekranına bak.', 'good', { type: 'clan' }, true);
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   } else if (s.siege) {

@@ -3,6 +3,10 @@ import { LANG } from '../i18n/index.js';
 import { START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
 import { RELICS, word, commission, reclaim, recovery, workshop, relicMorale } from '../sim/annals.js';
 import { miniature, jewel } from '../gfx/illumination.js';
+import { corpsPage } from './corps.js';
+import { expeditionPage, writsPage } from './expedition.js';
+import { pactsPage } from './pacts.js';
+import { civiliansPage } from './civilians.js';
 import { risePage } from './rise.js';
 import { bondsPage } from './bonds.js';
 import { housesPage } from './houses.js';
@@ -14,6 +18,11 @@ const leaves = [
   ['bonds','Yoldaş bağları','Bonds',bondsPage],
   ['houses','Kan ve vefa','Feuds & favours',housesPage],
   ['relic','Yadigâr','Heirloom',relicPage],
+  ['corps','Asker ocağı','Custom corps',corpsPage],
+  ['expedition','Büyük sefer','Campaign',expeditionPage],
+  ['pacts','Elçiler','Embassies',pactsPage],
+  ['writs','Vekiller','Deputies',writsPage],
+  ['civilians','Kuşatma divanı','Siege council',civiliansPage],
 ];
 export function openDefter(ctx,key) {
   const g=ctx.g, p=panel(L('Sancak defteri','House ledger'),{wide:true,cls:'df'});

@@ -374,6 +374,30 @@ for (const t of Object.values(TROOPS)) for (const u of t.upgrades) {
 }
 export const TROOP_IDS = Object.keys(TROOPS);
 
+// Private regiments keep stable stack IDs even when captured, garrisoned, or
+// reloaded. Leave them out of the public catalogue and village recruit pools.
+// Only the school defines combat stats. Colours and names live in each save.
+export const CORPS_TREES = {};
+for (const [school, models] of Object.entries({
+  guard: ['steppe_recruit', 'steppe_spear2', 'steppe_guard3', 'steppe_guard4', 'west_pike3', 'west_pike4'],
+  bow: ['steppe_recruit', 'empire_archer2', 'steppe_footarc3', 'steppe_footarc4', 'highland_long3', 'highland_long4'],
+  rider: ['steppe_recruit', 'steppe_archer2', 'steppe_harc3', 'steppe_harc4', 'steppe_raider3', 'steppe_lancer4'],
+})) {
+  const ids = CORPS_TREES[school] = models.map(model => 'corps_' + school + '_' + model);
+  const paths = [[1], [2, 4], [3], [], [5], []];
+  for (const [i, id] of ids.entries()) {
+    const base = TROOPS[models[i]], upgrades = paths[i].map(j => ids[j]);
+    const mount = !base.mounted && paths[i].some(j => TROOPS[models[j]].mounted);
+    TROOPS[id] = {
+      ...base, id, corps: school, model: base.id, line: 'corps', faction: 'corps',
+      gear: base.gear.slice(), upgrades,
+      upgradeCost: upgrades.length ? UPGRADE_COST[base.tier] + (mount ? 100 : 0) : 0,
+      xpToUpgrade: upgrades.length ? UPGRADE_XP[base.tier] : 0,
+    };
+    for (const u of upgrades) UPGRADE_SOURCES[u] = [id];
+  }
+}
+
 // ----------------------------------------------------------------------- API
 export function troopsOf(culture, line) {
   return TROOP_IDS.filter(id => TROOPS[id].faction === 'culture' && TROOPS[id].culture === culture && (!line || TROOPS[id].line === line));
