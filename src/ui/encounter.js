@@ -436,7 +436,8 @@ export async function playerCaptured(ctx, q, opts = {}) {
   if (g.player.escort) ctx.caravanLost && ctx.caravanLost('beaten');
   const goldLost = Math.round(g.player.gold * 0.4);
   g.player.gold -= goldLost;
-  const days = 2 + Math.floor(Math.random() * 4);
+  const capRng = new RNG(hash(g.seed, g.day, Math.floor(g.hour), Math.round(p.x), Math.round(p.y)));
+  const days = capRng.int(2, 5);
   p.troops = p.troops.filter(() => false);
   p.prisoners = [];
   for (const pid of g.player.prisonerHeroes) { const x = g.heroes[pid]; if (x) x.prisonerOf = null; }
@@ -444,7 +445,7 @@ export async function playerCaptured(ctx, q, opts = {}) {
   await choice('Esir düştün', opts.text ? Tt('{p1}<p>Kesendeki {p2} altın gitti. {p3} gün sonra bir fırsatını bulup kaçtın.</p>', { p1: opts.text, p2: fmt(goldLost), p3: days }) : Tt('<p>{p1} seni yere serdi. Adamların dağıldı ya da zincire vuruldu. Kesendeki {p2} altın gitti.</p><p>{p3} gün boyunca bir arabanın arkasında sürüklendin. Sonunda bir gece, nöbetçi uyuklarken iplerini kemirip kaçtın.</p>', { p1: partyName(g, q), p2: fmt(goldLost), p3: days }), [{ label: 'Yeniden başla', primary: true }]);
   for (let i = 0; i < days; i++) ctx.sim.advance(24);
   const near = g.settlementsNear(p.x, p.y, 200, ['town', 'castle']).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-  if (near) { p.x = near.x + 4; p.y = near.y + 4; }
+  if (near) { const spot = g.findDrySpot(near.x, near.y, 3, 12, capRng); p.x = spot.x; p.y = spot.y; }
   h.hp = 30; p.morale = 40; p.path = null; p.target = null;
   g.player.safeUntil = g.day * 24 + g.hour + 12;
   ctx.map.focus(p.x, p.y, true);

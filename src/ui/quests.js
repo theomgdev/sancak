@@ -2,7 +2,7 @@
 import { sagaJournal } from './sagas.js';
 import { t as Tt } from '../i18n/index.js';
 import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
-import { playerHero, playerParty, playerClan, addRenown, changeRelation, giveSkillXp, addTrait, findNotable, perkEffects } from '../sim/player.js';
+import { playerHero, playerParty, playerClan, partyLimit, addRenown, changeRelation, giveSkillXp, addTrait, findNotable, perkEffects } from '../sim/player.js';
 import { troopCount, healthyCount, addTroops, removeTroops } from '../sim/game.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { QUESTS, fill, RELATIVES, RELICS, NOTABLE_TYPES } from '../data/flavor.js';
@@ -134,12 +134,20 @@ export async function offerQuest(ctx, giver) {
   const gi = giverInfo(g, giver);
   const art = giver.type === 'hero' ? ctx.heroPortrait(giver.hero, 140) : ctx.notablePortrait?.(giver.notable, 140);
   const extra = [];
-  if (q.to) { const t = g.settlements[q.to]; if (t) extra.push(`Hedef: <b>${t.name}</b> (${Math.round(dist(t, playerParty(g)))} fersah)`); }
+  if (q.to) { const t = g.settlements[q.to]; if (t) extra.push(Tt('Hedef: <b>{p1}</b> ({p2} fersah)', { p1: t.name, p2: Math.round(dist(t, playerParty(g))) })); }
   extra.push(Tt('Süre: {p1} gün · Ödül: <b>{p2}</b> altın', { p1: q.deadline - g.day, p2: fmt(q.gold) }));
   if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: GOODS[q.good].name }) : Tt('Malı kendin tedarik etmelisin.'));
-  if (q.kind === 'train_militia') extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
-  const v = await choice(q.title, `<p><i>“${q.desc}”</i></p><p class="muted">${extra.join('<br>')}</p>`, [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }], { portrait: art, cls: 'sk-questoffer' });
-  (g.player.offered ||= {})[q.offerKey] = true;
+  let roomShort = 0;
+  if (q.kind === 'train_militia') {
+    extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
+    const room = Math.max(0, partyLimit(g) - troopCount(playerParty(g)));
+    if (room < q.count) { roomShort = q.count - room; extra.push(Tt('Bölüğünde {p1} kişilik boş yer gerek.', { p1: q.count })); }
+  }
+  const acceptOpts = roomShort
+    ? [{ label: 'Reddet', value: 'n', primary: true }]
+    : [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }];
+  const v = await choice(q.title, `<p><i>“${q.desc}”</i></p><p class="muted">${extra.join('<br>')}</p>`, acceptOpts, { portrait: art, cls: 'sk-questoffer' });
+  if (!roomShort) (g.player.offered ||= {})[q.offerKey] = true;
   if (v !== 'y') return null;
   accept(ctx, q);
   return q;
@@ -151,16 +159,17 @@ function accept(ctx, q) {
   if (q.kind === 'deliver_goods' && q.giveGoods) g.player.inventory.goods[q.good] = (g.player.inventory.goods[q.good] || 0) + q.count;
   if (q.kind === 'train_militia') { addTroops(p, q.recruit, q.count); }
   if (q.kind === 'relic_retrieval' && q.to) { g.player.known[q.to] = true; ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
-  if (q.kind === 'smuggle') { g.player.inventory.goods.contraband = (g.player.inventory.goods.contraband || 0); q.crate = true; }
+  if (q.kind === 'smuggle') { q.crate = true; }
   if (q.kind === 'caravan_guard') {
     g.player.escort = q.id;
     // somewhere on the road a band has heard of the bales
     const a = g.settlements[q.from], b = g.settlements[q.to]; const rng = new RNG(hash(hashStr(q.id), 9));
     if (a && b && rng.chance(0.7)) {
-      const f = rng.float(0.35, 0.65); let x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
-      for (let k = 0; k < 12 && ctx.sim.pf.speedAt(x, y) <= 0; k++) { x += rng.float(-20, 20); y += rng.float(-20, 20); }
-      const bt = BANDIT_TYPES.find(bb => bb.biomes.includes(g.world.biome(x, y))) || rng.pick(BANDIT_TYPES);
-      const bp = g.makeParty('bandit', x, y, { name: bt.name, banditType: bt.id });
+      const f = rng.float(0.35, 0.65);
+      const rawX = a.x + (b.x - a.x) * f, rawY = a.y + (b.y - a.y) * f;
+      const spot = g.findDrySpot(rawX, rawY, 0, 28, rng);
+      const bt = BANDIT_TYPES.find(bb => bb.biomes.includes(g.world.biome(spot.x, spot.y))) || rng.pick(BANDIT_TYPES);
+      const bp = g.makeParty('bandit', spot.x, spot.y, { name: bt.name, banditType: bt.id });
       const n = rng.int(bt.size[0] + 6, bt.size[1] + 10);
       for (let j = 0; j < n; j++) addTroops(bp, rng.pick(bt.troops), 1);
       bp.gold = rng.int(100, 300); bp.questOf = q.id; bp.home = null;
@@ -172,9 +181,8 @@ function accept(ctx, q) {
     const bt = BANDIT_TYPES.find(b => b.id === q.banditType) || BANDIT_TYPES[0];
     q.parties = [];
     for (let i = 0; i < q.need; i++) {
-      let x = s.x, y = s.y;
-      for (let k = 0; k < 20; k++) { const a = rng.float(0, Math.PI * 2), r = rng.float(25, 70); x = s.x + Math.cos(a) * r; y = s.y + Math.sin(a) * r; if (ctx.sim.pf.speedAt(x, y) > 0) break; }
-      const bp = g.makeParty('bandit', x, y, { name: bt.name, banditType: bt.id });
+      const spot = g.findDrySpot(s.x, s.y, 25, 70, rng);
+      const bp = g.makeParty('bandit', spot.x, spot.y, { name: bt.name, banditType: bt.id });
       const n = rng.int(bt.size[0] + 4, bt.size[1] + 8);
       for (let j = 0; j < n; j++) addTroops(bp, rng.pick(bt.troops), 1);
       addTroops(bp, bt.boss, 1); bp.gold = rng.int(150, 400); bp.questOf = q.id; bp.home = null;

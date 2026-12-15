@@ -68,6 +68,7 @@ export function benchMate(g, s) {
 }
 export const canBench = (g, s) => at(g, s).bench !== g.day;
 export function sitOnBench(g, s) {
+  if (!canBench(g, s)) return null;
   const m = benchMate(g, s);
   at(g, s).bench = g.day;
   if (m) changeRelation(g, m.notable, 2);

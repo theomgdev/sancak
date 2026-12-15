@@ -296,22 +296,27 @@ export function openCharacter(ctx, heroId = null) {
         el('div.skch-tree__lvl', {}, el('span', {}, r.level)),
         perkCard(r.a, ed), el('div.skch-tree__or', {}, 'ya da'), perkCard(r.b, ed)));
     });
-    const mine = effectsList(Object.fromEntries(rows.flatMap(r => [r.a, r.b]).filter(x => x.state === 'chosen').map(x => [x.effect.cls ? `${x.effect.key}:${x.effect.cls}` : x.effect.key, x.effect.value])));
+    const mineAcc = {};
+    for (const x of rows.flatMap(r => [r.a, r.b]).filter(x => x.state === 'chosen')) {
+      const k = x.effect.cls ? `${x.effect.key}:${x.effect.cls}` : x.effect.key;
+      mineAcc[k] = (mineAcc[k] || 0) + x.effect.value;
+    }
+    const mine = effectsList(mineAcc);
     const all = effectsList(perkEffects(g, h.id));
     const detail = el('div.skch-pdetail', {},
       el('header.skch-pdetail__h', {},
         el('div', {}, el('h3', {}, sk.name), el('p', {}, sk.desc)),
-        el('div.skch-pdetail__lv', {}, el('b', {}, v.level), el('span', {}, `${ATTRIBUTE_INDEX[sk.attr].name} ${v.attr} · odak ${v.focus}`))),
+        el('div.skch-pdetail__lv', {}, el('b', {}, v.level), el('span', {}, Tt('{p1} {p2} · odak {p3}', { p1: ATTRIBUTE_INDEX[sk.attr].name, p2: v.attr, p3: v.focus })))),
       el('div.skch-pdetail__hint.muted', {}, 'Her basamakta iki yoldan yalnızca birini seçebilirsin; seçim kalıcıdır.'),
       tree,
       el('div.skch-effects', {},
-        el('div', {}, el('div.skch-mini', {}, `${sk.name} yeteneklerinin etkisi`), mine.length ? mine.map(e => el('div.skch-eff', {}, e.text)) : el('div.muted', {}, 'Henüz seçilmiş bir yetenek yok.')),
+        el('div', {}, el('div.skch-mini', {}, Tt('{p1} yeteneklerinin etkisi', { p1: sk.name })), mine.length ? mine.map(e => el('div.skch-eff', {}, e.text)) : el('div.muted', {}, 'Henüz seçilmiş bir yetenek yok.')),
         el('div', {}, el('div.skch-mini', {}, 'Tüm yeteneklerinin toplamı'), all.length ? all.map(e => el('div.skch-eff', {}, e.text)) : el('div.muted', {}, '—'))));
     return el('div.skch-perks', {}, list, detail);
   }
   function perkCard(pk, ed) {
     const st = pk.state;
-    const label = { chosen: 'Seçildi', barred: 'Kapandı', avail: ed ? 'Seç' : 'Açık', locked: `${PERK_INDEX[pk.id]?.level ?? ''} gerekir` }[st];
+    const label = { chosen: 'Seçildi', barred: 'Kapandı', avail: ed ? 'Seç' : 'Açık', locked: Tt('{p1} gerekir', { p1: PERK_INDEX[pk.id]?.level ?? '' }) }[st];
     return el('button.skch-perk.' + st, {
       disabled: st === 'avail' && ed ? null : true,
       onclick: async () => {

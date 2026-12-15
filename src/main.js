@@ -505,18 +505,26 @@ function loop(t) {
   }
   const hideLabels = !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
   if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
-  const covered = !!document.querySelector('.sk-town:not(.closing), .battle-root');
+  const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .sk-creator');
   if (ctx.map && !covered) {
-    if (g) {
-      const wn = g.player ? weatherNow(g) : 'clear';
-      ctx.map.setTime(g.hour, g.season, wn);
-      // the map's own sounds follow the sky and the ground under the player
-      const ak = wn + '|' + Math.floor(g.hour) + '|' + (g.player ? Math.floor(g.day) : 0);
-      if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
-      syncMap(g);
+    const isTitle = !!document.querySelector('.sk-title');
+    const panelOpen = anyPanel();
+    const minStep = panelOpen ? 0.1 : isTitle ? 0.033 : 0;
+    loop._drawAcc = (loop._drawAcc || 0) + dt;
+    if (loop._drawAcc >= minStep) {
+      const renderDt = minStep ? Math.min(0.1, loop._drawAcc) : dt;
+      loop._drawAcc = 0;
+      if (g) {
+        const wn = g.player ? weatherNow(g) : 'clear';
+        ctx.map.setTime(g.hour, g.season, wn);
+        // the map's own sounds follow the sky and the ground under the player
+        const ak = wn + '|' + Math.floor(g.hour) + '|' + (g.player ? Math.floor(g.day) : 0);
+        if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
+        syncMap(g);
+      }
+      ctx.map.update(renderDt);
+      ctx.map.render();
     }
-    ctx.map.update(dt);
-    ctx.map.render();
   }
   frameAcc += dt;
   if (frameAcc > 0.25) { frameAcc = 0; hud.tick(); }

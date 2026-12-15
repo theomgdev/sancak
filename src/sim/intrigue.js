@@ -90,6 +90,7 @@ export const GOSSIP = {
 };
 export function gossipCost(g, kind) { return Math.round(GOSSIP[kind].cost * (1 + (g.clans[g.player.clan]?.tier || 0) * 0.15)); }
 export function spreadGossip(g, s, kind, target) {
+  if (kind === 'slander' && !target) return null;
   const cost = gossipCost(g, kind);
   if (g.player.gold < cost) return null;
   const last = (g.player.gossipAt ||= {})[s.id];
@@ -102,7 +103,6 @@ export function spreadGossip(g, s, kind, target) {
     g.player.loudUntil = g.day + 20;
     return { cost, renown };
   }
-  if (!target) return null;
   const tc = g.clans[target.clan];
   const loss = rng.int(15, 35); if (tc) tc.influence = Math.max(0, (tc.influence || 0) - loss);
   const traced = rng.next() < clamp(0.3 - (hero(g).skills?.roguery || 0) / 700, 0.05, 0.3);

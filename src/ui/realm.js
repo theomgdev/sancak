@@ -296,7 +296,7 @@ function clanArms(ctx, c, h) {
   try { const s = renderShield(c.banner, Math.round(200 * dpr())); shield = UI.canvasCopy(s, s.width, s.height, 'rl-arms__sh'); shield.style.width = '200px'; shield.style.height = '236px'; } catch (e) { shield = null; }
   try { const s = renderPennant(c.banner, Math.round(300 * dpr()), Math.round(64 * dpr())); pennant = UI.canvasCopy(s, s.width, s.height, 'rl-arms__pn'); pennant.style.width = '300px'; pennant.style.height = '64px'; } catch (e) { pennant = null; }
   const C = CULTURES[c.culture] || CULTURES.west;
-  const founded = g.player?.startDay != null ? fmtDate(g.player.startDay, true) : null;
+  const founded = fmtDate(g.player?.startDay ?? 0, true);
   return E('div.rl-pane.rl-arms', {},
     E('div.rl-arms__stage', {}, shield, E('div.rl-arms__flags', {}, bannerArt(c.banner, 340, 212, 'rl-arms__bn'), pennant)),
     E('div.rl-arms__text', {},

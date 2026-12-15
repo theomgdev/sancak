@@ -4,7 +4,7 @@ import { el, choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, playerClan, giveSkillXp, addRenown, addTrait, perkEffects, roleHolder } from '../sim/player.js';
 import { healthyCount, troopCount, addTroops } from '../sim/game.js';
 import { MILITIA } from '../data/troops.js';
-import { fight } from './encounter.js';
+import { fight, openEncounter } from './encounter.js';
 
 const ENGINES = [
   { id: 'ladders', name: 'Merdivenler', days: 1, max: 8, step: 4, desc: 'Ucuz ve hızlı; ama surlara tırmanan ilk adam ölür.' },
@@ -56,25 +56,47 @@ async function siegeCamp(ctx, s) {
     if (v.startsWith && v.startsWith('b:')) {
       const e = ENGINES.find(x => x.id === v.slice(2));
       const d = engineBuildDays(g, e.days);
-      for (let i = 0; i < d; i++) passDay(ctx, s);
-      if (e.id === 'ram') eng.ram = true; else eng[e.id] = Math.min(e.max, eng[e.id] + e.step);
-      const engineer = roleHolder(g, 'engineer') || playerHero(g);
-      giveSkillXp(g, 'engineering', 80 * d, engineer.id);
-      toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
-    } else if (v === 'wait') passDay(ctx, s);
+      let interrupted = false;
+      for (let i = 0; i < d; i++) {
+        const res = await passDay(ctx, s);
+        if (res?.relief) { interrupted = true; break; }
+        if (!s.siege) return;
+      }
+      if (!interrupted && s.siege) {
+        if (e.id === 'ram') eng.ram = true; else eng[e.id] = Math.min(e.max, eng[e.id] + e.step);
+        const engineer = roleHolder(g, 'engineer') || playerHero(g);
+        giveSkillXp(g, 'engineering', 80 * d, engineer.id);
+        toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
+      }
+    } else if (v === 'wait') { await passDay(ctx, s); }
     else if (v === 'assault') { await assault(ctx, s); return; }
-    if (!s.siege) return;
+    if (!s.siege || p.besieging !== s.id) return;
   }
 }
-function passDay(ctx, s) {
+async function passDay(ctx, s) {
   const g = ctx.g, p = playerParty(g), sg = s.siege;
-  for (let h = 0; h < 24; h += 4) { g.player.safeUntil = g.day * 24 + g.hour + 5; ctx.sim.advance(4); }
+  for (let h = 0; h < 24; h += 4) {
+    const intr = ctx.sim.advance(4);
+    if (intr?.type === 'encounter' && g.parties[intr.party]) {
+      toast(Tt('{p1} kuşatma kampına saldırdı!', { p1: g.parties[intr.party].name || 'Düşman' }), 'war');
+      await openEncounter(ctx, intr.party, true);
+      // If player was captured, fled away from siege, or lost their party, lift the siege cleanly
+      if (!s.siege || healthyCount(p) < 4 || Math.hypot(p.x - s.x, p.y - s.y) > 16) {
+        if (s.siege?.byPlayer) s.siege = null;
+        p.besieging = null;
+      }
+      ctx.refresh();
+      return { relief: intr.party };
+    }
+    if (!s.siege) return { lifted: true };
+  }
   s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
   if (s.foodStock <= 0) { for (const t of s.garrison) t.count = Math.max(0, t.count - Math.ceil(t.count * 0.06)); s.militia = Math.max(0, (s.militia || 0) * 0.9); toast(Tt('{p1} açlıktan kırılıyor!', { p1: s.name }), 'war'); }
   const eng = roleHolder(g, 'engineer')?.skills?.engineering || 0;
   const spd = 1 + Math.max(0, perkEffects(g).siegeSpeed || 0);
   sg.wallHp = Math.max(0.15, sg.wallHp - 0.06 * (sg.engines.trebuchets || 0) * (1 + eng / 500) * spd);
   ctx.refresh();
+  return null;
 }
 async function assault(ctx, s) {
   const g = ctx.g, p = playerParty(g), sg = s.siege;

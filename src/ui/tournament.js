@@ -44,10 +44,10 @@ export function runTournament(ctx, s) {
   const period = Math.floor((g.day + (s.tournamentDay || 0)) / 21);
   g.player.lastTournament = s.id + ':' + period;
   const rng = new RNG(hash(hashStr(s.id), period, 5));
-  const lords = Object.values(g.parties).filter(p => p.inSettlement === s.id && p.leader).map(p => g.heroes[p.leader]).filter(h => h && !h.female).slice(0, 6);
+  const lords = Object.values(g.parties).filter(p => p.inSettlement === s.id && p.leader).map(p => g.heroes[p.leader]).filter(h => h && h.id !== me.id).slice(0, 6);
   const entrants = [{ id: 'me', name: me.name, power: me.power, hero: me, isMe: true }];
   for (const h of lords) entrants.push({ id: h.id, name: h.name, power: h.power || 80, hero: h });
-  while (entrants.length < 16) { const tier = rng.int(1, 5); entrants.push({ id: 'x' + entrants.length, name: makeName(rng, rng.chance(0.7) ? s.culture : rng.pick(['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland']), false), power: 40 + tier * 22 + rng.int(-10, 15), tier }); }
+  while (entrants.length < 16) { const tier = rng.int(1, 5); entrants.push({ id: 'x' + entrants.length, name: makeName(rng, rng.chance(0.7) ? s.culture : rng.pick(['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland']), rng.chance(0.2)), power: 40 + tier * 22 + rng.int(-10, 15), tier }); }
   rng.shuffle(entrants);
   const disc = DISCIPLINES[s.culture] || DISCIPLINES.empire;
   const skillPow = h => h ? Math.round((h.power || 80) * (0.75 + disc.skills.reduce((a, k) => a + (h.skills?.[k] || 0), 0) / disc.skills.length / 400) * (h.id === me.id ? 1 + Math.max(0, perkEffects(g).tournamentPower || 0) : 1)) : null;

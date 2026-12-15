@@ -579,7 +579,7 @@ export function itemTip(g, id, { price = null, priceLabel = '' } = {}) {
   const cmp = compareItems(it, eq?.item);
   const C = it.culture && CULTURES[it.culture];
   return el('div.tr-itip', {},
-    el('div.tr-itip__h', {}, itemIcon(id, 40), el('div', {}, el('h4', {}, it.name), el('div.muted', {}, `${TYPE_NAMES[it.type] || it.type} · ${C ? C.name + ' işi' : 'Yaygın'} · `, stars(it.tier, 6)))),
+    el('div.tr-itip__h', {}, itemIcon(id, 40), el('div', {}, el('h4', {}, it.name), el('div.muted', {}, `${Tt(TYPE_NAMES[it.type] || it.type)} · ${C ? Tt('{p1} işi', { p1: Tt(C.name) }) : Tt('Yaygın')} · `, stars(it.tier, 6)))),
     el('table.tr-stat', {},
       el('tr', {}, el('th', {}), el('th', {}, 'Bu'), el('th', {}, eq ? 'Kuşanılı' : ''), el('th', {})),
       cmp.rows.map(r => el('tr', {}, el('td', {}, r.label), el('td.r', {}, fmt(r.a)), el('td.r.muted', {}, r.b == null ? '' : fmt(r.b)), el('td', {}, deltaEl(r.d)))),
@@ -594,7 +594,7 @@ function coin(n, cls = '') { return el('span.tr-gold' + (cls ? '.' + cls : ''), 
 // =====================================================================================
 // UI state remembered across openings
 // =====================================================================================
-const UI = { tab: 0, itemFilter: 'all', itemSort: 'tier', horseFilter: 'all', horseSort: 'price', sel: null };
+const UI = { tab: 0, goodsCat: 'all', goodsQuery: '', itemFilter: 'all', itemSort: 'tier', horseFilter: 'all', horseSort: 'price', sel: null };
 
 // =====================================================================================
 // openTrade
@@ -624,14 +624,14 @@ export function openTrade(ctx, settlement) {
     footer.append(
       el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kesen'), el('div', {}, Tt('Bu ziyarette harcanan: {p1} · kazanılan: {p2}', { p1: fmt(session.spent), p2: fmt(session.earned) }))) },
         el('span.tr-lab', {}, 'Kese'), coin(g.player.gold, 'big'), net ? el('span.tr-net.' + (net > 0 ? 'pos' : 'neg'), {}, sign(net)) : null),
-      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, yük atı 60 kg taşır.'), w > cap ? el('div.neg', {}, Tt('Taşıma sınırını aştın, bölük %{p1} yavaş yürür.', { p1: Math.round((1 - overloadFactor(w, cap)) * 100) })) : null) },
+      el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 12, atlı 40, heybedeki at 65, yük atı 55 kg taşır.'), w > cap ? el('div.neg', {}, Tt('Taşıma sınırını aştın, bölük %{p1} yavaş yürür.', { p1: Math.round((1 - overloadFactor(w, cap)) * 100) })) : null) },
         el('span.tr-lab', {}, 'Yük'), el('div.tr-loadbar', {}, bar(w, cap, w > cap ? 'red' : w > cap * 0.85 ? '' : 'green')), el('span.tr-v', { class: w > cap ? 'neg' : '' }, `${fmt(w)}/${fmt(cap)} kg`)),
       el('div.tr-foot__cell.food', { tip: () => foodTip(g) },
         el('span.tr-lab', {}, 'Erzak'), el('span.tr-v', { class: fd < 3 ? 'neg' : fd < 7 ? 'gold' : 'pos' }, foodDaysText(fd)),
         el('span.tr-kinds', {}, FOOD_IDS.filter(f => (inv[f] || 0) > 0).map(f => goodIcon(f, 16)))),
       el('div.tr-foot__cell.skill', { tip: () => el('div', {}, el('b', {}, 'Ticaret becerisi'), el('div', {}, Tt('Alış ile satış arasındaki makas: %{p1}', { p1: (spreadOf(g) * 200).toFixed(1) })), el('div.muted', {}, 'Becerin arttıkça makas daralır.')) },
         el('span.tr-lab', {}, 'Ticaret'), el('span.tr-v', {}, String(playerHero(g)?.skills?.trade || 0))),
-      el('div.tr-foot__keys', {}, el('span', {}, el('kbd', {}, 'Tık'), ' 1'), el('span', {}, el('kbd', {}, 'Shift'), ' 5'), el('span', {}, el('kbd', {}, 'Ctrl'), ' tümü'), el('span', {}, el('kbd', {}, 'Sağ tık'), ' incele')));
+      el('div.tr-foot__keys', {}, el('span', {}, el('kbd', {}, 'Tık'), ' 1'), el('span', {}, el('kbd', {}, 'Shift'), ' 5'), el('span', {}, el('kbd', {}, 'Ctrl'), ' ', Tt('tümü')), el('span', {}, el('kbd', {}, 'Sağ tık'), ' ', Tt('incele'))));
   }
 
   const defs = [{ label: 'Mallar', render: renderGoods }];
@@ -722,8 +722,16 @@ export function openTrade(ctx, settlement) {
       if (!gids.length) list.append(el('div.tr-empty', {}, side === 'L' ? 'Heybende satılacak mal yok.' : 'Tezgâhlar bomboş.'));
       list.scrollTop = sc;
     }
+    function matchesGoodFilter(gid) {
+      const G = GOODS[gid];
+      if (!G) return false;
+      if (UI.goodsCat !== 'all' && G.category !== UI.goodsCat) return false;
+      const q = (UI.goodsQuery || '').trim().toLocaleLowerCase();
+      if (!q) return true;
+      return G.name.toLocaleLowerCase().includes(q) || TXg(G.name).toLocaleLowerCase().includes(q) || gid.toLowerCase().includes(q);
+    }
     function ordered(pred) {
-      return GOOD_IDS.filter(pred).sort((a, b) => CAT_ORDER.indexOf(GOODS[a].category) - CAT_ORDER.indexOf(GOODS[b].category) || GOODS[a].basePrice - GOODS[b].basePrice);
+      return GOOD_IDS.filter(gid => pred(gid) && matchesGoodFilter(gid)).sort((a, b) => CAT_ORDER.indexOf(GOODS[a].category) - CAT_ORDER.indexOf(GOODS[b].category) || GOODS[a].basePrice - GOODS[b].basePrice);
     }
     function sync() {
       const mine = ordered(gid => (g.player.inventory.goods[gid] || 0) > 0);
@@ -757,8 +765,8 @@ export function openTrade(ctx, settlement) {
         clear(preview);
         if (!d) { preview.append(el('span.muted', {}, 'Sürükle: sağa al, sola sat')); return; }
         const q = quoteGoods(g, v, gid, d);
-        preview.append(el('span', {}, d > 0 ? `Al ${fmt(q.n)}` : `Sat ${fmt(q.n)}`), el('b.' + (d > 0 ? 'neg' : 'pos'), {}, (d > 0 ? '−' : '+') + fmt(q.total)),
-          el('span.muted', {}, `ort. ${fmt(q.avg)}`), ...(q.n < Math.abs(d) && q.limit === 'gold' ? [el('span.neg', {}, '(altın yetmez)')] : []));
+        preview.append(el('span', {}, d > 0 ? Tt('Al {p1}', { p1: fmt(q.n) }) : Tt('Sat {p1}', { p1: fmt(q.n) })), el('b.' + (d > 0 ? 'neg' : 'pos'), {}, (d > 0 ? '−' : '+') + fmt(q.total)),
+          el('span.muted', {}, Tt('ort. {p1}', { p1: fmt(q.avg) })), ...(q.n < Math.abs(d) && q.limit === 'gold' ? [el('span.neg', {}, '(altın yetmez)')] : []));
       };
       range.addEventListener('pointerdown', () => { dragging = true; });
       range.addEventListener('input', () => { setPreview(); range.style.setProperty('--val', (+range.value / Math.max(1, have + st) * 100) + '%'); });
@@ -771,34 +779,45 @@ export function openTrade(ctx, settlement) {
       const rec = priceRecall(g, sim, v, gid);
       bench.append(
         el('div.tr-bench__top', {}, el('div.tr-bench__ico', {}, goodIcon(gid, 64)),
-          el('div', {}, el('h3', {}, G.name), el('div.muted', {}, CAT_NAMES[G.category] + ` · ${G.weight ? G.weight + ' kg' : 'kendi yürür'}`),
-            el('div.tr-bench__base', {}, 'Olağan fiyat ', coin(G.basePrice), el('span.tr-tone.' + priceTone(mid, gid), {}, toneWord(priceTone(mid, gid)))))),
+          el('div', {}, el('h3', {}, G.name), el('div.muted', {}, Tt(CAT_NAMES[G.category]) + ` · ${G.weight ? G.weight + ' kg' : Tt('kendi yürür')}`),
+            el('div.tr-bench__base', {}, Tt('Olağan fiyat') + ' ', coin(G.basePrice), el('span.tr-tone.' + priceTone(mid, gid), {}, toneWord(priceTone(mid, gid)))))),
         el('p.tr-bench__desc', {}, G.desc),
         el('div.tr-bench__prices', {},
-          el('div', {}, el('span.tr-lab', {}, 'Satarsın'), coin(sellP), el('span.muted', {}, `elinde ${fmt(have)}`)),
-          el('div', {}, el('span.tr-lab', {}, 'Alırsın'), buyP == null ? el('span.muted', {}, 'yok') : coin(buyP), el('span.muted', {}, `pazarda ${fmt(st)}`))),
+          el('div', {}, el('span.tr-lab', {}, 'Satarsın'), coin(sellP), el('span.muted', {}, Tt('elinde {p1}', { p1: fmt(have) }))),
+          el('div', {}, el('span.tr-lab', {}, 'Alırsın'), buyP == null ? el('span.muted', {}, 'yok') : coin(buyP), el('span.muted', {}, Tt('pazarda {p1}', { p1: fmt(st) })))),
         el('div.tr-slidewrap', {}, el('span.tr-side', {}, 'Sat'), range, el('span.tr-side', {}, 'Al')),
         preview,
         el('div.tr-bench__btns', {}, btn('« 5', -5, 'Beş sat (Ctrl: hepsini)'), btn('‹ 1', -1, 'Bir sat'), btn('1 ›', 1, 'Bir al'), btn('5 »', 5, 'Beş al (Ctrl: hepsini)')),
         recallTable(rec, gid, 5));
     }
 
-    // quick actions above columns
-    const quick = el('div.tr-quick', {},
-      el('button.sk-btn.small.green', { tip: 'Çeşit gözeterek en ucuz yiyeceklerden on günlük erzak al. Çeşitlilik morali yükseltir.', onclick: () => {
-        const r = provision(g, v, 10);
-        if (!r.got) { sfx('error'); toast(foodDays(g) >= 10 ? 'Erzağın zaten on günü aşıyor.' : 'Erzak alınamadı: pazar boş ya da kese hafif.', 'war'); return; }
-        session.spent += r.spent; sfx('buy');
-        toast(Tt('{p1} çuval erzak alındı ({p2} altın). {p3}.', { p1: fmt(r.got), p2: fmt(r.spent), p3: Object.entries(r.bought).map(([k, n]) => `${GOODS[k].name} ${n}`).join(', ') }), 'good');
-        sync(); after();
-      } }, '10 günlük erzak'),
-      el('button.sk-btn.small', { tip: 'Yiyecek ve yük atları dışında heybendeki her şeyi bu pazarda sat.', onclick: () => {
-        const r = sellCargo(g, v);
-        if (!r.n) { sfx('error'); toast('Satılacak ticari mal yok.', 'war'); return; }
-        session.earned += r.earned; sfx('coins'); toast(Tt('{p1} parça mal satıldı: +{p2} altın.', { p1: fmt(r.n), p2: fmt(r.earned) }), 'good');
-        sync(); after();
-      } }, 'Ticari yükü sat'));
-    const wrap = el('div.tr-goods', {}, quick, root);
+    // category filters, search box, and quick actions above columns (QA-065)
+    const GOOD_FILTERS = [['all', 'Tümü'], ...CAT_ORDER.map(c => [c, CAT_NAMES[c]])];
+    const filterBar = el('div.tr-filters.tr-gfilter');
+    const searchInput = el('input.tr-search', { type: 'search', placeholder: Tt('Mal ara…'), value: UI.goodsQuery || '', 'aria-label': Tt('Mal ara…') });
+    searchInput.addEventListener('input', () => { UI.goodsQuery = searchInput.value; sync(); });
+    function renderGoodBar() {
+      clear(filterBar);
+      for (const [cid, lab] of GOOD_FILTERS) {
+        filterBar.append(el('button.tr-chip' + (UI.goodsCat === cid ? '.on' : ''), { onclick: () => { UI.goodsCat = cid; sfx('click'); renderGoodBar(); sync(); } }, lab));
+      }
+      filterBar.append(searchInput, el('span.tr-filters__gap'),
+        el('button.sk-btn.small.green', { tip: 'Çeşit gözeterek en ucuz yiyeceklerden on günlük erzak al. Çeşitlilik morali yükseltir.', onclick: () => {
+          const r = provision(g, v, 10);
+          if (!r.got) { sfx('error'); toast(foodDays(g) >= 10 ? 'Erzağın zaten on günü aşıyor.' : 'Erzak alınamadı: pazar boş ya da kese hafif.', 'war'); return; }
+          session.spent += r.spent; sfx('buy');
+          toast(Tt('{p1} çuval erzak alındı ({p2} altın). {p3}.', { p1: fmt(r.got), p2: fmt(r.spent), p3: Object.entries(r.bought).map(([k, n]) => `${TXg(GOODS[k].name)} ${n}`).join(', ') }), 'good');
+          sync(); after();
+        } }, '10 günlük erzak'),
+        el('button.sk-btn.small', { tip: 'Yiyecek ve yük atları dışında heybendeki her şeyi bu pazarda sat.', onclick: () => {
+          const r = sellCargo(g, v);
+          if (!r.n) { sfx('error'); toast('Satılacak ticari mal yok.', 'war'); return; }
+          session.earned += r.earned; sfx('coins'); toast(Tt('{p1} parça mal satıldı: +{p2} altın.', { p1: fmt(r.n), p2: fmt(r.earned) }), 'good');
+          sync(); after();
+        } }, 'Ticari yükü sat'));
+    }
+    renderGoodBar();
+    const wrap = el('div.tr-goods', {}, filterBar, root);
     sync();
     return wrap;
   }
@@ -873,7 +892,7 @@ export function openTrade(ctx, settlement) {
       clear(ll).append(...(mine.length ? mine.map(e => row(e, 'L')) : [el('div.tr-empty', {}, horses ? 'Ahırında satacak hayvan yok.' : 'Satacak silahın ya da zırhın yok.')]));
       clear(rl).append(...(theirs.length ? theirs.map(e => row(e, 'R')) : [el('div.tr-empty', {}, 'Bu süzgece uyan mal yok.')]));
       ll.scrollTop = sc1; rl.scrollTop = sc2;
-      if (horses) rh.append(el('span.muted.tr-bound', {}, '· her at 60 kg yük taşır'));
+      if (horses) rh.append(el('span.muted.tr-bound', {}, '· her at 65 kg yük taşır'));
     }
     renderBar(); sync();
     return root;
@@ -902,7 +921,7 @@ function recallTable(rec, gid, max = 8) {
       return el('tr', { class: r.ago > 14 ? 'stale' : '' }, el('td', {}, r.name), el('td.r', {}, fmt(r.sellThere)), el('td.r.muted', {}, travelText(r.hours)),
         el('td.r.muted', {}, agoText(r.ago)), el('td.r', { class: pf > 0 ? 'pos' : pf < 0 ? 'neg' : 'muted' }, pf ? sign(pf) : '0'));
     })));
-  if (rec.rows.length > max) wrap.append(el('div.muted.tr-recall__more', {}, `+${rec.rows.length - max} yer daha`));
+  if (rec.rows.length > max) wrap.append(el('div.muted.tr-recall__more', {}, Tt('+{p1} yer daha', { p1: rec.rows.length - max })));
   return wrap;
 }
 function goodTip(g, sim, v, gid) {
@@ -911,9 +930,9 @@ function goodTip(g, sim, v, gid) {
   const bl = g.player.buyLog?.[gid];
   const blS = bl && g.settlements[bl.town];
   return el('div.tr-gtip', {},
-    el('div.tr-gtip__h', {}, goodIcon(gid, 34), el('div', {}, el('h4', {}, G.name), el('div.muted', {}, Tt('{p1} · olağan {p2} altın', { p1: CAT_NAMES[G.category], p2: fmt(G.basePrice) })))),
-    el('div.tr-gtip__row', {}, el('span', {}, `Burada sat: `, el('b', {}, fmt(rec.sellHere))), el('span', {}, `Al: `, el('b', {}, rec.buyHere == null ? '—' : fmt(rec.buyHere)))),
-    el('div.tr-gtip__row.muted', {}, el('span', {}, `Elinde ${fmt(have)}`), el('span', {}, `Pazarda ${fmt(st)}`)),
+    el('div.tr-gtip__h', {}, goodIcon(gid, 34), el('div', {}, el('h4', {}, G.name), el('div.muted', {}, Tt('{p1} · olağan {p2} altın', { p1: Tt(CAT_NAMES[G.category]), p2: fmt(G.basePrice) })))),
+    el('div.tr-gtip__row', {}, el('span', {}, Tt('Burada sat:') + ' ', el('b', {}, fmt(rec.sellHere))), el('span', {}, Tt('Al:') + ' ', el('b', {}, rec.buyHere == null ? '—' : fmt(rec.buyHere)))),
+    el('div.tr-gtip__row.muted', {}, el('span', {}, Tt('Elinde {p1}', { p1: fmt(have) })), el('span', {}, Tt('Pazarda {p1}', { p1: fmt(st) }))),
     bl ? el('div.tr-gtip__row', {}, el('span.muted', {}, Tt('Son alışın: {p1} · {p2}, {p3}', { p1: fmt(bl.price), p2: blS?.name || '', p3: agoText(g.day - bl.day) }))) : null,
     recallTable(rec, gid, 8));
 }
@@ -921,6 +940,6 @@ function foodTip(g) {
   const inv = g.player.inventory.goods;
   const kinds = FOOD_IDS.filter(f => (inv[f] || 0) > 0);
   return el('div', {}, el('b', {}, 'Erzak'),
-    el('div', {}, kinds.length ? kinds.map(f => `${GOODS[f].name} ${fmt(inv[f])}`).join(', ') : 'Hiç yiyecek yok!'),
+    el('div', {}, kinds.length ? kinds.map(f => `${TXg(GOODS[f].name)} ${fmt(inv[f])}`).join(', ') : 'Hiç yiyecek yok!'),
     el('div.muted', {}, 'Her yirmi kişi günde bir çuval yer. Her farklı yiyecek morale katkı sağlar.'));
 }

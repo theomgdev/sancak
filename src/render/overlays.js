@@ -149,8 +149,8 @@ export class PathOverlay {
 
 export class RoadsOverlay {
   constructor(scene, U, heightFn) {
-    this.scene = scene; this.heightFn = heightFn;
-    this.mat = createRibbonMaterial(U, hexToLinear('#8a7255'), 0, 1.3);
+    this.scene = scene; this.U = U; this.heightFn = heightFn;
+    this.mat = null;
     this.mesh = null;
     this.index = null; // spatial grid of segments for vegetation exclusion
   }
@@ -174,6 +174,7 @@ export class RoadsOverlay {
     this.index = segs.size ? { segs, cell } : null;
     const m = mergeRibbons(rs);
     if (!m) return;
+    if (!this.mat) this.mat = createRibbonMaterial(this.U, hexToLinear('#8a7255'), 0, 1.3);
     this.mesh = new THREE.Mesh(ribbonGeometry(m), this.mat);
     this.mesh.renderOrder = 4;
     this.scene.add(this.mesh);
@@ -193,11 +194,12 @@ export class RoadsOverlay {
     return best;
   }
   update(camDist) {
+    if (!this.mat) return;
     this.mat.uniforms.uWidth.value = clamp(1.3 + Math.max(0, camDist - 400) * 0.002, 1.3, 4);
     this.mat.uniforms.uLift.value = 0.1 + camDist * 0.0015;
     this.mat.uniforms.uOpacity.value = 0.85;
   }
-  dispose() { if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); } this.mat.dispose(); }
+  dispose() { if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); } if (this.mat) this.mat.dispose(); }
 }
 
 // ------------------------------------------------------------------ rings (click pulse, hover, selection, shadows)

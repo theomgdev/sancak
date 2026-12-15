@@ -32,11 +32,11 @@ export function comeChance(g, h) {
   return clamp(0.35 + (h.relation || 0) / 100 + (same ? 0.2 : 0) + renown / 3000, 0.1, 0.95);
 }
 export function canHoldFeast(g, s) {
-  if (!isHall(g, s)) return { ok: false, why: '' };
+  if (!isHall(g, s)) return { ok: false, why: Tt('Bu salon sana ait değil; yalnızca kendi şehrinin ya da kalenin salonunda ziyafet verebilirsin.') };
   const wait = Math.max(0, FEAST_GAP - (g.day - (g.player.lastLordFeast ?? -99)));
   if (wait) return { ok: false, why: Tt('Son ziyafetin üstünden bir mevsim geçmedi ({p1} gün kaldı).', { p1: wait }) };
-  if (g.player.gold < feastCost(g)) return { ok: false, why: 'Kesen bu sofraya yetmiyor.' };
-  if (!invitees(g, s).length) return { ok: false, why: 'Davetine gelecek bir bey yok yakında.' };
+  if (g.player.gold < feastCost(g)) return { ok: false, why: Tt('Kesen bu sofraya yetmiyor.') };
+  if (!invitees(g, s).length) return { ok: false, why: Tt('Davetine gelecek bir bey yok yakında.') };
   return { ok: true };
 }
 // the feast itself: who came, and the one thing that happened at the table
@@ -128,7 +128,7 @@ export const PETITIONS = {
       { id: 'exile', label: 'Kanı döken şehri terk etsin', fx: { security: 3, loyalty: -1, mercy: -1 } } ] },
 };
 export function canHoldDivan(g, s) {
-  if (!isHall(g, s)) return { ok: false, why: '' };
+  if (!isHall(g, s)) return { ok: false, why: Tt('Bu salon sana ait değil; yalnızca kendi şehrinin ya da kalenin salonunda divan toplayabilirsin.') };
   const last = (s.lastDivan ?? -99), wait = Math.max(0, DIVAN_GAP - (g.day - last));
   return wait ? { ok: false, why: Tt('Divan bu hafta toplandı ({p1} gün kaldı).', { p1: wait }) } : { ok: true };
 }

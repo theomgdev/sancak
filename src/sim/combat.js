@@ -315,17 +315,17 @@ function tacticPool(battle, sideKey) {
 function checkReq(battle, sideKey, id) {
   const S = battle.sides[sideKey], t = TACTICS[id], r = t.req;
   const c = composition(S);
-  if (c.total + fitHeroes(S) <= 0) return 'Savaşacak asker kalmadı';
+  if (c.total + fitHeroes(S) <= 0) return Tt('Savaşacak asker kalmadı');
   if (!r) return null;
   if (r.minMen && c.total < r.minMen) return Tt('En az {p1} savaşçı gerekir', { p1: r.minMen });
-  if (r.ranged && c.rangedAll < Math.max(5, c.total * r.ranged)) return 'Yeterli okçu yok';
-  if (r.mounted && c.mounted < Math.max(5, c.total * r.mounted)) return 'Yeterli atlı yok';
-  if (r.feint && !(c.mounted + c.ranged * 0.5 >= Math.max(5, c.total * 0.15) || S.leader.tactics >= 75)) return 'Atlı birlik ya da usta bir kumandan gerekir';
+  if (r.ranged && c.rangedAll < Math.max(5, c.total * r.ranged)) return Tt('Yeterli okçu yok');
+  if (r.mounted && c.mounted < Math.max(5, c.total * r.mounted)) return Tt('Yeterli atlı yok');
+  if (r.feint && !(c.mounted + c.ranged * 0.5 >= Math.max(5, c.total * 0.15) || S.leader.tactics >= 75)) return Tt('Atlı birlik ya da usta bir kumandan gerekir');
   const sg = battle.siege;
-  if (r.trebuchets && !(sg && sg.engines.trebuchets > 0)) return 'Mancınık yok';
-  if (r.trebuchets && sg.wallHp <= 0.02) return 'Surlar zaten yıkık';
-  if (r.ram && !(sg && sg.engines.ram)) return 'Koç yok';
-  if (r.ram && sg.gateBroken) return 'Kapı zaten kırıldı';
+  if (r.trebuchets && !(sg && sg.engines.trebuchets > 0)) return Tt('Mancınık yok');
+  if (r.trebuchets && sg.wallHp <= 0.02) return Tt('Surlar zaten yıkık');
+  if (r.ram && !(sg && sg.engines.ram)) return Tt('Koç yok');
+  if (r.ram && sg.gateBroken) return Tt('Kapı zaten kırıldı');
   return null;
 }
 /** List tactics for a side with availability: [{id,name,desc,icon,available,reason,beats,losesTo}]. */
@@ -595,7 +595,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       const crush = sg.engines.trebuchets * 2.2 * (tac.defender === 'man_walls' ? 1.6 : tac.defender === 'sally' ? 0.3 : 1) * luck.attacker;
       for (const s of D.troops) if (s.fit > 0) loss.defender[s.id].r += crush * (s.fit / Math.max(1, fitStart.defender));
       siegeNotes.push(Tt('Mancınık taşları burçları sarstı; surların {p1} hissesi ayakta kaldı.', { p1: Math.round(sg.wallHp * 100) }));
-      if (sg.wallHp < 0.35 && sg.wallHp + dmgWall >= 0.35) { ev(0.75, 'breach', { side: 'attacker', kind: 'wall' }); siegeNotes.push('Surda bir gedik açıldı!'); }
+      if (sg.wallHp < 0.35 && sg.wallHp + dmgWall >= 0.35) { ev(0.75, 'breach', { side: 'attacker', kind: 'wall' }); siegeNotes.push(Tt('Surda bir gedik açıldı!')); }
     }
     if (tac.attacker === 'gate' && sg.engines.ram && !sg.gateBroken) {
       const blows = 5;
@@ -605,12 +605,12 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
         ev(0.3 + i * 0.1, 'ram', { side: 'attacker', gateHp: g });
       }
       sg.gateHp = clamp(sg.gateHp - d, 0, 1);
-      if (sg.gateHp <= 0.001) { sg.gateBroken = true; sg.gateHp = 0; ev(0.82, 'breach', { side: 'attacker', kind: 'gate' }); siegeNotes.push('Koçun son darbesiyle kapı kanatları parçalandı!'); }
+      if (sg.gateHp <= 0.001) { sg.gateBroken = true; sg.gateHp = 0; ev(0.82, 'breach', { side: 'attacker', kind: 'gate' }); siegeNotes.push(Tt('Koçun son darbesiyle kapı kanatları parçalandı!')); }
       else siegeNotes.push(Tt('Koç kapıyı dövdü; kapı {p1} hisse dayanıyor.', { p1: Math.round(sg.gateHp * 100) }));
       // fire arrows from the walls can set the ram alight
       if (tac.defender === 'volley' || tac.defender === 'man_walls') {
         const p = (tac.defender === 'volley' ? 0.22 : 0.1) * (battle.weather === 'rain' ? 0.4 : 1);
-        if (!sg.gateBroken && rng.chance(p)) { sg.engines.ram = false; ev(0.7, 'engine_burned', { side: 'attacker', engine: 'ram' }); siegeNotes.push('Burçlardan atılan ateşli oklar koçu tutuşturdu.'); }
+        if (!sg.gateBroken && rng.chance(p)) { sg.engines.ram = false; ev(0.7, 'engine_burned', { side: 'attacker', engine: 'ram' }); siegeNotes.push(Tt('Burçlardan atılan ateşli oklar koçu tutuşturdu.')); }
       }
     }
     if (tac.attacker === 'assault') {
@@ -622,18 +622,18 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
       });
       if (tac.defender === 'man_walls' && sg.engines.ladders > 0) {
         const lost = Math.min(Math.max(0, sg.engines.ladders - 2), Math.floor(sg.engines.ladders * rng.float(0.05, 0.18)));
-        if (lost > 0) { sg.engines.ladders -= lost; ev(0.6, 'engine_burned', { side: 'attacker', engine: 'ladder', count: lost }); siegeNotes.push(`Savunucular ${lost} merdiveni surlardan itip devirdi.`); }
+        if (lost > 0) { sg.engines.ladders -= lost; ev(0.6, 'engine_burned', { side: 'attacker', engine: 'ladder', count: lost }); siegeNotes.push(Tt('Savunucular {p1} merdiveni surlardan itip devirdi.', { p1: lost })); }
       }
     }
     if (tac.defender === 'sally') {
       ev(0.12, 'sally', { side: 'defender' });
       const p = clamp(0.2 + 0.45 * dPow / (aPow + dPow + 0.01), 0.1, 0.7) * (tac.attacker === 'bombard' ? 1.3 : 1);
-      if (sg.engines.ram && rng.chance(p)) { sg.engines.ram = false; ev(0.55, 'engine_burned', { side: 'attacker', engine: 'ram' }); siegeNotes.push('Huruç edenler koçu ateşe verdi.'); }
+      if (sg.engines.ram && rng.chance(p)) { sg.engines.ram = false; ev(0.55, 'engine_burned', { side: 'attacker', engine: 'ram' }); siegeNotes.push(Tt('Huruç edenler koçu ateşe verdi.')); }
       if (sg.engines.towers > 0 && rng.chance(p * 0.7)) {
-        sg.engines.towers--; sg.towerProgress.pop(); ev(0.62, 'engine_burned', { side: 'attacker', engine: 'tower' }); siegeNotes.push('Bir kuşatma kulesi alevler içinde çöktü.');
+        sg.engines.towers--; sg.towerProgress.pop(); ev(0.62, 'engine_burned', { side: 'attacker', engine: 'tower' }); siegeNotes.push(Tt('Bir kuşatma kulesi alevler içinde çöktü.'));
       }
       if (sg.engines.trebuchets > 0 && rng.chance(p * 0.5)) {
-        sg.engines.trebuchets--; ev(0.68, 'engine_burned', { side: 'attacker', engine: 'trebuchet' }); siegeNotes.push('Bir mancınığın halatları kesildi, kolu kırıldı.');
+        sg.engines.trebuchets--; ev(0.68, 'engine_burned', { side: 'attacker', engine: 'trebuchet' }); siegeNotes.push(Tt('Bir mancınığın halatları kesildi, kolu kırıldı.'));
       }
       if (sg.engines.ladders > 0) sg.engines.ladders = Math.floor(sg.engines.ladders * 0.75);
     }
@@ -878,7 +878,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   {
     const [ka, wa] = sum('attacker'), [kd, wd] = sum('defender');
     if (ka + wa + kd + wd > 0) log.push(Tt('Bu çarpışmada {p1} {p2} ölü, {p3} yaralı; {p4} {p5} ölü, {p6} yaralı verdi.', { p1: Sa, p2: ka, p3: wa, p4: Sd, p5: kd, p6: wd }));
-    else log.push('Saflar birbirini kolladı; kan dökülmedi.');
+    else log.push(Tt('Saflar birbirini kolladı; kan dökülmedi.'));
   }
   for (const k of SIDES) if (moraleDelta[k] <= -12 && !(loser === k)) log.push(Tt('{p1} saflarında yüreklere korku düştü.', { p1: battle.sides[k].name }));
 
@@ -990,6 +990,7 @@ export function retreat(battle, sideKey) {
   // the slowest stacks form the rearguard
   const order = [...S.troops].filter(s => s.fit > 0).sort((a, b) => (a.mounted - b.mounted) || (a.spd - b.spd));
   let need = Math.round(cs.total * frac);
+  if (need === 0 && cs.total >= 2 && ce.total >= 1 && frac >= 0.04) need = 1;
   for (const s of order) {
     if (need <= 0) break;
     const n = Math.min(s.fit, Math.max(1, Math.round(need * (0.6 + rng.next() * 0.4))));

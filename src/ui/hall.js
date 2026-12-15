@@ -9,8 +9,8 @@ const hallSub = s => Tt('{p1} salonu, ocaklar yanıyor', { p1: s.name });
 export async function lordFeast(ctx, s) {
   const g = ctx.g, c = canHoldFeast(g, s);
   const list = invitees(g, s);
-  const rows = list.map(h => `<li>${h.name} <span class="muted">· ${g.clans[h.clan]?.name || ''} · gelme ihtimali ${pct(comeChance(g, h))}</span></li>`).join('');
-  const go = await choice('Beylere ziyafet', `<p>Salonun hazırlanıyor: uzun masalar, kuzu çevirme, mahzenden en iyi şarap. Ulaklar yakındaki beylere davetini götürecek.</p>${rows ? `<ul class="sk-list">${rows}</ul>` : ''}<p class="muted">Seni sevenler gelir, sevmeyenler bahane bulur. Gelenler seni daha iyi hatırlar, şöhretin artar; masada konuşulanlar bazen bir evliliğe, bazen bir sırra, bazen bir kavgaya varır. Mevsimde bir kez.</p>${c.ok ? '' : `<p class="neg">${c.why}</p>`}`, [
+  const rows = list.map(h => `<li>${h.name} <span class="muted">· ${g.clans[h.clan]?.name || ''} · ${Tt('gelme ihtimali {p1}', { p1: pct(comeChance(g, h)) })}</span></li>`).join('');
+  const go = await choice('Beylere ziyafet', `<p>${Tt('Salonun hazırlanıyor: uzun masalar, kuzu çevirme, mahzenden en iyi şarap. Ulaklar yakındaki beylere davetini götürecek.')}</p>${rows ? `<ul class="sk-list">${rows}</ul>` : ''}<p class="muted">${Tt('Seni sevenler gelir, sevmeyenler bahane bulur. Gelenler seni daha iyi hatırlar, şöhretin artar; masada konuşulanlar bazen bir evliliğe, bazen bir sırra, bazen bir kavgaya varır. Mevsimde bir kez.')}</p>${c.ok ? '' : `<p class="neg">${c.why}</p>`}`, [
     { label: Tt('Davet gönder ({p1} altın)', { p1: fmt(feastCost(g)) }), value: 1, primary: true, disabled: !c.ok },
     { label: 'Vazgeç', value: 0 },
   ], { cls: 'sk-enc', sub: hallSub(s) });
@@ -42,9 +42,9 @@ export async function divan(ctx, s) {
   const cases = divanCases(g, s);
   for (const [i, id] of cases.entries()) {
     const p = PETITIONS[id];
-    const v = await choice('Divan', `<p><b>${p.who}</b> ${p.ask}</p>`, p.options.map(o => {
+    const v = await choice('Divan', `<p><b>${Tt(p.who)}</b> ${Tt(p.ask)}</p>`, p.options.map(o => {
       const cost = (o.fx.gold || 0) < 0 ? -o.fx.gold : 0;
-      return { label: o.label, value: o.id, disabled: cost > g.player.gold };
+      return { label: Tt(o.label), value: o.id, disabled: cost > g.player.gold };
     }), { cls: 'sk-enc', locked: true, sub: Tt('{p1} divanı · dilekçe {p2}/{p3}', { p1: s.name, p2: i + 1, p3: cases.length }) });
     judge(g, s, id, v, addTrait);
   }

@@ -581,8 +581,9 @@ export function openBattleScene(container, setup, opts = {}) {
       const shape = v => {
         const n = v.sprites.filter(s => s.st === 0).length || 1;
         const sx = v.mounted ? 13 : 8.2, sy = v.mounted ? 11 : 7.2;
-        const ratio = v.mounted ? 1.4 : (v.cls === 'arc' || v.cls === 'xbow' || v.cls === 'skirm' ? 4.5 : 2.4);
-        const cols = clamp(Math.round(Math.sqrt(n * ratio)), 1, 44);
+        const ratio = v.mounted ? 1.4 : (v.cls === 'arc' || v.cls === 'xbow' || v.cls === 'skirm' ? 3.8 : 2.2);
+        const maxCols = n > 60 ? 22 : n > 30 ? 28 : 34;
+        const cols = clamp(Math.round(Math.sqrt(n * ratio)), 1, maxCols);
         const rows = Math.ceil(n / cols);
         v.cols = cols; v.rows = rows; v.sx = sx; v.sy = sy; v.w = cols * sx; v.d = rows * sy;
       };
@@ -592,9 +593,27 @@ export function openBattleScene(container, setup, opts = {}) {
       else frontY = near ? 600 : 336;
       const gap = 14;
       const lineW = arr => arr.reduce((a, v) => a + v.w, 0) + Math.max(0, arr.length - 1) * gap;
-      const place = (arr, y, cx = FW / 2) => {
-        let x = cx - lineW(arr) / 2;
-        for (const v of arr) { v.hx = x + v.w / 2; v.hy = y - dir * v.d / 2; x += v.w + gap; }
+      const place = (arr, y, cx = FW / 2, maxW = FW - 180) => {
+        if (!arr.length) return { depth: 0, width: 0 };
+        const ranks = [];
+        let cur = [], curW = 0;
+        for (const v of arr) {
+          const add = (cur.length ? gap : 0) + v.w;
+          if (cur.length && curW + add > maxW) { ranks.push(cur); cur = [v]; curW = v.w; }
+          else { cur.push(v); curW += add; }
+        }
+        if (cur.length) ranks.push(cur);
+        let ry = y, totalDepth = 0, maxSpan = 0;
+        for (const rk of ranks) {
+          const rw = lineW(rk);
+          maxSpan = Math.max(maxSpan, rw);
+          let x = cx - rw / 2;
+          let rd = 0;
+          for (const v of rk) { v.hx = x + v.w / 2; v.hy = ry - dir * v.d / 2; x += v.w + gap; rd = Math.max(rd, v.d); }
+          ry -= dir * (rd + 14);
+          totalDepth += rd + 14;
+        }
+        return { depth: Math.max(0, totalDepth - 14), width: maxSpan };
       };
       if (siege && k === 'defender') {
         // shooters and part of the infantry man the walkway; the rest wait in the bailey
@@ -615,21 +634,29 @@ export function openBattleScene(container, setup, opts = {}) {
         place(yard, WALL_Y - 80);
         for (const v of yard) v.onWall = false;
       } else {
-        place(center, frontY);
-        const footDepth = center.reduce((a, v) => Math.max(a, v.d), 0);
-        place(shooters, frontY - dir * (footDepth + 26));
-        place(skirm, frontY + dir * 34);
-        const leftEdge = FW / 2 - lineW(center) / 2, rightEdge = FW / 2 + lineW(center) / 2;
-        let lx = leftEdge - 30, rx = rightEdge + 30;
-        cav.forEach((v, i) => {
-          if (i % 2 === 0) { v.hx = lx - v.w / 2; lx -= v.w + 20; v.wing = 'left'; } else { v.hx = rx + v.w / 2; rx += v.w + 20; v.wing = 'right'; }
-          v.hy = frontY - dir * (v.d / 2 + 10);
-        });
-        harc.forEach((v, i) => {
-          if (i % 2 === 0) { v.hx = lx - v.w / 2 - 20; lx -= v.w + 30; v.wing = 'left'; } else { v.hx = rx + v.w / 2 + 20; rx += v.w + 30; v.wing = 'right'; }
-          v.hy = frontY - dir * (v.d / 2 + 30);
-        });
-        for (const v of list) { v.hx = clamp(v.hx, 30, FW - 30); }
+        const footBox = place(center, frontY, FW / 2, FW - 300);
+        place(shooters, frontY - dir * (footBox.depth + 26), FW / 2, FW - 260);
+        place(skirm, frontY + dir * 34, FW / 2, FW - 260);
+        const halfCenter = Math.min(footBox.width / 2, (FW - 360) / 2);
+        let lx = FW / 2 - halfCenter - 26, rx = FW / 2 + halfCenter + 26;
+        let ly = frontY - dir * 10, ry = frontY - dir * 10;
+        const placeWing = (arr, extraPad, extraBack) => {
+          arr.forEach((v, i) => {
+            if (i % 2 === 0) {
+              if (lx - v.w < 55) { lx = FW / 2 - halfCenter - 26; ly -= dir * (v.d + 22); }
+              v.hx = lx - v.w / 2 - extraPad; v.hy = ly - dir * (v.d / 2 + extraBack); lx -= v.w + 20; v.wing = 'left';
+            } else {
+              if (rx + v.w > FW - 55) { rx = FW / 2 + halfCenter + 26; ry -= dir * (v.d + 22); }
+              v.hx = rx + v.w / 2 + extraPad; v.hy = ry - dir * (v.d / 2 + extraBack); rx += v.w + 20; v.wing = 'right';
+            }
+          });
+        };
+        placeWing(cav, 0, 0);
+        placeWing(harc, 12, 20);
+        for (const v of list) {
+          v.hx = clamp(v.hx, 50 + Math.min(80, v.w * 0.35), FW - 50 - Math.min(80, v.w * 0.35));
+          v.hy = clamp(v.hy, GY0 + 18, FH - 18);
+        }
       }
       // sprite slots
       for (const v of list) {
@@ -789,7 +816,7 @@ export function openBattleScene(container, setup, opts = {}) {
   }
   function buildCards() {
     if (!playerKey) {
-      elTactics.innerHTML = '<div class="bt-spectate">Bu savaşı uzaktan izliyorsunuz. Komutanlar kendi tedbirlerini seçecek.</div>';
+      elTactics.innerHTML = `<div class="bt-spectate">${esc(TXb('Bu savaşı uzaktan izliyorsunuz. Komutanlar kendi tedbirlerini seçecek.'))}</div>`;
       cards = [];
       return;
     }
@@ -1727,7 +1754,7 @@ export function openBattleScene(container, setup, opts = {}) {
       const S = battle.sides[k];
       return `<div class="bt-rside"><h4 style="--side:${S.color}"><span class="bt-chip"></span>${esc(S.name)}</h4>
         <table><thead><tr><th>Birlik</th><th>Mevcut</th><th>Ölü</th><th>Yaralı</th><th>Esir</th><th>Kalan</th></tr></thead><tbody>
-        ${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.start}</td><td class="k">${r.killed}</td><td class="w">${r.wounded}</td><td>${r.captured}</td><td>${r.start - r.killed - r.captured}</td></tr>`).join('')}
+        ${rows.map(r => `<tr><td>${esc(TXb(r.name))}</td><td>${r.start}</td><td class="k">${r.killed}</td><td class="w">${r.wounded}</td><td>${r.captured}</td><td>${r.start - r.killed - r.captured}</td></tr>`).join('')}
         </tbody></table></div>`;
     };
     const heroes = [];
@@ -1776,7 +1803,9 @@ export function openBattleScene(container, setup, opts = {}) {
     if (lines.length) chronicle(lines, TXb('Otomatik'));
     for (const k of SIDES) {
       const S = battle.sides[k];
-      disp[k].fit = S.troops.reduce((a, s) => a + s.fit, 0); disp[k].morale = S.morale; disp[k].str = strFrac(k);
+      disp[k].fit = S.troops.reduce((a, s) => a + s.fit, 0);
+      disp[k].wounded = S.troops.reduce((a, s) => a + s.wounded + s.wounded0, 0);
+      disp[k].morale = S.morale; disp[k].str = strFrac(k);
       for (const s of S.troops) { const v = stackOf(k, s.id); if (!v) continue; const want = s.fit <= 0 ? 0 : Math.max(1, Math.round(s.fit / menPer)); let a = aliveSprites(v); while (a.length > want) killSprite(a.pop()); }
     }
     for (const v of vstacks) if (v.side !== battle.winner && !v.gone) { v.routing = true; v.mode = 'rout'; v.gx = v.ax; v.gy = v.side === nearKey ? FH + 160 : GY0 - 60; v.speed = 80; }
@@ -1787,11 +1816,13 @@ export function openBattleScene(container, setup, opts = {}) {
     if (!playerKey || state !== 'plan') return;
     if (!fleeArm) { fleeArm = 1; btnFlee.querySelector('span').textContent = TXb('Emin misiniz?'); setTimeout(() => { fleeArm = 0; if (!closed && state === 'plan') btnFlee.querySelector('span').textContent = TXb('Geri Çekil'); }, 2600); return; }
     const res = retreat(battle, playerKey);
-    chronicle(battle.log.slice(-2), 'Ricat');
+    chronicle(battle.log.slice(-2), TXb('Ricat'));
     sfx('horn');
     for (const v of vstacks) if (v.side === playerKey && !v.gone) { v.mode = 'withdraw'; v.gx = v.ax; v.gy = v.side === nearKey ? FH + 160 : GY0 - 60; v.speed = 70; }
     for (const s of battle.sides[playerKey].troops) { const v = stackOf(playerKey, s.id); if (!v) continue; const want = s.fit <= 0 ? 0 : Math.max(1, Math.round(s.fit / menPer)); let a = aliveSprites(v); while (a.length > want) killSprite(a.pop()); }
     disp[playerKey].fit = battle.sides[playerKey].troops.reduce((a, s) => a + s.fit, 0);
+    disp[playerKey].wounded = battle.sides[playerKey].troops.reduce((a, s) => a + s.wounded + s.wounded0, 0);
+    disp[playerKey].str = strFrac(playerKey);
     refreshTop();
     finish(res, 1.8);
   }

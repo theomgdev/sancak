@@ -835,7 +835,6 @@ export class SettlementLayer {
       for (const a of res.banners) {
         const m = new THREE.Mesh(bannerGeometry(a.w, a.h), e.bannerMat);
         m.position.set(a.x, a.y, a.z);
-        e.bannerMat.uniforms.uFlagW.value = a.w;
         e.group.add(m); e.banners.push(m);
       }
       this._updateBannerMaterial(e);

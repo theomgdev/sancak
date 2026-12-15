@@ -93,6 +93,7 @@ function cultureOf(c) { return CULTURES[c] ? c : 'west'; }
 
 export function makeGenes(rng, { culture = 'west', female = false } = {}) {
   if (!rng || typeof rng.next !== 'function') rng = new RNG(typeof rng === 'number' ? rng : 1);
+  const _s = rng.s >>> 0;
   const cid = cultureOf(culture), C = CULTURES[cid], f = !!female, r = rng;
   const g01 = (m = 0.5, sd = 0.18) => r3(clamp(r.gauss(m, sd), 0, 1));
   const light = (r.next() + r.next()) / 2;
@@ -101,7 +102,7 @@ export function makeGenes(rng, { culture = 'west', female = false } = {}) {
   if (cid === 'steppe' || cid === 'desert') hair = mix(hair, '#140e0a', 0.3);
   const fair = light > 0.5 && ['north', 'forest', 'highland', 'west'].includes(cid);
   const g = {
-    v: 1, culture: cid, sex: f ? 'f' : 'm',
+    v: 1, _s, culture: cid, sex: f ? 'f' : 'm',
     faceW: g01(f ? 0.42 : 0.55), faceL: g01(0.5), jaw: g01(f ? 0.28 : 0.62), chin: g01(0.5),
     cheek: g01(cid === 'steppe' ? 0.7 : cid === 'north' ? 0.6 : 0.5), cheekFull: g01(f ? 0.55 : 0.42), brow: g01(f ? 0.25 : 0.62),
     eyeSize: g01(f ? 0.58 : 0.48), eyeGap: g01(0.5), eyeTilt: g01(cid === 'steppe' ? 0.72 : 0.5, 0.15),
@@ -153,6 +154,7 @@ export function inheritGenes(rng, mother, father, female) {
   const cid = cultureOf((father && father.culture) || (mother && mother.culture));
   const r = rng, base = makeGenes(r.fork('fresh'), { culture: cid, female: f });
   const g = { ...base };
+  delete g._s;
   for (const k of NUM_KEYS) {
     let v;
     const roll = r.next();

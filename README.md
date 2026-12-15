@@ -13,7 +13,7 @@
 - **Turn-based battles.** No reflex combat: battles are fought in phases where you choose tactics, and the ground, weather and time of day matter.
 - **Towns you can walk into.** Markets, smiths, taverns with bards and strange visitors, keeps with their lords, back streets at night.
 - **Choices with weight.** Honour, mercy and valour change how the world treats you. Lies need more lies. Companions judge what you do.
-- **No external assets.** Art, portraits, heraldry, interiors, music and sound are generated in code at runtime.
+- **Procedural runtime assets.** Art, portraits, heraldry, interiors, music and sound are generated in code at runtime (typography loads Google Fonts with system serif fallbacks).
 
 Sancak is in active development. The interface is in Turkish and English (beta); more languages are welcome.
 
@@ -42,7 +42,7 @@ node --test tests/*.mjs
 
 ## Support
 
-If you enjoy Sancak and want to support its development, donation links will be listed here. Supporters who give USD 10 or more receive the commercial-use grant described in the licence.
+If you enjoy Sancak and want to support its development, see the project repository on GitHub for ways to contribute or request a commercial-use grant as described in the licence.
 
 ## Licence
 

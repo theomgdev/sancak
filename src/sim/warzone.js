@@ -1,5 +1,6 @@
 // War is felt far from the battlefield: bread costs more, roads fill with deserters and robbers, towns stop
 // growing. Peace slowly pays it back. One number per place, warPressure 0..1, drives all of it.
+import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 import { GOODS } from '../data/goods.js';
 
@@ -17,7 +18,7 @@ export function warPressure(g, s) {
     const pk = g.partyKingdomId(p); if (pk && k.wars.includes(pk)) foes++;
   }
   v += Math.min(0.4, foes * 0.08);
-  if (s.besieged || s.siege) v += 0.3;
+  if (s.siege) v += 0.3;
   if (g.day < (s.raidedUntil || 0)) v += 0.15;
   v = clamp(v, 0, 1);
   Object.defineProperty(s, '_wz', { value: { day: g.day, v }, writable: true, enumerable: false, configurable: true });
@@ -47,5 +48,5 @@ export function deserterChance(g, s) {
 export function warNote(g, s) {
   const w = warPressure(g, s);
   if (!w) return null;
-  return w > 0.7 ? 'Cephe hattı: ekmek ve at pahalı, yollar tehlikeli.' : w > 0.45 ? 'Savaş yakın: fiyatlar yüksek, kaçaklar dolaşıyor.' : 'Diyar savaşta: fiyatlar biraz yükseldi.';
+  return Tt(w > 0.7 ? 'Cephe hattı: ekmek ve at pahalı, yollar tehlikeli.' : w > 0.45 ? 'Savaş yakın: fiyatlar yüksek, kaçaklar dolaşıyor.' : 'Diyar savaşta: fiyatlar biraz yükseldi.');
 }

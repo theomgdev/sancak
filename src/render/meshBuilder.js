@@ -39,12 +39,20 @@ class Grow {
   out() { return this.a.slice(0, this.n); }
 }
 
+class GrowIdx {
+  constructor(n = 2048) { this.a = new Uint32Array(n); this.n = 0; }
+  push3(a, b, c) { if (this.n + 3 > this.a.length) this._g(); const arr = this.a; arr[this.n++] = a; arr[this.n++] = b; arr[this.n++] = c; }
+  _g() { const b = new Uint32Array(this.a.length * 2); b.set(this.a); this.a = b; }
+  out(vCount) { return vCount <= 65535 ? new Uint16Array(this.a.subarray(0, this.n)) : this.a.slice(0, this.n); }
+}
+
 export const WHITE_RECT = [0, 0, 0, 0]; // w=0 -> shader treats as untextured
 
 export class MeshBuilder {
   constructor() {
     this.pos = new Grow(4096); this.nor = new Grow(4096); this.uv = new Grow(2048);
     this.col = new Grow(4096); this.rect = new Grow(4096); this.anim = new Grow(4096); this.hub = new Grow(4096);
+    this.idx = new GrowIdx(4096);
     // state
     this.color = [0.8, 0.8, 0.8];
     this.rectV = WHITE_RECT;
@@ -89,6 +97,7 @@ export class MeshBuilder {
     const l = Math.hypot(nx, ny, nz);
     if (l < 1e-12) return this; // degenerate
     nx /= l; ny /= l; nz /= l;
+    const base = this.pos.n / 3;
     const col = this.color, r = this.rectV, an = this.animV, hb = this._tp(this.hubV);
     for (const [P, U] of [[A, ua], [B, ub], [C, uc]]) {
       this.pos.push3(P[0], P[1], P[2]); this.nor.push3(nx, ny, nz);
@@ -96,11 +105,36 @@ export class MeshBuilder {
       this.col.push3(col[0], col[1], col[2]); this.rect.push4(r[0], r[1], r[2], r[3]);
       this.anim.push4(an[0], an[1], an[2], an[3]); this.hub.push3(hb[0], hb[1], hb[2]);
     }
+    this.idx.push3(base, base + 1, base + 2);
     this.triCount++;
     return this;
   }
-  quad(a, b, c, d, ua = [0, 0], ub = [1, 0], uc = [1, 1], ud = [0, 1]) { // a b c d CCW
-    this.tri(a, b, c, ua, ub, uc); this.tri(a, c, d, ua, uc, ud); return this;
+  quad(a, b, c, d, ua = [0, 0], ub = [1, 0], uc = [1, 1], ud = [0, 1]) { // a b c d CCW (4 indexed verts, 2 tris)
+    const A = this._tp(a), B = this._tp(b), C = this._tp(c), D = this._tp(d);
+    let ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+    let vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    let l = Math.hypot(nx, ny, nz);
+    if (l < 1e-12) {
+      ux = C[0] - A[0]; uy = C[1] - A[1]; uz = C[2] - A[2];
+      vx = D[0] - A[0]; vy = D[1] - A[1]; vz = D[2] - A[2];
+      nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx;
+      l = Math.hypot(nx, ny, nz);
+      if (l < 1e-12) return this;
+    }
+    nx /= l; ny /= l; nz /= l;
+    const base = this.pos.n / 3;
+    const col = this.color, r = this.rectV, an = this.animV, hb = this._tp(this.hubV);
+    for (const [P, U] of [[A, ua], [B, ub], [C, uc], [D, ud]]) {
+      this.pos.push3(P[0], P[1], P[2]); this.nor.push3(nx, ny, nz);
+      this.uv.push2(U[0] * this.uvScale, U[1] * this.uvScale);
+      this.col.push3(col[0], col[1], col[2]); this.rect.push4(r[0], r[1], r[2], r[3]);
+      this.anim.push4(an[0], an[1], an[2], an[3]); this.hub.push3(hb[0], hb[1], hb[2]);
+    }
+    this.idx.push3(base, base + 1, base + 2);
+    this.idx.push3(base, base + 2, base + 3);
+    this.triCount += 2;
+    return this;
   }
 
   // Axis-aligned (in current transform) box; base at y0. uv in world units * tex.
@@ -225,9 +259,10 @@ export class MeshBuilder {
 
   // Raw buffers (for tests / custom merging)
   arrays() {
+    const count = this.pos.n / 3;
     return {
       position: this.pos.out(), normal: this.nor.out(), uv: this.uv.out(), aColor: this.col.out(),
-      aRect: this.rect.out(), aAnim: this.anim.out(), aHub: this.hub.out(), count: this.pos.n / 3,
+      aRect: this.rect.out(), aAnim: this.anim.out(), aHub: this.hub.out(), index: this.idx.out(count), count,
     };
   }
   toGeometry(attrs = ['uv', 'aColor', 'aRect', 'aAnim', 'aHub']) {
@@ -241,6 +276,7 @@ export function arraysToGeometry(a, attrs = ['uv', 'aColor', 'aRect', 'aAnim', '
   g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
   for (const k of attrs) if (a[k]) g.setAttribute(k, new THREE.BufferAttribute(a[k], ATTR_SIZE[k]));
+  if (a.index) g.setIndex(new THREE.BufferAttribute(a.index, 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
   return g;

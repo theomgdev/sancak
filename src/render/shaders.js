@@ -137,7 +137,8 @@ vec3 seasonPick(vec3 sp, vec3 su, vec3 au, vec3 wi) {
 vec3 fieldColor(vec2 xz, out float edge) {
   float a = 0.47;
   mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
-  vec2 p = (R * xz) / vec2(9.0, 6.5);
+  vec2 warp = vec2(vnoise(xz * 0.035 + vec2(3.1, 7.4)), vnoise(xz * 0.035 + vec2(11.7, 2.3))) - 0.5;
+  vec2 p = (R * (xz + warp * 3.8)) / vec2(10.5, 7.5);
   vec2 c = floor(p); vec2 f = fract(p);
   float h = hash12(c);
   if (h > 0.55) { float sx = f.x * 2.0; c.x += floor(sx) * 0.5 + 0.25; f.x = fract(sx); h = hash12(c + 7.3); }
@@ -150,7 +151,7 @@ vec3 fieldColor(vec2 xz, out float edge) {
   else if (k < 4.0) { sp = vec3(0.80, 0.74, 0.28); su = vec3(0.50, 0.58, 0.50); au = vec3(0.48, 0.48, 0.26); wi = vec3(0.42, 0.38, 0.30); }
   else              { sp = vec3(0.52, 0.57, 0.33); su = vec3(0.70, 0.64, 0.36); au = vec3(0.56, 0.50, 0.30); wi = vec3(0.38, 0.35, 0.28); }
   vec3 col = s2l(seasonPick(sp, su, au, wi));
-  float furrow = 0.86 + 0.14 * sin(f.y * 6.2831 * 6.0 + h * 10.0);
+  float furrow = 0.89 + 0.11 * sin(f.y * 6.2831 * 5.0 + h * 10.0);
   return col * mix(1.0, furrow, 1.0 - uSeason.w * 0.6);
 }
 
@@ -197,7 +198,7 @@ void main() {
     vec3 fc = fieldColor(xz, edge);
     float hedge = 1.0 - smoothstep(0.03, 0.07, edge);
     fc = mix(fc, s2l(vec3(0.20, 0.30, 0.13)) * (0.8 + 0.4 * d2), hedge * 0.85 * (1.0 - uSeason.w * 0.5));
-    float m = smoothstep(0.15, 0.55, fm + (d1 - 0.5) * 0.35) * (1.0 - smoothstep(0.12, 0.3, slope));
+    float m = smoothstep(0.18, 0.72, fm + (d1 - 0.5) * 0.35) * (1.0 - smoothstep(0.12, 0.3, slope)) * 0.82;
     col = mix(col, fc, m);
   }
 
@@ -207,6 +208,11 @@ void main() {
   float rockAmt = smoothstep(0.26, 0.44, slope + (d1 - 0.5) * 0.18);
   rockAmt = max(rockAmt, smoothstep(44.0, 56.0, h + (d1 - 0.5) * 10.0) * 0.8);
   col = mix(col, rock, rockAmt);
+  if (rockAmt > 0.02 && fine > 0.05) {
+    float rnx = vnoise(xz * 0.75 + vec2(0.4, 0.0)) - vnoise(xz * 0.75 - vec2(0.4, 0.0));
+    float rnz = vnoise(xz * 0.75 + vec2(0.0, 0.4)) - vnoise(xz * 0.75 - vec2(0.0, 0.4));
+    n = normalize(n + vec3(rnx, 0.0, rnz) * (rockAmt * 0.45 * fine));
+  }
 
   // shores: wet sand line, seabed fades dark
   float wetLine = smoothstep(0.9, 0.05, h) * step(-0.2, h);
@@ -510,7 +516,7 @@ void main() {
   float cold = max(vInst.z, 0.0);
   float snow = smoothstep(0.35, 0.8, n.y) * max(uSeason.w * cold, max(uSnowCover * 0.8, step(1.5, cold)));
   col = mix(col, s2l(vec3(0.92, 0.94, 0.97)), clamp(snow, 0.0, 1.0) * (uKind == 7.0 ? 0.8 : 0.9));
-  float ao = mix(0.75, 1.0, clamp(vW.y * 0.0 + n.y * 0.5 + 0.5, 0.0, 1.0));
+  float ao = mix(0.75, 1.0, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
   vec3 lit = shade(col, n, ao, cloudShadow(vW.xz));
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
@@ -537,12 +543,13 @@ varying vec3 vN;
 varying vec2 vUv;
 void main() {
   vec3 p = position;  // x from pole 0..W, y down 0..-H, z = 0
-  float u = clamp(p.x / uFlagW, 0.0, 1.0);
+  float u = clamp(uv.x, 0.0, 1.0);
+  float fw = uv.x > 0.01 ? p.x / uv.x : uFlagW;
   float t = uTime * 3.4 + uPhase;
   float wave = sin(p.x * 3.1 - t) * 0.5 + sin(p.x * 5.3 - t * 1.37 + p.y * 1.5) * 0.25;
-  p.z += wave * 0.16 * uFlagW * u;
-  p.y -= u * u * 0.05 * uFlagW;
-  float dz = (cos(p.x * 3.1 - t) * 3.1 * 0.5 + cos(p.x * 5.3 - t * 1.37 + p.y * 1.5) * 5.3 * 0.25) * 0.16 * uFlagW * u;
+  p.z += wave * 0.16 * fw * u;
+  p.y -= u * u * 0.05 * fw;
+  float dz = (cos(p.x * 3.1 - t) * 3.1 * 0.5 + cos(p.x * 5.3 - t * 1.37 + p.y * 1.5) * 5.3 * 0.25) * 0.16 * fw * u;
   vec3 nn = normalize(vec3(-dz, 0.0, 1.0));
   vec4 w = modelMatrix * vec4(p, 1.0);
   vW = w.xyz;
@@ -909,7 +916,7 @@ export function createRingMaterial(colorLinear, mode = 0) {
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -6,
-    blending: mode === 1 ? THREE.NormalBlending : THREE.NormalBlending,
+    blending: THREE.NormalBlending,
   });
 }
 

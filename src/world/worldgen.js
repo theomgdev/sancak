@@ -307,7 +307,7 @@ export class World {
     const rng = new RNG(hash(this.seed, ci, cj, salt));
     let site = null;
     const ox = kind === 'castle' ? 0.5 : kind === 'hideout' ? 0.25 : 0; // offset grids so types don't align
-    for (let t = 0, tries = kind === 'hideout' ? 12 : 6; t < tries && !site; t++) {
+    for (let t = 0, tries = kind === 'hideout' ? 12 : 10; t < tries && !site; t++) {
       const x = (ci + ox + 0.12 + rng.next() * 0.76) * cell, y = (cj + ox + 0.12 + rng.next() * 0.76) * cell;
       const h = this.naturalHeight(x, y, true);
       if (h < 1.5) continue;
@@ -315,8 +315,20 @@ export class World {
       if (kind === 'hideout') { if (['forest', 'hills', 'taiga', 'marsh', 'mountain', 'desert', 'steppe', 'plains', 'oasis'].includes(b) && h < 50) site = { x, y, b, h }; continue; }
       if (b === 'mountain' || b === 'beach' || b === 'river' || h > 40) continue;
       if (kind === 'village' && rng.chance(b === 'desert' || b === 'snow' ? 0.55 : 0.1)) continue;
-      // keep away from water edges a bit
+      // keep away from water edges and sheer cliffs across the settlement footprint
       if (this.naturalHeight(x + 4, y, true) < 0.5 || this.naturalHeight(x - 4, y, true) < 0.5 || this.naturalHeight(x, y + 4, true) < 0.5 || this.naturalHeight(x, y - 4, true) < 0.5) continue;
+      const rad = kind === 'town' ? 10 : kind === 'castle' ? 7 : 5;
+      let bad = false, wet = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = k * (Math.PI / 4), px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+        const nh = this.naturalHeight(px, py, true), carved = this._carved;
+        if (nh < 0.25) {
+          if (!carved && !this.isRiver(px, py)) { bad = true; break; }
+          if (++wet > 2) { bad = true; break; }
+        }
+        if (!carved && Math.abs(nh - h) > 9.5) { bad = true; break; }
+      }
+      if (bad) continue;
       site = { x, y, b, h };
     }
     if (site) {

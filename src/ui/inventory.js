@@ -50,7 +50,7 @@ export function openInventory(ctx) {
     const fd = sum.foodDays;
     return el('div.skinv-head', {},
       el('div.skinv-stat', {}, el('span', {}, 'Kese'), el('b.gold', {}, Tt('{p1} altın', { p1: fmt(g.player.gold) }))),
-      el('div.skinv-stat.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`), el('div.muted', {}, 'Her yaya asker 10, atlı 40, heybedeki her at 60, yük atı 50 kg taşır.'), el('div.muted', {}, 'Sınırı aşınca bölük yavaşlar: %10 fazlası %5, yarısı kadar fazlası %25 yavaşlatır, en fazla %40.')) },
+      el('div.skinv-stat.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`), el('div.muted', {}, 'Her yaya asker 12, atlı 40, heybedeki her at 65, yük atı 55 kg taşır.'), el('div.muted', {}, 'Sınırı aşınca bölük yavaşlar: %10 fazlası %5, yarısı kadar fazlası %25 yavaşlatır, en fazla %40.')) },
         el('span', {}, 'Yük'), el('div.skinv-bar', {}, bar(sum.weight, sum.capacity, sum.over ? 'red' : pct > 0.85 ? '' : 'green')),
         el('b', { class: sum.over ? 'neg' : '' }, `${fmt(Math.round(sum.weight))} / ${fmt(sum.capacity)} kg`),
         sum.over ? el('em.skinv-slow', {}, Tt('bölük %{p1} yavaş', { p1: Math.round((1 - overloadFactor(sum.weight, sum.capacity)) * 100) })) : null),

@@ -30,7 +30,7 @@ export function goodsRows(g) {
 }
 
 export function itemRows(g) {
-  return (g.player.inventory.items || []).map(e => ({ e, it: ITEMS[e.id] })).filter(x => x.it)
+  return (g.player.inventory.items || []).filter(e => e && e.count > 0).map(e => ({ e, it: ITEMS[e.id] })).filter(x => x.it)
     .map(({ e, it }) => ({ id: e.id, it, count: e.count, weight: (it.weight || 1) * e.count, value: (it.price || 0) * e.count }));
 }
 

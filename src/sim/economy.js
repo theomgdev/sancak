@@ -119,7 +119,7 @@ export function convertWorkshop(g, s, w, to) {
 
 // ------------------------------------------------------------------ caravans
 export const CARAVAN_KINDS = [
-  { id: 'small', name: 'Küçük Kervan', cost: 4000, guards: 8, veterans: 0, cargo: 900, desc: 'Birkaç katır, sekiz muhafız. Haydutlar için tatlı bir lokma.' },
+  { id: 'small', name: 'Küçük Kervan', cost: 4000, guards: 8, veterans: 0, cargo: 900, desc: 'Birkaç katır, kervanbaşı ve sekiz muhafız. Haydutlar için tatlı bir lokma.' },
   { id: 'large', name: 'Büyük Kervan', cost: 9000, guards: 16, veterans: 4, cargo: 2200, desc: 'Deve dizisi, kıdemli muhafızlar, daha uzun yollar ve daha büyük kâr.' },
 ];
 export function playerCaravans(g) { return Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player'); }
@@ -131,7 +131,8 @@ export function launchCaravan(g, sim, s, kindId, leaderId = null) {
   g.player.gold -= kind.cost;
   const leader = leaderId ? g.heroes[leaderId] : null;
   const name = leader ? Tt('{p1} Kervanı', { p1: leader.name.split(' ')[0] }) : Tt('{p1} Kervanı (senin)', { p1: s.name });
-  const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name });
+  const spot = g.findDrySpot(s.x, s.y, 1.5, 8);
+  const p = g.makeParty('caravan', spot.x, spot.y, { home: s.id, name });
   p.owner = 'player'; p.clan = g.player.clan; p.caravanKind = kind.id; p.launched = g.day; p.earned = 0;
   if (leader) {
     p.leader = null; p.captain = leader.id; leader.caravan = p.id;

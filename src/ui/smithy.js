@@ -189,15 +189,16 @@ export function openSmithy(ctx, s) {
     for (const h of smiths()) {
       const mx = maxStamina(g, h.id), cur = stamina(g, h.id);
       col.append(el('div.sk-sm__mat', { style: { cursor: 'pointer', opacity: smithId === h.id ? 1 : .6 }, onclick: () => { smithId = h.id; draw(); } },
-        el('span', {}, (smithId === h.id ? '⚒ ' : '') + h.name), el('span.muted', {}, `Demircilik ${h.skills?.smithing || 0}`)));
+        el('span', {}, (smithId === h.id ? '⚒ ' : '') + h.name), el('span.muted', {}, Tt('Demircilik {p1}', { p1: h.skills?.smithing || 0 }))));
       if (smithId === h.id) col.append(el('div.sk-sm__stam', {}, el('div.lbl', {}, Tt('Dayanıklılık {p1}/{p2}', { p1: Math.round(cur), p2: mx })), bar(cur, mx)));
     }
     col.append(el('div.sk-section', {}, 'Malzeme'));
     for (const id of Object.keys(MATERIALS)) {
       const n = matCount(g, id), pr = matPrice(id), sp = matSell(id);
+      const townStock = s.kind === 'town' && s.market ? Math.floor(s.market[id] || 0) : 99;
       col.append(el('div.sk-sm__mat', { tip: MATERIALS[id].desc }, el('span', {}, MATERIALS[id].name, ' ', el('b', {}, '×' + n)),
-        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr ? true : null, onclick: () => { g.player.gold -= pr; addMat(g, id, 1); if (s.market && s.market[id] > 0) s.market[id] = Math.max(0, s.market[id] - 1); ctx.refresh(); draw(); }, tip: Tt('{p1} altın', { p1: pr }) }, '+'),
-          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { g.player.gold += sp; addMat(g, id, -1); if (s.market) s.market[id] = (s.market[id] || 0) + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: sp }) }, '−'))));
+        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr || townStock < 1 ? true : null, onclick: () => { if (g.player.gold < pr || townStock < 1) return; g.player.gold -= pr; addMat(g, id, 1); if (s.market) s.market[id] = Math.max(0, (s.market[id] || 0) - 1); ctx.refresh(); draw(); }, tip: townStock < 1 ? Tt('Pazarda kalmadı') : Tt('{p1} altın (pazar: {p2})', { p1: pr, p2: townStock }) }, '+'),
+          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { if (n < 1) return; g.player.gold += sp; addMat(g, id, -1); if (s.market) s.market[id] = (s.market[id] || 0) + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: sp }) }, '−'))));
     }
     col.append(el('p.muted', { style: { fontSize: '.82rem' } }, 'Malzemeler heybende durur: pazarda satılır, pazardan alınır. Dayanıklılık günde 15 dolar; yoldaşların da örsün başına geçebilir.'));
     return col;
@@ -212,10 +213,10 @@ export function openSmithy(ctx, s) {
       const lock = skill() < r.skill;
       box.append(el('div.sk-sm__recipe', {},
         el('div', {}, el('b', {}, r.name), el('div.io', {}, r.inputs.map(i => `${i.n}× ${MATERIALS[i.mat].name}`).join(' + '), ' ⟶ ', r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(' + '))),
-        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? `Demircilik ${r.skill} gerek` : Tt('{p1} dayanıklılık', { p1: sc }), onclick: () => {
+        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? Tt('Demircilik {p1} gerek', { p1: r.skill }) : Tt('{p1} dayanıklılık', { p1: sc }), onclick: () => {
           for (const i of r.inputs) addMat(g, i.mat, -i.n); for (const o of r.outputs) addMat(g, o.mat, o.n);
           spend(g, smithId, sc); giveSkillXp(g, 'smithing', 12 + r.skill * 0.3, smithId); ctx.audio?.sfx?.('hammer');
-          toast(`${r.name}: ${r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(', ')}`); draw();
+          toast(`${Tt(r.name)}: ${r.outputs.map(o => `${o.n}× ${Tt(MATERIALS[o.mat].name)}`).join(', ')}`); draw();
         } }, lock ? `🔒 ${r.skill}` : 'Ocağa sür')));
     }
     return box;
@@ -233,7 +234,7 @@ export function openSmithy(ctx, s) {
           removeItem(g, it.id, 1); for (const m of y) addMat(g, m.mat, m.n); spend(g, smithId, sc);
           giveSkillXp(g, 'smithing', 10, smithId);
           const learned = unlockFrom(item); ctx.audio?.sfx?.('hammer');
-          toast(`${item.name} eritildi.${learned ? (' ' + Tt('Öğrendin: {p1}', { p1: learned.name })) : ''}`, learned ? 'good' : 'info'); draw();
+          toast(Tt('{p1} eritildi.{p2}', { p1: Tt(item.name), p2: learned ? (' ' + Tt('Öğrendin: {p1}', { p1: Tt(learned.name) })) : '' }), learned ? 'good' : 'info'); draw();
         } }, 'Erit')));
     }
     return box;
@@ -255,7 +256,7 @@ export function openSmithy(ctx, s) {
     for (const p of list) {
       const known = st.unlocked.includes(p.id);
       const tooHard = (METAL_SKILL[p.material] ?? 0) > skill();
-      const stat = p.stats.swing != null ? `kesme ${p.stats.swing} · saplama ${p.stats.thrust}` : p.stats.reach != null ? Tt('menzil +{p1} · hız {p2}{p3}', { p1: p.stats.reach, p2: p.stats.speed >= 0 ? '+' : '', p3: p.stats.speed }) : Tt('hız {p1}{p2}{p3}', { p1: p.stats.speed >= 0 ? '+' : '', p2: p.stats.speed, p3: p.stats.block ? ' · savunma +' + p.stats.block : '' });
+      const stat = p.stats.swing != null ? Tt('kesme {p1} · saplama {p2}', { p1: p.stats.swing, p2: p.stats.thrust }) : p.stats.reach != null ? Tt('menzil +{p1} · hız {p2}{p3}', { p1: p.stats.reach, p2: p.stats.speed >= 0 ? '+' : '', p3: p.stats.speed }) : Tt('hız {p1}{p2}{p3}', { p1: p.stats.speed >= 0 ? '+' : '', p2: p.stats.speed, p3: p.stats.block ? ' · ' + Tt('savunma +{p1}', { p1: p.stats.block }) : '' });
       parts.append(el('button.sk-sm__part', { class: (sel[slot] === p.id ? 'on' : '') + (known ? '' : ' locked'), disabled: known ? null : true, tip: known ? (tooHard ? Tt('Bu metal için Demircilik {p1} gerek (yine de deneyebilirsin, kalite düşer)', { p1: METAL_SKILL[p.material] }) : null) : 'Henüz öğrenilmedi: silah eriterek ya da dövdükçe açılır', onclick: () => {
         sel[slot] = p.id; if (slot === 'blade' && p) sel.head = null; if (slot === 'head') sel.blade = null; draw();
       } }, known ? p.name : '???', el('span.t', {}, known ? stat : '')));
@@ -291,12 +292,12 @@ export function openSmithy(ctx, s) {
     const lack = Object.entries(cost.materials).filter(([m, n]) => matCount(g, m) < n);
     stats.append(el('div', {}, el('span.muted', {}, 'Malzeme'), el('span', {}, Object.entries(cost.materials).map(([m, n]) => `${n}× ${GOODS[m]?.name || m} (${matCount(g, m)})`).join(', '))));
     const sc = staminaCost(g, smithId, cost.stamina);
-    stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, `${cost.difficulty} (sen ${skill()})`)));
+    stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, Tt('{p1} (sen {p2})', { p1: cost.difficulty, p2: skill() }))));
     stats.append(el('div', {}, el('span.muted', {}, 'Dayanıklılık'), el('b', {}, sc)));
     col.append(stats);
-    const nm = el('input.sk-sm__name', { placeholder: preview.name, value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
+    const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
     col.append(nm);
-    col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? 'Eksik: ' + lack.map(([m]) => GOODS[m]?.name || m).join(', ') : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, '⚒ Biç ve döv'));
+    col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(GOODS[m]?.name || m)).join(', ') }) : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, '⚒ Biç ve döv'));
     return col;
   }
   function forgeArmor(cost, sc, metal, cv) {
@@ -314,7 +315,7 @@ export function openSmithy(ctx, s) {
     addItem(g, item.id, 1); st.made++;
     giveSkillXp(g, 'smithing', 25 + cost.difficulty, smithId);
     ctx.audio?.sfx?.('hammer'); cv.classList.add('sk-sm__spark');
-    const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
+    const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
     choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: esc(item.name), p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
     customName = ''; draw(); ctx.refresh?.();
   }
@@ -338,12 +339,12 @@ export function openSmithy(ctx, s) {
       const lack = Object.entries(cost.materials).filter(([m, n]) => matCount(g, m) < n);
       stats.append(el('div', {}, el('span.muted', {}, 'Malzeme'), el('span', {}, Object.entries(cost.materials).map(([m, n]) => `${n}× ${MATERIALS[m].name}`).join(', '))));
       const sc = staminaCost(g, smithId, cost.stamina);
-      stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, `${cost.difficulty} (sen ${skill()})`)));
+      stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, Tt('{p1} (sen {p2})', { p1: cost.difficulty, p2: skill() }))));
       stats.append(el('div', {}, el('span.muted', {}, 'Dayanıklılık'), el('b', {}, sc)));
       col.append(stats);
-      const nm = el('input.sk-sm__name', { placeholder: preview.name, value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
+      const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
       col.append(nm);
-      col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? 'Eksik: ' + lack.map(([m]) => MATERIALS[m].name).join(', ') : null, onclick: () => forge(ids, cost, sc, cv) }, '⚒ Döv'));
+      col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(MATERIALS[m].name)).join(', ') }) : null, onclick: () => forge(ids, cost, sc, cv) }, '⚒ Döv'));
     } else col.append(el('div.sk-sm__err', {}, err));
     return col;
   }
@@ -365,8 +366,8 @@ export function openSmithy(ctx, s) {
     const learned = [unlockFrom(item), skill() > 60 ? unlockFrom(item) : null].filter(Boolean);
     ctx.audio?.sfx?.('hammer');
     cv.classList.add('sk-sm__spark');
-    const qName = { crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q];
-    choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: esc(item.name), p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' Dövdükçe öğrendin: ' + learned.map(p => p.name).join(', ') + '.' : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
+    const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
+    choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: esc(item.name), p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' ' + Tt('Dövdükçe öğrendin: {p1}.', { p1: learned.map(p => Tt(p.name)).join(', ') }) : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
     customName = '';
   }
 

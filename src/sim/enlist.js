@@ -24,7 +24,7 @@ export function enlistCheck(g, h) {
   if (g.player.mercenaryOf || g.playerKingdomId?.()) return { ok: false, why: 'Bir krallığa bağlıyken başka bir beyin eri olamazsın.' };
   if ((g.player.army || []).length) return { ok: false, why: 'Önce kendi ordunu dağıt.' };
   if ((h.relation || 0) < -10) return { ok: false, why: '“Sana güvenmem.”' };
-  if (healthyCount(party(g)) > MAX_OWN_MEN) return { ok: false, why: Tt('“Bu kadar adamla gelen er olmaz, bey olur.” (En çok {p1} adamla yazılabilirsin.)', { p1: MAX_OWN_MEN }) };
+  if (troopCount(party(g)) > MAX_OWN_MEN) return { ok: false, why: Tt('“Bu kadar adamla gelen er olmaz, bey olur.” (En çok {p1} adamla yazılabilirsin.)', { p1: MAX_OWN_MEN }) };
   const k = g.kingdomOfClan?.(h.clan); const crime = k ? (g.player.crimes || {})[k.id] || 0 : 0;
   if (crime > 30) return { ok: false, why: '“Adın bu topraklarda kötüye çıkmış.”' };
   return { ok: true };

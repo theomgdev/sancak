@@ -11,10 +11,10 @@ export function cargoWeight(g) {
   return w;
 }
 export function carryCapacity(g) {
-  const p = g.parties[g.player.partyId]; let c = 30;
-  for (const t of p?.troops || []) c += t.count * (TROOPS[t.id]?.mounted ? 40 : 10);
-  for (const it of g.player.inventory.items) if (ITEMS[it.id]?.type === 'horse') c += 60 * it.count;
-  c += (g.player.inventory.goods.horses || 0) * 50;
+  const p = g.parties[g.player.partyId]; let c = 70;
+  for (const t of p?.troops || []) c += t.count * (TROOPS[t.id]?.mounted ? 40 : 12);
+  for (const it of g.player.inventory.items) if (ITEMS[it.id]?.type === 'horse') c += 65 * it.count;
+  c += (g.player.inventory.goods.horses || 0) * 65;
   return c;
 }
 // Overload slows the march, but gently: 10% over costs 5%, half again over costs 25%, never below 60%.

@@ -43,7 +43,12 @@ export function plagueDay(g, rng, isPlayerTown) {
   for (const s of sick) {
     if (g.day >= s.plague.until) { s.plague = { until: 0, immuneUntil: g.day + 120 }; out.ended.push(s); continue; }
     s.prosperity = Math.max(500, (s.prosperity || 1000) - (s.plague.quarantine ? 9 : 6));
-    if (g.day % 3 === 0) for (const t of s.garrison || []) { const k = Math.floor(t.count * 0.02); t.count -= k; t.wounded = Math.min(t.wounded || 0, t.count); }
+    if (g.day % 3 === 0) for (const t of s.garrison || []) {
+      if (t.count <= 0) continue;
+      const raw = t.count * 0.025;
+      const k = Math.min(t.count, Math.floor(raw) + (rng.next() < (raw - Math.floor(raw)) ? 1 : 0));
+      t.count -= k; t.wounded = Math.min(t.wounded || 0, t.count);
+    }
   }
   let count = plagues(g).length;
   for (const s of plagues(g)) {

@@ -152,8 +152,28 @@ export class Game {
 
   makeSettlement(s, rng, k) {
     const r = new RNG(s.seed);
+    let uniqueName = s.name;
+    if (s.kind !== 'hideout') {
+      if (!this._usedSettlementNames) {
+        this._usedSettlementNames = new Set(Object.values(this.settlements).map(x => x.name));
+      }
+      if (this._usedSettlementNames.has(uniqueName)) {
+        const nr = new RNG(hash(s.seed, 9137));
+        for (let t = 0; t < 16 && this._usedSettlementNames.has(uniqueName); t++) {
+          uniqueName = makePlaceName(nr, s.culture);
+        }
+        if (this._usedSettlementNames.has(uniqueName)) {
+          const prefs = ['Yukarı', 'Aşağı', 'Yeni', 'Eski', 'Doğu', 'Batı', 'Kuzey', 'Güney'];
+          for (const pf of prefs) {
+            const cand = `${pf} ${s.name}`;
+            if (!this._usedSettlementNames.has(cand)) { uniqueName = cand; break; }
+          }
+        }
+      }
+      this._usedSettlementNames.add(uniqueName);
+    }
     const base = {
-      id: s.id, kind: s.kind, x: s.x, y: s.y, name: s.name, culture: s.culture, biome: s.b, realmOrigin: k.id,
+      id: s.id, kind: s.kind, x: s.x, y: s.y, name: uniqueName, culture: s.culture, biome: s.b, realmOrigin: k.id,
       owner: null, boundTo: null, villages: [], garrison: [], militia: 0, notables: [], seed: s.seed,
       loyalty: 60, security: 60, raidedUntil: -1, siege: null, visited: false, lastVisit: -1,
     };
@@ -377,6 +397,28 @@ export class Game {
       if (Math.abs(s.x - x) < r && Math.abs(s.y - y) < r && dist(s.x, s.y, x, y) < r) out.push(s);
     }
     return out;
+  }
+  // Find a passable dry-land coordinate near (x, y) within [rMin, rMax] (QA-038).
+  findDrySpot(x, y, rMin = 2, rMax = 12, rng = null) {
+    const ok = (px, py) => this.world.height(px, py) >= 0.25 && !this.world.isRiver(px, py) && this.world.speedAt(px, py) > 0;
+    const a0 = rng ? rng.float(0, Math.PI * 2) : 0;
+    const steps = 16;
+    for (let ring = 0; ring < 6; ring++) {
+      const r = rMin + (rMax - rMin) * (ring / 5);
+      for (let i = 0; i < steps; i++) {
+        const a = a0 + (i / steps) * Math.PI * 2;
+        const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+        if (ok(px, py)) return { x: px, y: py };
+      }
+    }
+    for (let r = Math.max(2, rMax); r <= Math.max(40, rMax * 3); r += 4) {
+      for (let i = 0; i < steps; i++) {
+        const a = a0 + (i / steps) * Math.PI * 2;
+        const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+        if (ok(px, py)) return { x: px, y: py };
+      }
+    }
+    return ok(x, y) ? { x, y } : { x, y };
   }
 }
 

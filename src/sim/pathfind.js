@@ -37,12 +37,11 @@ export class PathFinder {
   speedAt(x, y) { return this.cellSpeed(Math.floor(x / CELL), Math.floor(y / CELL)); }
   // Straight segment clear of water?
   clearLine(x0, y0, x1, y1) {
-    if (this.world.speedAt(x1, y1) < 0.3) return false;
-    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / (CELL * 0.5));
+    if (this.speedAt(x1, y1) < 0.3) return false;
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / CELL);
     for (let i = 1; i <= n; i++) {
       const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
       if (this.speedAt(x, y) < 0.3) return false;
-      if (this.world.height(x, y) < 0 && !this.world.bridgeOn?.(x, y, 2) && this.world.speedAt(x, y) < 0.3) return false;
     }
     return true;
   }

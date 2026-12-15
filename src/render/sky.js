@@ -159,6 +159,7 @@ export class WeatherSystem {
     this.points.visible = false;
     this.kind = 'clear';
     this.intensity = 0; this.target = 0;
+    this._dir = new THREE.Vector3();
   }
   setWeather(weather, reducedMotion = false) {
     this.kind = weather;
@@ -176,8 +177,8 @@ export class WeatherSystem {
     const bx = Math.min(220, 40 + camDist * 0.6), by = Math.min(160, 30 + camDist * 0.45);
     u.uBox.value.set(bx, by, bx);
     // put the box between camera and the ground a little in front of the camera
-    const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-    u.uOrigin.value.copy(camera.position).addScaledVector(dir, Math.min(camDist * 0.45, bx * 0.4));
+    camera.getWorldDirection(this._dir);
+    u.uOrigin.value.copy(camera.position).addScaledVector(this._dir, Math.min(camDist * 0.45, bx * 0.4));
     u.uPixelScale.value = pixelScale;
     this.points.visible = this.intensity > 0.01 && camDist < 900;
   }

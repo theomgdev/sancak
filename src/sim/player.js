@@ -136,6 +136,7 @@ export function marketPrice(g, sim, s, gid, buying) {
   return Math.max(1, Math.round(base * mul * attirePriceMul(g, playerHero(g), buying) * marketDayMul(g, s, buying)));
 }
 export function buyGood(g, sim, s, gid, n) {
+  const had = g.player.inventory.goods[gid] || 0;
   let spent = 0, got = 0;
   for (let i = 0; i < n; i++) {
     if ((s.market[gid] || 0) < 1) break;
@@ -143,7 +144,13 @@ export function buyGood(g, sim, s, gid, n) {
     g.player.gold -= pr; spent += pr; s.market[gid] -= 1; got++;
     g.player.inventory.goods[gid] = (g.player.inventory.goods[gid] || 0) + 1;
   }
-  if (got) { (g.player.buyLog ||= {})[gid] = { price: spent / got, town: s.id, day: g.day }; giveSkillXp(g, 'trade', spent * 0.02); }
+  if (got) {
+    const prev = g.player.buyLog?.[gid];
+    const oldPrice = prev && had > 0 ? prev.price : (spent / got);
+    const avgPrice = (oldPrice * had + spent) / (had + got);
+    (g.player.buyLog ||= {})[gid] = { price: avgPrice, town: s.id, day: g.day };
+    giveSkillXp(g, 'trade', spent * 0.02);
+  }
   return { got, spent };
 }
 export function sellGood(g, sim, s, gid, n) {
@@ -158,6 +165,7 @@ export function sellGood(g, sim, s, gid, n) {
     const bl = g.player.buyLog?.[gid];
     const profit = bl ? earned - bl.price * sold : earned * 0.3;
     if (profit > 0) giveSkillXp(g, 'trade', profit * 0.5);
+    if (!g.player.inventory.goods[gid] && g.player.buyLog) delete g.player.buyLog[gid];
     g.player.stats.traded += earned;
   }
   return { sold, earned };

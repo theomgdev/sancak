@@ -147,6 +147,7 @@ function vegArrays(build, height) {
   g.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
   g.setAttribute('aColor', new THREE.BufferAttribute(a.aColor, 3));
   g.setAttribute('aVeg', new THREE.BufferAttribute(aVeg, 2));
+  if (a.index) g.setIndex(new THREE.BufferAttribute(a.index, 1));
   g.computeBoundingSphere();
   return g;
 }

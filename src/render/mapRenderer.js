@@ -116,6 +116,7 @@ export class MapRenderer {
     this._emitSig = ''; this._emitTimer = 0;
     this._ray = new THREE.Raycaster();
     this._v3 = new THREE.Vector3(); this._v2 = new THREE.Vector2(); this._camDir = new THREE.Vector3();
+    this._clearColor = new THREE.Color();
     this._settlementList = [];
     this._partyList = [];
     this.stats = { terrainNodes: 0, pendingTerrain: 0, vegInstances: 0, settlements: 0, parties: 0, frameMs: 0 };
@@ -220,7 +221,7 @@ export class MapRenderer {
     this.veg.update(cam, target, dist, deadline);
     this.parties.update(dt, dist);
     this.bridges.update(camPos);
-    this.roads.update(dist);
+    if (this.roads.mesh) this.roads.update(dist);
     this.path.update(dt, this.time, dist);
     this.rings.update(dt);
 
@@ -372,14 +373,24 @@ export class MapRenderer {
     let t = 0, prevT = 0;
     const maxT = this.camera.far;
     let hit = false;
-    for (let i = 0; i < 500 && t < maxT; i++) {
+    for (let i = 0; i < 750 && t < maxT; i++) {
       const px = o.x + d.x * t, py = o.y + d.y * t, pz = o.z + d.z * t;
       const gap = py - this.groundY(px, pz);
       if (gap <= 0.02) { hit = true; break; }
       prevT = t;
-      t += Math.max(0.25, gap * 0.38);
+      t += Math.min(6.0, Math.max(0.35, gap * 0.32));
     }
-    if (!hit) return null;
+    if (!hit) {
+      // Grazing-angle fallback: intersect y=0 plane if ray points below horizon, then snap onto groundY
+      if (d.y < -1e-4) {
+        const tp = -o.y / d.y;
+        if (tp > 0 && tp < maxT) {
+          const fx = o.x + d.x * tp, fz = o.z + d.z * tp;
+          return new THREE.Vector3(fx, this.groundY(fx, fz), fz);
+        }
+      }
+      return null;
+    }
     let a = prevT, b = t;
     for (let k = 0; k < 18; k++) {
       const m = (a + b) / 2;
@@ -536,6 +547,6 @@ export class MapRenderer {
     const wk = e.windK ?? 1;
     U.uWind.value.set(0.006 * wk, 0.0025 * wk);
     this.sky.apply(e);
-    if (this.renderer) this.renderer.setClearColor(new THREE.Color(...e.fogColor), 1);
+    if (this.renderer) this.renderer.setClearColor(this._clearColor.setRGB(e.fogColor[0], e.fogColor[1], e.fogColor[2]), 1);
   }
 }

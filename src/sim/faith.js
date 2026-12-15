@@ -221,6 +221,7 @@ export function healWounded(g) {
 export const ALMS = [20, 60, 150];
 export const canAlms = (g, s) => g.day - (at(g, s).alms ?? -99) >= 7;
 export function giveAlms(g, s, amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false };
   if (!canAlms(g, s) || g.player.gold < amount) return { ok: false };
   g.player.gold -= amount; at(g, s).alms = g.day;
   const step = ALMS.indexOf(amount) + 1 || 1;

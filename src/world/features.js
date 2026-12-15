@@ -40,6 +40,10 @@ function lookCell(world, kind, ci, cj) {
     out = { id: `F${kind}_${ci}_${cj}`, kind, name: `${makeFeatureName(rng, realm.culture)} ${K.word}`, x: at[0], y: at[1], size: list.length, culture: realm.culture, legend: rng.pick(LEGENDS[kind]) };
   }
   cache.set(key, out);
+  if (cache.size > 4000) {
+    let drop = 500;
+    for (const k of cache.keys()) { cache.delete(k); if (--drop <= 0) break; }
+  }
   return out;
 }
 // features whose label point is within r of (x, y); `budget` caps how many new cells are looked at (for frame time)

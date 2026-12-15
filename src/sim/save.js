@@ -2,10 +2,127 @@ import { proper } from '../i18n/index.js';
 // Save / load through IndexedDB (falls back to localStorage). The world itself regenerates from the seed.
 import { Game } from './game.js';
 import { ITEMS } from '../data/items.js';
+import { RNG } from '../core/rng.js';
+import { makeGenes } from '../gfx/portrait.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
 const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
 const BASE_ITEM_IDS = new Set(Object.keys(ITEMS));
+
+const r2 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
+const isEmptyObj = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0;
+
+function packStacks(list) {
+  if (!Array.isArray(list) || !list.length) return undefined;
+  return list.map(t => {
+    const w = t.wounded || 0, x = t.xp || 0;
+    if (!w && !x) return [t.id, t.count];
+    if (!x) return [t.id, t.count, w];
+    return [t.id, t.count, w, Math.round(x)];
+  });
+}
+function unpackStacks(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(t => Array.isArray(t)
+    ? { id: t[0], count: t[1], wounded: t[2] || 0, xp: t[3] || 0 }
+    : { id: t.id, count: t.count, wounded: t.wounded || 0, xp: t.xp || 0 });
+}
+
+function packGenes(genes, isPlayer = false) {
+  if (!genes || typeof genes !== 'object') return genes;
+  if (!isPlayer && typeof genes._s === 'number') return genes._s;
+  const out = { ...genes };
+  delete out._s;
+  return out;
+}
+function unpackGenes(genes, culture, female) {
+  if (typeof genes === 'number') return makeGenes(new RNG(genes), { culture, female: !!female });
+  return genes;
+}
+
+function packSettlement(s) {
+  const o = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (k.startsWith('_')) continue;
+    if (k === 'x' || k === 'y') { o[k] = r2(v); continue; }
+    if (k === 'garrison') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
+    if (k === 'prisoners') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
+    if (k === 'notables') {
+      if (Array.isArray(v) && v.length) o[k] = v.map(n => ({ ...n, genes: packGenes(n.genes, false) }));
+      continue;
+    }
+    if ((k === 'siege' || k === 'boundTo' || k === 'owner') && v == null) continue;
+    if ((k === 'raidedUntil' || k === 'lastVisit') && v === -1) continue;
+    if (k === 'visited' && v === false) continue;
+    if ((k === 'villages' || k === 'workshops') && Array.isArray(v) && !v.length) continue;
+    if ((k === 'store' || k === 'market') && isEmptyObj(v)) continue;
+    o[k] = v;
+  }
+  return o;
+}
+function unpackSettlement(s) {
+  const o = {
+    owner: null, boundTo: null, villages: [], garrison: [], notables: [],
+    raidedUntil: -1, siege: null, visited: false, lastVisit: -1,
+    ...s,
+  };
+  if (o.kind === 'town') { o.market ||= {}; o.workshops ||= []; }
+  if (o.kind === 'village') { o.store ||= {}; o.market ||= {}; }
+  o.garrison = unpackStacks(s.garrison);
+  if (s.prisoners) o.prisoners = unpackStacks(s.prisoners);
+  o.notables = (s.notables || []).map(n => ({ ...n, genes: unpackGenes(n.genes, n.culture, n.female) }));
+  return o;
+}
+
+function packHero(h, playerHeroId) {
+  const o = {};
+  const isPl = h.isPlayer || h.id === playerHeroId;
+  for (const [k, v] of Object.entries(h)) {
+    if (k.startsWith('_')) continue;
+    if (k === 'genes') { o[k] = packGenes(v, isPl); continue; }
+    if ((k === 'spouse' || k === 'father' || k === 'mother' || k === 'party' || k === 'location' || k === 'prisonerOf') && v == null) continue;
+    if ((k === 'lastMet' || k === 'pregnantUntil') && v === -1) continue;
+    if ((k === 'relation' || k === 'gold') && v === 0) continue;
+    if (k === 'children' && Array.isArray(v) && !v.length) continue;
+    o[k] = v;
+  }
+  return o;
+}
+function unpackHero(h) {
+  const o = {
+    spouse: null, father: null, mother: null, children: [], party: null, location: null,
+    relation: 0, lastMet: -1, prisonerOf: null, pregnantUntil: -1, gold: 0,
+    ...h,
+  };
+  o.genes = unpackGenes(h.genes, o.culture, o.female);
+  return o;
+}
+
+function packParty(p) {
+  const o = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (k.startsWith('_') || k === 'path') continue;
+    if (k === 'x' || k === 'y' || k === 'tx' || k === 'ty' || k === 'heading') { o[k] = r2(v); continue; }
+    if (k === 'troops' || k === 'prisoners') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
+    if ((k === 'target' || k === 'army' || k === 'besieging' || k === 'inSettlement' || k === 'name' || k === 'banditType') && v == null) continue;
+    if (k === 'cargo' && isEmptyObj(v)) continue;
+    if ((k === 'modeUntil' || k === 'disorganized') && v === 0) continue;
+    o[k] = v;
+  }
+  return o;
+}
+function unpackParty(p) {
+  return {
+    troops: unpackStacks(p.troops),
+    prisoners: unpackStacks(p.prisoners),
+    cargo: p.cargo || {},
+    target: null, path: null, modeUntil: 0, army: null, besieging: null, inSettlement: null,
+    name: null, banditType: null, disorganized: 0,
+    ...p,
+    troops: unpackStacks(p.troops),
+    prisoners: unpackStacks(p.prisoners),
+  };
+}
 
 export function resetCraftedItems() {
   for (const id of Object.keys(ITEMS)) if (!BASE_ITEM_IDS.has(id)) delete ITEMS[id];
@@ -21,17 +138,50 @@ function openDB() {
   });
 }
 export function serialize(g) {
-  const o = { v: 1 };
-  for (const f of FIELDS) o[f] = g[f];
+  const o = { v: 2 };
+  const plId = g.player?.heroId;
+  for (const f of FIELDS) {
+    if (f === 'settlements') {
+      o.settlements = {};
+      for (const [id, s] of Object.entries(g.settlements || {})) o.settlements[id] = packSettlement(s);
+    } else if (f === 'heroes') {
+      o.heroes = {};
+      for (const [id, h] of Object.entries(g.heroes || {})) o.heroes[id] = packHero(h, plId);
+    } else if (f === 'parties') {
+      o.parties = {};
+      for (const [id, p] of Object.entries(g.parties || {})) o.parties[id] = packParty(p);
+    } else {
+      o[f] = g[f];
+    }
+  }
   o.activeRealms = [...g.activeRealms];
   o.rng = g.rng.s;
-  return JSON.stringify(o, (k, v) => (k === 'path' && Array.isArray(v) ? null : v));
+  return JSON.stringify(o, (k, v) => {
+    if (k === 'path' && Array.isArray(v)) return null;
+    if (k.startsWith('_')) return undefined;
+    return v;
+  });
 }
 export function deserialize(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
   resetCraftedItems();
   const g = new Game(o.seed);
-  for (const f of FIELDS) if (o[f] !== undefined) g[f] = o[f];
+  const v2 = (o.v || 1) >= 2;
+  for (const f of FIELDS) {
+    if (o[f] === undefined) continue;
+    if (v2 && f === 'settlements') {
+      g.settlements = {};
+      for (const [id, s] of Object.entries(o.settlements || {})) g.settlements[id] = unpackSettlement(s);
+    } else if (v2 && f === 'heroes') {
+      g.heroes = {};
+      for (const [id, h] of Object.entries(o.heroes || {})) g.heroes[id] = unpackHero(h);
+    } else if (v2 && f === 'parties') {
+      g.parties = {};
+      for (const [id, p] of Object.entries(o.parties || {})) g.parties[id] = unpackParty(p);
+    } else {
+      g[f] = o[f];
+    }
+  }
   g.activeRealms = new Set(o.activeRealms || []);
   if (o.rng) g.rng.s = o.rng;
   for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; // smithed weapons

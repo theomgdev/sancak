@@ -5,11 +5,11 @@ import { t as Tt } from '../i18n/index.js';
 import { clamp } from '../core/rng.js';
 
 export const HOLDINGS = {
-  apiary: { id: 'apiary', name: 'Arı kovanları', cost: 1200, daily: 7, season: { spring: 1.1, summer: 1.5, autumn: 0.9, winter: 0.1 },
+  apiary: { id: 'apiary', name: 'Arı kovanları', cost: 1200, daily: 11, season: { spring: 1.1, summer: 1.5, autumn: 0.9, winter: 0.1 },
     desc: 'Yamaçta bir sıra kovan ve onlara bakan yaşlı bir arıcı. Yazın bal akar, kışın kovanlar uyur.' },
-  farm: { id: 'farm', name: 'Küçük çiftlik', cost: 2500, daily: 13, season: { spring: 0.6, summer: 1.0, autumn: 1.9, winter: 0.3 },
+  farm: { id: 'farm', name: 'Küçük çiftlik', cost: 2500, daily: 21, season: { spring: 0.6, summer: 1.0, autumn: 1.9, winter: 0.3 },
     desc: 'Birkaç dönüm tarla, bir ahır, ortakçı bir aile. Asıl kazanç hasatta gelir.' },
-  mill: { id: 'mill', name: 'Değirmen', cost: 4000, daily: 18, season: { spring: 0.9, summer: 1.0, autumn: 1.3, winter: 0.8 }, needs: 'grain',
+  mill: { id: 'mill', name: 'Değirmen', cost: 4000, daily: 32, season: { spring: 0.9, summer: 1.0, autumn: 1.3, winter: 0.8 }, needs: 'grain',
     desc: 'Derenin kenarında taş bir değirmen. Köyün ve çevrenin buğdayı burada un olur, değirmenci hakkını alır.' },
 };
 export const REPAIR = 0.35, SELL_BACK = 0.6;
@@ -33,12 +33,13 @@ export function buyHolding(g, v, kind) {
   holdings(g).push(h); return h;
 }
 export function sellHolding(g, h) {
+  if (!h || !holdings(g).includes(h) || !HOLDINGS[h.kind]) return 0;
   const k = HOLDINGS[h.kind], price = Math.round(k.cost * SELL_BACK * (h.burnt ? 0.4 : 1));
   g.player.holdings = holdings(g).filter(x => x !== h); g.player.gold += price; return price;
 }
 export const repairCost = h => Math.round(HOLDINGS[h.kind].cost * REPAIR);
 export function repairHolding(g, h) {
-  if (!h.burnt || g.player.gold < repairCost(h)) return false;
+  if (!h || !holdings(g).includes(h) || !h.burnt || g.player.gold < repairCost(h)) return false;
   g.player.gold -= repairCost(h); h.burnt = false; return true;
 }
 // what one holding brings today, and why not if nothing
@@ -61,7 +62,7 @@ export function holdingsDaily(g, rng) {
     const v = g.settlements[h.village]; if (!v) continue;
     if ((v.raidedUntil || 0) > (h.seenRaid || 0)) {
       h.seenRaid = v.raidedUntil;
-      if (!h.burnt && rng.next() < 0.6) { h.burnt = true; burnt.push({ h, v }); }
+      if (!h.burnt && rng.next() < 0.35) { h.burnt = true; burnt.push({ h, v }); }
     }
     const y = holdingYield(g, h).n; h.earned = (h.earned || 0) + y;
     if (y > 0) v.hearth = (v.hearth || 300) + 0.05;

@@ -518,7 +518,6 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   document.body.append(root);
   const bd = makeBackdrop(bgCanvas, seed);
   rollBanner(); bd.setCulture(st.culture);
-  requestAnimationFrame(() => root.classList.add('on'));
 
   // ---------- portrait helpers ----------
   const attire = () => ({ tier: 1, colors: CULTURES[st.culture].colors });
@@ -883,7 +882,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   }
   function cleanup() { removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
   addEventListener('keydown', onKey);
-  refresh(true);
+  refresh(false);
+  root.classList.add('on');
   if (auto) { // test shortcut: first option of every stage, straight into the world
     for (const stg of backgroundStages(st.culture)) if (stg.id !== 'origin') st.picks[stg.id] = stg.options[0].id;
     setTimeout(finish, 50);

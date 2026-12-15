@@ -198,6 +198,7 @@ export function highRoller(g, s) {
 const throw3 = r => [r.int(1, 6), r.int(1, 6), r.int(1, 6)];
 const sum = d => d[0] + d[1] + d[2];
 export function dealHand(g, s, stake, seed) {
+  if (!Number.isFinite(stake) || stake <= 0) return null;
   const r = new RNG(hash(seed, stake, g.day));
   return { stake, mine: throw3(r), theirs: throw3(r), seed: r.int(0, 1e9), cheated: false };
 }
@@ -222,7 +223,7 @@ export function caughtCheating(g, s, hand) {
 export function settleHand(g, s, hand, how) {
   const mine = sum(hand.mine), theirs = sum(hand.theirs), hr = highRoller(g, s);
   let pot = hand.stake;
-  if (how === 'fold') { const lost = Math.ceil(hand.stake / 2); g.player.gold -= lost; return { result: 'fold', delta: -lost, mine, theirs }; }
+  if (how === 'fold') { const lost = Math.min(g.player.gold, Math.ceil(hand.stake / 2)); g.player.gold -= lost; return { result: 'fold', delta: -lost, mine, theirs }; }
   if (how === 'raise') {
     pot = hand.stake * 2;
     if (g.player.gold < pot) pot = hand.stake;

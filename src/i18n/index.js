@@ -17,7 +17,8 @@ function detect() {
 }
 export let LANG = typeof document === 'undefined' ? 'tr' : detect();
 let dict = DICTS[LANG] || null, pats = PATTERNS[LANG] || [];
-if (typeof document !== 'undefined') { document.documentElement.lang = LANG; if (dict?.[document.title]) document.title = dict[document.title]; }
+const BASE_TITLE = typeof document !== 'undefined' ? document.title : '';
+if (typeof document !== 'undefined') { document.documentElement.lang = LANG; if (dict?.[BASE_TITLE]) document.title = dict[BASE_TITLE]; }
 
 /** The number format for the current language: thousands and decimals the way its readers write them. */
 export const locale = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
@@ -40,7 +41,16 @@ export function t(src, vars) {
  *  a number-and-unit pattern (12 altın), then a ' · '-joined line part by part (Silah I · 22 hasar). */
 /** Generated proper names (people, places, rivers). A name that happens to spell a Turkish word (Kara, Kama) is never translated. */
 export const PROPER = new Set();
-export const proper = s => { if (s) PROPER.add(s); return s; };
+export const proper = s => {
+  if (s) {
+    PROPER.add(s);
+    if (PROPER.size > 8000) {
+      let drop = 1000;
+      for (const k of PROPER) { PROPER.delete(k); if (--drop <= 0) break; }
+    }
+  }
+  return s;
+};
 export const tx = s => {
   if (!dict || typeof s !== 'string') return s;
   if (PROPER.has(s)) return s;
@@ -120,4 +130,8 @@ export function setLang(l) {
   if (!LANGS[l]) return;
   try { globalThis.localStorage?.setItem(KEY, l); } catch { /* ignore */ }
   LANG = l; dict = DICTS[l] || null; pats = PATTERNS[l] || [];
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = l;
+    if (BASE_TITLE) document.title = dict?.[BASE_TITLE] || BASE_TITLE;
+  }
 }

@@ -42,7 +42,7 @@ export async function runCampEvent(ctx) {
   if (fx.sideA) { changeRelation(g, pair[0], fx.sideA); changeRelation(g, pair[1], -fx.sideA); }
   if (fx.sideB) { changeRelation(g, pair[1], fx.sideB); changeRelation(g, pair[0], -fx.sideB); }
   if (fx.xp) for (const t of p.troops) t.xp = (t.xp || 0) + fx.xp;
-  if (fx.food) { const inv = g.player.inventory.goods; for (let n = 0; n < Math.abs(fx.food); n++) { const f = FOOD_IDS.find(id => (inv[id] || 0) > 0); if (f) inv[f]--; } }
+  if (fx.food) { const inv = g.player.inventory.goods; for (let n = 0; n < Math.abs(fx.food); n++) { const f = FOOD_IDS.find(id => (inv[id] || 0) > 0); if (f) { inv[f]--; if (!inv[f]) delete inv[f]; } } }
   if (fx.skill) giveSkillXp(g, fx.skill[0], fx.skill[1]);
   if (fx.renown) addRenown(g, fx.renown);
   if (fx.goods) { const inv = g.player.inventory.goods; for (const [id, n] of Object.entries(fx.goods)) { inv[id] = Math.max(0, (inv[id] || 0) + n); if (!inv[id]) delete inv[id]; } }

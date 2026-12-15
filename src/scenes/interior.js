@@ -976,7 +976,7 @@ function buildDrawList(L) {
   for (const a of L.anims) list.push({ k: 'anim', z: a.z, o: a });
   for (const p of L.people) list.push({ k: 'person', z: p.z + 0.001, o: p });
   for (const p of L.extras) list.push({ k: 'person', z: p.z + 0.0005, o: p });
-  list.sort((a, b) => a.z - b.z);
+  list.sort((a, b) => (a.z - b.z) || ((a.o?.y || 0) - (b.o?.y || 0)) || ((a.o?.x || 0) - (b.o?.x || 0)));
   L.drawList = list;
 }
 
@@ -3344,13 +3344,27 @@ function drawSeal(c, x, y, r, t) {
   c.strokeStyle = 'rgba(30,6,6,0.6)'; c.lineWidth = Math.max(1, r * 0.07); c.stroke();
   ell(c, 0, 0, r * 0.66, r * 0.66); c.strokeStyle = 'rgba(40,8,8,0.55)'; c.lineWidth = Math.max(1, r * 0.08); c.stroke();
   ell(c, 0, 0, r * 0.66, r * 0.66, 0); c.strokeStyle = 'rgba(230,140,110,0.25)'; c.lineWidth = Math.max(0.6, r * 0.03); c.stroke();
-  // embossed pennon
-  c.fillStyle = 'rgba(40,8,8,0.6)';
-  c.fillRect(-r * 0.3, -r * 0.42, r * 0.09, r * 0.86);
-  poly(c, [-r * 0.21, -r * 0.42, r * 0.42, -r * 0.26, -r * 0.21, -r * 0.08]); c.fill();
-  // specular glint
+  // embossed gold exclamation mark for instant readability
+  c.fillStyle = '#f2d488';
+  c.fillRect(-r * 0.1, -r * 0.44, r * 0.2, r * 0.52);
+  ell(c, 0, r * 0.28, r * 0.12, r * 0.12); c.fill();
+  // gold rim & specular glint
+  ell(c, 0, 0, r * 0.94, r * 0.94); c.strokeStyle = 'rgba(224,189,106,0.55)'; c.lineWidth = Math.max(1, r * 0.06); c.stroke();
   const g = 0.35 + 0.25 * Math.sin(t * 2.1);
   ell(c, -r * 0.42, -r * 0.48, r * 0.22, r * 0.11, -0.6); c.fillStyle = `rgba(255,210,180,${g.toFixed(3)})`; c.fill();
+  // small parchment ribbon label above the seal
+  const lbl = tx('Görev');
+  c.font = `600 ${Math.max(10, Math.round(r * 0.68))}px "EB Garamond", Georgia, serif`;
+  const tw = c.measureText(lbl).width;
+  const pw = tw + r * 0.7, ph = r * 0.95, py = -r * 1.95;
+  c.fillStyle = 'rgba(21,19,15,0.88)';
+  c.fillRect(-pw / 2, py, pw, ph);
+  c.strokeStyle = 'rgba(224,189,106,0.75)';
+  c.lineWidth = Math.max(0.8, r * 0.06);
+  c.strokeRect(-pw / 2, py, pw, ph);
+  c.fillStyle = '#f0deb0';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(lbl, 0, py + ph * 0.54);
   c.restore();
 }
 

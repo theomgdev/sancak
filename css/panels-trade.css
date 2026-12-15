@@ -189,6 +189,13 @@ kbd { font-family: var(--text); font-size: .72rem; padding: 0 .35em; border: 1px
 .tr-filters { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 0 0 auto; }
 .tr-filters__gap { flex: 1; }
 .tr-filters .muted { font-size: .85rem; margin-right: .2rem; }
+.tr-search {
+  font: inherit; font-size: .88rem; color: var(--vellum); background: #14110d; border: 0;
+  padding: .22rem .55rem; min-width: 140px; max-width: 210px;
+  box-shadow: inset 0 0 0 1px rgba(184,144,62,.35);
+}
+.tr-search::placeholder { color: var(--vellum-faint); font-style: italic; }
+.tr-search:focus { outline: none; box-shadow: inset 0 0 0 1px var(--gold-hi); }
 .tr-chip {
   background: #1b1712; border: 0; color: var(--vellum-dim); cursor: pointer; padding: .22rem .7rem .2rem; font-family: var(--display); letter-spacing: .05em; font-size: .88rem;
   box-shadow: inset 0 0 0 1px rgba(184,144,62,.25);

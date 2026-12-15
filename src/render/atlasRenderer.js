@@ -32,6 +32,26 @@ export class AtlasRenderer {
     this._initWorkers();
     this._attach();
     this.resize();
+    this._prepaintCoarse();
+  }
+
+  _prepaintCoarse() {
+    // Synchronously paint coarse overview tiles covering the initial viewport so toggling 2D Atlas never flashes blank beige
+    const s = this.ppu;
+    const L = clamp(Math.round(Math.log2(1.6 / s)) + 2, 0, 7);
+    const tw = TILE_PX * 2 ** L;
+    const w0 = this.screenToWorld(0, 0), w1 = this.screenToWorld(this.width, this.height);
+    const tx0 = Math.floor(w0.x / tw), ty0 = Math.floor(w0.y / tw), tx1 = Math.floor(w1.x / tw), ty1 = Math.floor(w1.y / tw);
+    this.frame = 1;
+    let count = 0;
+    for (let ty = ty0; ty <= ty1 && count < 6; ty++) for (let tx = tx0; tx <= tx1 && count < 6; tx++, count++) {
+      const key = L + ':' + tx + ':' + ty;
+      if (this.tiles.has(key)) continue;
+      const t = { key, L, tx, ty, ready: false, img: null, glyphs: null, used: 1, gen: this.tileGen || 0 };
+      this.tiles.set(key, t);
+      const { px, glyphs } = paintTile(this.world, tx, ty, L);
+      this._onTile({ key, px, glyphs, gen: t.gen });
+    }
   }
 
   // ---------------------------------------------------------------- tiles
@@ -39,10 +59,25 @@ export class AtlasRenderer {
     this.workers = [];
     try {
       const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+      const abortWorkers = () => {
+        const ws = this.workers;
+        this.workers = [];
+        for (const wk of ws) {
+          if (wk._keys) {
+            for (const k of wk._keys) {
+              this.pending.delete(k);
+              const t = this.tiles.get(k);
+              if (t && !t.ready) this.queue.push(t);
+            }
+            wk._keys.clear();
+          }
+          try { wk.terminate(); } catch { /* ignore */ }
+        }
+      };
       for (let i = 0; i < n; i++) {
         const w = new Worker(new URL('./atlasWorker.js', import.meta.url), { type: 'module' });
         w.onmessage = (e) => this._onTile(e.data);
-        w.onerror = () => { this.workers = []; };
+        w.onerror = abortWorkers;
         w.postMessage({ type: 'init', seed: this.world.seed });
         w.busy = 0;
         this.workers.push(w);
@@ -164,7 +199,11 @@ export class AtlasRenderer {
   dispose() {
     this._disposed = true;
     for (const [el, ev, fn, o] of this._ls || []) el.removeEventListener(ev, fn, o);
-    for (const w of this.workers) w.terminate();
+    for (const w of this.workers) { try { w.terminate(); } catch { /* ignore */ } }
+    this.workers = [];
+    this.queue = [];
+    this.pending.clear();
+    this.tiles.clear();
     this.labels.dispose(); this.canvas.remove(); this.srcCanvas.style.visibility = '';
   }
 
@@ -256,12 +295,12 @@ export class AtlasRenderer {
     const tx0 = Math.floor(w0.x / tw), ty0 = Math.floor(w0.y / tw), tx1 = Math.floor(w1.x / tw), ty1 = Math.floor(w1.y / tw);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     const drawn = [];
+    // Paint available coarse ancestor underlayer across viewport first so crisp tiles blend cleanly without harsh seams
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const t = this._tile(L, tx, ty);
       const sx = (tx * tw - this.cx) * s + W / 2, sy = (ty * tw - this.cy) * s + Hh / 2, sz = tw * s;
       if (t.ready) { g.drawImage(t.img, sx, sy, sz + 0.6, sz + 0.6); drawn.push(t); continue; }
-      // fall back to a coarser ready ancestor
-      for (let up = 1; up <= 3; up++) {
+      for (let up = 1; up <= 4; up++) {
         const L2 = L + up; if (L2 > 9) break;
         const tw2 = TILE_PX * 2 ** L2, ax = Math.floor(tx * tw / tw2), ay = Math.floor(ty * tw / tw2);
         const a = this.tiles.get(L2 + ':' + ax + ':' + ay);
@@ -456,7 +495,11 @@ export class AtlasRenderer {
       items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: q.x, sy: q.y - 26, visible: true, z: isP ? 60 : isH ? 50 : p.hostile ? 45 : 25 });
     }
     // declutter: higher-priority labels win, the rest step aside (player and hover always show)
-    const placed = [];
+    // Reserve exclusion zones for bottom-right compass rose & bottom-left scale bar
+    const placed = [
+      { x0: this.width - 122, x1: this.width - 18, y0: this.height - 178, y1: this.height - 76 },
+      { x0: 8, x1: 196, y0: this.height - 124, y1: this.height - 70 },
+    ];
     for (const it of items.slice().sort((a, b) => b.z - a.z)) {
       const w = (it.text.length * 7 + (it.size != null ? 26 : 12)), h = 18;
       const r = { x0: it.sx - w / 2, x1: it.sx + w / 2, y0: it.sy - h, y1: it.sy };

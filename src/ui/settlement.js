@@ -66,7 +66,7 @@ function lordsIn(g, s) {
 }
 function venueList(g, s) {
   if (s.kind === 'town') return [
-    { id: 'market', label: isMarketDay(g, s) ? Tt('Çarşı · Pazar günü') : 'Çarşı', icon: '⚖', hot: isMarketDay(g, s) }, { id: 'tavern', label: 'Meyhane', icon: '🍺' }, { id: 'hall', label: 'Saray', icon: '♛' },
+    { id: 'market', label: isMarketDay(g, s) ? Tt('Çarşı · Pazar günü') : 'Çarşı', icon: '⚖', hot: isMarketDay(g, s) }, { id: 'tavern', label: 'Meyhane', icon: '⚱' }, { id: 'hall', label: 'Saray', icon: '♛' },
     { id: 'arena', label: isTournament(g, s) ? 'Er Meydanı · Turnuva!' : 'Er Meydanı', icon: '⚔', hot: isTournament(g, s) },
     { id: 'temple', label: festivalAt(g, s) ? Tt('{p1} · Bayram!', { p1: Tt(faithOf(s.culture).temple) }) : Tt(faithOf(s.culture).temple), icon: '✧', hot: !!festivalAt(g, s) },
     { id: 'bath', label: Tt(bathName(s)), icon: '♨' },
@@ -188,8 +188,8 @@ function inside(ctx, s) {
         facts.push(['Güvenlik', fmt(Math.round(s.security ?? 50)), 'Yollardaki haydut tehdidi ve suç oranı.']);
         facts.push(['Garnizon', fmt(s.garrison.reduce((a, t) => a + t.count, 0)), 'Surları koruyan askerler.']);
         facts.push(['Erzak', fmt(Math.round(s.foodStock ?? 0)), 'Kuşatmaya dayanma süresi.']);
-        facts.push(['Sur', '▮'.repeat(s.wallLevel || 1), 'Surların seviyesi.']);
-        { const wn = warNote(g, s); facts.push(wn ? ['Savaş', '⚔', wn] : ['Barış', '☘', 'Diyar barışta: refah yavaş yavaş artıyor, yollar daha güvenli.']); }
+        facts.push(['Sur', '◆'.repeat(s.wallLevel || 1), 'Surların seviyesi.']);
+        { const wn = warNote(g, s); facts.push(wn ? ['Savaş', '⚔', wn] : ['Barış', '✦', 'Diyar barışta: refah yavaş yavaş artıyor, yollar daha güvenli.']); }
       } else if (s.kind === 'village') {
         facts.push(['Hane', fmt(s.hearth), 'Köyün nüfusu. Üretim ve asker havuzu buna bağlı.']);
         facts.push(['Üretim', (s.produces || []).map(pr => GOODS[pr.good || pr]?.name).filter(Boolean).join(', ') || '—', 'Köyün başlıca ürünleri.']);
@@ -460,7 +460,7 @@ async function notableTalk(ctx, s, n) {
       { label: 'Hoşça kal', value: 'bye' }].filter(Boolean), { portrait: notablePortrait(g, n, 140) });
     if (v === 'quest') { const q = await offerQuest(ctx, { type: 'notable', notable: n }); if (!q) await choice(n.name, '<p><i>“Şimdilik sana verecek bir işim yok. Haftaya uğra.”</i></p>', [{ label: 'Peki', primary: true }], { portrait: notablePortrait(g, n, 140) }); }
     else if (v === 'recruit') { ctx.openRecruit(s); return; }
-    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0)); addTrait(g, 'generosity', 2); toast(`${n.name} hediyeni memnuniyetle kabul etti.`, 'good'); }
+    else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0)); addTrait(g, 'generosity', 2); toast(Tt('{p1} hediyeni memnuniyetle kabul etti.', { p1: n.name }), 'good'); }
     else if (v === 'gossip') { n.lastGossip = g.day; const gold = g.player.gold; g.player.gold += 2; await rumor(ctx, s); g.player.gold = gold; }
     else return;
   }
@@ -496,7 +496,7 @@ const skillTR = k => SK_TR[k] || k;
 // a gate guard in a lord's hall: small talk, and two long shots for the bold
 async function guardTalk(ctx, s, venue) {
   const g = ctx.g, p = playerParty(g);
-  const calm = `<p><i>“${s.name} sakin. ${s.siege ? 'Ama surların önünde düşman var!' : 'Şimdilik.'}”</i></p>`;
+  const calm = Tt('<p><i>“{p1} sakin. {p2}”</i></p>', { p1: s.name, p2: s.siege ? Tt('Ama surların önünde düşman var!') : Tt('Şimdilik.') });
   const mine = s.owner === g.player.clan;
   if (venue === 'dungeon' || mine) return choice(venue === 'dungeon' ? 'Zindancı' : 'Muhafız', mine ? '<p><i>“Emrin olur, efendim. Kapılar tutuluyor.”</i></p>' : calm, [{ label: 'Tamam', primary: true }]);
   const cost = bribeCost(g, s), informant = (g.player.informants || {})[s.id] >= g.day;
@@ -594,7 +594,7 @@ async function gamble(ctx, s) {
   giveSkillXp(g, 'roguery', 12);
   const win = a > b;
   g.player.gold += win ? v : -v;
-  await choice('Zar masası', `<p>Sen: <b>${a}</b> · Rakip: <b>${b}</b></p><p>${win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v })}</p>`, [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
+  await choice('Zar masası', Tt('<p>Sen: <b>{p1}</b> · Rakip: <b>{p2}</b></p><p>{p3}</p>', { p1: a, p2: b, p3: win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v }) }), [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
 }
 async function broker(ctx, s) {
   const g = ctx.g, p = playerParty(g);
@@ -626,7 +626,7 @@ async function dungeonView(ctx, s) {
     return;
   }
   const ph = (s.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
-  await choice('Zindan', `<p>${ph.length ? 'Karanlık hücrelerde soylu esirler var: ' + ph.map(h => h.name).join(', ') : 'Hücreler nemli ve boş. Fareler bile gitmiş.'}</p>`, [{ label: 'Çık', primary: true }]);
+  await choice('Zindan', `<p>${ph.length ? Tt('Karanlık hücrelerde soylu esirler var: {p1}', { p1: ph.map(h => h.name).join(', ') }) : Tt('Hücreler nemli ve boş. Fareler bile gitmiş.')}</p>`, [{ label: 'Çık', primary: true }]);
 }
 async function arena(ctx, s) {
   const g = ctx.g;
@@ -696,7 +696,7 @@ async function hideout(ctx, s) {
 async function manageFief(ctx, s, redraw) {
   const g = ctx.g, p = playerParty(g);
   const garrison = s.garrison.reduce((a, t) => a + t.count, 0);
-  const v = await choice(Tt('{p1} · Tımar', { p1: s.name }), `<p>Garnizon: ${garrison} · Sadakat ${Math.round(s.loyalty)} · Refah ${fmt(s.prosperity)}</p>`, [
+  const v = await choice(Tt('{p1} · Tımar', { p1: s.name }), Tt('<p>Garnizon: {p1} · Sadakat {p2} · Refah {p3}</p>', { p1: garrison, p2: Math.round(s.loyalty), p3: fmt(s.prosperity) }), [
     { label: 'Bölükten garnizona asker bırak (sağlamların yarısı)', value: 'drop', disabled: healthyCount(p) < 2 },
     { label: 'Garnizondan asker al (yarısı)', value: 'take', disabled: garrison < 2 },
     s.kind !== 'village' ? { label: Tt('Surları güçlendir ({p1} altın)', { p1: fmt(2000 * (s.wallLevel || 1)) }), value: 'wall', disabled: (s.wallLevel || 1) >= 3 || g.player.gold < 2000 * (s.wallLevel || 1) } : null,

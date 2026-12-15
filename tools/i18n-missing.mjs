@@ -14,7 +14,7 @@ const seen = new Map();
 const TR = /[çğıöşüÇĞİÖŞÜâî]/;
 for (const f of files) {
   const src = readFileSync(f, 'utf8');
-  for (const m of src.matchAll(/t\('((?:[^'\\]|\\.)*)'/g)) seen.set(m[1], f);
+  for (const m of src.matchAll(/\b(?:t|T|Tt|tx|TX[a-z]?)\('((?:[^'\\]|\\.)*)'/g)) seen.set(m[1], f);
   for (const m of src.matchAll(/'((?:[^'\\\n]|\\.){3,})'/g)) {
     const s = m[1];
     if (s.includes('${') || /^[a-z0-9_.\-/#:]+$/i.test(s)) continue;
