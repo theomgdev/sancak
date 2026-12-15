@@ -1022,6 +1022,19 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   }
 
   yield 0;
+  if(desc.yurt && kind==='village'){
+    for(let i=0;i<20;i++){
+      const a=i*TAU/20, r=radius+3.8;
+      const x=Math.cos(a)*r,z=Math.sin(a)*r;
+      const sites=[[x,z],[x-1.45,z+.3],[x+1.45,z+.3],[x,z+1.18]];
+      if(sites.some(([u,v])=>unbuildable(u,v)||Math.abs(ground(u,v)-ground(x,z))>.42))continue;
+      for(const [j,[u,v]] of sites.slice(0,3).entries()){
+        tent(b,P,u,v,ground(u,v),j ? .53 : .82,L(j?'#b38050':'#ebddbd'),-a);
+      }
+      campfire(b,P,x,z+1.18,ground(x,z+1.18),out);
+      break;
+    }
+  }
   // Civic annexes occupy separate plots outside the curtain wall. Sample the
   // full foundation and sink the plinth to the lowest corner, even on a slope.
   for(const [kind,side] of [[desc.waqf,1],[desc.saray?'inn':null,-1]]){
@@ -1124,7 +1137,7 @@ export function bannerGeometry(w, h) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function geomSig(d) {
-  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0, d.waqf || '', +!!d.saray].join('|');
+  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0, d.waqf || '', +!!d.saray, +!!d.yurt].join('|');
 }
 
 export class SettlementLayer {

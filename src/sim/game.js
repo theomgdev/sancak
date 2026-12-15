@@ -9,6 +9,7 @@ import { GOODS, GOOD_IDS, pickVillageType, TOWN_CONSUMPTION } from '../data/good
 import { SKILL_IDS, ATTRIBUTES } from '../data/skills.js';
 import { makeGenes } from '../gfx/portrait.js';
 import { recordLand } from './annals.js';
+import { claimLost } from './ambitions.js';
 import { hasPact } from './pacts.js';
 import { makeBanner, bannerColors } from '../gfx/heraldry.js';
 import { NOTABLE_TYPES } from '../data/flavor.js';
@@ -282,7 +283,11 @@ export class Game {
       const pv = v.owner && this.clans[v.owner]; if (pv) pv.fiefs = pv.fiefs.filter(f => f !== vid);
       v.owner = clan.id; clan.fiefs.push(vid);
     }
-    if (!initial) { recordLand(this, settlement, prev, clan); this.emit('owner', settlement); }
+    if (!initial) {
+      claimLost(this, settlement, prev, clan);
+      recordLand(this, settlement, prev, clan);
+      this.emit('owner', settlement);
+    }
   }
   fillGarrison(f, rng) {
     const k = this.kingdomOfSettlement(f);

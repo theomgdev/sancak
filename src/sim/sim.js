@@ -6,6 +6,10 @@ import { sarayDay } from './saray.js';
 import { circuitDay } from './circuit.js';
 import { endowmentDay } from './endowment.js';
 import { merchantDay, routeCaravan, tradeStop } from './merchant.js';
+import { ambitionsDay } from './ambitions.js';
+import { shadowsDay } from './shadows.js';
+import { yurtDay } from './yurt.js';
+import { crisesDay } from './crises.js';
 import { lenderDay } from './lender.js';
 import { riseDaily } from './rise.js';
 import { bondsDay } from './bonds.js';
@@ -534,6 +538,11 @@ export class Sim {
     const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20 && q.food >= troopCount(q) * 0.05 * 3);
     for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; }
     if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(Tt('{p1}, {p2} için ordu topluyor.', { p1: g.heroes[p.leader].name, p2: k.name })); }
+    const claims=new Set();
+    for(const id of k.clans){
+      const h=g.heroes[g.clans[id]?.leader], a=h?.wish;
+      if(h?.alive && a?.kind==='return' && !a.done && g.day-a.start<42)claims.add(a.site);
+    }
     // pick target: nearest enemy castle/town
     let best = null, bs = -Infinity;
     for (const s of g.settlementsNear(p.x, p.y, 420, ['castle', 'town'])) {
@@ -541,7 +550,7 @@ export class Sim {
       const def = this.garrisonPower(s);
       const army = this.armyPower(p);
       const order = g.player?.expedition;
-      const priority = order?.realm === k.id && order.target === s.id ? 12 + order.supplies * 3 : 0;
+      const priority = (order?.realm === k.id && order.target === s.id ? 12 + order.supplies * 3 : 0) + (claims.has(s.id) ? 16 : 0);
       const score = army / (def + 1) * 50 - dist(s.x, s.y, p.x, p.y) * 0.2 + (s.kind === 'town' ? 15 : 0) + priority;
       if (army > def * 1.2 && score > bs) { bs = score; best = s; }
     }
@@ -817,7 +826,8 @@ export class Sim {
       // fief decision: lord in army with fewest fiefs
       const cands = [p, ...Object.values(g.parties).filter(q => q.army === p.id)].map(q => g.clans[q.clan]).filter(Boolean);
       cands.sort((a, b) => a.fiefs.length - b.fiefs.length);
-      newClan = cands[0] || newClan;
+      const claimant=cands.find(c=>{const a=g.heroes[c.leader]?.wish;return a?.kind==='return' && !a.done && a.site===s.id && g.day-a.start<42;});
+      newClan = claimant || cands[0] || newClan;
     }
     if (!newClan) return;
     g.setOwner(s, newClan);
@@ -895,11 +905,16 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
+    crisesDay(g,this);
     if (g.player && g.clans[g.player.clan] && g.parties[g.player.partyId]) {
       educationDay(g);
       riseDaily(g);
       bondsDay(g);
       housesDay(g);
+      ambitionsDay(g,this);
+      shadowsDay(g,this);
+      yurtDay(g,this);
+
       sarayDay(g,this);
       circuitDay(g,this);
       endowmentDay(g,this);

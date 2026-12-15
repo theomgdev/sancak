@@ -432,6 +432,7 @@ export class AtlasRenderer {
     } else {
       g.fillStyle = '#5a2a22'; g.beginPath(); g.moveTo(0, -r); g.lineTo(r, r * 0.7); g.lineTo(-r, r * 0.7); g.closePath(); g.fill(); g.stroke();
     }
+    if(st.yurt){g.fillStyle='#ffcf76';g.beginPath();g.arc(r,-r,.56*r,0,Math.PI*2);g.fill();g.stroke();}
     if(st.waqf||st.saray){
       g.lineWidth=1;
       if(st.waqf){g.fillStyle='#4d9b94';g.beginPath();g.arc(-r,r*.8,r*.42,0,7);g.fill();g.stroke();}

@@ -1,5 +1,5 @@
 // Screens for the rooms above the inn: the house's mistress, the quiet table, the thin wall.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, addTrait, addRenown, giveSkillXp } from '../sim/player.js';
 import { troopCount, healthyCount } from '../sim/game.js';
@@ -39,10 +39,12 @@ export async function hostessTalk(ctx, s) {
       { label: Tt('Adamlar için kapıyı arala ({p1} altın)', { p1: fmt(cost) }), value: 'house', disabled: g.player.gold < cost, tip: Tt('Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir; bazıları bunu duyunca kaşlarını çatar.{p1}', { p1: disc > 0 ? ' ' + Tt('Dostluğunuz hatırına %{p1} indirim.', { p1: Math.round(disc * 100) }) : '' }) },
       { label: sec && !sec.why ? Tt('Kulağına ne çalındı? ({p1} altın)', { p1: fmt(sec.price) }) : 'Kulağına ne çalındı?', value: 'secret', disabled: !!sec?.why || !sec || g.player.gold < (sec?.price || 0), tip: sec?.why || 'Bu çatı altında dilleri çözülen beylerin sırları. Haftada bir.' },
       fav ? { label: Tt('Bir derdin var gibi: {p1}', { p1: FAVORS[fav.id].title }), value: 'favor', primary: true, tip: 'Bekçiye götüremediği bir sorun. Çözersen dostluğunuz pekişir.' } : null,
+      ctx.openDefter ? { label: locale().startsWith('en') ? 'The secret council' : 'Gizli meclis', value: 'shadows' } : null,
       { label: 'Hoşça kal', value: 'bye' },
     ].filter(Boolean);
     const relLine = rel >= 25 ? '<p class="pos">Sana güveniyor.</p>' : rel <= -15 ? '<p class="neg">Sana soğuk.</p>' : '';
     const v = await choice(title, Tt('<p class="muted">Paravananın ardında, mum ışığında bir defter. {p1} bir kadın, sade ama iyi dikilmiş bir entari giymiş; kalemini bırakıp sana bakıyor.</p><p><i>“{p2}”</i></p>{p3}', { p1: Tt(HOSTESS_TEMPERS[h.temper].name), p2: Tt(hostessGreeting(g, s)), p3: relLine }), opts, { portrait: portrait(), cls: 'sk-enc' });
+    if (v === 'shadows') return ctx.openDefter('shadows');
     if (v === 'house') {
       const res = sendMenToHouse(g, s, disc); if (!res) { toast('Kese buna yetmiyor.', 'war'); continue; }
       if ((playerHero(g).traits.honor || 0) > 0) addTrait(g, 'honor', -2);

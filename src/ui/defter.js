@@ -12,6 +12,10 @@ import { circuitPage } from './circuit.js';
 import { guildPage } from './guild.js';
 import { endowmentPage } from './endowment.js';
 import { merchantPage } from './merchant.js';
+import { ambitionsPage } from './ambitions.js';
+import { shadowsPage } from './shadows.js';
+import { yurtPage } from './yurt.js';
+import { crisesPage } from './crises.js';
 import { risePage } from './rise.js';
 import { bondsPage } from './bonds.js';
 import { housesPage } from './houses.js';
@@ -23,6 +27,10 @@ const leaves = [
   ['bonds','Yoldaş bağları','Bonds',bondsPage],
   ['houses','Kan ve vefa','Feuds & favours',housesPage],
   ['relic','Yadigâr','Heirloom',relicPage],
+  ['ambitions','Emeller','Ambitions',ambitionsPage],
+  ['shadows','Gölge âlemi','Underworld',shadowsPage],
+  ['yurt','Yurt','Homestead',yurtPage],
+  ['crises','Buhranlar','Crises',crisesPage],
   ['saray','Kervansaray','Caravanserai',sarayPage],
   ['circuit','Turnuva mevsimi','Tournament circuit',circuitPage],
   ['guild','Ahilik','Guild',guildPage],
@@ -51,7 +59,7 @@ export function openDefter(ctx,key) {
     page.scrollTop=scroll;
     if(previous) Array.from(page.querySelectorAll('button')).find(b=>b.textContent===previous)?.focus({preventScroll:true});
   };
-  const sections={annals:L('Hanedan','House'),saray:L('Şehir hayatı','Town life'),corps:L('İktidar','Rule')};
+  const sections={annals:L('Hanedan','House'),ambitions:L('Diyar','Realm'),saray:L('Şehir hayatı','Town life'),corps:L('İktidar','Rule')};
   for(const leaf of leaves){
     const group=sections[leaf[0]];
     if(group)side.append(el('h4',{},group));
