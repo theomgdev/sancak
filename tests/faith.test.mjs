@@ -108,3 +108,21 @@ test('new temple and bath words are translated', () => {
     for (const w of [f.name, f.temple, f.priest, f.creed, f.hall, f.blessing, ...f.festivals.flatMap(x => [x.name, x.line, x.act.label])]) assert.ok(en[w], w);
   }
 });
+test('every trade perk at once still never lets a stall or a shop buy back above its selling price', async () => {
+  const { PERK_INDEX } = await import('../src/data/skills.js');
+  const { itemPrice } = await import('../src/sim/player.js');
+  const { ITEMS } = await import('../src/data/items.js');
+  const g = world(), s = town(g);
+  const me = g.heroes[g.player.heroId]; me.skills.trade = 450;
+  me.perks = Object.keys(PERK_INDEX).filter(id => PERK_INDEX[id].effect.key === 'tradePrice');
+  assert.ok(me.perks.length >= 5);
+  const sim = { price: () => 100 };
+  for (const day of [100, 101, 102, 103, 104, 105, 106]) {
+    g.day = day;
+    for (const gid of GOOD_IDS) assert.ok(marketPrice(g, sim, s, gid, true) > marketPrice(g, sim, s, gid, false), gid);
+  }
+  for (const pros of [500, 3000, 9000]) {
+    s.prosperity = pros;
+    for (const id of Object.keys(ITEMS).slice(0, 80)) { const b = itemPrice(g, s, id, true), v = itemPrice(g, s, id, false); assert.ok(v < b || b === 1, id + ' ' + b + ' ' + v); }
+  }
+});

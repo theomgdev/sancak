@@ -128,13 +128,20 @@ export function perkEffects(g, heroId = g?.player?.heroId) {
 export function marketPrice(g, sim, s, gid, buying) {
   // A sale is priced on the shelf as it stands once your unit is on it. Otherwise emptying a thin
   // market and selling straight back to it would pay.
-  const base = sim.price(buying ? s : { ...s, market: { ...s.market, [gid]: (s.market?.[gid] || 0) + 1 } }, gid);
-  const trade = playerHero(g)?.skills.trade || 0;
-  const tp = clamp(perkEffects(g).tradePrice || 0, 0, 0.35);
-  const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
-  const mul = buying ? (1 + spread) * (1 - tp) : (1 - spread) * (1 + tp);
-  return Math.max(1, Math.round(base * mul * attirePriceMul(g, playerHero(g), buying) * marketDayMul(g, s, buying)));
+  const price = buy => {
+    const base = sim.price(buy ? s : { ...s, market: { ...s.market, [gid]: (s.market?.[gid] || 0) + 1 } }, gid);
+    const trade = playerHero(g)?.skills.trade || 0;
+    const tp = clamp(perkEffects(g).tradePrice || 0, 0, 0.35);
+    const spread = 0.1 * (1 - Math.min(0.6, trade / 450));
+    const mul = buy ? (1 + spread) * (1 - tp) : (1 - spread) * (1 + tp);
+    return Math.max(1, Math.round(base * mul * attirePriceMul(g, playerHero(g), buy) * marketDayMul(g, s, buy)));
+  };
+  if (buying) return price(true);
+  // Skill and perks narrow the merchant's margin but never turn it over: he always buys back below
+  // what he sells for here, or buying and selling at one stall would print money.
+  return Math.max(1, Math.min(price(false), Math.floor(price(true) * HOUSE_MARGIN)));
 }
+const HOUSE_MARGIN = 0.92;
 export function buyGood(g, sim, s, gid, n) {
   const had = g.player.inventory.goods[gid] || 0;
   let spent = 0, got = 0;
@@ -190,8 +197,11 @@ export function itemPrice(g, s, id, buying) {
   const trade = playerHero(g)?.skills.trade || 0;
   const tp = clamp(perkEffects(g).tradePrice || 0, 0, 0.35);
   const pros = clamp((s.prosperity || 3000) / 5000, 0.6, 1.5);
-  const k = buying ? (1.1 + 0.1 * pros) * (1 - Math.min(0.15, trade / 1500)) * (1 - tp) : (0.55 + Math.min(0.15, trade / 1500)) * (1 + tp);
-  return Math.max(1, Math.round(it.price * k));
+  const kb = (1.1 + 0.1 * pros) * (1 - Math.min(0.15, trade / 1500)) * (1 - tp);
+  const buy = Math.max(1, Math.round(it.price * kb));
+  if (buying) return buy;
+  const sell = Math.max(1, Math.round(it.price * (0.55 + Math.min(0.15, trade / 1500)) * (1 + tp)));
+  return Math.max(1, Math.min(sell, Math.floor(buy * HOUSE_MARGIN))); // same rule as the market stalls
 }
 export function addItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (e) e.count += n; else inv.push({ id, count: n }); }
 export function removeItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (!e) return false; e.count -= n; if (e.count <= 0) inv.splice(inv.indexOf(e), 1); return true; }
