@@ -50,6 +50,7 @@ export class Streets {
   update(layer, target, zoom) {
     const center = this.U.uStreetArea.value;
     center.w = 0;
+    this.anchor = null;
     if (zoom > 158) return;
     let best = 62, entry;
     for (const e of layer.entries.values()) {
@@ -58,6 +59,7 @@ export class Streets {
       if (d < best) { best = d; entry = e; }
     }
     if (!entry) return;
+    this.anchor = entry;
     const { plan, desc } = entry;
     if (this.plan !== plan) {
       paintStreets(this.tex.image.data,this.size,plan);

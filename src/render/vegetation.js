@@ -124,6 +124,12 @@ export function packItems(items) {
       mats[o] = c; mats[o + 1] = 0; mats[o + 2] = -s; mats[o + 3] = 0;
       mats[o + 4] = 0; mats[o + 5] = it.s; mats[o + 6] = 0; mats[o + 7] = 0;
       mats[o + 8] = s; mats[o + 9] = 0; mats[o + 10] = c; mats[o + 11] = 0;
+      if (it.kind < 2) {
+        const width = 1.14 - .26*it.c1;
+        for (const j of [0,2,8,10]) mats[o+j] *= width;
+        mats[o+5] *= .87 + .31*it.c1;
+        mats[o+4] = (it.c1-.5)*it.s*.18;
+      }
       mats[o + 12] = it.x; mats[o + 13] = it.y; mats[o + 14] = it.z; mats[o + 15] = 1;
       cols[i * 3] = it.c0; cols[i * 3 + 1] = it.c1; cols[i * 3 + 2] = it.c2;
     }
@@ -156,23 +162,52 @@ const TRUNK = 0, FOL = 1;
 export function makeVegetationGeometries() {
   const bark = C('#5a4030'), barkD = C('#3e2c20');
   const g = [];
-  // 0 conifer: three stacked cones
-  g[0] = vegArrays((b) => {
-    b.setColor(bark).setAnim(TRUNK, -1, 0, 0.3); b.cylinder(0, 0, 0, 0.12, 0.09, 0.7, 5, false);
-    const greens = [C('#2c4a2c'), C('#33573a'), C('#3d6644')];
-    b.setAnim(FOL, -1, 0, 1);
-    b.setColor(greens[0]); b.cone(0, 0.45, 0, 0.95, 1.4, 7, 1, 0.2, true);
-    b.setColor(greens[1]); b.cone(0, 1.15, 0, 0.74, 1.25, 7, 1, 0.6, true);
-    b.setColor(greens[2]); b.cone(0, 1.85, 0, 0.5, 1.15, 7, 1, 1.0, true);
-  }, 3.0);
-  // 1 broadleaf: trunk + clustered blobs
-  g[1] = vegArrays((b) => {
-    b.setColor(bark).setAnim(TRUNK, -1, 0, 0.3); b.cylinder(0, 0, 0, 0.14, 0.1, 1.2, 5, false);
-    b.setAnim(FOL, -1, 0, 1);
-    b.setColor(C('#3f6a2c')); b.blob(0, 1.75, 0, 1.0, 0.85, 1.0, 1, 2.1);
-    b.setColor(C('#4a7a33')); b.blob(0.45, 1.5, 0.25, 0.62, 0.55, 0.62, 0, 5.3);
-    b.setColor(C('#365d27')); b.blob(-0.4, 1.45, -0.3, 0.6, 0.55, 0.6, 0, 8.7);
-  }, 2.7);
+  // A broken outline at the ends of each whorl. The two planes of
+  // each bough catch different amounts of light even at map distance.
+  g[0] = vegArrays(b => {
+    b.setColor(bark).setAnim(TRUNK, -1, 0, .3);
+    b.cylinder(0,-.12,0,.116,.044,2.66,5,false);
+    b.setAnim(FOL,-1,0,1);
+    for (let k=0; k<5; k++) {
+      const y = .57+k*.46, r=.94-k*.153;
+      const n=11-k, tint=['#233f36','#2b513f','#355f46','#416e52','#56774d'][k];
+      b.setColor(C(tint));
+      for (let i=0;i<n;i++) {
+        const a=i*2*Math.PI/n + k*1.62, h=hash01(k,i,71);
+        const tip=[Math.cos(a)*r*(.75+h*.3),y-.14*h,Math.sin(a)*r*(.75+h*.3)];
+        const root=[0,y+.78-.035*k,0];
+        for (const dir of [-1,1]) {
+          const ang=a+dir*Math.PI/n;
+          const edge=[Math.cos(ang)*r*.52,y+.21,Math.sin(ang)*r*.52];
+          if (dir<0) b.tri(root,tip,edge); else b.tri(root,edge,tip);
+        }
+      }
+    }
+  },3.0);
+  // An asymmetric open crown. Tilted trunks meet the clusters even when
+  // the winter shader has pulled the leaves in towards the heartwood.
+  g[1] = vegArrays(b => {
+    b.setColor(bark).setAnim(TRUNK,-1,0,.28);
+    b.cylinder(0,-.13,0,.14,.066,1.91,5,false);
+    for (let i=0;i<5;i+=1) {
+      const ang=i*2.4, dy=hash01(i,6)*.32;
+      b.setAnim(TRUNK,-1,0,.38).setColor(barkD);
+      b.push().rotateY(ang).translate(0,.65+dy,0).rotateZ(-.62);
+      b.cylinder(0,0,0,.068,.032,.94,4,false);
+      b.pop();
+      b.push().rotateY(ang);
+      b.setAnim(FOL,-1,0,1);
+      b.setColor(C(['#385c31','#5b782e','#486a35','#486736','#527835'][i]));
+      b.blob(.58,1.33+dy,0,.60,.51,.55,0,i*6.1);
+      b.setColor(C(i%2 ? '#678637':'#557b3d'));
+      b.blob(.72,1.65+dy,-.16,.34,.35,.38,0,3+i);
+      b.pop();
+    }
+    b.setColor(C('#52793c'));
+    b.blob(.03,2.02,.11,.86,.72,.75,1,2.1);
+    b.setColor(C('#63833b'));
+    b.blob(-.32,2.44,-.11,.48,.38,.42,0,6.1);
+  },2.8);
   // 2 palm: curved segmented trunk + fronds
   g[2] = vegArrays((b) => {
     b.setColor(C('#7a6040')).setAnim(TRUNK, -1, 0, 1);

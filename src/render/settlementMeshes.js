@@ -318,9 +318,29 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.setRect(null).setColor(P.accent[0]); b.cylinder(x, gy + 0.55 * s, z, r * 1.01, r * 1.01, 0.14, 14, false);
       b.setColor(P.accent[1]); b.cylinder(x, gy + 0.25 * s, z, r * 1.01, r * 1.01, 0.08, 14, false);
       b.setRect(ATLAS.copper).setColor(L(S.dome || '#c9a14a')); b.dome(x, gy + 0.9 * s + r * 0.68, z, 0.28 * s, 8, 3, 1);
-      // watchtower beside
-      b.setRect(ATLAS.wood).setColor(P.wood); b.box(x + 2.0 * s, gy - below, z - 0.6 * s, 0.7 * s, 3.2 * s + below, 0.7 * s, 1.5);
-      b.box(x + 2.0 * s, gy + 3.2 * s, z - 0.6 * s, 1.0 * s, 0.1, 1.0 * s, 1.5);
+      // Timber frame with a shaded lookout and lashed cross braces.
+      b.push().translate(x+2*s,gy,z-.6*s);
+      b.setRect(ATLAS.wood).setColor(P.wood);
+      for (const ax of [-1,1]) for (const az of [-1,1]) b.box(ax*.348*s,-below,az*.348*s,.106*s,3.32*s+below,.106*s);
+      for (const y of [.13,1.43,2.76]) b.box(0,y*s,0,.87*s,.13*s,.87*s);
+      b.box(0,2.7*s,0,1.05*s,.11*s,1.05*s);
+      b.setColor(mulColor(P.wood,.72));
+      for(let k=0;k<4;k++) {
+        b.push().rotateY(k*Math.PI/2);
+        for(const h of [.8,2.13]) for(const dir of [-1,1]) {
+          b.push().translate(0,h*s,(.37+dir*.023)*s).rotateZ(dir*.49);
+          b.box(0,-.71*s,0,.061*s,1.42*s,.055*s);
+          b.pop();
+        }
+        b.box(0,2.83*s,.45*s,1*s,.18*s,.064*s);
+        b.pop();
+      }
+      b.setRect(null).setColor(P.accent[0]).box(0,3.21*s,0,1.03*s,.09*s,1.03*s);
+      b.pop();
+      b.setRect(ATLAS.wood).setColor(P.wood).box(x,gy,z+1.48*s,.57*s,.84*s,.11*s);
+      b.setRect(null).setColor(L('#291811')).box(x,gy,z+1.54*s,.42*s,.76*s,.025*s);
+      b.setRect(ATLAS.felt).setColor(P.accent[0]).box(x,gy+.8*s,z+1.66*s,.77*s,.055*s,.47*s);
+      out.glow(x,gy+.62*s,z+1.65*s,.88);
       b.setRect(ATLAS.felt).setColor(L('#d8c9a8')); b.cone(x + 2.0 * s, gy + 3.3 * s, z - 0.6 * s, 0.7 * s, 0.6 * s, 6, 1);
       out.smoke(x, gy + 0.9 * s + r * 0.7, z);
       bx = x + 2.0 * s; bz = z - 0.6 * s; top = gy + 3.9 * s; break;
@@ -615,6 +635,14 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
         const tall = shape%2 === 1;
         b.setColor(P.wood).setRect(ATLAS.wood).cylinder(x,y-.25,z,.055,.04,1,5,false);
         b.setRect(null).setColor(L(tall?'#274535':'#5f762b')).blob(x,y+(tall?1.17:.89),z,tall ? .21 : .42,tall ? .97 : .51,tall ? .22 : .39,1,shape%29);
+        if (!tall) {
+          b.setColor(L('#536929')).blob(x+.21,y+.78,z+.17,.29,.32,.25,0);
+          b.setColor(L('#7a8932')).blob(x-.12,y+1.13,z+.09,.35,.29,.28,0);
+          for (let i=0;i<5;i++) {
+            const a=i*2.4;
+            b.setColor(L(i%2?'#c86524':'#cda336')).blob(x+.411*Math.cos(a),y+.85+i*.025,z+.38*Math.sin(a),.055,.055,.055,0);
+          }
+        }
       }
     }
     houses.push({ x: lx, z: lz, y: gc, top: gc + top, r: Math.max(w, d) * 0.6 });

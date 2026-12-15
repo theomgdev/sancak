@@ -240,7 +240,7 @@ void main() {
     float petal = 1.0 - smoothstep(0.06, 0.22, length(fract(fp) - 0.5 - jit));
     float fl = step(0.955, hash12(fc)) * petal * veg * (1.0 - slope * 3.0);
     vec3 flc = mix(s2l(vec3(0.88, 0.82, 0.36)), s2l(vec3(0.78, 0.42, 0.56)), hash12(fc + 3.1));
-    col = mix(col, flc, clamp(fl, 0.0, 1.0) * uSeason.x * (fine - 0.5) * 2.0);
+    col = mix(col, flc, smoothstep(32.,78.,distance(cameraPosition,vW)) * clamp(fl, 0.0, 1.0) * uSeason.x * (fine - 0.5) * 2.0);
   }
 
   // patchwork fields near settlements
@@ -600,8 +600,12 @@ void main() {
   if (uKind == 6.0) col = mix(col, s2l(vec3(0.62, 0.52, 0.30)), (uSeason.z + uSeason.w) * 0.7);
   // Broken sunlit crowns, deep inner leaves and grazing backlight.
   float flecks = vnoise(vW.xz*6.2 + vW.y*4.1);
-  col *= mix(1.0, .67 + flecks*.64, fol);
-  col *= mix(vec3(1.0),vec3(.94,1.05,.80),fol * vInst.y);
+  float leaf = vnoise(vW.xz * 23.0 + vec2(13.,17.) * vW.y);
+  float veins = smoothstep(.28,.74,leaf*.56+flecks*.44);
+  col *= mix(1.0, .48 + veins*.72 + leaf*.28, fol);
+  col = mix(col, vec3(dot(col,vec3(.33,.52,.15))),.13*fol);
+  n = normalize(n + (vec3(leaf,flecks,veins)-.5)*.38*fol);
+  col *= mix(vec3(1.0),vec3(1.18,1.03,.72),fol * vInst.y);
   // snow cap on top-facing parts
   float cold = max(vInst.z, 0.0);
   float snow = smoothstep(0.35, 0.8, n.y) * max(uSeason.w * cold, max(uSnowCover * 0.8, step(1.5, cold)));
@@ -622,7 +626,7 @@ export function createVegetationMaterial(U, kind) {
     uniforms: { ...U, uKind: { value: kind }, uWindAmt: { value: kind === 7 ? 0 : 1 } },
     vertexShader: VEG_VS,
     fragmentShader: VEG_FS,
-    side: kind === 6 || kind === 2 ? THREE.DoubleSide : THREE.FrontSide,
+    side: kind === 0 || kind === 6 || kind === 2 ? THREE.DoubleSide : THREE.FrontSide,
   });
 }
 

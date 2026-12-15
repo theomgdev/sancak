@@ -61,3 +61,28 @@ test('city detail and streets survive a return trip without keeping distant geom
   assert.deepEqual(grid,copy);
   layer.dispose();
 });
+
+
+import { groundAt, Meadow } from '../src/render/meadow.js';
+test('meadow heights follow both terrain diagonals, stable on revisit and bounded at long range', () => {
+  const p = Float32Array.from([0,1,0, 2,4,0, 4,8,0, 0,2,2, 2,2,2, 4,1,2, 0,1,4, 2,1,4, 4,1,4]);
+  const res={position:p,V:3,x0:0,y0:0,step:2,normal:new Float32Array(27).fill(1),
+    aColor:Float32Array.from(Array(9).fill([.1,.2,.05]).flat()),aMisc:new Float32Array(36)};
+  assert.equal(groundAt(res,0,0,.5,.5),1.5);
+  assert.equal(groundAt(res,1,0,.5,.5),5);
+  assert.equal(groundAt(res,1,0,.9,.9).toFixed(1),'1.8');
+  const meadow=new Meadow(new THREE.Scene(),createCommonUniforms(),35,true,3);
+  const id='0:0:0';
+  const terrain={revision:1,displayed:new Set([id]),nodes:new Map([[id,{res}]])};
+  const draw=(x,zoom)=>meadow.update(terrain,{x,y:2},zoom,{query:()=>[]},{distance:()=>100});
+  draw(1,17);
+  assert.equal(meadow.mesh.geometry.instanceCount,3);
+  const roots=meadow.roots.array.slice();
+  draw(230,20);
+  assert.equal(meadow.mesh.geometry.instanceCount,0);
+  draw(1,17);
+  assert.deepEqual(meadow.roots.array,roots);
+  draw(1,140);
+  assert.equal(meadow.mesh.visible,false);
+  meadow.dispose();
+});
