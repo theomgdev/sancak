@@ -9,7 +9,7 @@
     "build": "node --check server.js",
     "lint": "node --check server.js",
     "test": "node --test tests/*.mjs",
-    "test:visual": "node --test tests/stages.test.mjs tests/interior.test.mjs tests/interiorVisual.test.mjs tests/portraitVisual.test.mjs tests/settlementVisual.test.mjs tests/tourneyVisual.test.mjs"
+    "test:visual": "node --test tests/stages.test.mjs tests/interior.test.mjs tests/garments.test.mjs tests/interiorVisual.test.mjs tests/portraitVisual.test.mjs tests/settlementVisual.test.mjs tests/tourneyVisual.test.mjs"
   },
   "dependencies": {
     "express": "^4.21.2"

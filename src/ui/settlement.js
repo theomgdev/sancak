@@ -342,15 +342,19 @@ function inside(ctx, s) {
     function personList(v) {
       const people = [];
       const add = (id, name, title, role, portrait, extra = {}) => people.push({ id, name, title, role, portrait, ...extra });
+      // Keep the same face when a lord, traveller or notable changes room or role.
+      const likeness = (person, age = person.age) => ({
+        identity: person.id, genes: person.genes, age, female: person.female,
+      });
       const notables = s.notables || [];
       if (v === 'market' || v === 'village') {
-        for (const n of notables) add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { female: n.female, highlight: hasQuest(g, n) });
+        for (const n of notables) add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { ...likeness(n), highlight: hasQuest(g, n) });
         add('x:merchant', 'Pazarcı', 'Satıcı', 'merchant', null);
         if (s.kind === 'town') { const sr = sarrafOf(g, s); add('x:sarraf', sr.name, 'Sarraf', 'merchant', null, { female: sr.female, highlight: (g.player.loans || []).some(l => l.town === s.id && l.next - g.day <= 2) }); }
       } else if (v === 'tavern') {
         add('x:innkeeper', 'Hancı', 'Meyhane sahibi', 'innkeeper', null);
-        for (const w of wanderersIn(g, s)) add('w:' + w.id, w.name, w.title || 'Gezgin', 'wanderer', ctx.heroPortrait(w, 96), { female: w.female, highlight: true });
-        const gang = notables.find(n => n.type === 'gang'); if (gang) add('n:' + gang.id, gang.name, NOTABLE_NAME.gang, 'notable', notablePortrait(g, gang, 96), { female: gang.female });
+        for (const w of wanderersIn(g, s)) add('w:' + w.id, w.name, w.title || 'Gezgin', 'wanderer', ctx.heroPortrait(w, 96), { ...likeness(w, g.age(w)), highlight: true });
+        const gang = notables.find(n => n.type === 'gang'); if (gang) add('n:' + gang.id, gang.name, NOTABLE_NAME.gang, 'notable', notablePortrait(g, gang, 96), likeness(gang));
         add('x:bard', 'Ozan', 'Saz şairi', 'bard', null);
         add('x:gambler', 'Zarcı', 'Kumarbaz', 'gambler', null);
         for (const vi of visitorPeople(g, s)) add('v:' + vi.v.id, vi.name, vi.title, vi.v.id === 'physician' ? 'merchant' : 'wanderer', null, { highlight: vi.v.id === 'sorcerer' });
@@ -360,23 +364,23 @@ function inside(ctx, s) {
         if (hs) add('x:hostess', hs.name, 'Evin hanımı', 'lady', hostessPortrait(g, s, 96), { female: true });
         const hr = highRoller(g, s); add('x:highroller', hr.name, Tt('Yüksek masada bir {p1}', { p1: Tt(hr.kind) }), 'merchant', null);
       } else if (v === 'hall' || v === 'keep' || v === 'court') {
-        for (const { h } of lordsIn(g, s)) add('h:' + h.id, h.name, g.clans[h.clan]?.name || '', g.kingdomOfClan(h.clan)?.ruler === h.clan && g.clans[h.clan]?.leader === h.id ? 'ruler' : (h.female ? 'lady' : 'lord'), ctx.heroPortrait(h, 96), { female: h.female });
-        const lo = notables.find(n => n.type === 'landowner'); if (lo) add('n:' + lo.id, lo.name, NOTABLE_NAME.landowner, 'notable', notablePortrait(g, lo, 96), { female: lo.female });
+        for (const { h } of lordsIn(g, s)) add('h:' + h.id, h.name, g.clans[h.clan]?.name || '', g.kingdomOfClan(h.clan)?.ruler === h.clan && g.clans[h.clan]?.leader === h.id ? 'ruler' : (h.female ? 'lady' : 'lord'), ctx.heroPortrait(h, 96), likeness(h, g.age(h)));
+        const lo = notables.find(n => n.type === 'landowner'); if (lo) add('n:' + lo.id, lo.name, NOTABLE_NAME.landowner, 'notable', notablePortrait(g, lo, 96), likeness(lo));
         add('x:guard', 'Muhafız', 'Kapı nöbetçisi', 'guard', null);
       } else if (v === 'dungeon') {
-        for (const pid of (s.prisonerHeroes || [])) { const h = g.heroes[pid]; if (h) add('p:' + h.id, h.name, 'Esir', 'prisoner', ctx.heroPortrait(h, 96), { female: h.female }); }
+        for (const pid of (s.prisonerHeroes || [])) { const h = g.heroes[pid]; if (h) add('p:' + h.id, h.name, 'Esir', 'prisoner', ctx.heroPortrait(h, 96), likeness(h, g.age(h))); }
         add('x:guard', 'Zindancı', 'Gardiyan', 'guard', null);
       } else if (v === 'smithy') {
         add('x:smith', 'Demirci Usta', 'Ocak başı', 'smith', null);
-        const art = notables.find(n => n.type === 'artisan'); if (art) add('n:' + art.id, art.name, NOTABLE_NAME.artisan, 'notable', notablePortrait(g, art, 96), { female: art.female });
+        const art = notables.find(n => n.type === 'artisan'); if (art) add('n:' + art.id, art.name, NOTABLE_NAME.artisan, 'notable', notablePortrait(g, art, 96), likeness(art));
       } else if (v === 'temple') {
         const pr = priestOf(g, s), fest = festivalAt(g, s);
         add('x:priest', pr.name, Tt(pr.title), 'priest', priestPortrait(g, s, 96), { female: pr.female, highlight: !!fest && !joinedFeast(g, s, fest) });
-        const pi = notables.filter(n => n.type !== 'gang'); if (pi.length) { const n = pi[(g.day + hashStr(s.id)) % pi.length]; add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), { female: n.female }); }
+        const pi = notables.filter(n => n.type !== 'gang'); if (pi.length) { const n = pi[(g.day + hashStr(s.id)) % pi.length]; add('n:' + n.id, n.name, NOTABLE_NAME[n.type], 'notable', notablePortrait(g, n, 96), likeness(n)); }
       } else if (v === 'bath') {
         { const [kn, kt] = bathKeeper(s); add('x:attendant', kn, kt, 'commoner', null); }
         add('x:barber', 'Berber', 'Usturası keskin', 'commoner', null);
-        const bm = benchMate(g, s); if (bm) add('n:' + bm.notable.id, bm.notable.name, NOTABLE_NAME[bm.notable.type], 'notable', notablePortrait(g, bm.notable, 96), { female: bm.notable.female });
+        const bm = benchMate(g, s); if (bm) add('n:' + bm.notable.id, bm.notable.name, NOTABLE_NAME[bm.notable.type], 'notable', notablePortrait(g, bm.notable, 96), likeness(bm.notable));
       } else if (v === 'arena') {
         add('x:herald', 'Münadi', isTournament(g, s) ? 'Turnuva kayıtları açık' : 'Er meydanı bekçisi', 'commoner', null, { highlight: isTournament(g, s) });
       }

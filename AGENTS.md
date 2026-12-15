@@ -32,4 +32,5 @@ Node, a build pipeline or third-party services.
 - For campaign UI changes, check both fresh starts and older saves in an isolated
   browser profile. Keep the player's saves intact.
 - After edits to game scripts or styles, run `node tools/stamp.mjs` and include
-  the updated references in `index.html`. Review `git diff --check` before commit.
+  the updated references in `index.html` and `tools/studio.html`. Review
+  `git diff --check` before commit.

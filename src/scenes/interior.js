@@ -12,10 +12,13 @@
 // Everything is deterministic from opts.seed. Nothing touches document/window at import time.
 
 import { RNG, hash, hashStr, hash01, clamp, lerp, smooth } from '../core/rng.js';
-import { braid, pennant, ramp, rosette, skyline, volume } from './atelier.js';
+import { braid, pennant, ramp, rosette, skyline } from './atelier.js';
+import { drawKaftan, drawCloak } from './garments.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 import { tx } from '../i18n/index.js';
+import { paintProfile, profilePainter } from './miniature.js';
+import { skinColor } from '../gfx/portrait.js';
 
 export const SCENE_W = 1600, SCENE_H = 900, PAD_X = 260, PAD_Y = 70;
 const W = SCENE_W, H = SCENE_H, TAU = Math.PI * 2;
@@ -101,6 +104,9 @@ function normPerson(p, culture, i) {
   return {
     id, name: p.name != null ? String(p.name) : '', title: p.title != null ? String(p.title) : '', role, colors,
     portrait, highlight: !!p.highlight, mood: p.mood, female: p.female === true || role === 'lady' ? true : p.female === false ? false : null,
+    genes: p.genes && typeof p.genes === 'object' ? p.genes : null,
+    age: Number.isFinite(p.age) ? p.age : null,
+    identity: p.identity == null ? id : String(p.identity),
     _i: i,
   };
 }
@@ -3022,11 +3028,15 @@ function drawFore(c, L, E, lit, cw, ch, r) {
 const HAT_BY_CULTURE = { steppe: 'bork', north: 'hood', west: 'chaperon', desert: 'turban', empire: 'none', forest: 'fur', highland: 'bonnet' };
 
 function figureLook(P, L) {
-  const p = P.person, hh = hashStr(p.id), role = p.role, cul = L.culture, pal = L.pal;
+  const p = P.person, hh = hashStr(p.identity ?? p.id), role = p.role, cul = L.culture, pal = L.pal;
+  const genes = p.genes;
+  const age = p.age ?? 20 + Math.floor(hash01(hh, 53)*38);
   let female = p.female;
   if (female == null) female = role === 'lady' || (['commoner', 'merchant', 'innkeeper', 'notable', 'wanderer', 'bard', 'gambler'].includes(role) && hash01(hh, 11) < 0.28);
-  const beard = !female && hash01(hh, 13) < pal.beard && role !== 'lady';
-  const longHair = female || (['north', 'highland', 'forest'].includes(cul) && hash01(hh, 17) < 0.5);
+  const beard = !female && role !== 'lady' && (genes?.beard ? genes.beard !== 'none' : hash01(hh, 13) < pal.beard);
+  const longBeard = beard && (genes?.beard ? ['long','braided','forked'].includes(genes.beard) : hash01(hh, 37) < .35);
+  const longHair = genes?.hairStyle ? /long|braid|queue|wavy|shaggy/i.test(genes.hairStyle)
+    : female || (['north', 'highland', 'forest'].includes(cul) && hash01(hh, 17) < .5);
   let hat = 'none';
   const ch = HAT_BY_CULTURE[cul] || 'none';
   if (role === 'ruler') hat = 'crown';
@@ -3041,10 +3051,13 @@ function figureLook(P, L) {
   else hat = hash01(hh, 23) < 0.65 ? ch : 'none';
   const robe = female || ['ruler', 'lord', 'lady', 'priest'].includes(role) || (role === 'merchant' && ['desert', 'steppe', 'empire'].includes(cul)) || (role === 'notable' && hash01(hh, 29) < 0.6);
   const cloak = ['ruler', 'lord', 'wanderer'].includes(role) || (role === 'notable' && hash01(hh, 31) < 0.3);
-  const skinT = clamp((lerp(pal.skin[0], pal.skin[1], hash01(hh, 7)) - 0.4) / 0.6, 0, 1);
+  const skin = Number.isFinite(genes?.skin) ? genes.skin : lerp(pal.skin[0], pal.skin[1], hash01(hh, 7));
+  const hue = Number.isFinite(genes?.skinHue) ? clamp(genes.skinHue, -1, 1) : 0;
+  const grey = Number.isFinite(genes?.greyAge) ? genes.greyAge : 46;
+  const hair = isHex(genes?.hairColor) ? C(genes.hairColor) : pal.hair[hh % pal.hair.length] || C('#3a2a1c');
   return {
-    female, beard, longBeard: beard && hash01(hh, 37) < 0.35, longHair, hat, robe, cloak,
-    skin: mixc('#5a3a26', '#efcfae', skinT), hair: pal.hair[hh % pal.hair.length] || C('#3a2a1c'),
+    seed: hh, genes, age, female, beard, longBeard, longHair, hat, robe, cloak,
+    skin: C(skinColor(clamp(skin,0,1), hue)), hair: mixc(hair, '#cbc3b6', smooth(grey-6,grey+22,age)*.82),
     helm: L.style.helm, fur: cul === 'steppe' || cul === 'north' || cul === 'forest',
   };
 }
@@ -3066,6 +3079,16 @@ function figureColors(P, L, lit) {
   set('hair', lk.hair); set('dark', C('#241a12')); set('boot', C('#2e2016')); set('metal', C('#8e969a')); set('metalD', C('#4a5054'));
   set('leather', pal.leather); set('apron', mixc(pal.vellum2, '#8a7a5a', 0.25)); set('gold', pal.goldHi); set('wood', pal.wood);
   set('cloth', pal.vellum); set('fur', lk.fur ? C('#5a4430') : C('#d8cbb0')); set('veil', mixc(pal.vellum, trim, 0.15));
+  set('veilD', mixc(pal.vellum, trim, .48));
+  set('kerchief', mixc(trim, main, .36 * hash01(lk.seed, 55)));
+  set('hairShadow', mixc(lk.hair, '#1b100f', .48));
+  set('hairLight', mixc(lk.hair, '#ffdda2', .19));
+  set('skinShadow', mixc(lk.skin, '#4d2020', .47));
+  set('skinLit', mixc(lk.skin, '#ffe3c2', .18));
+  set('brow', mixc(lk.hair, '#291911', .65));
+  set('lip', mixc(lk.skin, '#9b3730', lk.female ? .63 : .44));
+  set('white', mixc(lk.skin, '#fff7de', .68));
+  set('iris', isHex(lk.genes?.eyeColor) ? lk.genes.eyeColor : hash01(lk.seed, 72) < .35 ? '#486158' : '#58381c');
   // where the strongest light is (for a soft rim)
   let best = 0, side = 1;
   for (const g of L.lights) { const m = lightMult(g, lit) * g.i; const dd = Math.hypot(g.x - P.x, g.y - P.y); if (dd < g.r && m * (1 - dd / g.r) > best) { best = m * (1 - dd / g.r); side = g.x >= P.x ? 1 : -1; } }
@@ -3081,19 +3104,76 @@ function ik(sx, sy, hx, hy, a, b) {
   const ang = Math.atan2(dy, dx) + A;
   return [sx + Math.cos(ang) * a, sy + Math.sin(ang) * a, sx + dx, sy + dy];
 }
-function limb(c, shoulder, joint, w, colU, colF, trim) {
-  const [sx, sy] = shoulder, [ex, ey, x, y] = joint;
-  c.lineCap = 'round';
-  line(c, sx, sy, ex, ey, colU, w);
-  line(c, ex, ey, x, y, colF || colU, w * .84);
-  // A turned cuff follows the forearm, including reflected poses.
-  if (trim) {
-    const dx = (x - ex) / 42, dy = (y - ey) / 42;
-    const cx = x - 9 * dx, cy = y - 9 * dy;
-    c.lineCap = 'butt';
-    line(c, cx - 5 * dy, cy + 5 * dx, cx + 5 * dy, cy - 5 * dx, trim, 3);
-    c.lineCap = 'round';
+// Paint in joint-local space. The upper sleeve overlaps the elbow, and
+// the forearm ends inside the palm even when the pose is mirrored.
+function sleeveFold(c, x, y, dx, dy) {
+  // Taper the shadow into the cloth rather than outlining each pleat.
+  c.fillStyle = '#170f2342'; c.beginPath();
+  c.moveTo(x,y); c.quadraticCurveTo(x+dx*.25+2,y+dy*.65,x+dx,y+dy);
+  c.quadraticCurveTo(x+dx*.25-2,y+dy*.55,x,y); c.fill();
+  c.strokeStyle = '#ffeac323'; c.lineWidth = .9; c.stroke();
+}
+function upperSleeve(c, [sx, sy], [ex, ey], k, front) {
+  c.save(); c.translate(sx, sy); c.rotate(Math.atan2(ey - sy, ex - sx));
+  const len = Math.hypot(ex - sx, ey - sy);
+  c.beginPath(); c.moveTo(-8, 3);
+  c.bezierCurveTo(-12, -8, 0, -14, 10, -11);
+  c.quadraticCurveTo(21,-8,len-11,-10);
+  c.quadraticCurveTo(len-6,-11,len-6,-8);
+  c.quadraticCurveTo(len+8,-10,len+8,0);
+  c.quadraticCurveTo(len+10,12,len-5,10);
+  c.quadraticCurveTo(len-12,15,len-18,10);
+  c.bezierCurveTo(15,12,-4,16,-8,3); c.closePath();
+  c.fillStyle = ramp(c,4,-15,15,12,front ? k.mainL : k.main,k.main,k.main,k.mainD); c.fill();
+  c.strokeStyle = '#190f1e44'; c.lineWidth = .75; c.stroke();
+  sleeveFold(c,5,11,8,-14);
+  sleeveFold(c,len-16,11,6,-12);
+  sleeveFold(c,len-6,-8,-15,3);
+  c.restore();
+}
+function lowerSleeve(c, [ex, ey, x, y], k, front, bare) {
+  const len = Math.hypot(x - ex, y - ey);
+  c.save(); c.translate(ex, ey); c.rotate(Math.atan2(y - ey, x - ex));
+  c.beginPath(); c.moveTo(-3,-6);
+  c.quadraticCurveTo(5,-10,16,-8);
+  c.quadraticCurveTo(len-9, bare ? -4 : -6,len-2, bare ? -4 : -6);
+  c.lineTo(len-2,bare ? 4 : 7);
+  if (!bare) {
+    c.quadraticCurveTo(len-9,7,len-14,9);
+    c.quadraticCurveTo(len-17,11,len-20,9);
   }
+  c.quadraticCurveTo(13,bare ? 7 : 11,6,9);
+  c.quadraticCurveTo(-11,10,-3,-6); c.closePath();
+  c.fillStyle = bare ? ramp(c,0,-9,0,9,k.skinD,k.skin,k.skin,k.skinD)
+    : ramp(c,0,-11,5,9,front ? k.mainL : k.main,k.main,k.main,k.mainD);
+  c.fill(); c.strokeStyle = '#1d132324'; c.lineWidth = .75; c.stroke();
+  // A rolled sleeve on artisans leaves the lower arm uncovered.
+  const edge = bare ? 5 : len - 10, half = bare ? 10 : 8;
+  c.fillStyle = ramp(c,0,-half,0,half, k.trimD, k.trim, k.trimD);
+  c.beginPath(); c.moveTo(edge,-half); c.quadraticCurveTo(edge+3,-half-1,edge+6,-half);
+  c.quadraticCurveTo(edge+9,0,edge+6,half); c.lineTo(edge,half); c.quadraticCurveTo(edge+2,1,edge,-half); c.fill();
+  c.strokeStyle = '#ffebc25e'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(edge+4,-half+1); c.quadraticCurveTo(edge+6,0,edge+4,half-1); c.stroke();
+  if (!bare) {
+    sleeveFold(c,edge-1,-6,-10,6);
+    sleeveFold(c,edge-4,7,-14,-3);
+    sleeveFold(c,2,8,9,-13);
+  }
+  c.restore();
+}
+function figureHand(c, [ex, ey, x, y], k, front, grip) {
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(y-ey,x-ex));
+  const tip = grip ? 6 : 9;
+  c.beginPath(); c.moveTo(-5,-4); c.quadraticCurveTo(-1,-6,3,-5);
+  c.quadraticCurveTo(tip+1,-5,tip,0); c.quadraticCurveTo(tip,5,tip-4,5.5);
+  c.quadraticCurveTo(-1,7,-5,4); c.closePath();
+  c.fillStyle = ramp(c,0,-6,0,6,k.skinD,k.skin,k.skinD); c.fill();
+  c.strokeStyle = '#46231777'; c.lineWidth = .75; c.stroke();
+  c.beginPath(); c.moveTo(tip,-1); c.lineTo(tip-4,-1.4); c.moveTo(tip,1.8); c.lineTo(tip-4,1.4); c.stroke();
+  c.fillStyle = front ? k.skin : k.skinD;
+  c.beginPath(); c.moveTo(-5,-3); c.quadraticCurveTo(-3,-8,3,-6);
+  c.quadraticCurveTo(6,-4,2,-3); c.quadraticCurveTo(-1,-3,-3,-1); c.fill(); c.stroke();
+  c.restore();
 }
 export function hammerPhase(P, t) { return frac(t * 0.85 * P.speed + P.phase); }
 
@@ -3145,33 +3225,6 @@ function armTargets(P, t, Sy, br, hx, hy) {
   }
 }
 
-function drawHat(c, lk, k, hy, P) {
-  const h = lk.hat;
-  switch (h) {
-    case 'bork': c.fillStyle = k.trim; c.beginPath(); c.moveTo(-14, hy - 10); c.quadraticCurveTo(-12, hy - 44, 4, hy - 46); c.quadraticCurveTo(18, hy - 44, 18, hy - 10); c.closePath(); c.fill(); rrect(c, -18, hy - 16, 38, 12, 5); c.fillStyle = k.fur; c.fill(); break;
-    case 'hood': c.fillStyle = P.person.role === 'wanderer' ? k.mainD : k.trimD; c.beginPath(); c.moveTo(-22, hy + 26); c.quadraticCurveTo(-26, hy - 26, 2, hy - 26); c.quadraticCurveTo(24, hy - 24, 20, hy - 2); c.quadraticCurveTo(14, hy - 14, 4, hy - 16); c.quadraticCurveTo(-10, hy - 12, -8, hy + 12); c.lineTo(-4, hy + 28); c.closePath(); c.fill(); break;
-    case 'chaperon': c.fillStyle = k.trim; rrect(c, -18, hy - 26, 38, 15, 7); c.fill(); c.beginPath(); c.moveTo(-14, hy - 20); c.quadraticCurveTo(-30, hy - 4, -26, hy + 26); c.lineTo(-20, hy + 26); c.quadraticCurveTo(-22, hy, -8, hy - 14); c.closePath(); c.fill(); c.fillStyle = k.trimD; c.fillRect(-16, hy - 14, 34, 4); break;
-    case 'turban': c.fillStyle = k.cloth; ell(c, 2, hy - 15, 20, 14); c.fill(); c.strokeStyle = k.trimD; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-17, hy - 8 - i * 7); c.quadraticCurveTo(2, hy - 18 - i * 7, 21, hy - 12 - i * 6); c.stroke(); } ell(c, 2, hy - 30, 5, 4); c.fillStyle = k.trim; c.fill(); break;
-    case 'fur': ell(c, 2, hy - 16, 19, 12); c.fillStyle = k.fur; c.fill(); ell(c, 3, hy - 24, 12, 8); c.fillStyle = k.trim; c.fill(); break;
-    case 'bonnet': c.save(); c.translate(2, hy - 18); c.rotate(-0.12); ell(c, 0, 0, 22, 7); c.fillStyle = k.trim; c.fill(); ell(c, 2, -6, 3.5, 3.5); c.fillStyle = k.main; c.fill(); fillR(c, -18, 2, 36, 3, k.mainD); c.restore(); break;
-    case 'crown': c.fillStyle = k.gold; poly(c, [-15, hy - 12, -15, hy - 30, -9, hy - 20, -3, hy - 34, 3, hy - 21, 9, hy - 34, 15, hy - 20, 19, hy - 30, 19, hy - 12]); c.fill(); ell(c, 3, hy - 16, 2.5, 2.5); c.fillStyle = css('#a01818'); c.fill(); break;
-    case 'circlet': c.strokeStyle = k.gold; c.lineWidth = 3; c.beginPath(); c.moveTo(-15, hy - 12); c.quadraticCurveTo(3, hy - 18, 19, hy - 11); c.stroke(); break;
-    case 'veil': c.fillStyle = k.veil; c.beginPath(); c.moveTo(-6, hy - 20); c.quadraticCurveTo(10, hy - 28, 18, hy - 12); c.quadraticCurveTo(10, hy - 16, -2, hy - 10); c.quadraticCurveTo(-24, hy + 10, -20, hy + 42); c.lineTo(-28, hy + 40); c.quadraticCurveTo(-30, hy - 6, -6, hy - 20); c.closePath(); c.fill(); c.strokeStyle = k.gold; c.lineWidth = 2; c.beginPath(); c.moveTo(-14, hy - 12); c.quadraticCurveTo(3, hy - 20, 18, hy - 12); c.stroke(); break;
-    case 'kerchief': c.fillStyle = k.trim; c.beginPath(); c.moveTo(-16, hy - 4); c.quadraticCurveTo(-14, hy - 26, 4, hy - 24); c.quadraticCurveTo(20, hy - 22, 18, hy - 6); c.quadraticCurveTo(4, hy - 14, -6, hy - 8); c.quadraticCurveTo(-18, hy + 4, -22, hy + 18); c.closePath(); c.fill(); break;
-    case 'band': c.fillStyle = k.leather; c.fillRect(-15, hy - 12, 33, 4); break;
-    case 'helm': {
-      const t = lk.helm;
-      c.fillStyle = k.metal;
-      if (t === 'spike') { c.beginPath(); c.moveTo(-16, hy - 6); c.quadraticCurveTo(-14, hy - 30, 3, hy - 44); c.quadraticCurveTo(20, hy - 30, 20, hy - 6); c.closePath(); c.fill(); c.fillStyle = k.metalD; c.beginPath(); c.moveTo(-17, hy - 6); c.lineTo(-18, hy + 16); c.lineTo(-6, hy + 18); c.lineTo(-6, hy - 4); c.closePath(); c.fill(); }
-      else if (t === 'nasal') { ell(c, 2, hy - 8, 18, 18); c.save(); c.clip(); c.fillRect(-20, hy - 30, 44, 24); c.restore(); c.fillRect(-16, hy - 9, 36, 3); fillR(c, 15, hy - 8, 3.5, 16, k.metalD); }
-      else if (t === 'kettle') { ell(c, 2, hy - 10, 26, 6); c.fill(); ell(c, 2, hy - 14, 16, 14); c.save(); c.clip(); c.fillRect(-16, hy - 30, 36, 18); c.restore(); }
-      else if (t === 'crest') { ell(c, 2, hy - 8, 18, 18); c.save(); c.clip(); c.fillRect(-20, hy - 30, 44, 22); c.restore(); c.fillStyle = k.trim; c.beginPath(); c.moveTo(-14, hy - 20); c.quadraticCurveTo(2, hy - 46, 20, hy - 22); c.lineTo(16, hy - 18); c.quadraticCurveTo(2, hy - 36, -10, hy - 16); c.closePath(); c.fill(); fillR(c, -2, hy - 8, 4, 16, k.metalD); }
-      else { ell(c, 2, hy - 10, 17, 15); c.save(); c.clip(); c.fillRect(-20, hy - 30, 44, 20); c.restore(); }
-      break;
-    }
-    default: break;
-  }
-}
 
 function drawHeldItem(c, item, x, y, k, P, at) {
   if (item === 'tankard') { c.save(); c.translate(x, y); c.rotate(-(at.tilt || 0)); fillR(c, -5, -14, 11, 15, k.wood); fillR(c, -5, -14, 11, 3, k.cloth); c.strokeStyle = k.wood; c.lineWidth = 2.4; c.beginPath(); c.arc(7, -7, 4, -1.4, 1.4); c.stroke(); c.restore(); }
@@ -3184,14 +3237,63 @@ function drawHeldItem(c, item, x, y, k, P, at) {
   } else if (item === 'tongs') { line(c, x, y, x + 18, y + 6, k.metalD, 2.5); }
 }
 
-function boot(c, x, k) {
-  c.beginPath(); c.moveTo(x - 8, -25); c.lineTo(x + 8, -25);
-  c.lineTo(x + 7, -12); c.quadraticCurveTo(x + 18, -10, x + 17, -2);
-  c.lineTo(x - 8, -2); c.closePath();
-  c.fillStyle = k.boot; c.fill();
-  fillR(c, x - 8, -3, 25, 3, k.dark);
-  fillR(c, x - 8, -24, 16, 3, k.leather);
-  line(c, x + 5, -10, x + 11, -8, k.leather, 1.4);
+function trouserLeg(c, k, hx, hy, kx, ky, ax, ay) {
+  // The baggy cloth rounds the knee, then gathers above the leather.
+  const cloth = (x, y, a, b) => ramp(c,x,y,a,b,k.dark,k.boot,k.boot,k.leather);
+  c.save(); c.translate(hx,hy); c.rotate(Math.atan2(ky-hy,kx-hx));
+  const n = Math.hypot(kx-hx,ky-hy);
+  c.fillStyle = cloth(0,11,0,-14);
+  c.beginPath(); c.moveTo(0,-11);
+  c.quadraticCurveTo(n*.68,-12,n,-9); c.quadraticCurveTo(n+10,-8,n+9,1);
+  c.quadraticCurveTo(n+8,11,n-4,10); c.quadraticCurveTo(n*.38,14,0,11);
+  c.closePath(); c.fill(); c.restore();
+  c.save(); c.translate(kx,ky); c.rotate(Math.atan2(ay-ky,ax-kx));
+  const d = Math.hypot(ax-kx,ay-ky);
+  c.fillStyle = cloth(0,11,0,-13); c.beginPath(); c.moveTo(-3,-9);
+  c.bezierCurveTo(7,-11,14,-8,d,-6); c.lineTo(d,6);
+  c.quadraticCurveTo(14,13,7,9); c.quadraticCurveTo(-7,11,-8,2);
+  c.quadraticCurveTo(-9,-6,-3,-9); c.fill();
+  c.strokeStyle = '#150f215a'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(3,8); c.quadraticCurveTo(9,5,9,-4);
+  c.moveTo(9,9); c.quadraticCurveTo(13,7,14,4); c.stroke();
+  c.strokeStyle = '#fdd5a02a'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(-4,-6); c.quadraticCurveTo(1,-9,6,-7); c.stroke();
+  c.restore();
+}
+
+function boot(c, x, k, knee = x, low = false) {
+  c.save(); c.translate(x,0);
+  if (!low) {
+    c.save(); c.translate(0,-8);
+    c.rotate(Math.atan2(knee-x, 48));
+    c.fillStyle = ramp(c,-8,0,8,0,k.dark,k.boot,k.leather,k.boot);
+    c.beginPath(); c.moveTo(-8,-22); c.lineTo(8,-22);
+    c.quadraticCurveTo(6,-13,6,1); c.lineTo(-6,1);
+    c.quadraticCurveTo(-10,-14,-8,-22); c.fill();
+    c.fillStyle = k.leather;
+    c.beginPath(); c.moveTo(-9,-23); c.quadraticCurveTo(2,-21,9,-24);
+    c.lineTo(9,-19); c.quadraticCurveTo(0,-17,-9,-19); c.fill();
+    c.strokeStyle = '#f9d09968'; c.lineWidth = .95;
+    c.beginPath(); c.moveTo(-8,-22); c.quadraticCurveTo(0,-20,8,-23); c.stroke();
+    line(c,-7,-10,6,-7,k.dark,1.8);
+    fillR(c,3,-9,2.5,2,k.leather);
+    c.restore();
+  }
+  // The foot stays flat even when the ankle is flexed on a stool.
+  c.beginPath(); c.moveTo(-7,-2); c.quadraticCurveTo(-8,-6,-6,-12);
+  c.lineTo(6,-12); c.quadraticCurveTo(8,-7,14,-7);
+  c.quadraticCurveTo(19,-7,18,-2); c.closePath();
+  c.fillStyle = ramp(c,0,-13,1,-2,k.boot,k.leather,k.boot,k.dark); c.fill();
+  c.beginPath(); c.moveTo(-7,-3); c.quadraticCurveTo(9,-2,18,-3);
+  c.lineTo(18,0); c.lineTo(-7,0); c.closePath(); c.fillStyle = k.dark; c.fill();
+  c.strokeStyle = '#efbf804f'; c.lineWidth = .8;
+  c.beginPath(); c.moveTo(2,-11); c.quadraticCurveTo(7,-5,14,-6); c.stroke();
+  c.restore();
+}
+
+function plantedLeg(c, k, hx, hy, kx, ky, ax) {
+  trouserLeg(c, k, hx, hy, kx, ky, ax, -9);
+  boot(c, ax, k, kx);
 }
 
 function drawSeat(c, P, k, hipY) {
@@ -3218,133 +3320,60 @@ export function figurePose(P, t, reduced = false) {
   return { tt, ph, pose, hipY, lean, Sy, hx, hy, slump, at, sF, sN, far, near };
 }
 
-export function drawFigure(c, P, t, reduced = false) {
+export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
   const k = P.k, lk = P.look, role = P.person.role;
   if (!k || !lk) return;
-  const { tt, ph, pose, hipY, lean, Sy, hx, hy, slump, at, sF, sN, far, near } = figurePose(P, t, reduced);
+  const { tt, ph, pose, hipY, lean, Sy, hx, hy, at, sF, sN, far, near } = figurePose(P, t, reduced);
   c.save();
   c.translate(P.x, P.y - P.lift);
   c.scale(P.sc * P.facing, P.sc);
   // contact shadow
   if (!P.lift || pose !== 'sit') shadow(c, 4, 0, pose === 'ground' ? 46 : 40, 8, 0.35);
-  // cloak behind
-  if (lk.cloak) {
-    const hem = pose === 'stand' ? -6 : hipY + 24;
-    c.fillStyle = role === 'wanderer' ? k.mainD : k.trimD;
-    c.beginPath(); c.moveTo(-26, Sy - 2); c.quadraticCurveTo(-40, (Sy + hem) / 2, -50, hem); c.lineTo(pose === 'stand' ? 36 : 0, hem); c.lineTo(22, Sy + 10); c.closePath(); c.fill();
-  }
+  if (lk.cloak) drawCloak(c, P, Sy, hipY, lean);
   // guard's shield on the far arm
   if (at.item === 'spear') { ell(c, -20, Sy + 70, 26, 32); c.fillStyle = k.trim; c.fill(); c.strokeStyle = k.dark; c.lineWidth = 3; c.stroke(); ell(c, -20, Sy + 70, 6, 6); c.fillStyle = k.metal; c.fill(); }
   // far arm (behind the body)
-  const sleeveF = role === 'smith' || role === 'innkeeper' ? k.skinD : k.mainD;
+  const bare = role === 'smith' || role === 'innkeeper';
   if (!at.cross) {
-    limb(c, sF, far, 14, k.mainD, sleeveF);
-    ell(c, far[2], far[3], 5.5, 5.5); c.fillStyle = k.skinD; c.fill();
+    upperSleeve(c, sF, far, k, false);
+    lowerSleeve(c, far, k, false, bare);
+    if (P.action === 'hammer') drawHeldItem(c, 'tongs', far[2], far[3], k, P, at);
+    if (at.item !== 'lute') figureHand(c, far, k, false, at.item);
   }
-  if (at.behind) limb(c, sN, near, 14, k.mainD);
-  if (P.action === 'hammer') drawHeldItem(c, 'tongs', far[2], far[3], k, P, at);
+  if (at.behind) lowerSleeve(c, near, k, false, bare);
   // seat
   if (pose === 'sit') drawSeat(c, P, k, hipY);
   // legs
-  const legC = lk.robe && pose === 'stand' ? k.mainD : k.dark;
   c.lineCap = c.lineJoin = 'round';
   if (pose === 'stand') {
     const wsh = Math.sin(tt * 0.4 + ph) * 1.5;
-    if (!lk.robe) {
-      c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-9, hipY); c.lineTo(-10 + wsh, -16); c.stroke();
-      c.strokeStyle = legC; c.beginPath(); c.moveTo(9, hipY); c.lineTo(11 - wsh, -16); c.stroke();
+    // Transfer the weight through the knees while both soles stay planted.
+    if (lk.robe) {
+      boot(c,-14,k,-14,true); boot(c,15,k,15,true);
+    } else {
+      plantedLeg(c,k,9,hipY,17+wsh,-56,15);
+      plantedLeg(c,k,-9,hipY,-9+wsh,-54,-14);
     }
-    boot(c, -12 + wsh, k); boot(c, 13 - wsh, k);
   } else if (pose === 'sit') {
     // Offset the far leg so the bench leg never substitutes for a missing calf.
-    line(c, -7, hipY + 2, 17, hipY + 3, k.dark, 14);
-    line(c, 17, hipY + 3, 7, -13, k.dark, 13);
-    boot(c, 5, k);
-    c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-4, hipY + 2); c.lineTo(30, hipY + 2); c.lineTo(32, -14); c.stroke();
-    boot(c, 32, k);
+    plantedLeg(c,k,-7,hipY+2,12,hipY+3,-2);
+    plantedLeg(c,k,-4,hipY+2,32,hipY+2,29);
   } else if (pose === 'kneel') {
-    c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(-2, hipY); c.lineTo(-6, -6); c.lineTo(-36, -4); c.stroke();
-    c.beginPath(); c.moveTo(6, hipY); c.lineTo(30, hipY - 2); c.lineTo(32, -14); c.stroke();
-    boot(c, 32, k);
+    trouserLeg(c,k,-2,hipY,-6,-10,-34,-10);
+    c.save(); c.scale(-1,1); boot(c,34,k,34,true); c.restore();
+    plantedLeg(c,k,6,hipY,30,hipY-2,34);
   } else { // ground
-    c.strokeStyle = k.dark; c.lineWidth = 13; c.beginPath(); c.moveTo(0, hipY); c.lineTo(28, -54); c.lineTo(40, -10); c.stroke();
-    line(c, 6, hipY, 55, -11, k.dark, 14);
-    boot(c, 60, k); boot(c, 35, k);
+    trouserLeg(c,k,6,hipY,36,-15,59,-10);
+    boot(c,61,k,61,true);
+    plantedLeg(c,k,0,hipY,27,-54,34);
   }
-  // torso
-  const shW = 29, waistW = 23;
-  let hemY, hemW;
-  if (pose === 'stand') { hemY = lk.robe ? -6 : -62; hemW = lk.robe ? (lk.female ? 50 : 42) : 34; }
-  else if (pose === 'sit') { hemY = hipY + 8; hemW = 30; }
-  else if (pose === 'kneel') { hemY = lk.robe ? -6 : hipY + 30; hemW = 36; }
-  else { hemY = hipY + 6; hemW = 28; }
-  const bodyPath = () => {
-    c.beginPath(); c.moveTo(-shW, Sy + 6); c.quadraticCurveTo(-shW, Sy - 2, -shW + 9, Sy - 4); c.lineTo(shW - 9 + lean, Sy - 4); c.quadraticCurveTo(shW + lean, Sy - 2, shW + lean, Sy + 6);
-    c.lineTo(waistW + lean * 0.5, Sy + 70); c.lineTo(hemW, hemY); c.lineTo(-hemW, hemY); c.lineTo(-waistW - 2, Sy + 70); c.closePath();
-  };
-  bodyPath();
-  const gl = k.side > 0 ? [[0, k.mainD], [0.55, k.main], [1, k.mainL]] : [[0, k.mainL], [0.45, k.main], [1, k.mainD]];
-  c.fillStyle = lg(c, -shW, 0, shW, 0, gl); c.fill();
-  if (pose === 'sit' && lk.robe) { c.fillStyle = k.main; c.beginPath(); c.moveTo(-18, hipY - 8); c.lineTo(34, hipY - 6); c.lineTo(36, hipY + 10); c.lineTo(-18, hipY + 12); c.closePath(); c.fill(); }
-  // Restore the torso path after the seated lap panel before clipping its embroidery.
-  if (pose === 'sit' && lk.robe) bodyPath();
-  c.save(); c.clip();
-  if (role !== 'prisoner') {
-    for (let i = -3; i <= 3; i++) {
-      poly(c, [i * 4.6, Sy + 68, i * 9 - 2, hemY, i * 9 + 3, hemY]);
-      c.fillStyle = i % 2 ? '#ffe8af26' : '#20162742'; c.fill();
-    }
-    braid(c, -hemW, hemY - 11, hemW * 2, 7, k.trim);
-    line(c, -19, Sy, 8, Sy + 34, k.trim, 3);
-    line(c, 8, Sy + 34, 16, Sy, k.trim, 3);
-    rosette(c, 8, Sy + 34, 5, k.gold, k.mainD);
-    for (let j = 1; j <= 3; j++) fillR(c, 7, Sy + 35 + j * 7, 2.5, 2.5, k.gold);
-  }
+  drawKaftan(c, P, Sy, hipY, lean);
+  // The profile follows the same breathing offset as the shoulders and cup.
+  const closed = !reduced && frac(tt * .228 + P.phase) < .027;
+  c.save(); c.translate(hx, hy);
+  profile(c, P, closed);
+  if (P.pipe) { line(c, 14, 9.4, 26, 13, k.wood, 2); fillR(c, 24, 7, 5, 7, k.wood); }
   c.restore();
-  // role garments
-  if (role === 'guard') {
-    c.strokeStyle = k.metalD; c.lineWidth = 1.2;
-    for (let y = Sy + 4; y < Math.min(hemY, Sy + 110); y += 5) { c.beginPath(); for (let x = -waistW; x <= waistW; x += 5) c.lineTo(x, y + ((x / 5) % 2 ? 1.5 : 0)); c.stroke(); }
-    c.fillStyle = k.trim; c.fillRect(-12, Sy + 6, 26, Math.min(hemY, Sy + 110) - Sy - 6);
-    c.fillStyle = k.main; c.fillRect(-7, Sy + 20, 16, 12);
-  }
-  if (role === 'smith' || role === 'innkeeper') { c.fillStyle = role === 'smith' ? k.leather : k.apron; c.beginPath(); c.moveTo(-14, Sy + 22); c.lineTo(18, Sy + 22); c.lineTo(22, Math.min(hemY + 10, -40)); c.lineTo(-16, Math.min(hemY + 10, -40)); c.closePath(); c.fill(); }
-  if (lk.robe && !lk.female && role !== 'prisoner') { c.fillStyle = k.trim; c.fillRect(2, Sy + 2, 6, hemY - Sy - 4); }
-  if (lk.female) { c.fillStyle = k.trim; c.fillRect(-waistW + 2, Sy + 60, waistW * 2 - 2, 7); }
-  else { c.fillStyle = k.dark; c.fillRect(-waistW - 1, Sy + 66, waistW * 2 + 2 + lean * 0.5, 8); c.fillStyle = k.gold; c.fillRect(6, Sy + 67, 6, 6); }
-  if (role === 'merchant') { ell(c, -14, Sy + 82, 7, 9); c.fillStyle = k.leather; c.fill(); }
-  if (role === 'prisoner') { c.fillStyle = k.mainD; for (let i = -2; i <= 2; i++) poly(c, [i * 10 - 5, hemY - 1, i * 10, hemY + 7, i * 10 + 5, hemY - 1]), c.fill(); }
-  bodyPath(); volume(c, -shW, Sy, 2 * shW);
-  // rim light from the strongest nearby fire
-  if (k.rim > 0.08) { bodyPath(); c.save(); c.clip(); c.fillStyle = lg(c, k.side > 0 ? shW : -shW, 0, 0, 0, [[0, `rgba(255,170,90,${Math.min(0.32, k.rim * 0.4).toFixed(3)})`], [1, 'rgba(255,170,90,0)']]); c.fillRect(-shW - 4, Sy - 6, shW * 2 + 10, hemY - Sy + 10); c.restore(); }
-  // fur collar / mantle
-  if (role === 'lord' || role === 'ruler') { ell(c, 0, Sy + 2, 32, 9); c.fillStyle = k.fur; c.fill(); }
-  // head
-  fillR(c, hx - 6, Sy - 12, 12, 14, k.skinD);
-  if (lk.longHair && lk.hat !== 'veil' && lk.hat !== 'hood') { c.fillStyle = k.hair; c.beginPath(); c.moveTo(hx - 16, hy - 8); c.quadraticCurveTo(hx - 24, hy + 20, hx - 16, Sy + 26); c.lineTo(hx - 2, Sy + 20); c.lineTo(hx - 2, hy); c.closePath(); c.fill(); }
-  ell(c, hx, hy, 16, 19);
-  c.fillStyle = rg(c, hx + 6 * k.side, hy - 6, 2, 22, [[0, k.skin], [1, k.skinD]]); c.fill();
-  // ear, nose, eye
-  ell(c, hx - 4, hy + 1, 3.5, 5); c.fillStyle = k.skinD; c.fill();
-  poly(c, [hx + 14, hy - 2, hx + 20, hy + 5, hx + 14, hy + 7]); c.fill();
-  ell(c, hx + 8, hy - 3, 1.5, slump ? 0.7 : 1.5); c.fillStyle = k.dark; c.fill();
-  line(c, hx + 5, hy - 6.3, hx + 12, hy - 5.3, k.hair, 1.85);
-  line(c, hx + 8, hy + 10, hx + 14, hy + 9.4, '#682f28', 1.28);
-  ell(c, hx - 4, hy + 1.5, 1.9, 3); c.fillStyle = k.skin; c.fill();
-  ell(c, hx + 8.4, hy - 3.5, .6, .6); c.fillStyle = '#fff6d5'; c.fill();
-  if (!reduced && frac(tt * .228 + P.phase) < .027) {
-    fillR(c, hx + 5, hy - 5, 7, 4, k.skin);
-    line(c, hx + 6, hy - 2, hx + 11, hy - 2, k.dark, 1.2);
-  }
-  if (lk.female && role !== 'prisoner') {
-    line(c, hx - 4, hy + 5, hx - 4, hy + 10, k.gold, 1.4);
-    ell(c, hx - 4, hy + 10, 2, 2.6); c.fillStyle = k.gold; c.fill();
-  }
-  // short hair on top
-  if (lk.hat === 'none' || lk.hat === 'circlet' || lk.hat === 'band' || lk.hat === 'crown') { c.fillStyle = k.hair; c.beginPath(); c.moveTo(hx - 16, hy + 2); c.quadraticCurveTo(hx - 18, hy - 22, hx + 2, hy - 20); c.quadraticCurveTo(hx + 16, hy - 20, hx + 16, hy - 8); c.quadraticCurveTo(hx + 4, hy - 13, hx - 6, hy - 6); c.lineTo(hx - 8, hy + 4); c.closePath(); c.fill(); }
-  if (lk.beard) { c.fillStyle = k.hair; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.quadraticCurveTo(hx - 4, hy + (lk.longBeard ? 34 : 22), hx + 8, hy + (lk.longBeard ? 36 : 22)); c.quadraticCurveTo(hx + 18, hy + 16, hx + 15, hy + 8); c.quadraticCurveTo(hx + 8, hy + 12, hx + 2, hy + 6); c.closePath(); c.fill(); }
-  if (P.pipe) { line(c, hx + 14, hy + 9, hx + 26, hy + 13, k.wood, 2); fillR(c, hx + 24, hy + 7, 5, 7, k.wood); }
-  c.save(); c.translate(hx - 2, 0); drawHat(c, lk, k, hy, P); c.restore();
   // held items that sit behind the near hand
   if (at.item === 'lute') {
     c.save(); c.translate(12, Sy + 62); c.rotate(LUTE_ANGLE);
@@ -3355,29 +3384,24 @@ export function drawFigure(c, P, t, reduced = false) {
     for (const y of [-1, 1]) line(c, -11, y, 52, y, k.cloth, .65);
     for (const x of [52, 56]) line(c, x, -7, x, 7, k.gold, 1.5);
     c.restore();
-    ell(c, far[2], far[3], 5, 5); c.fillStyle = k.skinD; c.fill();
+    figureHand(c, far, k, false, true);
   }
   if (at.item === 'spear') { line(c, at.n[0], Sy - 150, at.n[0] + 2, 0, k.wood, 4); poly(c, [at.n[0] - 5, Sy - 148, at.n[0], Sy - 178, at.n[0] + 5, Sy - 148]); c.fillStyle = k.metal; c.fill(); }
   if (at.item === 'staff') { line(c, at.n[0] + 1, Sy - 70, at.n[0] + 5, 0, k.wood, 5); }
   if (at.cross) {
     // The folded forearm belongs in front of the kaftan.
-    line(c, 24, Sy + 40, -7, Sy + 37, k.mainD, 12);
-    ell(c, -8, Sy + 37, 6, 5); c.fillStyle = k.skinD; c.fill();
+    const folded = [24, Sy + 40, -8, Sy + 37];
+    upperSleeve(c, sF, folded, k, false);
+    lowerSleeve(c, folded, k, false, false);
+    figureHand(c, folded, k, false, false);
   }
   // near arm
-  if (at.behind) {
-    line(c, sN[0], sN[1], near[0], near[1], k.mainD, 15);
-    line(c, sN[0], sN[1], near[0], near[1], k.main, 11);
-  } else {
-    const sleeveN = role === 'smith' || role === 'innkeeper' ? k.skin : k.main;
-    limb(c, sN, near, 15, k.mainD, sleeveN, sleeveN === k.main ? k.trim : null);
-    line(c, sN[0], sN[1], near[0], near[1], k.main, 12);
+  upperSleeve(c, sN, near, k, true);
+  if (!at.behind) {
+    lowerSleeve(c, near, k, true, bare);
     if (at.item) drawHeldItem(c, at.item, near[2], near[3], k, P, at);
     if (at.chains) line(c, near[2], near[3], far[2], far[3], k.metalD, 2);
-    ell(c, near[2], near[3], 6, 6); c.fillStyle = k.skin; c.fill();
-    if (at.item === 'tankard') {
-      line(c, near[2] - 3, near[3], near[2] + 2, near[3] - 1, k.skinD, 1);
-    }
+    figureHand(c, near, k, true, at.item || at.cross || at.chains || P.action === 'dice');
   }
   c.restore();
 }
@@ -3866,7 +3890,9 @@ export function createRenderer(L, env = {}) {
     R.peopleDirty = true;
   }
 
+  let drawProfile;
   function prepPeople() {
+    drawProfile = profilePainter(makeCanvas, R.k);
     R.peopleDirty = false;
     for (const P of L.people.concat(L.extras)) {
       P.look = figureLook(P, L);
@@ -4106,7 +4132,7 @@ export function createRenderer(L, env = {}) {
         setT(o.f);
         const sel = (R.hover && R.hover.type === 'person' && R.hover.id === o.id) || (R.select && R.select.type === 'person' && R.select.id === o.id);
         if (sel && o.kind === 'person') drawRing(ctx, o.x, o.y - o.lift + 2, 46 * o.sc, t, true);
-        try { drawFigure(ctx, o, t, R.reduced); } catch (e) { if (env.onError) env.onError(e); }
+        try { drawFigure(ctx, o, t, R.reduced, drawProfile); } catch (e) { if (env.onError) env.onError(e); }
         if (o.action === 'hammer' && o.strike) hammerStep(o, t, true);
         if (o.kind === 'person' && o.person.highlight) seals.push(o);
       }
@@ -4198,7 +4224,7 @@ export function createRenderer(L, env = {}) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
-  R.destroy = () => { R.spr = {}; R.layers = null; R.parts = []; R.wx = []; };
+  R.destroy = () => { drawProfile = null; R.spr = {}; R.layers = null; R.parts = []; R.wx = []; };
   return R;
 }
 

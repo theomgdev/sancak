@@ -35,6 +35,9 @@ sonuç cetvelinin yatay taşmasını ve beklenmeyen çizim modunu hata olarak bi
 Atölyede pozun ilerlediğini, üç sekmenin farklı resimler çizdiğini ve fırtınalı
 demirci sahnesinin 244. karesinin bağlantıdan tekrar açıldığında örneklenen
 piksellerde aynı göründüğünü denetler. Farklı aygıtların piksellerini karşılaştırmaz.
+Kuzey meyhanesinin 25 numaralı tohumla çizilen 244. karesini `profiles.png`
+olarak kaydeder. İki çözünürlükte gözleri açık ve kapalı yüzleri tüm başlıklarla
+çizer. Başlığın, örtünün veya saçın çizim alanının kenarına değmesini bildirir.
 
 ## Görsel kontrol
 

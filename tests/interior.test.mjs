@@ -3,6 +3,8 @@
 // against a mock 2D context and a tiny fake DOM (there is no browser here).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { profilePainter, profileTraits } from '../src/scenes/miniature.js';
+import { skinColor } from '../src/gfx/portrait.js';
 
 const M = await import('../src/scenes/interior.js');
 const CULTURES = ['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland'];
@@ -246,6 +248,54 @@ test('renderer is deterministic: same seed, same draw calls', () => {
     return ctx.stats.calls;
   };
   assert.equal(run(), run());
+});
+
+test('a named traveller keeps portrait traits under different role IDs, clothes and light', () => {
+  const genes = Object.freeze({ skin: .7, skinHue: .33, hairColor:'#643428', hairStyle:'braids',
+    eyeColor:'#3c4847', noseLen:.8, eyeSize:.91, chin:.12, beard:'long', greyAge:55 });
+  const person = { identity:'journeyman', female:false, age:34, genes };
+  function study(kind, culture, role, timeOfDay) {
+    const L = M.layoutScene({ kind, culture, seed:25, timeOfDay, people:[{ ...person, id:role+':12', role }] });
+    const R = M.createRenderer(L,{ makeCanvas:mockCanvas, onError:e=>{ throw e; } });
+    R.resize(600,400);
+    R.frame(mockCanvas(600,400).getContext('2d'));
+    R.destroy();
+    return L.people[0];
+  }
+  const a = study('tavern','north','wanderer',14);
+  const b = study('dungeon','desert','prisoner',2);
+  assert.notEqual(a.look.hat,b.look.hat);
+  assert.notEqual(a.k.skin,b.k.skin);
+  assert.deepEqual(a.look.skin, skinColor(.7,.33).slice(1).match(/../g).map(x=>parseInt(x,16)));
+  assert.deepEqual(a.look.hair,[100,52,40]);
+  assert.deepEqual(a.look.skin,b.look.skin);
+  assert.deepEqual(a.look.hair,b.look.hair);
+  assert.ok(a.look.longBeard && b.look.longBeard && a.look.longHair);
+  assert.deepEqual(profileTraits(a.look),profileTraits(b.look));
+  assert.ok(profileTraits(a.look).braid);
+  assert.notEqual(profileTraits(a.look).nose,profileTraits({ ...a.look, genes:{ noseLen:.1 } }).nose);
+});
+
+test('each profile caches its open and closed eyes independently and relights on a palette change', () => {
+  const L = M.layoutScene({kind:'tavern',culture:'north',seed:25,people:makePeople(5)});
+  const R = M.createRenderer(L, {makeCanvas:mockCanvas, onError:e=>{throw e;}});
+  const ctx = mockCanvas(960,540).getContext('2d');
+  R.resize(960,540); R.preview(ctx,244);
+  const P = L.people[0], tiles = [];
+  const draw = profilePainter((w,h) => {
+    const tile = mockCanvas(w,h);
+    tiles.push(tile);
+    return tile;
+  }, 2);
+  for (const closed of [false,true,true,false]) draw(ctx,P,closed);
+  assert.equal(tiles.length,2);
+  assert.notEqual(tiles[0].getContext('2d').stats.calls,tiles[1].getContext('2d').stats.calls);
+  draw(ctx,L.people[1],false);
+  assert.equal(tiles.length,3);
+  R.setTime(1,'storm'); R.preview(ctx,244);
+  draw(ctx,P,false);
+  assert.equal(tiles.length,4);
+  R.destroy();
 });
 
 test('openInterior without a document returns a harmless API', () => {

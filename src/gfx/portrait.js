@@ -315,7 +315,7 @@ function grainTile() {
 // ---------------------------------------------------------------------------------------------
 // Skin
 const SKIN_STOPS = [[0.38, '#3f271a'], [0.48, '#653f2a'], [0.58, '#87573a'], [0.68, '#a8714e'], [0.78, '#c48e6b'], [0.86, '#d6a684'], [0.93, '#e6bc9e'], [1.0, '#f2d3bd']];
-function skinColor(L, hue) {
+export function skinColor(L, hue = 0) {
   let c = SKIN_STOPS[0][1];
   for (let i = 1; i < SKIN_STOPS.length; i++) {
     const [l0, c0] = SKIN_STOPS[i - 1], [l1, c1] = SKIN_STOPS[i];

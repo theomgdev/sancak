@@ -76,7 +76,7 @@ function room(culture,seed,step) {
     }));
     const layout = layoutScene({kind, culture, seed, timeOfDay, weather, wealth:.8, people});
     const makeCanvas = (width,height) => Object.assign(document.createElement('canvas'), {width,height});
-    renderer = createRenderer(layout,{ makeCanvas });
+    renderer = createRenderer(layout,{ makeCanvas, onError: error => { throw error; } });
     renderer.resize(1920,1080,1);
     roomKey = key;
   }

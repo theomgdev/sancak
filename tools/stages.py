@@ -232,6 +232,44 @@ def check(browser, lang, width, height, reduced, quick=False, fallback=False):
     page.reload()
     if room != studio_frame():
         errors.append("Shared studio frame changed on reload")
+    # Revisit the reported tavern frame. Test actual alpha at the perimeter of
+    # each head tile, including the highest hats and the longest veils.
+    page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?"
+              "view=room&step=244&culture=north&seed=25&kind=tavern&hour=14")
+    page.locator("canvas").screenshot(path=folder / "profiles.png")
+    errors.extend(page.evaluate("""async () => {
+      const {createRenderer, layoutScene} = await import('../src/scenes/interior.js');
+      const {profilePainter} = await import('../src/scenes/miniature.js');
+      const problems = [];
+      const makeCanvas = (width,height) => Object.assign(document.createElement('canvas'), {width,height});
+      const scene = layoutScene({kind:'tavern', seed:25, culture:'north', people:[
+        {id:'p2', role:'wanderer', female:false}, {id:'p4', role:'lady'}]});
+      const renderer = createRenderer(scene, {makeCanvas, onError: e => {throw e;}});
+      renderer.resize(640,360);
+      const ctx = makeCanvas(640,360).getContext('2d');
+      renderer.frame(ctx,0);
+      for (const density of [1,2]) {
+        let tile;
+        const paint = profilePainter((w,h) => tile = makeCanvas(w,h), density);
+        for (const p of scene.people) for (const hat of ['none','veil','hood','kerchief','crown',
+             'circlet','fur','chaperon','bork','band','bonnet','turban','helm']) {
+          const person = {...p, k:{...p.k}, look:{...p.look,hat,longHair:true,longBeard:true}};
+          for (const blink of [true,false]) {
+            paint(ctx,person,blink);
+            const {width:w,height:h} = tile;
+            const data = tile.getContext('2d').getImageData(0,0,w,h).data;
+            let pixels = 0, clipped = false;
+            for (let i=0; i<w*h; i++) if (data[4*i+3]) {
+              pixels++;
+              if (i<w || i>=w*(h-1) || i%w===0 || i%w===w-1) clipped = true;
+            }
+            if (clipped || pixels < w*h*.1) problems.push('Profile empty or cropped: '+hat+' '+p.id);
+          }
+        }
+      }
+      renderer.destroy();
+      return problems;
+    }"""))
     page.close()
     results["errors"] = errors
     (folder / "results.json").write_text(json.dumps(results, indent=2), encoding="utf8")
