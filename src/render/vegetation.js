@@ -1,6 +1,7 @@
 // Vegetation & rocks: deterministic per-block scattering (pure, testable) and a manager that
 // packs visible blocks into one InstancedMesh per plant type (8 draw calls total).
 
+import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { hash01 } from '../core/rng.js';
 import { MeshBuilder, hexToLinear } from './meshBuilder.js';
@@ -254,6 +255,7 @@ export class VegetationManager {
   _alloc(k, cap) {
     const old = this.meshes[k];
     const mesh = new THREE.InstancedMesh(this.geoms[k], this.mats[k], cap);
+    mesh.layers.enable(SUN_LAYER);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);

@@ -242,7 +242,7 @@ function mapMode() { return HAS_GL ? (localStorage.getItem('sancak.mapMode') || 
 function initMap(g) {
   let keep = null;
   if (ctx.map) { keep = ctx.map.getCameraTarget(); ctx.map.dispose(); ctx.map = null; }
-  const m = mapMode() === 'atlas' ? new AtlasRenderer(canvas, g.world, {}) : new MapRenderer(canvas, g.world, {});
+  const m = mapMode() === 'atlas' ? new AtlasRenderer(canvas, g.world, {}) : new MapRenderer(canvas, g.world, { shadows: localStorage.getItem('sancak.shadows') !== 'off' });
   if (keep) { m.focus(keep.x, keep.y, true); m.setZoom(keep.zoom); }
   ctx.map = m;
   m.onClick = (pick, ev) => onMapClick(pick, ev);
@@ -822,6 +822,12 @@ function openSettings() {
     el('div.sk-section', {}, 'Harita'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
       el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close && p.close(); } }, mapMode() === 'atlas' ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)'),
+      ctx.map?.setShadows ? el('button.sk-btn', { onclick: e => {
+        const enabled = !ctx.map.shadows;
+        ctx.map.setShadows(enabled);
+        localStorage.setItem('sancak.shadows', enabled ? 'on' : 'off');
+        e.currentTarget.textContent = TXm(enabled ? 'Gölgeleri kapat' : 'Gölgeleri aç');
+      } }, ctx.map.shadows ? 'Gölgeleri kapat' : 'Gölgeleri aç') : null,
       HAS_GL ? null : el('span.sk-muted', {}, 'Tarayıcın WebGL sunmadığı için atlas görünümü kullanılıyor.')),
     el('div.sk-section', {}, 'Dil'),
     el('label.sk-set', {}, el('span', {}, 'Dil'), langSelect(() => autosave()), el('span')),

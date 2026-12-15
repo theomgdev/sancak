@@ -2,6 +2,7 @@
 // buildSettlementArrays() is pure (Node-testable): it returns merged vertex arrays plus
 // particle emitters (chimney smoke, fires, torch glows) and banner anchors in local space.
 
+import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { RNG, hashStr, hash } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
@@ -941,6 +942,7 @@ export class SettlementLayer {
     if (!e.mat) e.mat = createObjectMaterial(this.U, this.atlas);
     e.mat.uniforms.uBurn.value = d.raided ? 0.65 : 0;
     e.mesh = new THREE.Mesh(geo, e.mat);
+    e.mesh.layers.enable(SUN_LAYER);
     e.mesh.userData.settlementId = e.id;
     e.group.add(e.mesh);
     e.group.position.set(+d.x, res.baseY, +d.y);

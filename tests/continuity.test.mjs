@@ -32,3 +32,17 @@ test('high river valleys spread the descent over the foothills', () => {
   const p99 = steps[Math.floor(.99 * steps.length)];
   assert.ok(steps.length > 1000 && p99 < 2.5, '99th percentile rise per unit ' + p99);
 });
+
+
+test('a fast-changing river field keeps a graded valley and continuous surface on the render grid', () => {
+  const w = new World(556126989);
+  for (let y = -58; y < 0; y += 2) {
+    let wet = 0;
+    for (let x = -2210; x < -2140; x += 2) {
+      if (w.height(x,y,2) < 0) wet++;
+      const h = w.naturalHeight(x,y);
+      assert.ok(Math.abs(h - w.naturalHeight(x+1,y)) < 3.2);
+    }
+    assert.ok(wet, 'dry break at ' + y);
+  }
+});

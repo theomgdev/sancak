@@ -1,6 +1,8 @@
 // English. Keys are the Turkish text exactly as it appears in the code; values are the English.
 // Keep the same {placeholders}. Tone: plain, a little old-fashioned, never cod-medieval.
 export default {
+  "Gölgeleri kapat": "Disable shadows",
+  "Gölgeleri aç": "Enable shadows",
   "Kırık Kemer": "Broken Arch",
   "Han kâtibi {name}, borç defterini kemerin harcına katmış. Yağmur vurunca {town} tüccarlarının adları hâlâ okunur.": "{name}, the innkeeper’s scribe, mixed the ledger into the mortar of the arch. Rain still reveals the names of merchants from {town}.",
   "Yitik Han": "Lost Inn",

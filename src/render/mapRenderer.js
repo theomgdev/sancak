@@ -7,13 +7,14 @@ import { HEIGHT_SCALE, TerrainManager, SpatialIndex, makeFieldFn } from './terra
 import { VegetationManager } from './vegetation.js';
 import { SettlementLayer, settlementRadius } from './settlementMeshes.js';
 import { PartyLayer } from './parties.js';
+import { SunShadows } from './sunShadows.js';
 import { SkyDome, WeatherSystem, skyState } from './sky.js';
 import { BridgeLayer } from './bridgeMeshes.js';
 import { PathOverlay, RoadsOverlay, RingFX, ParticleField, LabelLayer } from './overlays.js';
 import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
-import { getAtlasTexture, disposeTextures } from './textures.js';
+import { getAtlasTexture, disposeTextures, groundTexture } from './textures.js';
 import { hash01 } from '../core/rng.js';
 import { t as Tt } from '../i18n/index.js';
 
@@ -65,8 +66,10 @@ export class MapRenderer {
     // --- shared uniforms & materials
     this.U = createCommonUniforms();
     this.U.uHS.value = this.hs;
+    this.setShadows(opts.shadows ?? true);
     this.atlas = getAtlasTexture();
     this.terrainMat = createTerrainMaterial(this.U);
+    this.terrainMat.uniforms.uGround.value = groundTexture(world.seed);
     this.waterMat = createWaterMaterial(this.U);
 
     // ground height in three.js Y (water surface at 0)
@@ -257,8 +260,18 @@ export class MapRenderer {
     this.stats.frameMs = now() - t0;
   }
 
+  setShadows(enabled) {
+    this.shadows?.dispose();
+    this.shadows = enabled && this.renderer ? new SunShadows(this.U, this.canvas.clientWidth <= 800 ? 1024 : 2048) : null;
+  }
+
   render() {
     if (!this.renderer || this._disposed) return;
+    if (this.shadows) {
+      const rev = this.settlements.emitterVersion + ':' + this.bridges.version + ':' +
+        this.terrain.revision + ':' + this.veg.meshes[0].instanceMatrix.version;
+      this.shadows.update(this.renderer, this.scene, this.rig, this.time, rev);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -290,9 +303,11 @@ export class MapRenderer {
     this._disposed = true;
     if (this._onResize && typeof window !== 'undefined') window.removeEventListener('resize', this._onResize);
     this.rig.detach();
+    this.shadows?.dispose();
     this.terrain.dispose(); this.veg.dispose(); this.settlements.dispose(); this.parties.dispose(); this.bridges.dispose();
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
+    this.terrainMat.uniforms.uGround.value.dispose();
     this.terrainMat.dispose(); this.waterMat.dispose();
     if (this.renderer) {
       const gl = this.renderer.getContext && this.renderer.getContext();

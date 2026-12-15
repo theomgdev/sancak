@@ -7,6 +7,10 @@ import * as THREE from '../vendor/three.module.js';
 export function createCommonUniforms() {
   return {
     uTime: { value: 0 },
+    uShadeDepth: { value: null },
+    uShadeMatrix: { value: new THREE.Matrix4() },
+    uShadeStep: { value: new THREE.Vector3() },
+    uShadeStrength: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, // key light (sun or moon)
     uSunColor: { value: new THREE.Color(1, 0.95, 0.85) },
     uSkyAmb: { value: new THREE.Color(0.35, 0.42, 0.52) },
@@ -42,6 +46,31 @@ uniform float uHS;
 uniform float uSnowLine;
 uniform float uWet;
 uniform float uSnowCover;
+
+uniform highp sampler2D uShadeDepth;
+uniform mat4 uShadeMatrix;
+uniform vec3 uShadeStep;
+uniform float uShadeStrength;
+
+float sunlight(vec3 p, vec3 n) {
+  if (uShadeStrength < 0.001) return 1.0;
+  // A world-scaled bias and smooth fade on the capture boundary. Average
+  // comparisons (not depths) across a compact filter in light space.
+  vec3 coord = (uShadeMatrix * vec4(p + n * uShadeStep.y * 1.35, 1.0)).xyz * 0.5 + 0.5;
+  vec2 d = abs(coord.xy - 0.5);
+  float fade = 1.0 - smoothstep(0.39, 0.495, max(d.x, d.y));
+  if (fade <= 0.0 || coord.z < 0.0 || coord.z > 1.0) return 1.0;
+  float depth = coord.z - uShadeStep.y * uShadeStep.z * 0.85;
+  float occ = 0.0;
+  vec2 f = fract(coord.xy / uShadeStep.x) - 0.5;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 tap = vec2(float(x),float(y));
+    vec2 weight = clamp(1.5 - abs(tap-f), 0.0, 1.0);
+    float sampleZ = textureLod(uShadeDepth, coord.xy + tap * uShadeStep.x, 0.0).r;
+    occ += weight.x * weight.y * smoothstep(0.0, uShadeStep.y * uShadeStep.z * 1.4, depth - sampleZ);
+  }
+  return 1.0 - occ * 0.25 * uShadeStrength * fade;
+}
 
 vec3 s2l(vec3 c) { return pow(c, vec3(2.2)); }
 float hash12(vec2 p) {
@@ -90,7 +119,7 @@ vec3 shade(vec3 albedo, vec3 n, float ao, float shadow) {
   float diff = clamp((ndl + 0.18) / 1.18, 0.0, 1.0);
   diff = mix(diff, smoothstep(0.08, 0.7, diff), 0.4);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
-  return albedo * (amb * ao + uSunColor * diff * shadow * mix(1.0, ao, 0.5));
+  return albedo * (amb * ao * mix(vec3(.68,.75,.88), vec3(1.0),shadow) + uSunColor * diff * shadow * mix(1.0, ao, 0.5));
 }
 `;
 
@@ -123,6 +152,7 @@ void main() {
 
 const TERRAIN_FS = /* glsl */`
 ${COMMON_GLSL}
+uniform sampler2D uGround;
 uniform float uTint;        // realm tint strength (already zoom-weighted)
 uniform float uDetail;      // 0..1, fades fine detail when far
 varying vec3 vW;
@@ -175,6 +205,17 @@ void main() {
   // painterly value variation (broad strokes + fine grain)
   col *= 0.84 + 0.30 * d1 + fine * (0.10 * (d2 - 0.5) + 0.06 * (d3 - 0.5));
 
+  // Meadow windrows and outcrops break up long stretches of single biome.
+  vec4 grain = texture2D(uGround, xz * .116 + vec2(d1,d2) * .026);
+  vec4 chips = texture2D(uGround, mat2(.038,.028,-.028,.038) * xz);
+  float meadow = smoothstep(.2,.75, d1*.63 + d2*.24 + chips.b*.2);
+  float land = smoothstep(.25, 2.0, h);
+  col *= mix(vec3(.75,.79,.68),vec3(1.19,1.1,1.05),meadow);
+  col *= 1.0 + ((grain.b-.49)*.53 + (chips.b-.49)*.41)*fine;
+  vec2 bump = (grain.rg - .502) * .59 + (chips.rg - .502) * .37;
+  n = normalize(n + vec3(bump.x,0.0,bump.y)*fine);
+  col = mix(col,vec3(.28,.235,.158),smoothstep(.27,.92,chips.a)*.45*fine);
+
   // vegetation-ness of the base colour
   float veg = clamp((col.g - max(col.r, col.b)) * 9.0, 0.0, 1.0);
   float lum = dot(col, vec3(0.3, 0.55, 0.15));
@@ -185,6 +226,10 @@ void main() {
   col = mix(col, col * vec3(1.10, 1.02, 0.78), veg * uSeason.y * 0.35 * smoothstep(-0.2, 0.4, temp));
   col = mix(col, col * vec3(0.95, 1.12, 0.92), veg * uSeason.x * 0.5);
   col = mix(col, vec3(lum) * vec3(0.95, 0.92, 0.85), veg * uSeason.w * 0.45);
+  float sod = (1.0 - smoothstep(.025,.16,abs(col.r-col.g))) * land * (1.0-smoothstep(.08,.38,slope));
+  float growth = smoothstep(.28,.64,d1 + (d2-.5)*.19);
+  col *= mix(vec3(1.0), vec3(.62,.93,.69), sod*growth*(.62 + .36*uSeason.x));
+
   // spring meadow flowers (organic jittered dots instead of whole-cell squares)
   if (uSeason.x > 0.01 && fine > 0.5) {
     vec2 fp = xz * 1.6;
@@ -212,7 +257,12 @@ void main() {
 
   // rock on steep slopes and high peaks
   vec3 rock = mix(s2l(vec3(0.36, 0.34, 0.31)), s2l(vec3(0.56, 0.53, 0.48)), d2);
-  rock *= 0.85 + 0.3 * d3 * fine;
+  float layer = h*.85 + d1*5.2 + d2*.35 + xz.x*.055;
+  float seam = abs(fract(layer)-.5);
+  float fracture = 1.0-smoothstep(.018,.095,seam);
+  float strata = smoothstep(.20,.80,vnoise(vec2(layer*.9, xz.y*.09)));
+  rock *= mix(vec3(.68,.71,.79),vec3(1.23,1.17,1.05),strata);
+  rock *= (0.77 + 0.4*d3*fine + .17*grain.b) * (1.0-.29*fracture*fine);
   float rockAmt = smoothstep(0.26, 0.44, slope + (d1 - 0.5) * 0.18);
   rockAmt = max(rockAmt, smoothstep(44.0, 56.0, h + (d1 - 0.5) * 10.0) * 0.8);
   col = mix(col, rock, rockAmt);
@@ -223,7 +273,9 @@ void main() {
   }
 
   // shores: wet sand line, seabed fades dark
-  float wetLine = smoothstep(0.9, 0.05, h) * step(-0.2, h);
+  float wetLine = (1.0 - smoothstep(0.05, 0.9, h)) * step(-0.2, h);
+  float bank = smoothstep(.4,1.1,h) * (1.0 - smoothstep(1.3,3.2,h + d2*.85));
+  col = mix(col, s2l(vec3(.30,.40,.19))*(.55+.85*grain.b),bank*veg*.58);
   col *= 1.0 - wetLine * 0.28;
   if (h < 0.0) col = mix(col, s2l(vec3(0.33, 0.34, 0.27)), clamp(-h / 3.0, 0.0, 1.0) * 0.6);
   // rain darkens the ground a bit
@@ -234,7 +286,7 @@ void main() {
   float sl = uSnowLine - coldLower;
   float snow = smoothstep(sl - 2.0, sl + 3.0, h + (d1 - 0.5) * 9.0);
   float blanket = max(uSeason.w, uSnowCover);
-  snow = max(snow, blanket * smoothstep(0.12, -0.22, temp + (d1 - 0.5) * 0.18));
+  snow = max(snow, blanket * (1.0 - smoothstep(-0.22, 0.12, temp + (d1 - 0.5) * 0.18)));
   snow = max(snow, uSnowCover * 0.55 * smoothstep(0.3, 0.6, d1 + 0.2));
   snow *= 1.0 - smoothstep(0.42, 0.68, slope);
   snow *= step(0.15, h);
@@ -242,8 +294,11 @@ void main() {
   col = mix(col, snowCol, clamp(snow, 0.0, 1.0));
 
   float ao = vMisc.z;
-  float sh = cloudShadow(xz);
+  float sh = cloudShadow(xz) * sunlight(vW,n);
   vec3 lit = shade(col, n, ao, sh);
+  vec3 viewDir = normalize(cameraPosition-vW);
+  float varnish = max(wetLine, uWet * (.25 + .75*meadow)) * (1.0 - clamp(snow,0.0,1.0));
+  lit += uSunColor * sh * varnish * pow(max(0.0,dot(viewDir, reflect(-uSunDir,n))),42.0)*.36;
   // snow sparkle / rim
   lit += snow * uSunColor * 0.05;
 
@@ -267,7 +322,7 @@ void main() {
 export function createTerrainMaterial(U) {
   return new THREE.ShaderMaterial({
     name: 'SancakTerrain',
-    uniforms: { ...U, uTint: { value: 0 }, uDetail: { value: 1 } },
+    uniforms: { ...U, uGround: { value: null }, uTint: { value: 0 }, uDetail: { value: 1 } },
     vertexShader: TERRAIN_VS,
     fragmentShader: TERRAIN_FS,
   });
@@ -319,9 +374,15 @@ void main() {
   vec3 wc = mix(shallow, mid, smoothstep(0.0, 1.6, depth));
   wc = mix(wc, deep, smoothstep(1.6, 7.0, depth));
   wc = mix(wc, s2l(vec3(0.20, 0.42, 0.40)), river * 0.55);
-  float sh = cloudShadow(xz);
+  float sh = cloudShadow(xz) * sunlight(vW,n);
   vec3 col = wc * (uSkyAmb * 0.95 + uSunColor * (0.25 + 0.5 * max(uSunDir.y, 0.0)) * sh);
-  vec3 skyRef = mix(uFogColor, uSkyAmb * 1.6, 0.45);
+  // Moving caustics in the shallows and a reflection of the same cloud field.
+  vec2 eddy = xz * .56 - flow * (uTime * .26) + n.xz * .42;
+  float caustic = 1.0-smoothstep(.012,.078,abs(vnoise(eddy)-vnoise(eddy.yx*1.3+uTime*.082)));
+  col += wc * caustic * sh * smoothstep(.0,.36,depth) * (1.0-smoothstep(.65,3.5,depth)) * .37;
+  vec3 reflected = reflect(-V,n);
+  float haze = cloudShadow(xz + reflected.xz*(95.0/max(.32,reflected.y)));
+  vec3 skyRef = mix(uFogColor, uSkyAmb * 1.6, 0.45) * (1.32-.40*haze);
   col = mix(col, skyRef, fres * 0.8);
   vec3 R = reflect(-uSunDir, n);
   float sd = max(dot(R, V), 0.0);
@@ -329,7 +390,7 @@ void main() {
   col += uSunColor * spec * sh;
 
   // shoreline foam
-  float fw = fwidth(depth);
+  float fw = min(.22,fwidth(depth));
   float shore = 1.0 - smoothstep(0.0, 0.45 + fw * 2.0, depth);
   float fn = vnoise(xz * 0.8 + vec2(uTime * 0.21, -uTime * 0.13));
   float waves = sin(depth * 10.0 - uTime * 1.7 + fn * 5.0) * 0.5 + 0.5;
@@ -339,7 +400,7 @@ void main() {
   float rip = river * smoothstep(0.82, 0.95, vnoise(xz * vec2(0.9) - flow * uTime * 2.4)) * 0.5;
   foam = clamp(max(foam, rip), 0.0, 1.0);
   vec3 foamCol = s2l(vec3(0.93, 0.95, 0.93)) * (uSkyAmb * 1.1 + uSunColor * 0.7 * sh);
-  col = mix(col, foamCol, foam * 0.85);
+  col = mix(col, foamCol, foam * mix(0.78,0.48,river));
 
   float alpha = mix(0.42, 0.93, smoothstep(0.0, 2.6, depth));
   alpha = max(alpha, foam * 0.92);
@@ -433,7 +494,7 @@ void main() {
   // simple snow on up-facing surfaces in winter / cold
   float snowUp = smoothstep(0.55, 0.9, n.y) * max(uSeason.w * 0.85, uSnowCover * 0.7);
   albedo = mix(albedo, s2l(vec3(0.92, 0.94, 0.97)), snowUp * (vRect.z > 0.0 ? 1.0 : 0.6));
-  vec3 lit = shade(albedo, n, 1.0, cloudShadow(vW.xz));
+  vec3 lit = shade(albedo, n, 1.0, cloudShadow(vW.xz) * sunlight(vW,n));
   float emit = vEmit > 1.5 ? 1.0 : vEmit * uNight;
   float flick = 0.85 + 0.15 * sin(uTime * 7.0 + vW.x * 3.0 + vW.z * 2.0);
   lit += s2l(vec3(1.0, 0.70, 0.35)) * emit * 1.6 * flick;
@@ -520,12 +581,19 @@ void main() {
     col = mix(col, col * vec3(0.9, 1.15, 0.85), fol * uSeason.x * 0.5);
   }
   if (uKind == 6.0) col = mix(col, s2l(vec3(0.62, 0.52, 0.30)), (uSeason.z + uSeason.w) * 0.7);
+  // Broken sunlit crowns, deep inner leaves and grazing backlight.
+  float flecks = vnoise(vW.xz*6.2 + vW.y*4.1);
+  col *= mix(1.0, .67 + flecks*.64, fol);
+  col *= mix(vec3(1.0),vec3(.94,1.05,.80),fol * vInst.y);
   // snow cap on top-facing parts
   float cold = max(vInst.z, 0.0);
   float snow = smoothstep(0.35, 0.8, n.y) * max(uSeason.w * cold, max(uSnowCover * 0.8, step(1.5, cold)));
   col = mix(col, s2l(vec3(0.92, 0.94, 0.97)), clamp(snow, 0.0, 1.0) * (uKind == 7.0 ? 0.8 : 0.9));
   float ao = mix(0.75, 1.0, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
-  vec3 lit = shade(col, n, ao, cloudShadow(vW.xz));
+  float sh = cloudShadow(vW.xz) * sunlight(vW,n);
+  vec3 lit = shade(col, n, ao, sh);
+  float rim = pow(1.0 - max(dot(n,normalize(cameraPosition - vW)),0.0),3.0);
+  lit += col*vec3(1.3,1.12,.55)*uSunColor*fol*rim*sh*.7;
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
   ${FRAG_END}
@@ -580,7 +648,7 @@ void main() {
   if (uUseMap > 0.5) albedo = texture2D(uMap, vUv).rgb;
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
-  vec3 lit = shade(albedo, n, 1.0, cloudShadow(vW.xz));
+  vec3 lit = shade(albedo, n, 1.0, cloudShadow(vW.xz) * sunlight(vW,n));
   lit += albedo * 0.12 + uHighlight;
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);

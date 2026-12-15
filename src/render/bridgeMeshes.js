@@ -3,6 +3,7 @@
 // cutwaters, pointed arches, timber trestles, or a road of boats lashed side by side.
 // Local space: origin at the middle of the span on the water line, +X along the deck from the town end.
 
+import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { RNG, hashStr } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
@@ -251,6 +252,7 @@ export class BridgeLayer {
     const old = this.entries.get(br.id);
     if (old) { this.group.remove(old.mesh); old.mesh.geometry.dispose(); }
     const mesh = new THREE.Mesh(arraysToGeometry(res.arrays), this.mat);
+    mesh.layers.enable(SUN_LAYER);
     mesh.position.set(br.cx, 0, br.cy);
     mesh.rotation.y = -Math.atan2(br.y1 - br.y0, br.x1 - br.x0);
     mesh.updateMatrixWorld(true);
