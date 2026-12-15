@@ -7622,6 +7622,9 @@ export default {
   "{p1}: refah artar": "{p1}: prosperity rises",
   "{p1}: +{p2} hane": "{p1}: +{p2} households",
   "bir saatten az": "less than an hour",
+  "Temel: {p1}": "Site: {p1}",
+  "Arazi: {p1}": "Ground: {p1}",
+  "{p1} kuruldu": "{p1} founded",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

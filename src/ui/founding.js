@@ -37,12 +37,14 @@ function house(c, x, y, s, culture, stage) {
   const wall = WALL[culture] || WALL.west, roof = ROOF[culture] || ROOF.west;
   c.save(); c.translate(x, y); c.scale(s, s);
   c.lineJoin = 'round'; c.strokeStyle = 'rgba(30,22,14,.75)'; c.lineWidth = 1 / s * 0.9;
-  // shadow on the ground
-  c.fillStyle = 'rgba(20,16,8,.22)'; c.beginPath(); c.ellipse(2, 1, 16, 3.5, 0, 0, Math.PI * 2); c.fill();
+  // shadow on the ground, for whatever stands; a staked plot is only scratched into the turf
+  if (stage !== 'stakes') { c.fillStyle = 'rgba(20,16,8,.22)'; c.beginPath(); c.ellipse(2, 1, 16, 3.5, 0, 0, Math.PI * 2); c.fill(); }
   if (stage === 'stakes') {
-    c.strokeStyle = '#6a5034'; c.lineWidth = 1.4;
-    for (const px of [-11, 11]) { c.beginPath(); c.moveTo(px, 0); c.lineTo(px, -5); c.stroke(); }
-    c.strokeStyle = 'rgba(232,220,190,.8)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-11, -3); c.lineTo(11, -3); c.stroke();
+    c.fillStyle = 'rgba(96,68,38,.32)'; c.beginPath(); c.moveTo(-12, 0); c.lineTo(12, 0); c.lineTo(9, -5); c.lineTo(-9, -5); c.closePath(); c.fill();
+    c.strokeStyle = '#5a4028'; c.lineWidth = 1.3;
+    for (const [px, py, hh] of [[-9, -5, 4.5], [9, -5, 4.5], [-12, 0, 6], [12, 0, 6]]) { c.beginPath(); c.moveTo(px, py); c.lineTo(px, py - hh); c.stroke(); }
+    c.strokeStyle = 'rgba(236,226,200,.85)'; c.lineWidth = 0.6;
+    c.beginPath(); c.moveTo(-12, -4.5); c.lineTo(12, -4.5); c.lineTo(9, -8.5); c.lineTo(-9, -8.5); c.closePath(); c.stroke();
   } else if (stage === 'frame') {
     c.strokeStyle = '#7a5a36'; c.lineWidth = 1.6;
     for (const px of [-11, 0, 11]) { c.beginPath(); c.moveTo(px, 0); c.lineTo(px, -13); c.stroke(); }
@@ -85,7 +87,7 @@ function logs(c, x, y, s) {
   c.restore();
 }
 // layout of the six plots, back to front, and the camp around them
-const PLOTS = [[0.30, 0.58, 0.78], [0.55, 0.56, 0.74], [0.76, 0.60, 0.8], [0.20, 0.70, 0.95], [0.45, 0.74, 1.02], [0.68, 0.76, 1.05]];
+const PLOTS = [[0.27, 0.60, 1.0], [0.53, 0.58, 0.95], [0.75, 0.63, 1.02], [0.16, 0.77, 1.25], [0.42, 0.83, 1.32], [0.67, 0.86, 1.38]];
 export function paintSite(c, w, h, { biome = 'plains', culture = 'west', prog = 0, water = false, color = '#8a3a2a', seed = 1, planning = false } = {}) {
   const rng = new RNG(seed), sky = SKY[biome] || SKY.plains, base = BIOMES[biome]?.color || BIOMES.plains.color;
   const hz = h * 0.46;
@@ -132,8 +134,8 @@ export function paintSite(c, w, h, { biome = 'plains', culture = 'west', prog = 
   PLOTS.forEach(([px, py, s], i) => items.push({ y: py, draw: () => house(c, w * px, h * py, s * h / 230, culture, i < done ? 'house' : i === done && !planning ? 'frame' : 'stakes') }));
   const tents = planning ? 4 : Math.max(0, 4 - Math.floor(prog * 4));
   const cloth = ['#d8cba9', '#b8a888', '#a89a7a', '#cdbf9c'];
-  for (let k = 0; k < tents; k++) { const px = 0.86 + (k % 2) * 0.07, py = 0.66 + k * 0.07; items.push({ y: py, draw: () => tent(c, w * px, h * py, 0.9 * h / 230, cloth[k]) }); }
-  if (!planning && prog < 0.95) items.push({ y: 0.84, draw: () => logs(c, w * 0.14, h * 0.86, h / 230) });
+  for (let k = 0; k < tents; k++) { const px = 0.87 + (k % 2) * 0.07, py = 0.64 + k * 0.08; items.push({ y: py, draw: () => tent(c, w * px, h * py, (0.95 + k * 0.12) * h / 230, cloth[k]) }); }
+  if (!planning && prog < 0.95) items.push({ y: 0.95, draw: () => logs(c, w * 0.27, h * 0.97, 1.2 * h / 230) });
   // the founder's banner on its pole
   items.push({ y: 0.62, draw: () => {
     const x = w * 0.42, y = h * 0.62, s = h / 230;
@@ -142,8 +144,8 @@ export function paintSite(c, w, h, { biome = 'plains', culture = 'west', prog = 
     c.strokeStyle = 'rgba(20,14,8,.6)'; c.lineWidth = 0.8; c.stroke();
   } });
   // the cookfire and its smoke while people still live under cloth
-  if (tents) items.push({ y: 0.8, draw: () => {
-    const x = w * 0.6, y = h * 0.86, s = h / 230;
+  if (tents) items.push({ y: 0.72, draw: () => {
+    const x = w * 0.57, y = h * 0.72, s = 1.1 * h / 230;
     c.fillStyle = '#5a4a3a'; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; c.beginPath(); c.arc(x + Math.cos(a) * 5 * s, y + Math.sin(a) * 1.6 * s, 1.4 * s, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = '#e8a040'; c.beginPath(); c.moveTo(x - 3 * s, y); c.quadraticCurveTo(x, y - 9 * s, x + 3 * s, y); c.closePath(); c.fill();
     c.fillStyle = 'rgba(200,196,186,.35)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + k * 2.5 * s, y - 14 * s - k * 8 * s, (3 + k * 1.6) * s, 0, Math.PI * 2); c.fill(); }
