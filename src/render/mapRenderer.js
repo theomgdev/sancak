@@ -16,6 +16,7 @@ import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
 import { Swifts } from './swifts.js';
+import { Lanes } from './lanes.js';
 import { Meadow } from './meadow.js';
 import { getAtlasTexture, disposeTextures, groundTexture } from './textures.js';
 import { hash01 } from '../core/rng.js';
@@ -94,6 +95,7 @@ export class MapRenderer {
     this.settIndex = new SpatialIndex(128);
     this.fieldFn = makeFieldFn(this.settIndex);
     this.terrain.setAux(null, this.fieldFn, 'field');
+    this.lanes = new Lanes(this.terrainMat,(x,z)=>world.height(x,z));
     this.roads = new RoadsOverlay(this.scene, this.U, this.groundY);
     this.veg = new VegetationManager(world, this.scene, this.U, { heightScale: this.hs, density: opts.vegetationDensity ?? 1 });
     this.veg.setExclude(this._makeVegExclude());
@@ -169,6 +171,7 @@ export class MapRenderer {
   setBridges(ids, patrons) { try { this.bridges.setOut(ids, patrons); } catch (err) { console.warn('[MapRenderer] bridges', err); } }
   setSettlements(list) {
     const arr = Array.isArray(list) ? list.filter((s) => s && s.id != null && Number.isFinite(+s.x) && Number.isFinite(+s.y)) : [];
+    this.lanes.setSites(arr);
     this._settlementList = arr;
     this.meadow.key = null;
     const rects = this.settlements.setList(arr);
@@ -228,6 +231,7 @@ export class MapRenderer {
     this.terrain.update(camPos, target, range, this.rig.targetY, deadline, this._camDir);
     const windAngle = Math.atan2(this.U.uWind.value.y, this.U.uWind.value.x);
     this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, { x: target.x, y: target.y, zoom: dist });
+    this.lanes.update(target, dist);
     this.streets.update(this.settlements, target, dist);
     this.swifts?.update(this.time, this.streets, dist, this.U);
     this.veg.update(cam, target, dist, deadline);
@@ -318,6 +322,7 @@ export class MapRenderer {
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
     this.streets.dispose();
+    this.lanes.dispose();
     this.meadow.dispose();
     this.swifts?.dispose();
     this.terrainMat.uniforms.uGround.value.dispose();
@@ -341,7 +346,7 @@ export class MapRenderer {
       const near = idx.query(x, y, 20);
       for (const s of near) { if (Math.hypot(x - s.x, y - s.y) < s.r + 1.0) return true; }
       if (field) { const f = field(x, y); if (f > 0.3 && hash01(Math.floor(x * 3), Math.floor(y * 3), seed, 77) > 0.05) return true; }
-      if (roads && roads.distance(x, y) < 1.5) return true;
+      if (this.lanes.contains(x,y) || (roads && roads.distance(x, y) < 1.5)) return true;
       if (world.bridgeOn && world.height(x, y) < 8.5 && world.bridgeOn(x, y, 2.6)) return true; // keep the bridgeheads clear
       return false;
     };

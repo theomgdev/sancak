@@ -574,12 +574,24 @@ function skyline(b, P, S, kind, radius, rng, ground) {
   }
 }
 
+const siteSeed = desc => hashStr(String(desc.id ?? `${desc.x},${desc.y}`)) ^ hash(Math.round(desc.x || 0), Math.round(desc.y || 0));
+function townOutline(rng, radius) {
+  const first = rng.next()*TAU, sides = Math.round(11 + radius*.9);
+  return { first, sides, gate: first + Math.PI/sides };
+}
+// Road planners can align with the actual gate before any roofs are built.
+export function townBearing(desc) {
+  const rng = new RNG(siteSeed(desc));
+  palette(CULTURES[desc.culture] ? desc.culture : 'west', rng);
+  return townOutline(rng, settlementRadius('town',desc.size)).gate;
+}
+
 export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const kind = desc.kind || 'village';
   const culture = CULTURES[desc.culture] ? desc.culture : 'west';
   const S = STYLES[culture];
   const size = clamp(Number.isFinite(desc.size) ? desc.size : 0.5, 0, 1);
-  const seed = hashStr(String(desc.id ?? `${desc.x},${desc.y}`)) ^ hash(Math.round(desc.x || 0), Math.round(desc.y || 0));
+  const seed = siteSeed(desc);
   const rng = new RNG(seed);
   const P = palette(culture, rng);
   const sx = Number(desc.x) || 0, sy = Number(desc.y) || 0;
@@ -664,8 +676,7 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     top = kind === 'village' ? 1.8 : 4.5;
   } else if (kind === 'town') {
     const R = radius;
-    const gateA = rng.next() * TAU;
-    const nSeg = Math.round(11 + R * 0.9);
+    const {first: gateA, sides: nSeg, gate: bearing} = townOutline(rng,R);
     const wallH = 1.6 + size * 0.7;
     const pts = [];
     for (let k = 0; k < nSeg; k++) { const a = gateA + (k / nSeg) * TAU; const r = R * (0.93 + rng.next() * 0.12); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
@@ -735,8 +746,8 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     // houses in rings, leaving a street from the gate to the plaza
     const want = Math.round(28 + size * 70);
     let placed = 0;
-    gate = gateA + Math.PI / nSeg;
-    const gx = Math.cos(gateA + Math.PI / nSeg), gz = Math.sin(gateA + Math.PI / nSeg);
+    gate = bearing;
+    const gx = Math.cos(gate), gz = Math.sin(gate);
     for (let ring = plazaR + 1.0; ring < R - 1.0 && placed < want; ring += 1.35) {
       const n = Math.floor(TAU * ring / 1.35);
       const off = rng.next() * TAU;

@@ -86,3 +86,26 @@ test('meadow heights follow both terrain diagonals, stable on revisit and bounde
   assert.equal(meadow.mesh.visible,false);
   meadow.dispose();
 });
+
+
+import { Lanes, villageLane } from '../src/render/lanes.js';
+test('cart tracks start at the actual gate, reject cliffs and water, and expire after scrolling', () => {
+  const layer = new SettlementLayer(new THREE.Scene(),createCommonUniforms(),null,()=>5);
+  const town={id:'t',x:0,y:0,size:.9,culture:'steppe',kind:'town'};
+  const village={id:'v',x:73,y:15,size:.4,kind:'village',boundTo:'t'};
+  layer.setList([town]);
+  layer.update(Infinity,{x:0,y:31,z:22},0,{x:0,y:0});
+  const gate=layer.entries.get('t').plan.gate;
+  const path=villageLane(village,town,()=>5);
+  assert.ok(Math.abs(Math.cos(gate)-path[0][0]/Math.hypot(...path[0])) < 1e-6);
+  assert.deepEqual(path.at(-1),[73,15]);
+  assert.equal(villageLane(village,town,x=>x<40?5:-3),null);
+  assert.equal(villageLane(village,town,x=>x<40?5:26),null);
+  const lanes=new Lanes({uniforms:{uLaneArea:{value:new THREE.Vector4()},uLanes:{}}},()=>5);
+  lanes.setSites([village,town]); lanes.update({x:0,y:0},80);
+  assert.ok(lanes.contains(73,15));
+  lanes.update({x:1300,y:0},80);
+  assert.equal(lanes.routes.size,0);
+  assert.equal(lanes.contains(73,15),false);
+  lanes.dispose(); layer.dispose();
+});

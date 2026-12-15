@@ -608,7 +608,7 @@ function syncMap(g) {
     for (const s of Object.values(g.settlements)) {
       if (s.kind === 'hideout' && (s.cleared || (s.hidden && !g.player?.known[s.id]))) continue;
       const c = g.clans[s.owner];
-      list.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, name: s.name, culture: s.culture, size: s.kind === 'town' ? s.prosperity / 5000 : s.kind === 'village' ? s.hearth / 400 : 1,
+      list.push({ id: s.id, kind: s.kind, boundTo: s.boundTo, x: s.x, y: s.y, name: s.name, culture: s.culture, size: s.kind === 'town' ? s.prosperity / 5000 : s.kind === 'village' ? s.hearth / 400 : 1,
         ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: !!s.siege, raided: g.day < s.raidedUntil, hidden: false });
     }
     // the village you are founding: stakes, timber and the first frames, growing as the work goes on

@@ -106,6 +106,9 @@
 .sk-hud__portrait canvas { width: 54px; height: 54px; }
 .sk-hud__name, .sk-hud__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-hud__sub, .sk-hud__time { color: #d3c2a2; }
+@media(min-width: 761px) and (max-width: 1450px) {
+  .sk-hud__sub { font-size: .77rem; white-space: normal; line-height: 1.06; max-height: 2.12em; }
+}
 .sk-hud__stats, .sk-hud__clock { padding: 5px 10px; gap: 7px; }
 .sk-hud__clock { min-height: 72px; }
 .sk-hud__clock .sk-btn.small { padding-inline: 8px; min-height: 32px; }

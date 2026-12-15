@@ -7,6 +7,8 @@ import * as THREE from '../vendor/three.module.js';
 export function createCommonUniforms() {
   return {
     uTime: { value: 0 },
+    uStreetArea: { value: new THREE.Vector4() },
+    uStreets: { value: null },
     uShadeDepth: { value: null },
     uShadeMatrix: { value: new THREE.Matrix4() },
     uShadeStep: { value: new THREE.Vector3() },
@@ -119,7 +121,9 @@ vec3 shade(vec3 albedo, vec3 n, float ao, float shadow) {
   float diff = clamp((ndl + 0.18) / 1.18, 0.0, 1.0);
   diff = mix(diff, smoothstep(0.08, 0.7, diff), 0.4);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
-  return albedo * (amb * ao * mix(vec3(.68,.75,.88), vec3(1.0),shadow) + uSunColor * diff * shadow * mix(1.0, ao, 0.5));
+  vec3 light = amb * ao * mix(vec3(.68,.75,.88),vec3(1.),shadow) + uSunColor * diff * shadow * mix(1.,ao,.5);
+  vec3 moon = mix(albedo,vec3(dot(albedo,vec3(.26,.57,.17))),.45);
+  return mix(albedo, moon*vec3(.61,.82,1.34), uNight)*light;
 }
 `;
 
@@ -153,6 +157,8 @@ void main() {
 const TERRAIN_FS = /* glsl */`
 ${COMMON_GLSL}
 uniform sampler2D uGround;
+uniform sampler2D uLanes;
+uniform vec4 uLaneArea;
 uniform sampler2D uStreets;
 uniform vec4 uStreetArea;
 uniform float uTint;        // realm tint strength (already zoom-weighted)
@@ -257,6 +263,18 @@ void main() {
     col = mix(col, fc, m);
   }
 
+  // Worn twin ruts and a ragged verge. The outermost texels of each
+  // camera tile fade away before the next tile takes over.
+  vec2 laneUV = (xz-uLaneArea.xy)*uLaneArea.z;
+  float margin = max(abs(laneUV.x),abs(laneUV.y));
+  if (margin < .495 && uLaneArea.w > 0.) {
+    float mask = textureLod(uLanes, laneUV+.5+(grain.rg-.5)*.00036, 0.).r;
+    float tyre = smoothstep(.71,.87,mask)*(1.-smoothstep(.87,.99,mask));
+    float amount = smoothstep(.44,.91,mask+(chips.b-.5)*.31+(d2-.5)*.31)*land*uLaneArea.w*(1.-smoothstep(.33,.49,margin));
+    vec3 clay = mix(vec3(.36,.246,.134),vec3(.23,.148,.084),tyre);
+    col = mix(col,clay*(.65+.32*d2+grain.b*.47),amount*(.51+.32*d1));
+  }
+
   // Compressed earth and lanes traced from the actual ground plan.
   vec2 roadUV = (xz - uStreetArea.xy)*uStreetArea.z + 0.5;
   float lamps = 0.0;
@@ -339,7 +357,7 @@ void main() {
 export function createTerrainMaterial(U) {
   return new THREE.ShaderMaterial({
     name: 'SancakTerrain',
-    uniforms: { ...U, uGround: { value: null }, uStreetArea: { value: new THREE.Vector4(0,0,0,0) }, uStreets: { value: null }, uTint: { value: 0 }, uDetail: { value: 1 } },
+    uniforms: { ...U, uGround: { value: null }, uLanes: { value: null }, uLaneArea: { value: new THREE.Vector4() }, uTint: { value: 0 }, uDetail: { value: 1 } },
     vertexShader: TERRAIN_VS,
     fragmentShader: TERRAIN_FS,
   });
@@ -488,7 +506,9 @@ const OBJECT_FS = /* glsl */`
 ${COMMON_GLSL}
 uniform sampler2D uAtlas;
 uniform vec3 uHighlight;   // additive highlight (hover)
-uniform float uBurn;       // 0..1 scorched (raided)
+uniform float uBurn;
+uniform sampler2D uStreets;
+uniform vec4 uStreetArea;       // 0..1 scorched (raided)
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vCol;
@@ -514,7 +534,14 @@ void main() {
   vec3 lit = shade(albedo, n, 1.0, cloudShadow(vW.xz) * sunlight(vW,n));
   float emit = vEmit > 1.5 ? 1.0 : vEmit * uNight;
   float flick = 0.85 + 0.15 * sin(uTime * 7.0 + vW.x * 3.0 + vW.z * 2.0);
-  lit += s2l(vec3(1.0, 0.70, 0.35)) * emit * 1.6 * flick;
+  if (uNight>.015 && uStreetArea.w>.01) {
+    vec2 uv = (vW.xz-uStreetArea.xy)*uStreetArea.z;
+    if (max(abs(uv.x),abs(uv.y))<.49) {
+      float flame=textureLod(uStreets,uv+.5,1.45).b;
+      lit += (albedo*.84+vec3(.022))*vec3(1.,.47,.16)*uNight*flame*mix(1.,.31,abs(n.y))*uStreetArea.w;
+    }
+  }
+  lit += s2l(vec3(1.0, 0.70, 0.35)) * emit * (1.05+.48*vnoise(vW.xz*.82)) * flick;
   lit += uHighlight;
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
