@@ -8,6 +8,7 @@ import { TROOPS, recruitsFor, troopTree, MILITIA, BANDIT_TYPES } from '../data/t
 import { GOODS, GOOD_IDS, pickVillageType, TOWN_CONSUMPTION } from '../data/goods.js';
 import { SKILL_IDS, ATTRIBUTES } from '../data/skills.js';
 import { makeGenes } from '../gfx/portrait.js';
+import { recordLand } from './annals.js';
 import { makeBanner, bannerColors } from '../gfx/heraldry.js';
 import { NOTABLE_TYPES } from '../data/flavor.js';
 
@@ -279,7 +280,7 @@ export class Game {
       const pv = v.owner && this.clans[v.owner]; if (pv) pv.fiefs = pv.fiefs.filter(f => f !== vid);
       v.owner = clan.id; clan.fiefs.push(vid);
     }
-    if (!initial) this.emit('owner', settlement);
+    if (!initial) { recordLand(this, settlement, prev, clan); this.emit('owner', settlement); }
   }
   fillGarrison(f, rng) {
     const k = this.kingdomOfSettlement(f);

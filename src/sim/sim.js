@@ -1,5 +1,8 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { lenderDay } from './lender.js';
+import { riseDaily } from './rise.js';
+import { bondsDay } from './bonds.js';
+import { housesDay } from './houses.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { revoltDay } from './unrest.js';
 import { educationDay } from './dynasty.js';
@@ -879,7 +882,12 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
-    if (g.player) educationDay(g);
+    if (g.player) {
+      educationDay(g);
+      riseDaily(g);
+      bondsDay(g);
+      housesDay(g);
+    }
     this.plagueDaily();
     if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); settlersDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();

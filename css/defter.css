@@ -1,0 +1,28 @@
+.df .sk-panel__body {padding:0;display:grid;grid-template-columns: minmax(165px,20%) minmax(0,1fr);overflow:hidden}
+.df-side,.df-page {overflow:auto;min-height:0;scrollbar-width:thin}
+.df-side {background:#120f0bb0;border-right:1px solid #c4975444;padding:.75rem 0}
+.df-side button {display:block;text-align:left;width:100%;padding:.68rem 1rem;color:var(--vellum-dim);background:none;border:0;border-left:3px solid transparent;cursor:pointer}
+.df-side button:hover,.df-side button[aria-pressed=true] {border-color:var(--gold-hi);color:#ffdfa5;background:linear-gradient(90deg,#79352abb,#67322925)}
+.df-page {padding:1.2rem;overflow-wrap:anywhere}
+.df-head {position:relative;isolation:isolate;margin-bottom:1rem;box-shadow:0 5px 12px #0005}
+.df-head>div {padding:1.4rem;min-height:clamp(128px,16vw,184px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#181715fa,#191615ac 33%,transparent 70%);text-shadow:0 2px 3px #000}
+.df-print {width:100%;height:100%;position:absolute;inset:0;z-index:-1;object-fit:cover}
+.df-head h2 {font-size:clamp(1.4rem,3vw,2.6rem);color:#ffdfa1;line-height:1.2;margin:.25rem 0}
+.df-head small {letter-spacing:.12em;color:#f2d098}
+.df-card {border:1px solid #cfa26142;background:linear-gradient(138deg,#b5894320,#140f0ac9);padding:1rem;margin:.7rem 0;min-width:0}
+.df-card h3 {color:var(--gold-hi);margin:.25rem 0}
+.df-row {display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.df-row>* {min-width:0;max-width:100%}
+.df-grid {display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.df-note {display:block;color:var(--vellum-dim);font-size:.94em}
+.df-entry {display:grid;grid-template-columns:6rem 1fr;padding:.68rem .5rem;border-bottom:1px solid #be915133;align-items:baseline}
+.df select,.df input {background:#211c17;color:var(--vellum);border:1px solid #bb925d88;padding:.44rem .6rem;font:inherit;max-width:100%;box-sizing:border-box}
+.df button {white-space:normal;max-width:100%}
+.df button:focus-visible {outline:2px solid var(--gold-hi);outline-offset:-2px}
+@media(max-width:700px){
+ .df .sk-panel__body {grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+ .df-side {display:flex;overflow:auto;padding:0;border-bottom:1px solid #c4975466}
+ .df-side button {width:auto;flex-shrink:0}
+ .df-page {padding:.7rem}
+ .df-head>div {padding:.8rem;background:linear-gradient(90deg,#151413f5,#17131150)}
+}

@@ -3,6 +3,7 @@
 // man), can turn into a duel challenge (a grudge) or a favour (gratitude), and shows in the encyclopedia.
 
 import { t as Tt } from '../i18n/index.js';
+import { familyGreeting, rememberHouse, redeemHouseFavour } from './houses.js';
 
 export const MEMORY_KINDS = {
   raided: { w: -3, say: p => (p = villageName(p)) ? Tt('{p1} köyümü yaktın. Dumanını hâlâ görüyorum.', { p1: p }) : Tt('Köyümü yaktın. Dumanını hâlâ görüyorum.'), line: p => (p = villageName(p)) ? Tt('{p1} köyünü yaktın', { p1: p }) : Tt('Köyünü yaktın') },
@@ -40,24 +41,31 @@ export function weightOf(g, h, m) {
 const villageName = p => (p || '').replace(/ köyümü$/, '');
 export function remember(g, h, kind, place) {
   if (!h || h.isPlayer || !MEMORY_KINDS[kind]) return;
-  const list = (h.memories ||= []);
+  rememberHouse(g, h, kind, place);
+  const actor = g.player?.heroId;
+  // The heir's first encounter starts a fresh personal ledger. Older
+  // witnesses' memories live on in the family account.
+  const list = (h.memories || []).filter(m => !m.actor || m.actor === actor);
+  h.memories = list;
   const same = list.find(m => m.kind === kind);
   if (same) { same.day = g.day; same.n = Math.min(3, (same.n || 1) + 1); if (place) same.place = place; }
-  else list.push({ kind, day: g.day, place: place || null, n: 1 });
+  else list.push({ kind, day: g.day, place: place || null, n: 1, actor });
+  if (same && actor) same.actor = actor;
   // keep the strongest few; old faint ones drop out
   list.sort((a, b) => Math.abs(weightOf(g, h, b)) - Math.abs(weightOf(g, h, a)));
   list.length = Math.min(list.length, MAX_MEMORIES);
 }
 
 export function memoriesOf(g, h) {
-  return (h?.memories || []).map(m => ({ ...m, w: weightOf(g, h, m) })).filter(m => Math.abs(m.w) >= 0.25)
+  return (h?.memories || []).filter(m => !m.actor || m.actor === g.player?.heroId)
+    .map(m => ({ ...m, w: weightOf(g, h, m) })).filter(m => Math.abs(m.w) >= 0.25)
     .sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
 }
 export function strongest(g, h) { return memoriesOf(g, h)[0] || null; }
 
 // The line a lord opens with when a memory outweighs the usual greeting.
 export function memoryGreeting(g, h) {
-  const m = strongest(g, h); if (!m || Math.abs(m.w) < 0.8) return null;
+  const m = strongest(g, h); if (!m || Math.abs(m.w) < 0.8) return familyGreeting(g, h);
   return Tt(MEMORY_KINDS[m.kind].say(m.place));
 }
 export function memoryLine(m) {
@@ -91,6 +99,7 @@ export function canCallFavour(g, h) {
 export function callFavour(g, h, clanGold) {
   h.favourUsed = g.day;
   const m = strongest(g, h);
+  redeemHouseFavour(g, h, m);
   h.memories = (h.memories || []).filter(x => x.kind !== m.kind);
   const gold = Math.max(200, Math.min(2000, Math.round((clanGold || 0) * 0.06)));
   return { gold, kind: m.kind };

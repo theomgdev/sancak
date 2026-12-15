@@ -1,7 +1,7 @@
 // Sancak — party roster (troops, upgrades, prisoners, companions & roles) and recruitment from notables.
 // Pure helpers are exported for tests; the DOM is touched only inside open*().
 import { t as Tt } from '../i18n/index.js';
-import { t as T, tx as TXp } from '../i18n/index.js';
+import { t as T, tx as TXp, locale } from '../i18n/index.js';
 import { TROOPS, TROOP_CLASSES, CLASS_NAMES } from '../data/troops.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
@@ -268,6 +268,10 @@ export function openParty(ctx) {
     if (vets.length) {
       compBox.append(el('div.sk-section', {}, 'Adlı kıdemliler'), el('div.pt-vets', {}, vets.map(v => el('div.pt-vet' + (v.scar ? '.scar' : ''), { tip: veteranTip(v) },
         el('b', {}, veteranTitle(v)), el('span.muted', {}, (' ' + Tt('· {p1} · {p2} savaş', { p1: TXp(TROOPS[v.troop]?.name || ''), p2: v.battles }))), v.scar ? el('span.pt-vet__s', {}, ` · ${SCARS[v.scar].name}`) : null))));
+    }
+    if (ctx.openDefter && (vets.length || g.player.riseHeroes?.length)) {
+      compBox.append(el('button.sk-btn.small', { onclick: () => { pan.close(); ctx.openDefter('rise'); } },
+        locale().startsWith('en') ? 'Veterans · Oaths and grants' : 'Gaziler · Yemin ve dirlik'));
     }
     if (hasDog(g)) { const d = g.player.dog; compBox.append(el('div.sk-section', {}, 'Köpek'), el('div.pt-vets', {}, el('div.pt-vet', { tip: 'Gece biraz daha uzağı sezersin, avda iz bulur, haydutlar köpekli ordugâha daha zor yanaşır. Bölüğe küçük bir moral.' }, el('b', {}, d.name), el('span.muted', {}, (' ' + Tt('· {p1} · {p2} köyünden', { p1: d.look, p2: d.from })))))); }
     const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(h => h && h.alive !== false);

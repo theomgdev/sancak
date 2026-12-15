@@ -1,6 +1,7 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { t as Tt, tx as TXe } from '../i18n/index.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
+import { witness, loseRelic } from '../sim/annals.js';
 import { el, choice, panel, toast, fmt, canvasCopy, clear, esc } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dogAfterBattle } from '../sim/hunt.js';
@@ -359,6 +360,7 @@ async function aftermath(ctx, q, result, side, extra) {
     // a deed the bards can sing: where, against whom, how many fell
     { const near = g.settlementsNear(p.x, p.y, 60, ['town', 'castle', 'village'])[0];
       (g.player.deeds ||= []).push({ day: g.day, kind: 'victory', place: near?.name || '', foe: partyName(g, q), count: (enemyTotals.killed || 0) + (enemyTotals.wounded || 0), strong: partyPower(q, g) > partyPower(p, g) });
+      witness(g, near?.name, partyName(g, q));
       if (g.player.deeds.length > 30) g.player.deeds.shift(); }
     addRenown(g, result.renown || 1);
     if (q.kind === 'bandit') {
@@ -446,6 +448,7 @@ export async function playerCaptured(ctx, q, opts = {}) {
   if (g.player.escort) ctx.caravanLost && ctx.caravanLost('beaten');
   const goldLost = Math.round(g.player.gold * 0.4);
   g.player.gold -= goldLost;
+  loseRelic(g,q);
   const capRng = new RNG(hash(g.seed, g.day, Math.floor(g.hour), Math.round(p.x), Math.round(p.y)));
   const days = capRng.int(2, 5);
   p.troops = p.troops.filter(() => false);

@@ -1,5 +1,6 @@
 // Sancak — boot, main loop, map wiring and HUD.
 import { insignia } from './ui/insignia.js';
+import { recordDeed } from './sim/annals.js';
 import { t as Tt, tx as TXm } from './i18n/index.js';
 import { plagued, setQuarantine } from './sim/plague.js';
 import { featureHere } from './world/features.js';
@@ -69,6 +70,7 @@ ctx.openRecruit = async (s) => (await lazy.recruit())(ctx, s);
 ctx.openClan = async () => (await lazy.clan())(ctx);
 ctx.openKingdom = async () => (await lazy.kingdom())(ctx);
 ctx.openChronicle = async () => (await lazy.chronicle())(ctx);
+ctx.openDefter = async key => (await import('./ui/defter.js')).openDefter(ctx,key);
 ctx.openArmy = async () => (await lazy.army())(ctx);
 ctx.openQuests = () => openQuests(ctx);
 ctx.offerQuest = (giver) => offerQuest(ctx, giver);
@@ -207,6 +209,7 @@ async function newGame(auto = false, difficulty = 1) {
       recomputePower(g, h);
       if (res.renown) addRenown(g, res.renown);
       g.player.known[town.id] = true;
+      recordDeed(g, h.name + ', ' + town.name + ' kapılarında ilk sancağını dikti.', h.name + ' raised a first banner at the gates of ' + town.name + '.', h.id, 'reign');
       g.notify(Tt('{p1}, {p2} kapılarında yolculuğuna başlıyor.', { p1: h.name, p2: town.name }), 'good');
       g.chronicle(Tt('{p1} adında genç bir maceraperest, {p2} yakınlarında ilk sancağını dikti.', { p1: h.name, p2: town.name }));
       startGame(g);
@@ -696,7 +699,7 @@ const hud = {
         menuBtn('I', 'Envanter', () => ctx.openInventory(), 'inv'), menuBtn('C', 'Karakter', () => ctx.openCharacter()), menuBtn('P', 'Bölük', () => ctx.openParty()),
         menuBtn('Q', 'Görevler', () => ctx.openQuests()), menuBtn('L', 'Hanedan', () => ctx.openClan()),
         menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('O', 'Ordu', () => ctx.openArmy()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
-        menuBtn('J', 'Vakayiname', () => ctx.openChronicle()), menuBtn('Esc', 'Ayarlar', () => openSettings())),
+        menuBtn('B', 'Defter', () => ctx.openDefter(), 'book'), menuBtn('Esc', 'Ayarlar', () => openSettings())),
       el('button.sk-scenic-return', { onclick: () => setScenic(false) }, 'Haritaya dönmek için dokun veya Esc tuşuna bas'),
       this.saveMark = el('div.sk-hud__save', { role: 'status' }, 'Kaydedildi'),
       this.region = el('div.sk-hud__region'),
@@ -939,6 +942,7 @@ addEventListener('keydown', e => {
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
   else if (k === 'c') ctx.openCharacter(); else if (k === 'p') ctx.openParty(); else if (k === 'n') ctx.openEncyclopedia();
   else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'o') ctx.openArmy(); else if (k === 'j') ctx.openChronicle();
+  else if (k === 'b') ctx.openDefter();
   else if (k === 'q') ctx.openQuests(); else if (k === 't') toggleWait();
   else if (e.key === 'Escape') openSettings();
   else if (k === 'f') centerOnParty();

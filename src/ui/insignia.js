@@ -1,5 +1,6 @@
 // Linework for the campaign desk. All paths share a 24-unit brass die.
 const paths = {
+  B: 'M5 3h14v18H5q-2-1-2-3V6q0-3 2-3Zm2 0v18M3 18q0-1 2-1h14M13 6l3 4-3 4-3-4Z',
   I: 'M3 10 5 6h14l2 4v10H3ZM8 6V4q4-3 8 0v2M3 11q9 4 18 0M10 12v4h4v-4M6 7v5m12-5v5',
   C: 'M9 13q-6-10 3-10t3 10l1 2 5 2 1 4H2l1-4 5-2ZM9 14l3 4 3-4M7 7q5-2 10 0M7 16l3 5m7-5-3 5',
   P: 'M8 18q0-6 4-6t4 6v3H8ZM10 7a2.5 3 0 1 0 5 0 2.5 3 0 1 0-5 0M3 10a2 2.5 0 1 0 4 0 2 2.5 0 1 0-4 0M6 19H2q-1-6 5-5M17 10a2 2.5 0 1 0 4 0 2 2.5 0 1 0-4 0M18 19h4q1-6-5-5',

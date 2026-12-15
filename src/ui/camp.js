@@ -1,5 +1,5 @@
 // One evening at the camp fire: a card, two or three answers, and what came of it.
-import { choice, toast, fmt } from './ui.js';
+import { choice, toast, fmt, esc } from './ui.js';
 import { playerHero, playerParty, addTrait, changeRelation, giveSkillXp, addRenown } from '../sim/player.js';
 import { removeTroops, addTroops, troopCount } from '../sim/game.js';
 import { recruitsFor } from '../data/troops.js';
@@ -8,10 +8,27 @@ import { pickCampEvent, markCampEvent } from '../sim/camp.js';
 import { veteransOf, veteranTitle } from '../sim/veterans.js';
 import { FOOD_IDS } from '../data/goods.js';
 import { rivalPair, RIFTS } from '../sim/standing.js';
-import { tx, t as T } from '../i18n/index.js';
+import { tx, t as T, locale } from '../i18n/index.js';
+import { bondRows, campBond, talkStatus, talkTogether } from '../sim/bonds.js';
 
 export async function runCampEvent(ctx) {
   const g = ctx.g, p = playerParty(g), me = playerHero(g);
+  const risk = bondRows(g).find(({ r }) => r.warning && !r.warning.asked && talkStatus(g, r) === 'ready');
+  if (risk) {
+    const { r, a, b } = risk, h = g.heroes[r.warning.id], other = h === a ? b : a;
+    const say = (tr, en) => locale().startsWith('en') ? en : tr;
+    r.warning.asked = true;
+    g.player.lastCampEvent = g.day;
+    const text = h.name + say(' heybesini topluyor. “', ' is packing. “') + other.name +
+      say(' ile yan yana yürümeye artık takatim kalmadı.”', ' and I can no longer travel together.”');
+    const answer = await choice(say('Yol ayrımı', 'A parting of ways'), '<p>' + esc(text) + '</p>', [
+      { label: say('İkisini de dinle ve barıştır', 'Hear both sides and make peace'), value: 'peace', primary: true },
+      { label: say('Şimdilik karışma', 'Leave it for now'), value: 'later' },
+    ], { cls: 'sk-enc' });
+    if (answer === 'peace' && talkTogether(g, r.a, r.b)) toast(say('Helalleştiler. İkisi de kalıyor.', 'They made peace. Both will stay.'), 'good');
+    ctx.refresh?.();
+    return;
+  }
   const rng = new RNG(hash(g.day, 77, troopCount(p)));
   const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive !== false && c?.party !== 'away');
   const vets = veteransOf(g);
@@ -41,6 +58,7 @@ export async function runCampEvent(ctx) {
   if (fx.relComp) for (const x of pair) changeRelation(g, x, fx.relComp);
   if (fx.sideA) { changeRelation(g, pair[0], fx.sideA); changeRelation(g, pair[1], -fx.sideA); }
   if (fx.sideB) { changeRelation(g, pair[1], fx.sideB); changeRelation(g, pair[0], -fx.sideB); }
+  campBond(g, pair, e.id, fx);
   if (fx.xp) for (const t of p.troops) t.xp = (t.xp || 0) + fx.xp;
   if (fx.food) { const inv = g.player.inventory.goods; for (let n = 0; n < Math.abs(fx.food); n++) { const f = FOOD_IDS.find(id => (inv[id] || 0) > 0); if (f) { inv[f]--; if (!inv[f]) delete inv[f]; } } }
   if (fx.skill) giveSkillXp(g, fx.skill[0], fx.skill[1]);

@@ -4,6 +4,7 @@ import { t as T, locale } from '../i18n/index.js';
 import { catchSickness, healMul, SICK_DAYS } from './plague.js';
 import { holdings, holdingsIncome, holdingsDaily, HOLDINGS } from './homestead.js';
 import { veteranMorale } from './veterans.js';
+import { relicMorale, succession } from './annals.js';
 import { attirePriceMul } from './attire.js';
 import { marketDayMul } from './faith.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
@@ -417,6 +418,7 @@ export function moraleBreakdown(g, sim) {
   if (g.player.recentLosses) rows.push(['Son yenilgiler', -Math.min(25, g.player.recentLosses * 8)]);
   const val = playerHero(g).traits.valor || 0; if (val) rows.push(['Ünün', val * 3]);
   rows.push(...cheerRows(g));
+  if (relicMorale(g)) rows.push([locale().startsWith('en') ? 'Heirloom' : 'Hanedan yadigârı', relicMorale(g)]);
   const fm = femaleCompanionMorale(g); if (fm) rows.push(['Aranızdaki kadınlar', fm]);
   if (isPitched(g)) rows.push(['Ordugâh', CAMP_MORALE]);
   if (hasDog(g)) rows.push([Tt('Köpeğin {p1}', { p1: g.player.dog.name }), DOG_MORALE]);
@@ -572,6 +574,7 @@ export function succeed(g, sim, heir) {
   g.player.heroId = heir.id; c.leader = heir.id; p.leader = heir.id;
   if (g.player.army?.length) disperseArmy(g); // the host was sworn to the dead
   g.player.heirs = (g.player.heirs || 0) + 1;
+  succession(g, dead, heir);
   g.chronicle(Tt('{p1} öldü. {p2} sancağını {p3} devraldı.', { p1: dead?.name || 'Hanedan reisi', p2: c.name, p3: heir.name }));
   return true;
 }
