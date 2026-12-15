@@ -99,13 +99,29 @@ test('reading the tells is worth it: a careful reader wins far more often than a
   assert.ok(smart / N > 0.68 && smart / N < 0.95, 'a reader should be favoured, not certain: ' + smart / N);
 });
 
+test('the bookmaker never offers a sure thing: a heavy favourite gets no price rather than a winning one', () => {
+  for (const p of [0.5, 0.7, 0.8, 0.82, 0.9, 0.97, 0.999]) {
+    const o = Math.floor(Math.min(T.HOUSE / p, 8) * 10 + 1e-9) / 10;
+    assert.ok(T.HOUSE / p < T.MIN_PRICE || o * p <= T.HOUSE + 1e-9, String(p));
+  }
+  // over many fields no offered price ever has a positive expectation
+  for (let seed = 1; seed < 9; seed++) {
+    const { g, s } = setup(seed); const t = T.createTourney(g, s, { luck: seed });
+    for (const [a, b] of T.pairs(t)) { const p = T.winChance(t, a, b), [pa, pb] = T.oddsPair(t, a, b); if (pa) assert.ok(pa * p < 1); if (pb) assert.ok(pb * (1 - p) < 1); }
+  }
+});
+
 test('the bookmaker: prices are sane, his house edge holds, and he prices your own skill whichever side you stand', () => {
   const { g, s } = setup(); const t = T.createTourney(g, s, { luck: 9 });
   const me = T.meOf(t);
   for (const [a, b] of T.pairs(t)) {
     const [pa, pb] = T.oddsPair(t, a, b);
-    assert.ok(pa >= 1.08 && pa <= 8 && pb >= 1.08 && pb <= 8);
-    assert.ok(1 / pa + 1 / pb > 1, 'the house always keeps a margin');
+    const p = T.winChance(t, a, b);
+    for (const [o, q] of [[pa, p], [pb, 1 - p]]) {
+      assert.ok(o === 0 || (o >= T.MIN_PRICE && o <= 8), 'price ' + o);
+      // no side is a good bet by the house's own reckoning: the expected return stays under the stake
+      if (o) assert.ok(o * q <= T.HOUSE + 1e-9, 'edge ' + o + ' at ' + q);
+    }
   }
   const opp = T.playerPair(t).find(e => !e.isMe);
   const p1 = T.winChance(t, me, opp), p2 = T.winChance(t, opp, me);
@@ -135,4 +151,15 @@ test('every name the player reads is there: stances, specials, tells, rounds', (
   }
   assert.equal(T.ROUND_NAMES.length, 5);
   for (const f of [0, 10, 30, 50, 70, 90]) assert.ok(T.favourWord(f));
+});
+
+test('two fighters never wear the same colour in one bout', () => {
+  const pal = ['#7a1f1f', '#2e4a6b', '#3f5a2e', '#b8903e', '#5a2a5e', '#a8452a', '#1f5f63', '#6b2a2a', '#2f6e5a', '#8a2f22', '#c49a3a', '#3b2a4a'];
+  for (const a of pal) for (const b of pal) {
+    const [ca, cb] = T.sideColours(a, b);
+    assert.equal(ca, a, 'the left keeps his own');
+    if (a === b) assert.notEqual(cb, a);
+  }
+  assert.deepEqual(T.sideColours('#7a1f1f', '#2e4a6b'), ['#7a1f1f', '#2e4a6b'], 'far colours are left alone');
+  assert.notEqual(T.sideColours('#7a1f1f', '#8a2f22')[1], '#8a2f22', 'two reds are parted');
 });

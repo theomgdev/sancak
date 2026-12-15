@@ -50,6 +50,14 @@ export const DISCIPLINES = {
     special: { id: 'sweep', name: 'Savurma', vs: { aggr: 1.15, bal: 1.9, cau: 0.6 }, tell: 'Kılıcını omzuna yatırmış, gövdesini büküyor.',
       desc: 'Kılıcı bütün gövdenle yatay savurursun. Yerinde sağlam duranın kalkanını kenara atar; geri çekilen boşa düşürür.' } },
 };
+// two fighters in the sand must be told apart at a glance: when their colours are near, the right-hand one takes
+// the palette colour that stands farthest from the left-hand one's, for that bout only
+const rgbOf = h => { const n = parseInt(String(h || '#777777').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const colourGap = (x, y) => { const a = rgbOf(x), b = rgbOf(y), r = (a[0] + b[0]) / 2; return Math.sqrt((2 + r / 256) * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + (2 + (255 - r) / 256) * (a[2] - b[2]) ** 2); };
+export function sideColours(ca, cb) {
+  if (colourGap(ca, cb) >= 110) return [ca, cb];
+  return [ca, PALETTE.reduce((best, c) => colourGap(ca, c) > colourGap(ca, best) ? c : best, PALETTE[0])];
+}
 export const disciplineFor = s => DISCIPLINES[s?.culture] || DISCIPLINES.empire;
 
 // what a fighter does before he moves: an honest tell most of the time, a feint now and then. What can be read
@@ -273,7 +281,10 @@ export function winChance(T, a, b, n = 160) {
   return clamp(wins / n, 0.03, 0.97);
 }
 export const HOUSE = 0.88;
-const price = p => Math.round(clamp(HOUSE / p, 1.08, 8) * 10) / 10;
+// rounded down, so the shown price never beats the house's reckoning; a side so sure that the house could pay no
+// more than 1.1 for it gets no price at all, for at the floor the edge would turn into the bettor's
+export const MIN_PRICE = 1.1;
+const price = p => { const x = HOUSE / Math.max(p, 1e-6); return x < MIN_PRICE ? 0 : Math.floor(Math.min(x, 8) * 10 + 1e-9) / 10; };
 export function odds(T, a, b) { return price(winChance(T, a, b)); }
 // both sides of a bout from one reckoning, so the two prices agree with each other
 export function oddsPair(T, a, b) { const p = winChance(T, a, b); return [price(p), price(1 - p)]; }

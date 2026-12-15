@@ -15,7 +15,7 @@ import { renderShield } from '../gfx/heraldry.js';
 import { RNG } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
 import {
-  createTourney, pairs, newBout, intent, exchange, advance, oddsPair, stakeSteps, canMove, honesty, autoBout,
+  createTourney, pairs, newBout, sideColours, intent, exchange, advance, oddsPair, stakeSteps, canMove, honesty, autoBout,
   STANCES, STANCE_IDS, SPECIAL_COST, EXHAUSTED, MAX_EXCHANGES, ROUND_NAMES, renownFor, favourWord, moveName, isSpecial, playerIn, meOf,
 } from '../sim/tourney.js';
 
@@ -62,8 +62,12 @@ export function runTournament(ctx, s) {
       const say = (t, cls = '') => { E.log.prepend(el('div.tn-l', { class: cls }, t)); while (E.log.children.length > 80) E.log.lastChild.remove(); };
       function drawBracket(focus = []) {
         clear(E.bracket);
+        // every round stays in view: rounds already fought narrow to make room, the one being fought and the ones
+        // ahead keep their width, so a five-column tree still fits the side panel
+        const cur = T.done ? T.rounds.length - 1 : T.round;
+        E.bracket.style.gridTemplateColumns = T.rounds.map((_, i) => i < cur ? 'minmax(0, .78fr)' : 'minmax(0, 1fr)').join(' ');
         T.rounds.forEach((ids, i) => {
-          const col = el('div.tn-col', {}, el('div.tn-colh', {}, ROUND_NAMES[i]));
+          const col = el('div.tn-col', { class: i < cur ? 'past' : '' }, el('div.tn-colh', {}, ROUND_NAMES[i]));
           for (let k = 0; k < ids.length; k += 2) {
             const pair = el('div.tn-pair', { class: focus.some(f => ids.slice(k, k + 2).includes(f)) ? 'now' : '' });
             for (const id of ids.slice(k, k + 2)) {
@@ -76,9 +80,14 @@ export function runTournament(ctx, s) {
         });
         E.round.textContent = T.done ? Tt('Şampiyon belli oldu') : Tt(ROUND_NAMES[T.round]);
       }
+      // the colours two fighters wear for one bout, so that the pair can be told apart in the sand
+      const tint = new Map();
+      function pairUp(a, b) { tint.clear(); if (a && b) tint.set(b.id, sideColours(a.color, b.color)[1]); }
+      const dressed = e => e && tint.has(e.id) && tint.get(e.id) !== e.color ? { ...e, color: tint.get(e.id) } : e;
+      function stage(a, b, opts) { return sc.setFighters(dressed(a), dressed(b), T.disc, opts); }
       function plate(side, e, b, i) {
         clear(side); if (!e) { side.hidden = true; return; }
-        side.hidden = false; side.style.setProperty('--side', e.color);
+        side.hidden = false; side.style.setProperty('--side', tint.get(e.id) || e.color);
         side.classList.toggle('is-me', !!e.isMe);
         const hp = b ? b.hp[i] : 100, br = b ? b.st[i] : 100, used = b ? b.used[i] : false;
         side.append(el('div.tn-face', {}, faceOf(e, 64)),
@@ -103,8 +112,9 @@ export function runTournament(ctx, s) {
       function betBlock() {
         const list = [];
         for (const [a, b] of pairs(T)) {
-          if (a.isMe || b.isMe) { const o = a.isMe ? b : a, [om] = oddsPair(T, meOf(T), o); list.push({ who: meOf(T), vs: o, odds: om }); continue; }
-          const [oa, ob] = oddsPair(T, a, b); list.push({ who: a, vs: b, odds: oa }, { who: b, vs: a, odds: ob });
+          // the house prices no side it is too sure of (odds 0): there is nothing to win on it
+          if (a.isMe || b.isMe) { const o = a.isMe ? b : a, [om] = oddsPair(T, meOf(T), o); if (om) list.push({ who: meOf(T), vs: o, odds: om }); continue; }
+          const [oa, ob] = oddsPair(T, a, b); if (oa) list.push({ who: a, vs: b, odds: oa }); if (ob) list.push({ who: b, vs: a, odds: ob });
         }
         if (!betOn || !list.some(x => x.who === betOn.who)) betOn = list[0] || null;
         const steps = stakeSteps(T, g.player.gold);
@@ -137,8 +147,8 @@ export function runTournament(ctx, s) {
           opp = mine[0].isMe ? mine[1] : mine[0];
           sc.say(T.round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1} başlıyor', { p1: Tt(ROUND_NAMES[T.round]) }));
           drawBracket([meOf(T).id, opp.id]);
-          plate(E.left, meOf(T), null, 0); plate(E.right, opp, null, 1);
-          sc.setFighters(meOf(T), opp, T.disc, { walk: false });
+          pairUp(meOf(T), opp); plate(E.left, meOf(T), null, 0); plate(E.right, opp, null, 1);
+          stage(meOf(T), opp, { walk: false });
           ctl(el('div.tn-opp', {}, el('b', {}, opp.name), el('span', {}, ` · ${Tt('Güç {p1}', { p1: opp.power })} (${Tt('sen')} ${meOf(T).power}) · ${Tt(leaning(opp))} · ${Tt(guileWord(opp))}`)),
             betBlock(),
             el('div.tn-acts', {}, btn('Meydana çık', startBout, 'primary', 'Enter')));
@@ -146,8 +156,8 @@ export function runTournament(ctx, s) {
           // out of it: watch from the stands, wager on the others
           const ps = pairs(T); const head = ps.slice().sort((x, y) => (y[0].power + y[1].power) - (x[0].power + x[1].power))[0];
           sc.say(Tt('{p1}: tribünden izliyorsun', { p1: Tt(ROUND_NAMES[T.round]) }));
-          plate(E.left, head[0], null, 0); plate(E.right, head[1], null, 1);
-          sc.setFighters(head[0], head[1], T.disc, { walk: false });
+          pairUp(head[0], head[1]); plate(E.left, head[0], null, 0); plate(E.right, head[1], null, 1);
+          stage(head[0], head[1], { walk: false });
           ctl(el('div.tn-opp', {}, Tt('Elendin; ama meydan seni hâlâ eğlendirebilir.')), betBlock(),
             el('div.tn-acts', {}, btn('Turu izle', watchRound, 'primary', 'Enter'), btn('Sona atla', skipToEnd)));
         }
@@ -160,7 +170,7 @@ export function runTournament(ctx, s) {
         const m = meOf(T); bout = newBout(T, m, opp); wonEx = 0;
         say(fill(rng.pick(TOURNAMENT_LINES.round), { round: T.round + 1, a: opp.name, b: m.name }), 'big'); // a comes in from the right
         ctl(el('div.tn-wait', {}, 'Meydana çıkıyorsunuz…'));
-        await sc.setFighters(m, opp, T.disc, { walk: true });
+        pairUp(m, opp); await stage(m, opp, { walk: true });
         busy = false; bout.bet = myBet; nextExchange();
         if (leaveAsked) leave();
       }
@@ -229,13 +239,13 @@ export function runTournament(ctx, s) {
         const ps = pairs(T);
         const watched = myBet ? ps.find(p => p.includes(myBet.who)) : ps.slice().sort((x, y) => (y[0].power + y[1].power) - (x[0].power + x[1].power))[0];
         const [a, b] = watched;
-        plate(E.left, a, null, 0); plate(E.right, b, null, 1); drawBracket([a.id, b.id]);
+        pairUp(a, b); plate(E.left, a, null, 0); plate(E.right, b, null, 1); drawBracket([a.id, b.id]);
         say(fill(rng.pick(TOURNAMENT_LINES.round), { round: T.round + 1, a: b.name, b: a.name }), 'big');
         let fast = false;
         // this one button works while the bout plays: it only hurries the picture
         const hurry = el('button.tn-btn', { type: 'button', onclick: () => { fast = true; hurry.disabled = true; } }, el('span', {}, 'Hızlandır'));
         ctl(el('div.tn-wait', {}, Tt('{p1} ile {p2} meydanda', { p1: a.name, p2: b.name })), el('div.tn-acts', {}, hurry));
-        await sc.setFighters(a, b, T.disc, { walk: true });
+        await stage(a, b, { walk: true });
         const bt = newBout(T, a, b);
         while (!bt.over && !closing) {
           const ia = intent(T, bt, 0), ib = intent(T, bt, 1);
@@ -257,8 +267,8 @@ export function runTournament(ctx, s) {
         if (finished) return; finished = true; st = 'done';
         const champ = T.champion, m = meOf(T);
         drawBracket(); favour();
-        plate(E.left, champ, null, 0); plate(E.right, null);
-        sc.setFighters(champ, null, T.disc, { walk: false });
+        pairUp(champ, null); plate(E.left, champ, null, 0); plate(E.right, null);
+        stage(champ, null, { walk: false });
         sc.say(fill(rng.pick(TOURNAMENT_LINES.champion), { town: s.name, a: champ.name }));
         const box = E.results; clear(box); box.hidden = false;
         const rows = [];

@@ -88,7 +88,9 @@
 .tourney-root .tn-side { right: 18px; }
 .tourney-root h3 { margin: 0; padding: 10px 14px 6px; font-family: var(--t-display); font-weight: normal; font-variant: small-caps; letter-spacing: .12em; font-size: 16px; color: var(--t-goldh); display: flex; gap: 10px; align-items: center; }
 .tourney-root h3::before, .tourney-root h3::after { content: ""; flex: 1; border-top: 1px solid rgba(184,144,62,.45); }
-.tourney-root .tn-br { flex: 1; min-height: 0; overflow: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); gap: 6px; padding: 0 10px 10px; scrollbar-width: thin; }
+.tourney-root .tn-br { flex: 1; min-height: 0; overflow: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding: 0 10px 10px; scrollbar-width: thin; }
+.tourney-root .tn-col.past .tn-ent { font-size: 11.5px; }
+.tourney-root .tn-col.past .tn-colh { font-size: 9.5px; letter-spacing: .08em; }
 .tourney-root .tn-col { display: flex; flex-direction: column; justify-content: space-around; gap: 4px; min-width: 0; }
 .tourney-root .tn-colh { font-family: var(--t-display); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--t-veld); text-align: center; padding-bottom: 2px; }
 .tourney-root .tn-pair { display: grid; gap: 1px; padding: 2px; border-left: 2px solid rgba(184,144,62,.28); }
