@@ -119,6 +119,7 @@ export class Game {
     for (const s of [...towns, ...castles, ...villages, ...hideouts]) {
       const st = this.makeSettlement(s, rng, k);
       this.settlements[st.id] = st;
+      this._sgrid = null;
       if (st.kind === 'town' || st.kind === 'castle') fiefs.push(st);
     }
     // bind villages to nearest fief of same realm
@@ -388,8 +389,8 @@ export class Game {
   settlementsNear(x, y, r, kinds = null) {
     const out = [];
     const C = 128;
-    if (!this._sgrid || this._sgridN !== Object.keys(this.settlements).length) {
-      this._sgrid = new Map(); this._sgridN = Object.keys(this.settlements).length;
+    if (!this._sgrid) {
+      this._sgrid = new Map();
       for (const s of Object.values(this.settlements)) { const k = Math.floor(s.x / C) + ',' + Math.floor(s.y / C); let a = this._sgrid.get(k); if (!a) this._sgrid.set(k, a = []); a.push(s); }
     }
     const i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((y - r) / C), j1 = Math.floor((y + r) / C);

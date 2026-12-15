@@ -62,7 +62,8 @@ export class World {
     this.bridgesOut = new Set(); this.bridgeVersion = 0; // sites whose bridge a flood has carried away (set from the game)
     this._realmCache = new Map();
     this._siteCache = new Map();
-    this._riverGradients = new Map();
+    // Direct-mapped tile cache. Tags prevent distant cells colliding on long voyages.
+    this._riverGradients = new Float64Array(256 * 256 * 3);
   }
 
   // --- terrain -----------------------------------------------------------
@@ -86,14 +87,13 @@ export class World {
   // Approximate world-space river distance from the local rate of change.
   // Bilinear interpolation keeps the width continuous across cache cells.
   riverGradient(i, j) {
-    const key = i + ',' + j, cache = this._riverGradients;
-    if (cache.has(key)) return cache.get(key);
+    const key = ((i & 255) + ((j & 255) << 8)) * 3, cache = this._riverGradients;
+    if (cache[key] === i && cache[key+1] === j && cache[key+2]) return cache[key+2];
     const x = i * 24, y = j * 24;
     const dx = this.signedRiver(x+14,y) - this.signedRiver(x-14,y);
     const dy = this.signedRiver(x,y+14) - this.signedRiver(x,y-14);
     const value = Math.hypot(dx,dy) / 28;
-    if (cache.size > 32000) cache.clear();
-    cache.set(key, value);
+    cache[key] = i; cache[key+1] = j; cache[key+2] = value;
     return value;
   }
   riverRate(x, y) {

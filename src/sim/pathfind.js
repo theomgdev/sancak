@@ -71,11 +71,15 @@ export class PathFinder {
     let n = 0, bestK = key(sx, sy), bestH = h(sx, sy);
     const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     while (open.size && n++ < maxNodes) {
-      const [, ci, cj] = open.pop();
+      const [score, ci, cj] = open.pop();
       const ck = key(ci, cj);
       if (ci === gx && cj === gy) { bestK = ck; break; }
       const gc = g.get(ck);
-      const hh = h(ci, cj); if (hh < bestH) { bestH = hh; bestK = ck; }
+      const hh = h(ci, cj);
+      // A better route can enqueue the same cell twice. Do not expand
+      // superseded entries, but retain the same bounded search horizon.
+      if (score > gc + hh) continue;
+      if (hh < bestH) { bestH = hh; bestK = ck; }
       for (const [di, dj, c] of NB) {
         const ni = ci + di, nj = cj + dj;
         const sp = this.cellSpeed(ni, nj); if (sp <= 0) continue;
@@ -93,8 +97,8 @@ export class PathFinder {
     // string pulling
     const out = []; let cx = x0, cy = y0, i = 0;
     while (i < pts.length) {
-      let j = pts.length - 1;
-      while (j > i && !(j - i < 24 && this.clearLine(cx, cy, pts[j][0], pts[j][1]))) j--;
+      let j = Math.min(pts.length - 1, i + 23);
+      while (j > i && !this.clearLine(cx, cy, pts[j][0], pts[j][1])) j--;
       out.push(pts[j]); cx = pts[j][0]; cy = pts[j][1]; i = j + 1;
     }
     const fallback = this.cellSpeed(gx, gy) > 0 ? goalPt : [x0, y0];

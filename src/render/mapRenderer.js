@@ -7,6 +7,7 @@ import { HEIGHT_SCALE, TerrainManager, SpatialIndex, makeFieldFn } from './terra
 import { VegetationManager } from './vegetation.js';
 import { SettlementLayer, settlementRadius } from './settlementMeshes.js';
 import { PartyLayer } from './parties.js';
+import { Streets } from './streets.js';
 import { SunShadows } from './sunShadows.js';
 import { SkyDome, WeatherSystem, skyState } from './sky.js';
 import { BridgeLayer } from './bridgeMeshes.js';
@@ -70,6 +71,7 @@ export class MapRenderer {
     this.atlas = getAtlasTexture();
     this.terrainMat = createTerrainMaterial(this.U);
     this.terrainMat.uniforms.uGround.value = groundTexture(world.seed);
+    this.streets = new Streets(this.terrainMat);
     this.waterMat = createWaterMaterial(this.U);
 
     // ground height in three.js Y (water surface at 0)
@@ -220,7 +222,8 @@ export class MapRenderer {
     cam.getWorldDirection(this._camDir);
     this.terrain.update(camPos, target, range, this.rig.targetY, deadline, this._camDir);
     const windAngle = Math.atan2(this.U.uWind.value.y, this.U.uWind.value.x);
-    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, target);
+    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, { x: target.x, y: target.y, zoom: dist });
+    this.streets.update(this.settlements, target, dist);
     this.veg.update(cam, target, dist, deadline);
     this.parties.update(dt, dist);
     this.bridges.update(camPos);
@@ -307,6 +310,7 @@ export class MapRenderer {
     this.terrain.dispose(); this.veg.dispose(); this.settlements.dispose(); this.parties.dispose(); this.bridges.dispose();
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
+    this.streets.dispose();
     this.terrainMat.uniforms.uGround.value.dispose();
     this.terrainMat.dispose(); this.waterMat.dispose();
     if (this.renderer) {

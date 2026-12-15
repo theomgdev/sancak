@@ -153,6 +153,8 @@ void main() {
 const TERRAIN_FS = /* glsl */`
 ${COMMON_GLSL}
 uniform sampler2D uGround;
+uniform sampler2D uStreets;
+uniform vec4 uStreetArea;
 uniform float uTint;        // realm tint strength (already zoom-weighted)
 uniform float uDetail;      // 0..1, fades fine detail when far
 varying vec3 vW;
@@ -255,6 +257,20 @@ void main() {
     col = mix(col, fc, m);
   }
 
+  // Compressed earth and lanes traced from the actual ground plan.
+  vec2 roadUV = (xz - uStreetArea.xy)*uStreetArea.z + 0.5;
+  float lamps = 0.0;
+  if (uStreetArea.w > .001 && max(abs(roadUV.x-.5),abs(roadUV.y-.5)) < .499) {
+    vec4 plan = textureLod(uStreets,roadUV + (grain.rg-.5)*.002,0.0);
+    float amount = uStreetArea.w * land;
+    float road = smoothstep(.19,.88,plan.r + (chips.b-.49)*.32);
+    vec3 earth = mix(vec3(.19,.129,.067),vec3(.35,.255,.148),d2);
+    col = mix(col,earth*(.72 + .51*grain.b),amount * plan.a * .72);
+    col = mix(col,earth * (.85+chips.b*.55),road * amount * .94);
+    col *= 1.0 - plan.g * amount * .67;
+    lamps = plan.b * amount;
+  }
+
   // rock on steep slopes and high peaks
   vec3 rock = mix(s2l(vec3(0.36, 0.34, 0.31)), s2l(vec3(0.56, 0.53, 0.48)), d2);
   float layer = h*.85 + d1*5.2 + d2*.35 + xz.x*.055;
@@ -299,6 +315,7 @@ void main() {
   vec3 viewDir = normalize(cameraPosition-vW);
   float varnish = max(wetLine, uWet * (.25 + .75*meadow)) * (1.0 - clamp(snow,0.0,1.0));
   lit += uSunColor * sh * varnish * pow(max(0.0,dot(viewDir, reflect(-uSunDir,n))),42.0)*.36;
+  lit += vec3(.82,.344,.089) * lamps * uNight * (1.0 + .055*sin(uTime*4.0 + xz.x));
   // snow sparkle / rim
   lit += snow * uSunColor * 0.05;
 
@@ -322,7 +339,7 @@ void main() {
 export function createTerrainMaterial(U) {
   return new THREE.ShaderMaterial({
     name: 'SancakTerrain',
-    uniforms: { ...U, uGround: { value: null }, uTint: { value: 0 }, uDetail: { value: 1 } },
+    uniforms: { ...U, uGround: { value: null }, uStreetArea: { value: new THREE.Vector4(0,0,0,0) }, uStreets: { value: null }, uTint: { value: 0 }, uDetail: { value: 1 } },
     vertexShader: TERRAIN_VS,
     fragmentShader: TERRAIN_FS,
   });
@@ -689,8 +706,8 @@ void main() {
     float rise = t * 7.0;
     p += vec3(sin(t * 3.0 + aP.x * 20.0) * 0.5 * t, rise, cos(t * 2.3 + aP.x * 13.0) * 0.4 * t);
     p.xz += uWind * 260.0 * t * t;
-    size *= 0.5 + t * 2.4;
-    a = smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.55;
+    size *= 0.29 + t * 1.93;
+    a = smoothstep(0.0, 0.09, t) * (1.0 - t) * 0.39;
     vec3 sm = s2l(vec3(0.62, 0.60, 0.58));
     c = sm * (uSkyAmb * 1.2 + uSunColor * 0.6);
   } else if (type < 1.5) {        // fire
