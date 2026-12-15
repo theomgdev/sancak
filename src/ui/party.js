@@ -8,6 +8,7 @@ import { NOTABLE_TYPES, RELATION_BANDS, relationBand } from '../data/flavor.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { troopCount } from '../sim/game.js';
 import { honorSlot, femaleNotableSlot } from '../sim/standing.js';
+import { exchangeList, ransomFor, freeCaptive } from '../sim/captives.js';
 import { hasDog } from '../sim/hunt.js';
 import { taleLine, openTale } from './tales.js';
 import { veteransOf, syncVeterans, veteranTitle, veteranTip, SCARS } from '../sim/veterans.js';
@@ -294,6 +295,18 @@ export function openParty(ctx) {
     }
   }
 
+  async function decide(h) {
+    const candidates = exchangeList(g, h);
+    const action = await choice(h.name, 'Esirin akıbetine karar ver.', [
+      { label: Tt('Fidye iste · {gold} altın', { gold: ransomFor(g,h) }), value: 'ransom' },
+      { label: 'Esir takası', value: 'exchange', disabled: !candidates.length, tip: 'Karşı taraf senin hanenden ya da diyarından kimseyi tutmuyor.' },
+      { label: 'Salıver · İlişki +20', value: 'release' },
+      { label: 'Vazgeç', value: null },
+    ], { portrait: portraitOf(g,h,100) });
+    const other = action === 'exchange' ? await choice('Esir takası', 'Kimin dönmesini istersin?',
+      [...candidates.map(x => ({ label: x.name + ' · ' + g.clans[x.clan].name, value: x })), { label: 'Vazgeç', value: null }]) : null;
+    if (freeCaptive(g,h,action,other)) changed();
+  }
   function renderPrisoners() {
     const p = playerParty(g);
     clear(prisBox);
@@ -301,7 +314,8 @@ export function openParty(ctx) {
     const here = p.inSettlement && g.settlements[p.inSettlement];
     prisBox.append(el('div.sk-section', {}, 'Tutsaklar'));
     const ph = (g.player.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
-    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('div.pt-ph', { tip: Tt('{p1}{p2}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.', { p1: h.name, p2: g.clans[h.clan] ? ' · ' + TXp(g.clans[h.clan].name) : '' }) }, portraitOf(g, h, 36), el('span', {}, h.name)))));
+    if (ph.length) prisBox.append(el('div.pt-phs', {}, ph.map(h => el('button.sk-btn.pt-ph', { onclick: () => decide(h), tip: Tt('{p1}{p2}. Soylu tutsaklar pazarlıkla ya da fidyeyle serbest kalır.', { p1: h.name, p2: g.clans[h.clan] ? ' · ' + TXp(g.clans[h.clan].name) : '' }) }, portraitOf(g, h, 36), el('span', {}, h.name), ' · ', 'Karar ver'))));
+    if (ph.length && !p.prisoners.length) return;
     if (!p.prisoners.length) { prisBox.append(el('div.tr-empty', {}, 'Zincirde kimse yok.')); return; }
     prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, (Tt('{p1} tutsak · fidye değeri', { p1: fmt(p.prisoners.reduce((a, t) => a + t.count, 0)) }) + ' ')), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
       here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: Tt('{p1} fidyecilerine bütün tutsakları sat.', { p1: here.name }), onclick: () => {

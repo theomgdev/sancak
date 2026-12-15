@@ -12,6 +12,7 @@ import {
 import { taxIncome, BUILDINGS as FIEF_B } from '../sim/fief.js';
 import * as CN from '../sim/council.js';
 const { LAWS, lawsOf } = CN;
+import { revoltOptions, intervene } from '../sim/unrest.js';
 import { SCHOOLS, canStudy, teach, eligibleMatch, suitors, arrange, designate } from '../sim/dynasty.js';
 import { heirsOf, TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
 import { SKILL_INDEX } from '../data/skills.js';
@@ -102,6 +103,7 @@ function clanNow(ctx, initial = 0) {
     { label: 'Hazine', render: () => clanFinance(ctx, c) },
     { label: 'Hane ve veraset', render: () => household(ctx, c, p) },
     { label: 'Soyağacı', render: () => E('div.rl-pane', {}, lineageTree(ctx, c, UI)) },
+    { label: 'Ayaklanmalar', render: () => unrest(ctx) },
     { label: 'Hanedan arması', render: () => clanArms(ctx, c, h) },
   ], initial);
   p.body.append(top, t.el);
@@ -152,6 +154,33 @@ function household(ctx, c, panel) {
         canStudy(g, h) ? E('button.sk-btn.small', { onclick: () => train(h) }, 'Usta tut') : null,
         eligibleMatch(g, h) ? E('button.sk-btn.small', { onclick: () => propose(h) }, 'Görücü gönder') : null)));
   }
+  return root;
+}
+
+function unrest(ctx) {
+  const { g } = ctx, root = E('div.rl-pane');
+  function draw() {
+    UI.clear(root);
+    root.append(E('p.rl-note', {}, 'Yakında sadakati 50’nin altındaki yabancı şehir ve kalelerde bir haneyi destekleyebilirsin. İsyancılar kendi beylerini seçer. Senin toprağında sadakat 16’nın altına düşerse beş günün var. Sadakati 35’e çıkar ya da müdahale et.'));
+    const pp = g.parties[g.player.partyId];
+    const rows = vals(g.settlements).filter(s => ['town','castle'].includes(s.kind) &&
+      (s.revolt || s.owner === g.player.clan || (pp && Math.hypot(s.x - pp.x, s.y - pp.y) <= 120)));
+    if (!rows.length) root.append(empty('Çevrede şehir ya da kale yok.'));
+    for (const s of rows.sort((a,b) => Number(!!b.revolt) - Number(!!a.revolt) || a.loyalty - b.loyalty)) {
+      const r = s.revolt;
+      root.append(E('div.rl-kin', {}, E('div', {}, E('b', {}, s.name), E('span.muted', {}, ' · ' + TXr('Sadakat') + ' ' + Math.floor(s.loyalty ?? 50)),
+        r ? E('div.neg', {}, Tt('{name} · {days} gün', { name: g.clans[r.claimant]?.name, days: Math.max(0, r.until - g.day) })) : null),
+        E('div.rl-kin__actions', {}, ...revoltOptions(g, s).map(opt => E('button.sk-btn.small', {
+          tip: opt.effect, disabled: g.player.gold < opt.price ? true : null,
+          onclick: async () => {
+            const ok = await UI.choice(s.name, E('p', {}, TXr(opt.effect)), [
+              { label: TXr(opt.name) + ' · ' + opt.price, value: true }, { label: 'Vazgeç', value: false }]);
+            if (ok && intervene(g, s, opt.id)) { ctx.refresh?.(); draw(); }
+          }
+        }, TXr(opt.name) + ' · ' + opt.price)), mapBtn(ctx, s.x, s.y))));
+    }
+  }
+  draw();
   return root;
 }
 
@@ -718,9 +747,11 @@ function throneTab(ctx, k, panelApi) {
       const can = t.accept && (c.influence || 0) >= PEACE_INFLUENCE && g.player.gold >= t.tribute;
       act = E('button.sk-btn.small', { disabled: can ? null : true, tip: t.accept ? (t.tribute ? Tt('Barış için <b>{p1}</b> altın haraç istiyorlar.', { p1: fmt(t.tribute) }) : 'Yorgunlar; karşılıksız barışa razılar.') + (' ' + Tt('{p1} nüfuz harcanır.', { p1: PEACE_INFLUENCE })) : 'Onlar kazandıklarını düşünüyor; şimdilik barış konuşmazlar.',
         onclick: async () => {
-          const r = await UI.choice('Barış', Tt('<p>{p1} elçisi {p2} barışa razı. 30 günlük ateşkes başlar.</p>', { p1: UI.esc(o.name), p2: t.tribute ? Tt('<b>{p1}</b> altın haraç karşılığında', { p1: fmt(t.tribute) }) : TXr('karşılıksız') }), [{ label: 'Barışı imzala', primary: true, value: 'y' }, { label: 'Savaşa devam', value: 'n' }]);
-          if (r === 'y') { playerMakePeace(g, sim, k, o, t.tribute); reopen(); }
-        } }, t.accept ? (t.tribute ? Tt('Barış ({p1} d)', { p1: fmt(t.tribute) }) : 'Barış öner') : 'Barış yok');
+          const r = await UI.choice('Barış', Tt('<p>{p1} elçisi {p2} barışa razı. 30 günlük ateşkes başlar.</p>', { p1: UI.esc(o.name), p2: t.tribute ? Tt('<b>{p1}</b> altın haraç karşılığında', { p1: fmt(t.tribute) }) : TXr('karşılıksız') }), [{ label: 'Barışı imzala', primary: true, value: 'y' },
+            ...(t.demand ? [{ label: Tt('Haraç alarak imzala · +{gold}', { gold: fmt(t.demand) }), value: 'collect' }] : []),
+            { label: 'Savaşa devam', value: 'n' }]);
+          if (r === 'y' || r === 'collect') { playerMakePeace(g, sim, k, o, r === 'collect' ? -t.demand : t.tribute); reopen(); }
+        } }, t.accept ? (t.tribute ? Tt('Barış ({p1} d)', { p1: fmt(t.tribute) }) : t.demand ? 'Haraç iste' : 'Barış öner') : 'Barış yok');
     } else {
       const w = warCheck(g, k, o);
       act = E('button.sk-btn.small.danger', { disabled: w.ok ? null : true, tip: w.ok ? Tt('{p1} nüfuz harcanır. {p2} hükümdarıyla ilişkin bozulur.', { p1: WAR_INFLUENCE, p2: UI.esc(o.short || o.name) }) : w.why,
@@ -778,7 +809,7 @@ function councilTab(ctx, k, panelApi) {
       (d.type === 'enact' || d.type === 'repeal') ? E('p.cn-law', {}, TXr(LAWS[d.law].desc), E('br'), E('span.gold', {}, modText(LAWS[d.law].mods))) : null,
       E('div.cn-scale', {}, E('div.cn-scale__y', { style: { flex: String(Math.max(0.01, t.yes)) } }, Tt('Evet {p1}', { p1: t.yes.toFixed(1) })), E('div.cn-scale__n', { style: { flex: String(Math.max(0.01, t.no)) } }, Tt('Hayır {p1}', { p1: t.no.toFixed(1) }))),
       E('div.cn-voters', {}, Object.entries(d.votes).map(([cid, v]) => { const c = g.clans[cid]; return c ? E('span.sk-chip' + (v.yes ? '.green' : '.red'), { tip: v.stance != null ? Tt('Eğilim {p1}{p2}', { p1: v.stance > 0 ? '+' : '', p2: v.stance }) : 'Senin oyun' }, `${c.name} ${v.yes ? '✓' : '✗'}${v.w > 2 ? ' ◆' : ''}`) : null; })));
-    if (mine && k.clans.includes(mine.id) && !g.player.mercenaryOf) {
+    if (mine && k.clans.includes(mine.id) && !g.player.mercenaryOf && g.day < d.until) {
       const row = E('div.cn-vote');
       for (const yes of [true, false]) for (const L of CN.VOTE_LEVELS) {
         const on = my && my.yes === yes && my.spent === L.cost;

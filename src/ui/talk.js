@@ -1,3 +1,4 @@
+import { ransomFor, freeCaptive } from '../sim/captives.js';
 import { marry, mayWed } from '../sim/dynasty.js';
 // Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
 import { t as Tt, tx } from '../i18n/index.js';
@@ -181,7 +182,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
       const r = await choice(title, Tt('<p>{p1} için <b>{p2}</b> altın fidye öneriyor.</p>', { p1: theirMen.map(x => x.name).join(', '), p2: fmt(total) }), [{ label: 'Kabul et', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
       if (r === 'y') { for (const x of theirMen) { x.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== x.id); changeRelation(g, x, 5); } g.player.gold += total; changeRelation(g, h, 4); toast(Tt('{p1} altın fidye aldın.', { p1: fmt(total) }), 'good'); }
     } else if (v === 'free') {
-      h.prisonerOf = null; g.player.prisonerHeroes = g.player.prisonerHeroes.filter(i => i !== h.id); changeRelation(g, h, 20); remember(g, h, 'freed'); addTrait(g, 'mercy', 6); addTrait(g, 'honor', 3); toast(Tt('{p1} serbest. Bu iyiliği unutmayacak.', { p1: h.name }), 'good'); return;
+      freeCaptive(g, h, 'release'); return;
     } else if (v === 'court') {
       await courtship(ctx, h);
     } else if (v === 'lie') {
@@ -265,7 +266,7 @@ async function petition(ctx, h, opt, title) {
   ctx.refresh();
 }
 
-export function ransomFor(g, h) { const c = g.clans[h.clan]; const mul = 1 + Math.max(0, perkEffects(g).ransom || 0); return Math.round((300 + (c?.tier || 1) * 400 + (h.power || 50) * 2) * mul); }
+export { ransomFor } from '../sim/captives.js';
 
 // ------------------------------------------------------------------ courtship
 function canCourt(g, me, h) {

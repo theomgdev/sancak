@@ -1,6 +1,7 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { lenderDay } from './lender.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
+import { revoltDay } from './unrest.js';
 import { educationDay } from './dynasty.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
@@ -963,6 +964,7 @@ export class Sim {
         fiefDay(this, s, { foodShort: 0 });
         const c = g.clans[s.owner]; if (c) { if (c.id !== g.player?.clan) c.gold += taxIncome(g, s).total; c.influence += 0.5; }
       }
+      if (g.player && (s.kind === 'town' || s.kind === 'castle')) revoltDay(this, s);
       if (s.kind === 'village') { const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.hearth * 0.05); }
     }
   }
