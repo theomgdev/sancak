@@ -4,7 +4,7 @@
 import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice, tabs, bar, esc } from './ui.js';
 import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower, ARMOR_PIECES, ARMOR_STYLES, ARMOR_METALS, armorCost, craftArmor } from '../data/items.js';
-import { playerHero, giveSkillXp, perkEffects, addItem, removeItem } from '../sim/player.js';
+import { playerHero, giveSkillXp, perkEffects, addItem, removeItem, marketPrice } from '../sim/player.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { GOODS } from '../data/goods.js';
 
@@ -180,8 +180,11 @@ export function openSmithy(ctx, s) {
   const smiths = () => [g.player.heroId, ...g.player.companions].map(id => g.heroes[id]).filter(h => h && h.alive);
   const skill = () => g.heroes[smithId]?.skills?.smithing || 0;
   // Materials are trade goods now: the forge buys and sells at this town's market price.
-  const matPrice = id => { try { if (ctx.sim && s.kind === 'town') return ctx.sim.price(s, id); } catch (e) { /* fall through */ } return Math.round((GOODS[id]?.basePrice || MATERIALS[id].price) * clamp((s.prosperity || 3000) / 4000, 0.8, 1.3)); };
-  const matSell = id => Math.max(1, Math.round(matPrice(id) * 0.85));
+  // In a town the stall's own prices hold (skill, perks, market day, and a buy-back always below the sale).
+  const atStall = id => ctx.sim && s.kind === 'town' && GOODS[id] && s.market;
+  const base = id => Math.round((GOODS[id]?.basePrice || MATERIALS[id].price) * clamp((s.prosperity || 3000) / 4000, 0.8, 1.3));
+  const matPrice = id => atStall(id) ? marketPrice(g, ctx.sim, s, id, true) : base(id);
+  const matSell = id => atStall(id) ? marketPrice(g, ctx.sim, s, id, false) : Math.max(1, Math.floor(base(id) * 0.85));
 
   function left() {
     const col = el('div.sk-sm__col');
