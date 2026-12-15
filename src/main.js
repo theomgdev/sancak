@@ -90,23 +90,17 @@ ctx.heroPortrait = heroPortrait;
 // ---------------------------------------------------------------------------------------------
 // title
 async function boot() {
-  const seed = (Date.now() % 100000) | 0;
-  ctx.g = new Game(seed); // a throwaway world for the title backdrop
-  try { initMap(ctx.g); } catch (e) { console.error(e); }
-  ctx.map && ctx.map.focus(0, 0, true);
-  ctx.map && ctx.map.setZoom(420);
-  ctx.g.ensureRealmsAround(0, 0); settDirty = true;
-  requestAnimationFrame(loop);
   if (/[?&]dev=1/.test(location.search) && /[?&]quick=1/.test(location.search)) { newGame(true); return; }
   showTitle();
 }
 
 async function showTitle() {
-  const camps = await listCampaigns();
+  const [camps, { panorama, seal }] = await Promise.all([listCampaigns(), import('./ui/frontispiece.js')]);
   const last = camps[0];
   const t = el('div.sk-title', {},
+    panorama(Math.floor(Date.now() / 86400000)),
     el('div.sk-title__inner', {},
-      el('div.sk-title__orn', {}, '✠'),
+      seal(),
       el('h1', {}, 'Sancak'),
       el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
       el('div.sk-title__menu', {},
@@ -271,6 +265,7 @@ try {
   new PerformanceObserver(list => { for (const en of list.getEntries()) if (en.duration > 400) { window.__slow.push({ ms: Math.round(en.duration), after: lastAction, at: new Date().toLocaleTimeString() }); if (window.__slow.length > 50) window.__slow.shift(); if (/[?&]dev=1/.test(location.search)) console.warn('[yavaş]', Math.round(en.duration) + ' ms', lastAction); } }).observe({ type: 'longtask', buffered: false });
 } catch (e) { /* longtask timing is not available in every browser */ }
 function startGame(g) {
+  if (!ctx.sim) { lastT = performance.now(); requestAnimationFrame(loop); }
   bannerCache.clear();
   ctx.g = g; ctx.sim = new Sim(g);
   ctx.landmarks = new Map(); ctx.region = null;
@@ -554,9 +549,8 @@ function loop(t) {
   if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
   const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .sk-creator');
   if (ctx.map && !covered) {
-    const isTitle = !!document.querySelector('.sk-title');
     const panelOpen = anyPanel();
-    const minStep = panelOpen ? 0.1 : isTitle ? 0.033 : 0;
+    const minStep = panelOpen ? 0.1 : 0;
     loop._drawAcc = (loop._drawAcc || 0) + dt;
     if (loop._drawAcc >= minStep) {
       const renderDt = minStep ? Math.min(0.1, loop._drawAcc) : dt;
