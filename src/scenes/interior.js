@@ -13,7 +13,9 @@
 
 import { RNG, hash, hashStr, hash01, clamp, lerp, smooth } from '../core/rng.js';
 import { braid, pennant, ramp, rosette, skyline } from './atelier.js';
-import { drawKaftan, drawCloak } from './garments.js';
+import { drawKaftan, drawCloak, drawNeck } from './garments.js';
+import { figurePose, hammerPhase, IMPACT, HAMMER, BELLOWS, LUTE_ANGLE } from './figurePose.js';
+export { figurePose, hammerPhase };
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 import { tx } from '../i18n/index.js';
@@ -359,7 +361,7 @@ function buildTavern(L, r) {
   L.haze = { y: 90, amount: 0.55 + (1 - L.wealth) * 0.3 };
   // slots
   const facIn = x => (x < W / 2 ? 1 : -1);
-  slot(L, { x: counter.x, y: counter.y - 18, z: counter.z - 0.5, tags: ['innkeeper', 'merchant'], prio: 0, action: 'wipe', facing: facIn(counter.x) });
+  slot(L, { x: counter.x, y: counter.y, worktop: -counter.h/counter.sc, z: counter.z - 0.5, tags: ['innkeeper', 'merchant'], prio: 0, action: 'wipe', facing: facIn(counter.x) });
   slot(L, { x: stool.x, y: stool.y + 1, z: stool.z + 0.5, pose: 'sit', tags: ['bard'], prio: 0, action: 'play', facing: facIn(stool.x) });
   for (const s of tableSeats(L, dice, 2, ['gambler', 'wanderer', 'commoner', '*'], 2, 'dice')) s.prio = s.tags[0] === 'gambler' ? 1 : 2;
   tableSeats(L, t3, 3, ['lord', 'lady', 'notable', 'merchant', 'ruler', '*'], 2);
@@ -557,8 +559,8 @@ function buildSmithy(L, r) {
   anchor(L, 'notice', wprop(L, 'board', 1035, 455, 90, 95));
   L.haze = { y: 100, amount: 0.75 };
   const sc = anvil.sc;
-  slot(L, { x: anvil.x - 92 * sc, y: anvil.y - 10, z: anvil.z - 0.5, tags: ['smith'], prio: 0, action: 'hammer', facing: 1, strike: { x: anvil.x - 10 * sc, y: anvil.y - anvil.h * 0.86 } });
-  slot(L, { x: 300, y: fy + 72, tags: ['commoner', 'smith', '*'], prio: 3, action: 'pump', facing: 1 });
+  slot(L, { x: anvil.x - 92 * sc, y: anvil.y, z: anvil.z - 0.5, tags: ['smith'], prio: 0, action: 'hammer', facing: 1, strike: { x: anvil.x - 10 * sc, y: anvil.y - anvil.h * 0.86 - HAMMER.stock * sc } });
+  slot(L, { x: 222, y: fy + 28, tags: ['commoner', 'smith', '*'], prio: 3, action: 'pump', facing: 1 });
   [[1000, 835], [1215, 745], [585, 850], [690, 650]].forEach(([x, y], i) =>
     slot(L, { x, y, tags: ['*', 'merchant', 'wanderer', 'guard', 'notable', 'lord'], prio: 4 + i * 0.1, action: ['cross', 'gesture', 'idle', 'wait'][i % 4], facing: x > 800 ? -1 : 1 }));
   L.fbFloor.push({ x: 1420, y: 860 }, { x: 600, y: 700 }, { x: 380, y: 880 });
@@ -833,7 +835,7 @@ function buildBath(L, r) {
   L.decals.push({ type: 'wet', X0: 420, X1: 1180, z0: 0.98, z1: 0.7, n: 18 });
   L.haze = { y: 60, amount: kind === 'steam' ? 0.75 : 0.6, steam: true };
   // the attendant by the water, the barber by his stool, the bathers on the bench and round the stone
-  slot(L, { x: soak.x + soak.w * 0.55, y: soak.y + 10, tags: ['attendant', 'commoner'], prio: 0, action: 'wipe', facing: -1 });
+  slot(L, { x: soak.x + soak.w * 0.55, y: soak.y + 10, tags: ['attendant', 'commoner'], prio: 0, action: 'towel', facing: -1 });
   slot(L, { x: chair.x + 50 * chair.sc, y: chair.y + 6, tags: ['barber', 'commoner'], prio: 0, action: 'gesture', facing: -1 });
   for (const dx of [-60, 60]) slot(L, { x: bench.x + dx * bench.sc, y: bench.y + 1, z: bench.z + 0.5, pose: 'sit', tags: ['notable', 'merchant', '*'], prio: 1, action: 'gesture', facing: dx < 0 ? 1 : -1 });
   [[soak.x - soak.w * 0.3, soak.y - 30], [soak.x + soak.w * 0.1, soak.y - 34], [soak.x - soak.w * 0.05, soak.y + 40]].forEach(([x, y], i) =>
@@ -932,7 +934,7 @@ function personPlacement(L, p, s, r, extra = false) {
     id: p.id, person: p, kind: extra ? 'extra' : 'person', x: s.x, y, z: s.z, lift: s.lift || 0,
     f: s.lift && y <= L.floorY ? L.wallF : depthFactor(L, y), sc: depthScale(L, y),
     pose, action, facing: s.facing || 1, seat: pose === 'sit' ? (s.seat || null) : null, slot: s.key,
-    phase: hash01(hh, 3), speed: 0.85 + hash01(hh, 5) * 0.3, strike: s.strike || null, dim: extra,
+    phase: hash01(hh, 3), speed: 0.85 + hash01(hh, 5) * 0.3, strike: s.strike || null, worktop: s.worktop, dim: extra,
     sad: mood === 'sad' || mood === 'kederli' || (typeof mood === 'number' && mood < -0.2 && mood >= -0.5),
     merry: mood === 'happy' || mood === 'drunk' || mood === 'keyifli' || mood === 'sarhoş' || (typeof mood === 'number' && mood > 0.5),
     h: POSE_H[pose] || 262,
@@ -1161,7 +1163,14 @@ function tableItems(c, p, E, topY, w, th) {
     else { for (let i = 0; i < 6; i++) { ell(c, x + (r.next() - 0.5) * rx, y - rx * 0.2 - r.next() * rx * 0.2, rx * 0.17, rx * 0.17); c.fillStyle = css(r.pick(['#8a2a1a', '#a8862a', '#5a6a2a', '#6a2a4a'])); c.fill(); } }
   };
   const goblet = x => { const y = topY + th * 0.5, s = Math.min(w * 0.018, h * 0.05); c.fillStyle = css(rich > 0.45 ? pal.gold : pal.steel); poly(c, [x - s * 1.4, y - s * 6, x + s * 1.4, y - s * 6, x + s * 0.5, y - s * 3.5, x + s * 0.3, y - s * 0.6, x + s * 1.2, y, x - s * 1.2, y, x - s * 0.3, y - s * 0.6, x - s * 0.5, y - s * 3.5]); c.fill(); };
-  if (it === 'tankards') { const n = 2 + r.int(0, 2); for (let i = 0; i < n; i++) tank((r.next() - 0.5) * w * 0.8); plate((r.next() - 0.5) * w * 0.5, 0.9, r.pick(['bread', 'fruit'])); }
+  if (it === 'tankards') {
+    // Leave a central place for the food and a hand's width around each cup.
+    const slots = [-.36,-.20,.20,.36];
+    r.shuffle(slots);
+    const n = 2 + r.int(0,2);
+    for (let i=0; i<n; i++) tank((slots[i]+r.float(-.018,.018))*w);
+    plate(w*r.float(-.03,.03),.9,r.pick(['bread','fruit']));
+  }
   else if (it === 'feast') {
     const n = Math.round(4 + rich * 5);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * w * 0.88; plate(x, 1.1 - (i % 2) * 0.25, i % 3 === 0 ? 'roast' : i % 3 === 1 ? 'fruit' : 'bread'); }
@@ -1249,7 +1258,7 @@ const DRAW = {
     c.fillStyle = cylinderGrad(c, kx - h * 0.22, kx + h * 0.22, wd); rrect(c, kx - h * 0.22, -h * 1.45, h * 0.44, h * 0.46, h * 0.08); c.fill();
     for (const yy of [-1.38, -1.08]) line(c, kx - h * 0.22, h * yy, kx + h * 0.22, h * yy, '#3a3a3c', h * 0.035);
     line(c, kx, -h * 1.1, kx - (p.flip ? -1 : 1) * h * 0.18, -h * 1.05, '#8a8a8a', h * 0.04);
-    for (let i = 0; i < 3; i++) { const x = (i - 1) * w * 0.14 - kx * 0.2; const tw = h * 0.07; c.fillStyle = cylinderGrad(c, x - tw, x + tw, E.pal.woodL); c.fillRect(x - tw, -h * 1.18, tw * 2, h * 0.18); ell(c, x, -h * 1.18, tw, tw * 0.35); c.fillStyle = '#e8dcc0'; c.fill(); }
+    for (let i = 0; i < 3; i++) { const x = (p.flip ? -1 : 1) * w * [-.36,-.26,.14][i]; const tw = h * 0.07; c.fillStyle = cylinderGrad(c, x - tw, x + tw, E.pal.woodL); c.fillRect(x - tw, -h * 1.18, tw * 2, h * 0.18); ell(c, x, -h * 1.18, tw, tw * 0.35); c.fillStyle = '#e8dcc0'; c.fill(); }
     rrect(c, -w * 0.05, -h * 1.03, w * 0.08, h * 0.05, 2); c.fillStyle = css(E.pal.vellum2, 0.8); c.fill();
   },
   shelves(c, p, E) {
@@ -1798,11 +1807,6 @@ const DRAW = {
     for (let y = 0; y > -108; y -= 18) { let x = -w * 0.48 + ((y / 18) % 2 ? 0 : 14); while (x < w * 0.48) { const bw = 26 + r.next() * 6; fillR(c, x + 1, y - 17, Math.min(bw, w * 0.48 - x) - 2, 16, css(mulc(col, 0.6 + r.next() * 0.3))); x += bw; } }
     fillR(c, -w * 0.5, -114, w, 12, css(mulc(col, 0.95)));
     rrect(c, -w * 0.34, -104, w * 0.68, 50, 8); c.fillStyle = '#120806'; c.fill();
-    // bellows to the left
-    c.save(); c.translate(-w * 0.62, -86);
-    poly(c, [-40, -18, 38, -6, 38, 6, -40, 18]); c.fillStyle = css(pal.leather); c.fill();
-    fillR(c, -44, -20, 8, 40, css(mulc(pal.wood, 0.5))); line(c, 38, 0, 60, 0, '#3a3a3c', 5);
-    line(c, -44, -20, -64, -60, css(mulc(pal.wood, 0.5)), 5); c.restore();
     // tools hanging off the hood
     for (let i = 0; i < 3; i++) { const x = w * 0.2 + i * 18; line(c, x, -176, x, -136, '#2a2a2c', 2.5); fillR(c, x - 5, -140, 10, 10, '#2a2a2c'); }
   },
@@ -3096,14 +3100,6 @@ function figureColors(P, L, lit) {
   P.k = k;
 }
 
-function ik(sx, sy, hx, hy, a, b) {
-  let dx = hx - sx, dy = hy - sy, d = Math.hypot(dx, dy);
-  const dmax = a + b - 0.5, dmin = Math.abs(a - b) + 0.5;
-  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; } else if (d < dmin) { const k = dmin / Math.max(d, 0.001); dx *= k; dy *= k; d = dmin; }
-  const A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
-  const ang = Math.atan2(dy, dx) + A;
-  return [sx + Math.cos(ang) * a, sy + Math.sin(ang) * a, sx + dx, sy + dy];
-}
 // Paint in joint-local space. The upper sleeve overlaps the elbow, and
 // the forearm ends inside the palm even when the pose is mirrored.
 function sleeveFold(c, x, y, dx, dy) {
@@ -3175,66 +3171,65 @@ function figureHand(c, [ex, ey, x, y], k, front, grip) {
   c.quadraticCurveTo(6,-4,2,-3); c.quadraticCurveTo(-1,-3,-3,-1); c.fill(); c.stroke();
   c.restore();
 }
-export function hammerPhase(P, t) { return frac(t * 0.85 * P.speed + P.phase); }
-
-const LUTE_ANGLE = -.55;
-function armTargets(P, t, Sy, br, hx, hy) {
-  const ph = P.phase * TAU, sp = P.speed;
-  const g = Math.sin(t * 1.25 * sp + ph), g2 = Math.sin(t * 2.3 * sp + ph * 1.3);
-  const sw = Math.sin(t * 0.7 + ph) * 2;
-  switch (P.action) {
-    case 'wait': return { n: [-6, Sy + 80], f: [-12, Sy + 78], behind: true };
-    case 'gesture': { const a = smooth(-0.4, 0, Math.sin(t * 0.31 * sp + ph)); return { n: [lerp(16, 26 + g * 10, a), lerp(Sy + 84 + br, Sy + 40 + g2 * 14, a)], f: [lerp(-12, -10, a), Sy + 84] }; }
-    case 'drink': {
-      const u = frac(t * 0.11 * sp + P.phase), rr = u < 0.16 ? Math.sin(u / 0.16 * Math.PI) : 0;
-      // the cup swings out and up in an arc: a straight line would pass under the shoulder and spin the elbow round
-      const tilt = rr * 1.1;
-      // At the top of the arc the near lip (-5, -14) meets the mouth.
-      const mx = hx + 14 + 5 * Math.cos(tilt) + 14 * Math.sin(tilt);
-      const my = hy + 9.4 - 5 * Math.sin(tilt) + 14 * Math.cos(tilt);
-      return { n: [lerp(30, mx, rr) + Math.sin(rr * Math.PI) * 15, lerp(Sy + 60, my, rr)], f: [18, Sy + 79], item: 'tankard', tilt };
-    }
-    case 'wipe': return { n: [30 + 10 * Math.sin(t * 3.1 + ph), Sy + 88], f: [22 + 8 * Math.sin(t * 3.1 + ph + 1.6), Sy + 90], item: 'rag' };
-    case 'lean': return { n: [30, Sy + 84], f: [22, Sy + 86], item: 'tankard', tilt: 0 };
-    case 'cross': return { n: [8, Sy + 44], f: [-2, Sy + 40], cross: true };
-    case 'play': {
-      const fret = 37 + Math.sin(t * 1.3 + ph) * 4, strum = Math.sin(t * 9.5 + ph);
-      return { n: [9 + 3 * strum, Sy + 62 + 4 * strum], f: [12 + fret * Math.cos(LUTE_ANGLE), Sy + 62 + fret * Math.sin(LUTE_ANGLE)], item: 'lute' };
-    }
-    case 'hammer': {
-      const v = hammerPhase(P, t), top = [6, Sy - 36], sp2 = [52, Sy + 78];
-      let n;
-      // lift and strike both bow outward so the hand never passes through the shoulder
-      if (v < 0.62) { const q = smooth(0, 1, v / 0.62); n = [lerp(sp2[0], top[0], q) + Math.sin(q * Math.PI) * 30, lerp(sp2[1], top[1], q)]; }
-      else if (v < 0.72) { const q = (v - 0.62) / 0.1, e = q * q; n = [lerp(top[0], sp2[0], e) + Math.sin(e * Math.PI) * 30, lerp(top[1], sp2[1], e)]; }
-      else n = sp2;
-      return { n, f: [44, Sy + 82], item: 'hammer' };
-    }
-    case 'guard': return { n: [20, Sy + 54 + br], f: [-12, Sy + 62], item: 'spear' };
-    case 'staff': return { n: [24, Sy + 48 + br * 0.5], f: [-12, Sy + 84], item: 'staff' };
-    case 'pump': { const q = Math.sin(t * 2.4 + ph); return { n: [30, Sy + 72 + q * 14], f: [22, Sy + 74 + q * 14] }; }
-    case 'slump': return { n: [30, Sy + 54], f: [24, Sy + 58], chains: P.person.role === 'prisoner' };
-    case 'dice': {
-      const u = frac(t * 0.2 + P.phase);
-      const shake = smooth(0, .04, u) * (1 - smooth(.23, .28, u));
-      const toss = smooth(.23, .28, u) * (1 - smooth(.32, .40, u));
-      const n = [30 + shake * (3 * Math.sin(t * 22) - 2) + toss * 16, Sy + 64 - shake * 20 - toss * 2];
-      return { n, f: [22, Sy + 66] };
-    }
-    default: return { n: [14 + sw * 0.3, Sy + 84 + br], f: [-12, Sy + 84] };
+// Leather folds, handles and fingers share the same moving board.
+function drawBellows(c, k, at) {
+  const { hingeX:x, hingeY:y } = BELLOWS;
+  const [gx,gy] = at.n, start = 56;
+  const top = lerp(gy,y,(start-gx)/(x-gx)), bottom = y+14;
+  for (const foot of [start+4,x-9]) {
+    line(c,foot,bottom,foot-4,0,k.wood,7);
+    line(c,foot-2,bottom,foot-6,0,'#ffe8c128',1.5);
   }
+  line(c,start+2,bottom+9,x-9,bottom+27,k.wood,5);
+  line(c,x,y,x+83,y-14,k.metalD,7);
+  line(c,x,y-2,x+83,y-16,k.metal,1.5);
+  for (let i=0;i<4;i++) {
+    const y0=lerp(top,bottom,i/4), y1=lerp(top,bottom,(i+1)/4);
+    const end = y+i*1.2;
+    poly(c,[start,y0,x,end,x,end+2,start,y1,start-3,(y0+y1)/2]);
+    c.fillStyle = ramp(c,0,y0,0,y1,k.dark,k.leather,k.wood); c.fill();
+  }
+  line(c,start-3,bottom,x,y+5,k.wood,7);
+  const end = gy-8*(y-gy)/(x-gx);
+  line(c,gx-8,end,x,y,k.wood,6);
+  line(c,gx-8,end-2,x,y-2,'#ffdf974a',1.4);
+  ell(c,x,y,4,4); c.fillStyle=k.metal; c.fill();
 }
-
 
 function drawHeldItem(c, item, x, y, k, P, at) {
   if (item === 'tankard') { c.save(); c.translate(x, y); c.rotate(-(at.tilt || 0)); fillR(c, -5, -14, 11, 15, k.wood); fillR(c, -5, -14, 11, 3, k.cloth); c.strokeStyle = k.wood; c.lineWidth = 2.4; c.beginPath(); c.arc(7, -7, 4, -1.4, 1.4); c.stroke(); c.restore(); }
-  else if (item === 'rag') { ell(c, x + 2, y + 2, 7, 3.5); c.fillStyle = k.apron; c.fill(); }
+  else if (item === 'rag') {
+    rrect(c,x-10,y+1,22,6,2); c.fillStyle=k.apron; c.fill();
+    line(c,x-9,y+4,x+9,y+4,'#62361c69',1.2);
+  } else if (item === 'towel') {
+    for (let i=0;i<3;i++) {
+      const top = y-6*(i+1), edge = x-9+i;
+      rrect(c,edge,top,at.f[0]-edge+7-i,6,2.4);
+      c.fillStyle = ramp(c,0,top,0,top+6,k.cloth,k.cloth,k.apron); c.fill();
+      line(c,edge+6,top+1,edge+6,top+5,k.trim,2);
+    }
+  }
   else if (item === 'hammer') {
-    const dx = x - 26, dy = y - (at.sy || y);
-    const a = Math.atan2(dy, dx) + Math.PI / 2;
-    c.save(); c.translate(x, y); c.rotate(a);
-    line(c, 0, 4, 0, -26, k.wood, 4); fillR(c, -9, -34, 18, 10, k.metalD); c.restore();
-  } else if (item === 'tongs') { line(c, x, y, x + 18, y + 6, k.metalD, 2.5); }
+    const {reach,halfHeight:h,halfWidth:w} = HAMMER;
+    c.save(); c.translate(x,y); c.rotate(at.angle);
+    line(c,-2,0,reach,0,k.wood,4.8);
+    line(c,6,-1,reach,-1,'#efbc785e',1);
+    c.fillStyle = ramp(c,0,-h,0,h,k.metalD,k.metal,k.metalD);
+    c.fillRect(reach-w,-h,2*w,2*h);
+    fillR(c,reach-w,-h,2*w,1.5,'#dfdfd5');
+    fillR(c,reach-w,h-2,2*w,2,k.metal);
+    ell(c,reach,0,1.9,2.5); c.fillStyle = k.wood; c.fill();
+    c.restore();
+  } else if (item === 'tongs') {
+    const [tx,ty] = at.target;
+    c.fillStyle = ramp(c,tx-11,0,tx+14,0,'#933516','#ffc358','#ff8c28','#b5380b');
+    c.fillRect(tx-11,ty,25,HAMMER.stock);
+    for (const s of [-1, 1]) {
+      line(c,x+s*3,y-s*3,tx-18,ty-7,k.metalD,2.6);
+      line(c,tx-18,ty-7,tx-10-s*1.5,ty+1+s*2,k.metal,2.4);
+    }
+    ell(c,tx-18,ty-7,2.1,2.1); c.fillStyle=k.metal; c.fill();
+  }
 }
 
 function trouserLeg(c, k, hx, hy, kx, ky, ax, ay) {
@@ -3301,29 +3296,11 @@ function drawSeat(c, P, k, hipY) {
   else if (P.seat === 'bench') { fillR(c, -40, hipY + 4, 84, 8, k.wood); fillR(c, -34, hipY + 12, 6, -hipY - 12, k.dark); fillR(c, 30, hipY + 12, 6, -hipY - 12, k.dark); }
 }
 
-// Solve in the figure's local coordinates, then mirror the whole pose once.
-export function figurePose(P, t, reduced = false) {
-  const tt = reduced ? t * 0.3 : t;
-  const ph = P.phase * TAU, sp = P.speed;
-  const br = Math.sin(tt * 1.6 * sp + ph);
-  const pose = P.pose;
-  const oy = pose === 'sit' ? 40 : pose === 'kneel' ? 58 : pose === 'ground' ? 92 : 0;
-  const hipY = -108 + oy;
-  const slump = P.action === 'slump' || P.sad;
-  const lean = P.action === 'lean' ? 6 : P.merry ? Math.sin(tt * 0.8 + ph) * 3 : 0;
-  const Sy = -192 + oy + br * 0.9 + (slump ? 6 : 0);
-  const hx = (slump ? 8 : 2) + lean, hy = Sy - 26 + br * 0.3 + (slump ? 8 : 0);
-  const at = armTargets(P, tt, Sy, br, hx, hy);
-  at.sy = Sy;
-  const sF = [14 + lean * .5, Sy + 8], sN = [(at.item === 'hammer' ? 16 : -14) + lean * .5, Sy + 8];
-  const far = ik(...sF, ...at.f, 44, 42), near = ik(...sN, ...at.n, 44, 42);
-  return { tt, ph, pose, hipY, lean, Sy, hx, hy, slump, at, sF, sN, far, near };
-}
-
 export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
   const k = P.k, lk = P.look, role = P.person.role;
   if (!k || !lk) return;
-  const { tt, ph, pose, hipY, lean, Sy, hx, hy, at, sF, sN, far, near } = figurePose(P, t, reduced);
+  const joints = figurePose(P, t, reduced);
+  const { tt, ph, pose, hipY, lean, Sy, hx, hy, nod, at, sF, sN, far, near } = joints;
   c.save();
   c.translate(P.x, P.y - P.lift);
   c.scale(P.sc * P.facing, P.sc);
@@ -3332,13 +3309,14 @@ export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
   if (lk.cloak) drawCloak(c, P, Sy, hipY, lean);
   // guard's shield on the far arm
   if (at.item === 'spear') { ell(c, -20, Sy + 70, 26, 32); c.fillStyle = k.trim; c.fill(); c.strokeStyle = k.dark; c.lineWidth = 3; c.stroke(); ell(c, -20, Sy + 70, 6, 6); c.fillStyle = k.metal; c.fill(); }
+  if (P.action === 'pump') drawBellows(c,k,at);
   // far arm (behind the body)
   const bare = role === 'smith' || role === 'innkeeper';
   if (!at.cross) {
     upperSleeve(c, sF, far, k, false);
     lowerSleeve(c, far, k, false, bare);
     if (P.action === 'hammer') drawHeldItem(c, 'tongs', far[2], far[3], k, P, at);
-    if (at.item !== 'lute') figureHand(c, far, k, false, at.item);
+    if (at.item !== 'lute' && at.item !== 'towel') figureHand(c, far, k, false, at.item);
   }
   if (at.behind) lowerSleeve(c, near, k, false, bare);
   // seat
@@ -3368,9 +3346,10 @@ export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
     plantedLeg(c,k,0,hipY,27,-54,34);
   }
   drawKaftan(c, P, Sy, hipY, lean);
+  drawNeck(c, P, joints);
   // The profile follows the same breathing offset as the shoulders and cup.
   const closed = !reduced && frac(tt * .228 + P.phase) < .027;
-  c.save(); c.translate(hx, hy);
+  c.save(); c.translate(hx, hy); c.rotate(nod);
   profile(c, P, closed);
   if (P.pipe) { line(c, 14, 9.4, 26, 13, k.wood, 2); fillR(c, 24, 7, 5, 7, k.wood); }
   c.restore();
@@ -3390,16 +3369,16 @@ export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
   if (at.item === 'staff') { line(c, at.n[0] + 1, Sy - 70, at.n[0] + 5, 0, k.wood, 5); }
   if (at.cross) {
     // The folded forearm belongs in front of the kaftan.
-    const folded = [24, Sy + 40, -8, Sy + 37];
-    upperSleeve(c, sF, folded, k, false);
-    lowerSleeve(c, folded, k, false, false);
-    figureHand(c, folded, k, false, false);
+    upperSleeve(c, sF, far, k, false);
+    lowerSleeve(c, far, k, false, bare);
+    figureHand(c, far, k, false, true);
   }
   // near arm
   upperSleeve(c, sN, near, k, true);
   if (!at.behind) {
     lowerSleeve(c, near, k, true, bare);
     if (at.item) drawHeldItem(c, at.item, near[2], near[3], k, P, at);
+    if (at.item === 'towel') figureHand(c,far,k,false,true);
     if (at.chains) line(c, near[2], near[3], far[2], far[3], k.metalD, 2);
     figureHand(c, near, k, true, at.item || at.cross || at.chains || P.action === 'dice');
   }
@@ -3538,7 +3517,9 @@ function updateParticles(R, dt) {
   }
   // pipe puffs
   for (const P of L.people) if (P.pipe && rnd() < dt * 0.35 * mul) {
-    const sx = P.x + P.facing * 30 * P.sc, sy = P.y - P.lift - (P.h - 50) * P.sc;
+    const {hx,hy,nod} = figurePose(P,R.t,R.reduced);
+    const sx = P.x + P.facing * (hx+26.5*Math.cos(nod)-7*Math.sin(nod)) * P.sc;
+    const sy = P.y - P.lift + (hy+26.5*Math.sin(nod)+7*Math.cos(nod)) * P.sc;
     R.parts.push({ t: 'smoke', x: sx, y: sy, vx: 4 + rnd() * 4, vy: -(8 + rnd() * 6), life: 0, max: 3 + rnd() * 2, s: 3 * P.sc, a: 0.16, f: P.f });
   }
   // dust motes in light shafts
@@ -3897,7 +3878,9 @@ export function createRenderer(L, env = {}) {
     for (const P of L.people.concat(L.extras)) {
       P.look = figureLook(P, L);
       const rl = P.person.role;
-      P.pipe = ['commoner', 'notable', 'wanderer', 'gambler', 'merchant'].includes(rl) && P.pose === 'sit' && !['drink', 'play', 'dice'].includes(P.action) && hash01(hashStr(P.id), 41) < 0.45 && !L.outdoor || (L.kind === 'camp' && P.pose === 'sit' && hash01(hashStr(P.id), 41) < 0.3);
+      const pipeChance = L.kind === 'camp' ? .3 : L.outdoor ? 0 : .45;
+      P.pipe = ['commoner','notable','wanderer','gambler','merchant'].includes(rl) && P.pose === 'sit'
+        && !['drink','play','dice'].includes(P.action) && hash01(hashStr(P.id),41) < pipeChance;
       figureColors(P, L, R.lit);
       P._hp = 0;
     }
@@ -3997,7 +3980,7 @@ export function createRenderer(L, env = {}) {
 
   function hammerStep(o, t, audible) {
     const ph = hammerPhase(o, R.reduced ? t * .3 : t);
-    if (o._hp < .72 && ph >= .72) {
+    if (o._hp < IMPACT && ph >= IMPACT) {
       spawnSparks(R, o.strike.x, o.strike.y, o.f, o.y + 6);
       R.strikes++;
       if (audible) env.onStrike?.(o.id);

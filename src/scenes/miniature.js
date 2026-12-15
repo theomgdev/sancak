@@ -78,18 +78,9 @@ function nape(b, lk, k, f) {
   }
 }
 
-function complexion(b, lk, k, f, slump) {
+function complexion(b, lk, k, f) {
   const {c, fill, pen, wash, glow} = b;
   const {jaw, chin, nose, bridge} = f;
-  const base = slump ? 20 : 28;
-  const n = lk.female ? 5.7 : 7.2;
-  fill(wash(-n,16,n,19,k.skinShadow,k.skinD,k.skin), [-n-1,6],
-    [-n,base-4,-n-4,base-1], [-2,base+2,n+3,base-1], [n-2,base-3,n,12]);
-  c.save(); c.clip();
-  fill('#421c1d41', [-n-3,9], [n,15], [n-1,base-6], [-n-3,16]);
-  if (!slump) pen('#ffe2ad39', .7, [n-2,base-3], [-1,base-6,-3,17]);
-  c.restore();
-
   // Continuous brow, bridge, lips, chin and jaw. Shade inside this contour.
   fill(wash(-12,10,15,-6,k.skinShadow,k.skinD,k.skin,k.skinLit),
     [-12,-10], [-7,-24,14,-21,14,-6], [14.4,-4,bridge,-2.3],
@@ -355,7 +346,7 @@ export function paintProfile(c, P, closed) {
   c.lineCap = c.lineJoin = 'round';
   const b = brush(c);
   nape(b,lk,k,f);
-  complexion(b,lk,k,f,slump);
+  complexion(b,lk,k,f);
   expression(b,lk,k,f,closed,slump,P.merry);
   hairline(b,lk,k,f);
   if (lk.beard) whiskers(b,lk,k,f);

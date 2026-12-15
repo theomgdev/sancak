@@ -78,12 +78,13 @@ function apron(c, k, sy, cut, lean, smith) {
   const { waist, hem, sit } = cut;
   const end = Math.min(hem + 4, -39);
   const cloth = smith ? k.leather : k.apron;
+  const bib = lean*.72;
   for (const side of [-1, 1]) {
-    curve(c, lean + side * 12, sy, side * 14, sy + 9, 4 + side * 12, sy + 28, cloth, 3.2);
+    curve(c, lean + side * 12, sy, bib + side * 14, sy + 9, bib + 4 + side * 12, sy + 28, cloth, 3.2);
   }
-  c.beginPath(); c.moveTo(-10, sy + 21); c.quadraticCurveTo(4, sy + 25, 18, sy + 20);
-  c.lineTo(21, waist); c.quadraticCurveTo(22, waist + 14, sit ? 37 : 28, end - 4);
-  c.quadraticCurveTo(10, end, -19, end - 1); c.lineTo(-16, waist); c.closePath();
+  c.beginPath(); c.moveTo(bib-10, sy + 21); c.quadraticCurveTo(bib+4, sy + 25, bib+18, sy + 20);
+  c.lineTo(21+cut.center, waist); c.quadraticCurveTo(22, waist + 14, sit ? 37 : 28, end - 4);
+  c.quadraticCurveTo(10, end, -19, end - 1); c.lineTo(-16+cut.center, waist); c.closePath();
   c.fillStyle = cloth; c.fill();
   c.strokeStyle = '#28181b45'; c.lineWidth = 1.2; c.stroke();
   c.save(); c.clip();
@@ -94,7 +95,7 @@ function apron(c, k, sy, cut, lean, smith) {
   crease(c, 12, waist, 12, waist + 10, 23, end - 5, 5);
   crease(c, -10, sy + 24, -5, sy + 41, 18, sy + 49, 4, true);
   c.restore();
-  for (const x of [-8, 16]) bead(c, x, sy + 25, 1.3, smith ? k.gold : k.leather);
+  for (const x of [-8, 16]) bead(c, bib+x, sy + 25, 1.3, smith ? k.gold : k.leather);
 }
 
 function belt(c, k, cut, sash, merchant) {
@@ -137,6 +138,35 @@ function mantle(c, k, sy, lean, seed) {
   c.restore();
 }
 
+// The jaw moves with the profile, but the base of the neck stays sewn into
+// the neckline. Paint the collar here so beards and veils fall over it.
+export function drawNeck(c, P, { Sy, lean, hx, hy, nod }) {
+  const { k, look } = P;
+  const half = look.female ? 6.2 : 7.6;
+  const top = hx - Math.sin(nod)*6 - 1, y = hy + 5;
+  const base = lean + 1;
+  c.save(); c.translate(base,Sy);
+  const x = top-base, h = y-Sy;
+  c.beginPath(); c.moveTo(x-half,h);
+  c.bezierCurveTo(x-half,h+7,-half-1,-5,-12,-2);
+  c.quadraticCurveTo(0,10,12,-2);
+  c.bezierCurveTo(half,-4,x+half-1,h+10,x+half,h+1);
+  c.closePath();
+  c.fillStyle = ramp(c,-half,-4,half,-9,k.skinShadow,k.skinD,k.skin,k.skinD);
+  c.fill();
+  c.save(); c.clip();
+  c.fillStyle = ramp(c,0,h+2,0,2,'#30121b99','#3b1c1c50','#451e1500');
+  c.fillRect(-18,h,36,5-h);
+  curve(c,x-half+1,h+4,x-4,h+10,4,1,'#f7c38a25',.8);
+  c.restore();
+  c.beginPath(); c.moveTo(-13,-4); c.quadraticCurveTo(-2,7,12,-3);
+  c.lineTo(13,1); c.quadraticCurveTo(1,13,-13,.5); c.closePath();
+  c.fillStyle = k.trimD; c.fill();
+  curve(c,-13,-3,0,9,12,-2,k.trim,2.2);
+  curve(c,-12,-3,0,8,12,-2,'#fff1c473',.75);
+  c.restore();
+}
+
 export function drawKaftan(c, P, sy, hip, lean) {
   const { k, look, pose, person: { role } } = P;
   const seed = look.seed;
@@ -146,7 +176,7 @@ export function drawKaftan(c, P, sy, hip, lean) {
   const work = role === 'smith' || role === 'innkeeper', plain = role === 'prisoner';
   c.save(); c.lineJoin = c.lineCap = 'round';
   c.beginPath(); c.moveTo(lean - 9, sy - 4);
-  c.bezierCurveTo(lean - 39, sy - 3, -29, sy + 17, center - 24, waist - 8);
+  c.bezierCurveTo(lean - 35, sy + 1, lean*.78 - 30, sy + 17, center - 24, waist - 8);
   c.quadraticCurveTo(center - 28, waist - 5, center - 23, waist + 3);
   c.bezierCurveTo(-22, waist + 14, -width - 3, hem - 17, -width, hem - 2);
   c.quadraticCurveTo(-width * .6, hem + 2, -7, hem - 1);
@@ -155,7 +185,7 @@ export function drawKaftan(c, P, sy, hip, lean) {
   if (sit) c.bezierCurveTo(knee, hip - 11, 36, hip - 6, center + 23, waist + 3);
   else c.quadraticCurveTo(width * .78, (hem + waist) / 2, center + 23, waist + 3);
   c.quadraticCurveTo(center + 27, waist - 4, center + 24, waist - 8);
-  c.bezierCurveTo(lean + 25, sy + 26, lean + 39, sy - 1, lean + 11, sy - 4);
+  c.bezierCurveTo(lean*.83 + 27, sy + 26, lean + 34, sy + 3, lean + 11, sy - 4);
   c.quadraticCurveTo(lean, sy + 5, lean - 9, sy - 4);
   c.closePath(); c.fillStyle = k.main; c.fill();
   c.strokeStyle = '#1b101f40'; c.lineWidth = 1.4; c.stroke();

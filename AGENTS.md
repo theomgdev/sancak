@@ -9,6 +9,11 @@ Node, a build pipeline or third-party services.
 
 - Reproduce the defect with a fixed seed, viewport, language and animation
   frame. Save before and after images under the ignored `test-results/` directory.
+- Trace the defect to the shared painter or pose calculation. Inspect other
+  actions, rooms and costumes that use it, including mirrored and occluded
+  figures. Sample the full motion cycle and add a regression for the shared
+  cause. For room figures, use the studio joint overlay and also check the
+  unmarked artwork for gaps around the neck, wrists and held objects.
 - Open [the drawing studio](tools/studio.html) via the local server. Share a URL
   with the same pose, room or face. Check contact with the ground, both sides
   of a pose, overlapping layers, and transitions between keyframes.

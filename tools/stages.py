@@ -232,6 +232,46 @@ def check(browser, lang, width, height, reduced, quick=False, fallback=False):
     page.reload()
     if room != studio_frame():
         errors.append("Shared studio frame changed on reload")
+    page.locator("#rig").uncheck()
+    if room == studio_frame():
+        errors.append("Room joint overlay did not change the canvas")
+    page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?"
+              "view=room&kind=tavern&culture=desert&seed=25&step=37&hour=14")
+    page.locator("canvas").screenshot(path=folder / "desert-tavern.png")
+    # Render onto transparency. A patterned wall or scarf can hide a break
+    # in the neck, so also exercise short hair and no headwear.
+    errors.extend(page.evaluate("""async () => {
+      const {layoutScene,createRenderer,figurePose,drawFigure} = await import('../src/scenes/interior.js');
+      const makeCanvas = (width,height) => Object.assign(document.createElement('canvas'), {width,height});
+      const g = makeCanvas(192,256).getContext('2d',{willReadFrequently:true});
+      const errors = [];
+      for (const [kind,roles] of [['tavern',['lord','lady','innkeeper','bard','gambler']],
+                                  ['smithy',['smith','commoner']],['dungeon',['prisoner']]]) {
+        const L = layoutScene({kind,seed:25,culture:'desert',people:roles.map((role,i)=>({role,id:'p'+i}))});
+        const r = createRenderer(L,{makeCanvas,onError:e=>{throw e;}});
+        r.resize(640,360); r.preview(makeCanvas(640,360).getContext('2d'),37);
+        for (const p of L.people) for (const facing of [-1,1]) for (const frame of [0,17,37,53,82]) {
+          const t = frame/60;
+          const P = {...p,facing,look:{...p.look,hat:'none',longHair:false,beard:false}};
+          const {hx,hy,lean,Sy} = figurePose(P,t);
+          g.clearRect(0,0,192,256);
+          g.save(); g.translate(96,160); g.scale(3/P.sc,3/P.sc);
+          g.translate(-P.x,-P.y+P.lift-Sy*P.sc);
+          drawFigure(g,P,t); g.restore();
+          const pixels = g.getImageData(0,0,192,256).data;
+          for (let i=0; i<=80; i++) {
+            const x = Math.round(96+3*facing*(hx+(lean-hx)*i/80));
+            const y = Math.round(160+3*(hy-Sy)*(1-i/80));
+            if ([-6,0,6].some(dx=>pixels[4*(y*192+x+dx)+3]<235)) {
+              errors.push('Broken neck: '+kind+' '+P.id+' frame '+frame+' facing '+facing);
+              break;
+            }
+          }
+        }
+        r.destroy();
+      }
+      return errors;
+    }"""))
     page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?"
               "view=portrait&step=62&culture=north&seed=25&bare=1")
     page.locator("canvas").screenshot(path=folder / "portrait-turn.png")

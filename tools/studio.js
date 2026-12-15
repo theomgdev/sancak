@@ -2,7 +2,7 @@
 import { CULTURES, CULTURE_IDS } from '../src/data/cultures.js';
 import { DISCIPLINES } from '../src/sim/tourney.js';
 import { fighterLook, fighterJoints, drawFighter, choreograph, poseAt, walkPose, EX_DUR } from '../src/scenes/tourneyScene.js';
-import { KINDS, KIND_LABELS, layoutScene, createRenderer } from '../src/scenes/interior.js';
+import { KINDS, KIND_LABELS, layoutScene, createRenderer, figurePose, toScreen } from '../src/scenes/interior.js';
 import { randomFaceForCreator, renderPortrait } from '../src/gfx/portrait.js';
 
 const $ = id => document.getElementById(id);
@@ -65,6 +65,30 @@ const roles = {
   loft:'lady merchant notable commoner', hall:'ruler lady guard guard priest lord', dungeon:'guard prisoner prisoner prisoner',
   smithy:'smith merchant commoner', temple:'priest commoner commoner', bath:'commoner merchant lord', camp:'commoner guard lord bard',
 };
+function roomJoints({L,v,t,reduced}) {
+  function chain(points,color) {
+    g.beginPath();
+    for (const [x,y] of points) g.lineTo(x,y);
+    g.strokeStyle='#241b16'; g.lineWidth=3; g.stroke();
+    g.strokeStyle=color; g.lineWidth=1.5; g.stroke();
+    for (const [x,y] of points) {
+      g.beginPath(); g.arc(x,y,3.1,0,Math.PI*2);
+      g.fillStyle=color; g.fill(); g.lineWidth=1; g.strokeStyle='#241b16'; g.stroke();
+    }
+  }
+  for (const p of [...L.people,...L.extras]) {
+    const {x,y} = toScreen(v,p.f,p.x,p.y-p.lift);
+    const {sF,sN,far,near,hx,hy,lean,Sy,hipY,at} = figurePose(p,t,reduced);
+    g.save();
+    g.setTransform(v.s*p.sc*p.facing,0,0,v.s*p.sc,x,y);
+    chain([[0,hipY],[lean,Sy],[hx,hy]],'#fff6db');
+    chain([sF,far,far.slice(2)],'#93f7dd');
+    chain([sN,near,near.slice(2)],'#ffdf7a');
+    if (at.target) chain([at.target],'#ff684b');
+    g.restore();
+  }
+}
+
 let renderer, roomKey;
 function room(culture,seed,step) {
   const kind = $('kind').value, timeOfDay = +$('hour').value, weather = $('weather').value;
@@ -81,6 +105,7 @@ function room(culture,seed,step) {
     roomKey = key;
   }
   renderer.preview(g,step);
+  if ($('rig').checked) roomJoints(renderer);
 }
 
 let lastWrite = -Infinity, pending;

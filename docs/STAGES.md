@@ -5,7 +5,7 @@
 [Çizim atölyesini aç](https://theomgdev.github.io/sancak/tools/studio.html) veya yerel sunucunda `/tools/studio.html` yoluna git. Atölye oyunun çizim kodunu kullanır ve kayıt yüklemez. Aynı örneği paylaşmak için bağlantıyı kopyala. PNG tam çözünürlükte kaydedilir.
 
 - **Turnuva** ekranında hareketi ve kültürü seç. Eklemleri gösterip kaydırıcıya odaklan. Ok tuşlarıyla ilerleyerek el, dirsek ve ayak hizasına bak. Öndeki kol ve bacak altın, arkadakiler yeşil çizilir.
-- **Mekânlar** sekmesinde 13 sahneden birini seç. Saat, hava, kültür ve tohumu ayarla. İlk beş saniyeyi 60 adım/saniye hızında kare kare inceleyebilirsin. Geri sarınca yağmur ve kıvılcımlar da seçtiğin kare için yeniden hesaplanır. Sesler çalmaz.
+- **Mekânlar** sekmesinde 13 sahneden birini seç. Saat, hava, kültür ve tohumu ayarla. İlk beş saniyeyi 60 adım/saniye hızında kare kare inceleyebilirsin. Geri sarınca yağmur ve kıvılcımlar da seçtiğin kare için yeniden hesaplanır. Sesler çalmaz. **Eklemleri göster** seçeneği omuz, dirsek ve bileği aynı hareket hesabından çizer. Öndeki kol altın, arkadaki yeşil, gövde ile baş arasındaki hat krem rengidir. Çekiç demire indiğinde kırmızı nokta çekicin alt kenarında kalmalıdır. [Demirciyi incele](../tools/studio.html?view=room&kind=smithy&culture=desert&seed=25&step=37&rig=1).
 - **Portre** sekmesinde aynı kişinin iki yandan ve karşıdan görünüşünü karşılaştır. Ortadaki yüz başlıksızdır. Alttaki kaydırıcı yaşı değiştirir. [80 yaşındaki Kuzey portresinde](https://theomgdev.github.io/sancak/tools/studio.html?view=portrait&step=62&culture=north&seed=25&bare=1) üç yüzü de başlıksız inceleyebilirsin. Dönüş açısını 0° ile 20° arasında değiştirirken saç çizgisini, gözleri, burnu ve çeneyi izle.
 
 ## Otomatik kontroller
