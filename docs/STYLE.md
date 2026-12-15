@@ -19,8 +19,9 @@ no rounded-pill buttons everywhere. Prefer hard-cut corners, engraved lines, sma
 Text on dark: var(--vellum). Text on vellum: var(--ink).
 
 ## Type
-Headings: "Sancak Display" (IM Fell English SC, OFL) fallback Georgia, serif, small-caps, letter-spacing .06em
-Body: "Sancak Text" (EB Garamond, OFL) fallback Georgia, serif.
+Headings use var(--display), Cormorant SC with EB Garamond and Georgia fallbacks.
+Body uses var(--text), EB Garamond with Georgia and Times New Roman fallbacks.
+Check Turkish small caps after fonts load. Keep the dot in “İzci” and distinguish “ı” from “i” in “Kılıç” and “Birlik”. Follow the Turkish overrides in css/base.css.
 Numbers: tabular figures (font-variant-numeric: tabular-nums).
 
 ## Cultures (src/data/cultures.js)

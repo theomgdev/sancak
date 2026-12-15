@@ -1,6 +1,17 @@
 # Sancak sahnelerini karşılaştırma
 
-Önce proje kökünde `npm test` ile simülasyon ve arayüz testlerini çalıştırın.
+## Tarayıcıda çizim atölyesi
+
+[Çizim atölyesini aç](https://theomgdev.github.io/sancak/tools/studio.html) veya yerel sunucunda `/tools/studio.html` yoluna git. Atölye oyunun çizim kodunu kullanır ve kayıt yüklemez. Aynı örneği paylaşmak için bağlantıyı kopyala. PNG tam çözünürlükte kaydedilir.
+
+- **Turnuva** ekranında hareketi ve kültürü seç. Eklemleri gösterip kaydırıcıya odaklan. Ok tuşlarıyla ilerleyerek el, dirsek ve ayak hizasına bak. Öndeki kol ve bacak altın, arkadakiler yeşil çizilir.
+- **Mekânlar** sekmesinde 13 sahneden birini seç. Saat, hava, kültür ve tohumu ayarla. İlk beş saniyeyi 60 adım/saniye hızında kare kare inceleyebilirsin. Geri sarınca yağmur ve kıvılcımlar da seçtiğin kare için yeniden hesaplanır. Sesler çalmaz.
+- **Portre** sekmesinde aynı kişinin iki yandan ve karşıdan görünüşünü karşılaştır. Ortadaki yüz başlıksızdır. Kaydırıcı yaşı değiştirir.
+
+## Otomatik kontroller
+
+Proje kökünde geometri ve animasyon kontrolleri için `npm run test:visual`,
+simülasyon ve arayüz dahil tüm testler için `npm test` çalıştır.
 Görsel kontrol için Python ve Playwright isteğe bağlıdır. Oyun bu araçları yüklemez.
 
 ```sh
@@ -8,6 +19,7 @@ python -m pip install playwright
 python -m playwright install chromium
 python tools/stages.py
 python tools/stages.py --lang en --width 1024 --height 768 --reduced
+python tools/stages.py --width 390 --height 844 --quick --canvas
 ```
 
 Araç geçici bir yerel HTTP sunucusu ve boş bir Chromium profili açar.
@@ -15,6 +27,14 @@ Dünya tohumu 556126989, savaş tohumu 12'dir. Oyuncunun tarayıcısındaki kay�
 Ekran görüntüleri ve `results.json` dil, çözünürlük ve hareket tercihine göre
 `test-results/stages-*` altına yazılır. Aynı seçeneklerle yeniden çalıştırmadan önce
 karşılaştırmak istediğiniz sonuçları başka bir klasöre kopyalayın.
+
+`--quick` süre ölçümlerini atlar. `--canvas` yalnızca savaş zemininde WebGL 2
+olmadan çalışan çizimi sınar. Tarayıcı aracı portre ile sayaçların taşmasını,
+kartların tavsiye etiketiyle kesişmesini, turnuva düğmelerinin önünün kapanmasını,
+sonuç cetvelinin yatay taşmasını ve beklenmeyen çizim modunu hata olarak bildirir.
+Atölyede pozun ilerlediğini, üç sekmenin farklı resimler çizdiğini ve fırtınalı
+demirci sahnesinin 244. karesinin bağlantıdan tekrar açıldığında örneklenen
+piksellerde aynı göründüğünü denetler. Farklı aygıtların piksellerini karşılaştırmaz.
 
 ## Görsel kontrol
 
@@ -29,8 +49,9 @@ karşılaştırmak istediğiniz sonuçları başka bir klasöre kopyalayın.
 
 ## Ölçümleri yorumlama
 
-`renderer` haritanın grafik aygıtını, `relief` son savaşta arazi katmanının
-açılıp açılmadığını gösterir. Her sahnede kısa bir ısınmanın ardından 120
+`renderer` haritanın grafik aygıtını, `relief` ve `siegeRelief` sırasıyla meydan
+savaşı ve kuşatmada GPU arazi katmanının açılıp açılmadığını gösterir.
+Her ölçülen sahnede kısa bir ısınmanın ardından 120
 `requestAnimationFrame` aralığı ölçülür. `median` ve `p95` milisaniye,
 `fps` saniyedeki ortalama tarayıcı geri çağrısı sayısıdır. Ekran yenileme hızı
 bu değeri sınırlayabilir. Bu ölçüm animasyonların kaç ayrı kare çizdiğini,

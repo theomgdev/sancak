@@ -44,6 +44,10 @@ Tests use Node's built-in runner (Node 20 or newer):
 node --test tests/*.mjs
 ```
 
+Run `npm run test:visual` for a quick check of character poses, portraits, town interiors, battle framing and settlement geometry. The optional [Chromium scene checks](docs/STAGES.md) capture both languages and check for overlapping controls.
+
+The [drawing studio](https://theomgdev.github.io/sancak/tools/studio.html) lets you step through tournament poses, compare a face at different ages or change the light in a tavern. Share the URL to reproduce the scene. The studio controls are in Turkish.
+
 ## Contributing
 
 **Please open a detailed issue before you write code.** Bug reports, balance notes, design ideas and research are all very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for why issues come first and what a good one looks like.

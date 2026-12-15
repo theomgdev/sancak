@@ -28,3 +28,14 @@ body:
     id: extra
     attributes:
       label: Screenshot, console output, seed / Ekran görüntüsü, konsol çıktısı, tohum
+  - type: input
+    id: view
+    attributes:
+      label: For visual issues / Görüntü sorunlarında
+      description: Screen size, browser zoom, game language, GPU if known / Ekran boyutu, tarayıcı yakınlaştırması, oyun dili ve biliyorsan ekran kartı
+      placeholder: "1920 × 1080, 125%, Türkçe, RTX 3060 Ti"
+  - type: textarea
+    id: moment
+    attributes:
+      label: Where in the scene? / Sahnenin neresinde?
+      description: Include the location, weather, pose or a drawing studio URL. / Mekânı, havayı, duruşu ya da çizim atölyesindeki bağlantıyı ekle.

@@ -24,8 +24,9 @@ class Files(SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser, lang, width, height, reduced):
-    folder = ROOT / "test-results" / f"stages-{lang}-{width}x{height}{'-reduced' if reduced else ''}"
+def check(browser, lang, width, height, reduced, quick=False, fallback=False):
+    suffix = ('-reduced' if reduced else '') + ('-canvas' if fallback else '') + ('-quick' if quick else '')
+    folder = ROOT / "test-results" / f"stages-{lang}-{width}x{height}{suffix}"
     folder.mkdir(parents=True, exist_ok=True)
     page = browser.new_page(viewport={"width": width, "height": height}, locale=lang,
                             reduced_motion="reduce" if reduced else "no-preference")
@@ -34,7 +35,7 @@ def check(browser, lang, width, height, reduced):
     page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error"
             or m.text.startswith("[interior]") else None)
     page.add_init_script(f"localStorage.setItem('sancak.lang', '{lang}')")
-    page.set_default_timeout(15000)
+    page.set_default_timeout(30000)
 
     def start():
         page.goto(f"http://127.0.0.1:{server.server_port}/?quick=1&dev=1&seed={SEED}",
@@ -45,7 +46,54 @@ def check(browser, lang, width, height, reduced):
 
     def record(scene):
         page.wait_for_timeout(700)
+        page.evaluate("document.fonts.ready.then(() => true)")
         page.screenshot(path=folder / f"{scene}.jpg", quality=94)
+        faults = page.evaluate("""scene => {
+          const problems = [];
+          const all = s => [...document.querySelectorAll(s)].filter(el => el.getClientRects().length);
+          function fit(selector) {
+            for (const el of all(selector)) {
+              const r = el.getBoundingClientRect();
+              if (r.left < -1 || r.right > innerWidth+1 || el.scrollWidth > el.clientWidth+2)
+                problems.push(el.className + ' horizontal overflow');
+            }
+          }
+          function separate(left, right) {
+            for (const a of all(left)) for (const b of all(right)) {
+              const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+              if (Math.min(x.bottom,y.bottom) - Math.max(x.top,y.top) > 1 &&
+                  Math.min(x.right,y.right) - Math.max(x.left,y.left) > 1)
+                problems.push(a.className + ' over ' + b.className);
+            }
+          }
+          if (scene === 'formation' || scene === 'siege') {
+            fit('.bt-side, .bt-sidebody, .bt-bar, .bt-bottom, .bt-card, .bt-actions');
+            separate('.bt-rec', '.bt-icon, .bt-key');
+            separate('.bt-intel', '.bt-card');
+            separate('.bt-top', '.bt-bottom');
+            if (all('.bt-card[aria-pressed=true]').length !== 1) problems.push('selection');
+            if (innerWidth > 900 && new Set(all('.bt-card').map(el => el.offsetTop)).size > 1)
+              problems.push('deck wraps');
+          } else if (scene === 'result') {
+            fit('.bt-rsheet, .bt-rside, .bt-rspoils');
+          } else if (scene === 'arena') {
+            fit('.tn-move');
+            for (const el of all('.tn-move:enabled')) {
+              const r = el.getBoundingClientRect();
+              if (!el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)))
+                problems.push('move obscured: ' + el.innerText);
+            }
+          } else if (scene === 'trade') {
+            fit('.tr-panel');
+            if (document.documentElement.lang === 'en' && all('.tr-tone').some(el => el.innerText.toLowerCase()==='ucuz'))
+              problems.push('untranslated price');
+          }
+          return problems;
+        }""", scene)
+        errors.extend(f"{scene}: {fault}" for fault in faults)
+        errors.extend(page.evaluate("window.__errors || []"))
+        if quick:
+            return
         results[scene] = page.evaluate("""async () => {
           const times = [];
           let prev = await new Promise(requestAnimationFrame);
@@ -58,7 +106,6 @@ def check(browser, lang, width, height, reduced):
           times.sort((a,b)=>a-b);
           return {fps: 120000/(prev-start), median: times[59], p95: times[113]};
         }""")
-        errors.extend(page.evaluate("window.__errors || []"))
 
     start()
     results["renderer"] = page.evaluate("""() => {
@@ -66,6 +113,18 @@ def check(browser, lang, width, height, reduced):
       const ext = gl?.getExtension('WEBGL_debug_renderer_info');
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unavailable';
     }""")
+    if lang == 'tr':
+        assert page.evaluate("""() => ['.sk-menu','.sk-btn'].every(sel =>
+          [...document.querySelectorAll(sel)].every(el =>
+            getComputedStyle(el).fontVariantCaps === 'small-caps'))"""), "Turkish small capitals"
+    for kind, zoom in [('castle', 24), ('village', 20), ('town', 40)]:
+        page.evaluate("""([kind, zoom]) => {
+          const {g,map} = __sancak;
+          const s = Object.values(g.settlements).find(s=>s.kind===kind);
+          map.follow(null); map.focus(s.x,s.y,true); map.setZoom(zoom);
+        }""", [kind, zoom])
+        page.wait_for_function("z => Math.abs(__sancak.map.getCameraTarget().zoom-z) < 1", arg=zoom)
+        record(kind)
     page.evaluate("""async () => {
       const c = __sancak;
       const {openSettlement} = await import('./src/ui/settlement.js');
@@ -87,12 +146,14 @@ def check(browser, lang, width, height, reduced):
         venues.nth(i).click()
         page.wait_for_timeout(350)
         assert page.locator(".sk-int__canvas").is_visible()
+        page.screenshot(path=folder / f"venue-{i}.jpg", quality=92)
     venues.first.click()
     page.evaluate("() => { __sancak.openTrade(town) }")
     page.locator(".theirs .tr-inspect").first.wait_for()
     gold = page.evaluate("__sancak.g.player.gold")
     page.locator(".theirs .tr-inspect").nth(1).click()
     assert page.evaluate("__sancak.g.player.gold") == gold
+    page.mouse.move(1, 1)
     record("trade")
     page.keyboard.press("Escape")
     page.wait_for_selector(".tr-panel", state="detached")
@@ -106,28 +167,71 @@ def check(browser, lang, width, height, reduced):
     page.locator(".tn-move:enabled").first.click()
     page.wait_for_timeout(1200)
     start()
+    if fallback:
+        # Force only the battle terrain down the Canvas path. Keep the map's GPU context.
+        page.evaluate("""() => {
+          const original = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(kind,...args) {
+            if (kind === 'webgl2' && this.classList.contains('bt-relief')) return null;
+            return original.call(this,kind,...args);
+          };
+        }""")
     for siege in (False, True):
         page.evaluate("""async siege => {
           const {openBattleScene} = await import('./src/scenes/battleScene.js');
-          const army = {name:'Akdoğan', leader:{name:'Alp'},
+          const c = __sancak, g = c.g, hero = g.heroes[g.player.heroId];
+          const army = {name:'Akdoğan', leader:{name:hero.name, portraitCanvas:c.heroPortrait(hero,104)},
             troops:['inf','arc','cav','shield','spear','skirm'].map(cls=>
               ({id:cls,cls,count:80,tier:2,atk:10,def:8,hp:30,spd:5}))};
           window.scene = openBattleScene(document.body,{
             seed:12, terrain:siege?'hills':'forest', timeOfDay:siege?21:16,
-            weather:siege?'rain':'clear', attacker:{...army,isPlayer:true},
-            defender:{...army,name:'Karasu'},
+            weather:siege?'rain':'clear', attacker:{...army,isPlayer:true, bannerCanvas:c.clanBannerCanvas(g.player.clan)},
+            defender:{...army,name:'Şarkın Derbent Muhafızları', leader:{name:'Alp'}},
             siege:siege ? {wallLevel:2,wallHp:1,engines:{ladders:6,ram:true,towers:1,trebuchets:1}} : null
           });
         }""", siege)
         page.locator(".bt-card").first.wait_for()
-        if width >= 1024:
-            assert page.evaluate("new Set([...document.querySelectorAll('.bt-card')].map(x=>x.offsetTop)).size===1")
-        results["relief"] = page.locator(".bt-relief").count() == 1
+        relief = page.locator(".bt-relief").count() == 1
+        results["relief" if not siege else "siegeRelief"] = relief
+        if relief == fallback:
+            errors.append("Unexpected battle renderer")
         record("siege" if siege else "formation")
         page.locator(".bt-go").click()
         page.wait_for_timeout(1500)
         record("walls" if siege else "battle")
+        if siege:
+            page.locator(".bt-auto").click()
+            page.locator(".bt-continue").wait_for()
+            page.wait_for_timeout(200)
+            record("result")
         page.evaluate("scene.close()")
+    # Compare frames within this browser run. Rasterisation can differ across GPUs.
+    page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?rig=1&kind=smithy&weather=storm")
+
+    def studio_frame():
+        return page.locator("canvas").evaluate("""canvas => {
+          const {width, height} = canvas;
+          const pixels = canvas.getContext('2d').getImageData(0,0,width,height).data;
+          let hash = 0;
+          for (let i = 0; i < pixels.length; i += 44) hash = (hash * 31 + pixels[i]) >>> 0;
+          return hash;
+        }""")
+
+    pose = studio_frame()
+    page.locator("#next").click()
+    if pose == studio_frame():
+        errors.append("Studio pose did not advance")
+    page.locator("[data-view=portrait]").click()
+    portrait = studio_frame()
+    page.locator("[data-view=room]").click()
+    page.locator("#step").fill("244")
+    page.wait_for_function("new URLSearchParams(location.search).get('step') === '244'")
+    room = studio_frame()
+    if len({room, portrait, pose}) < 3:
+        errors.append("Studio view did not change")
+    page.reload()
+    if room != studio_frame():
+        errors.append("Shared studio frame changed on reload")
     page.close()
     results["errors"] = errors
     (folder / "results.json").write_text(json.dumps(results, indent=2), encoding="utf8")
@@ -142,6 +246,8 @@ if __name__ == "__main__":
     parser.add_argument("--height", type=int, default=900)
     parser.add_argument("--lang", choices=["tr", "en"], default="tr")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--quick", action="store_true", help="Skip frame timing, keep layout checks and screenshots")
+    parser.add_argument("--canvas", action="store_true", help="Test battle rendering without WebGL 2")
     args = parser.parse_args()
     handler = partial(Files, directory=str(ROOT))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -149,7 +255,7 @@ if __name__ == "__main__":
         flags = ["--enable-gpu"] + (["--use-angle=d3d11"] if sys.platform == "win32" else [])
         browser = pw.chromium.launch(headless=True, args=flags)
         try:
-            check(browser, args.lang, args.width, args.height, args.reduced)
+            check(browser, args.lang, args.width, args.height, args.reduced, args.quick, args.canvas)
         finally:
             browser.close()
             server.shutdown()

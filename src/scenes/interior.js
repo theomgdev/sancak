@@ -3709,7 +3709,7 @@ export function createRenderer(L, env = {}) {
     hover: null, select: null, pointer: { x: 0, y: 0, active: false },
     rnd: null, E: null, layers: null, _crowdSkin: '#b08a68', strikes: 0,
   };
-  const rr = new RNG(hash(L.seed, 4242));
+  let rr = new RNG(hash(L.seed, 4242));
   R.rnd = () => rr.next();
   R.E = { pal: L.pal, st: L.style, L, rich: L.rich };
 
@@ -3969,6 +3969,38 @@ export function createRenderer(L, env = {}) {
     ctx.drawImage(lay.cv, lay.x0, lay.y0, lay.w, lay.h);
   }
 
+  function hammerStep(o, t, audible) {
+    const ph = hammerPhase(o, R.reduced ? t * .3 : t);
+    if (o._hp < .72 && ph >= .72) {
+      spawnSparks(R, o.strike.x, o.strike.y, o.f, o.y + 6);
+      R.strikes++;
+      if (audible) env.onStrike?.(o.id);
+    }
+    o._hp = ph;
+  }
+
+  // The drawing studio can scrub the first five seconds both ways. Advance
+  // particles only, without painting hundreds of intermediate frames or playing audio.
+  R.preview = (ctx, frame) => {
+    if (!ctx || !R.v) return;
+    if (R.dirty) bake();
+    if (R.peopleDirty) prepPeople();
+    rr = new RNG(hash(L.seed, 4242));
+    R.t = R.wAcc = R.lightning = R.strikes = 0;
+    R.parts.length = R.wx.length = 0;
+    R.nextBolt = 4;
+    for (const e of L.emitters) e.acc = 0;
+    const smiths = L.drawList.filter(d => d.k === 'person' && d.o.action === 'hammer' && d.o.strike);
+    for (const {o} of smiths) o._hp = hammerPhase(o, 0);
+    const end = clamp(Math.floor(frame), 0, 300);
+    for (let i = 1; i <= end; i++) {
+      R.t = i / 60;
+      updateParticles(R, 1/60);
+      updateWeather(R, 1/60);
+      for (const {o} of smiths) hammerStep(o, R.t, false);
+    }
+    R.frame(ctx, 0);
+  };
   R.frame = (ctx, dt = 1 / 60) => {
     if (!ctx || !R.v) return;
     dt = clamp(+dt || 0, 0, 0.05);
@@ -4075,11 +4107,7 @@ export function createRenderer(L, env = {}) {
         const sel = (R.hover && R.hover.type === 'person' && R.hover.id === o.id) || (R.select && R.select.type === 'person' && R.select.id === o.id);
         if (sel && o.kind === 'person') drawRing(ctx, o.x, o.y - o.lift + 2, 46 * o.sc, t, true);
         try { drawFigure(ctx, o, t, R.reduced); } catch (e) { if (env.onError) env.onError(e); }
-        if (o.action === 'hammer' && o.strike) {
-          const ph = hammerPhase(o, R.reduced ? t * 0.3 : t); // same clock as figurePose
-          if (o._hp < 0.72 && ph >= 0.72) { spawnSparks(R, o.strike.x, o.strike.y, o.f, o.y + 6); R.strikes++; if (env.onStrike) env.onStrike(o.id); }
-          o._hp = ph;
-        }
+        if (o.action === 'hammer' && o.strike) hammerStep(o, t, true);
         if (o.kind === 'person' && o.person.highlight) seals.push(o);
       }
     }
@@ -4162,7 +4190,9 @@ export function createRenderer(L, env = {}) {
     if (grain.cx && !R.reduced) {
       if (!grainPat) { try { grainPat = ctx.createPattern(grain.cv, 'repeat'); } catch (e) { grainPat = null; } }
       if (grainPat) {
-        ctx.setTransform(d, 0, 0, d, (R.rnd() * 160) | 0, (R.rnd() * 160) | 0);
+        // Grain should never change subsequent particle or weather samples.
+        const frame = Math.floor(t * 24);
+        ctx.setTransform(d, 0, 0, d, hash(L.seed,frame,41)%160, hash(L.seed,frame,42)%160);
         ctx.globalAlpha = 0.5; ctx.fillStyle = grainPat; ctx.fillRect(-160, -160, R.cw + 320, R.ch + 320); ctx.globalAlpha = 1;
       }
     }

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sancak · Çizim atölyesi</title>
+<style>
+* { box-sizing: border-box }
+body { margin: auto; padding: 2vw 3vw; max-width: 1800px; background: #15130f; color: #e9dfc6; font: 16px/1.4 Georgia,serif; color-scheme: dark; accent-color: #d1ac60 }
+header, nav, footer, .line { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem }
+header, footer { justify-content: space-between }
+h1 { margin: 0; font-size: clamp(20px,2.1vw,34px); font-weight: normal }
+h1 b { color: #e0bd6a; text-transform: uppercase; letter-spacing: .14em; font-size: .77em; margin-right: 1rem }
+a, output { color: #e0bd6a }
+button, select, input { color: inherit; font: inherit; background: #29251e; border: 1px solid #78603d; padding: .46rem .63rem; min-width: 0 }
+button, select { cursor: pointer }
+button:hover, button[aria-pressed=true] { background: #7a1f1f; border-color: #d1ac60 }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #e0bd6a }
+button:disabled { opacity: .55 }
+nav { margin: 1.3rem 0 1rem; border-bottom: 1px solid #68532c; padding-bottom: .85rem }
+nav button { padding-inline: 1.25rem }
+main { display: grid; grid-template-columns: minmax(0,1fr) 238px; gap: 1.5rem }
+aside { display: grid; align-content: start; gap: .85rem }
+aside label { display: grid; gap: .26rem; color: #d8cba9 }
+aside label:has(input[type=checkbox]) { display: flex; align-items: center }
+.line input[type=range] { flex: 1; padding: 0 }
+.line output { min-width: 7ch; text-align: right; font-variant-numeric: tabular-nums }
+#frame { overflow: auto; aspect-ratio: 16/9; margin-bottom: 1rem; background: #201d16; outline: 1px solid #997439; outline-offset: 4px }
+canvas { display: block; width: 100% }
+footer { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #68532c; color: #baaa87; font-size: .93rem }
+#export { background: #284b42; color: #fff2cf; padding: .5rem .9rem; text-decoration: none }
+[hidden] { display: none !important }
+@media(max-width:820px) {
+  main { grid-template-columns: minmax(0,1fr) }
+  aside { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  nav button { padding-inline: .55rem }
+  body { padding: 5vw }
+}
+</style>
+<header><h1><b>Sancak</b>Çizim atölyesi</h1><a href="../">Oyuna dön</a></header>
+<nav aria-label="Çalışma alanı">
+  <button data-view="arena">Turnuva</button><button data-view="room">Mekânlar</button><button data-view="portrait">Portre</button>
+</nav>
+<main>
+  <section>
+    <div id="frame"><canvas width="1920" height="1080" aria-label="Sahne önizlemesi"></canvas></div>
+    <div class="line">
+      <button id="prev" aria-label="Önceki kare">−</button>
+      <input id="step" type="range" min="0" max="105" value="35" aria-label="Kare">
+      <button id="next" aria-label="Sonraki kare">+</button>
+      <output id="number" for="step"></output>
+    </div>
+  </section>
+  <aside>
+    <label>Kültür<select id="culture"></select></label>
+    <label>Tohum<input id="seed" type="number" min="1" max="2147483647" value="25"></label>
+    <label data-for="arena">Hareket<select id="move">
+      <option value="special">Özel hamle</option><option value="aggr">Saldırgan</option>
+      <option value="bal">Dengeli</option><option value="cau">Dikkatli</option><option value="walk">Yürüyüş</option>
+    </select></label>
+    <label data-for="arena"><input type="checkbox" id="lose"> Yenilgi</label>
+    <label data-for="arena"><input type="checkbox" id="rig"> Eklemleri göster</label>
+    <label data-for="arena portrait"><input type="checkbox" id="female"> Kadın</label>
+    <label data-for="room">Mekân<select id="kind"></select></label>
+    <label data-for="room">Hava<select id="weather">
+      <option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="storm">Fırtınalı</option><option value="snow">Karlı</option>
+    </select></label>
+    <label data-for="room">Saat<input id="hour" type="number" min="0" max="23" value="14"></label>
+    <label>Yakınlaştır<select id="zoom"><option>1</option><option>1.5</option><option>2</option><option>3</option></select></label>
+  </aside>
+</main>
+<footer><span>Aynı görünümü paylaşmak için adresi kopyala. Bu örnekler kayıtlarını değiştirmez.</span>
+  <button id="share">Bağlantıyı kopyala</button><a id="export" download>PNG indir</a>
+</footer>
+<script type="module" src="./studio.js"></script>
+</html>

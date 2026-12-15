@@ -33,6 +33,12 @@ If an issue has been discussed and you want to implement it:
 
 **AI-assisted code** is accepted when it was produced with a current frontier model, a human has read and tested every line, and the pull request says so. You are responsible for it as if you wrote it by hand.
 
+## Checking a visual change
+
+Capture the same seed, time, camera angle and viewport before and after the change. For moving figures, include a frame between poses. Record the language, browser zoom, graphics device and reduced motion setting. Crops help with small details. Include a full frame so reviewers can spot changes elsewhere.
+
+Run `npm run test:visual` for pose, projection and geometry checks. The normal test suite also runs these on every pull request. For browser checks, install Python Playwright and its Chromium, then run `python tools/stages.py --quick` and `python tools/stages.py --quick --width 1024 --height 768 --lang en --reduced`. [The scene guide](docs/STAGES.md) covers optional Canvas fallback checks and timing. Keep the generated files in `test-results/`.
+
 ## Translations
 
 Sancak is written in Turkish. Other languages are dictionaries in `src/i18n/`, keyed by the Turkish text itself, so a line that is not translated yet simply shows in Turkish.

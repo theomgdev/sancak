@@ -44,6 +44,10 @@ Testler Node'un yerleşik test aracıyla çalışır (Node 20 ya da üstü):
 node --test tests/*.mjs
 ```
 
+Karakter duruşlarını, portreleri, iç mekânları, savaş kamerasını ve yerleşim geometrisini hızlıca denetlemek için `npm run test:visual` çalıştır. [Chromium sahne aracı](docs/STAGES.md) iki dilde de görüntü alıp üst üste binen düğmeleri denetleyebilir.
+
+[Çizim atölyesinde](https://theomgdev.github.io/sancak/tools/studio.html) turnuva hareketlerini kare kare incele, aynı portrenin yıllar içinde nasıl değiştiğine bak veya bir mekânı farklı saatlerde gör. Bağlantıyı paylaşarak başkasının da aynı örneği açmasını sağlayabilirsin.
+
 ## Katkı
 
 **Kod yazmadan önce lütfen ayrıntılı bir issue aç.** Hata bildirimleri, denge notları, tasarım fikirleri ve araştırmalar çok değerli. Nedenini ve iyi bir issue'nun nasıl olduğunu [CONTRIBUTING_TR.md](CONTRIBUTING_TR.md) anlatıyor.

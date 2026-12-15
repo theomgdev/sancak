@@ -14,6 +14,10 @@ jobs:
         with:
           node-version: 22
       - name: Syntax check
-        run: for f in $(git ls-files 'src/*.js' | grep -v '^src/vendor/'); do node --check "$f" || exit 1; done
+        run: |
+          for f in $(git ls-files 'src/*.js' 'tools/*.js' 'tools/*.mjs' | grep -v '^src/vendor/'); do
+            node --check "$f" || exit 1
+          done
+          python3 -m py_compile tools/stages.py
       - name: Unit tests
         run: node --test tests/*.mjs

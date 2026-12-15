@@ -1,0 +1,35 @@
+# Sancak
+
+Sancak runs as static ES modules. Serve the checkout over HTTP with
+`python -m http.server 8000 --bind 127.0.0.1` or use `npm start` after installing
+the development server dependencies. Keep the deployed game playable without
+Node, a build pipeline or third-party services.
+
+## Visual changes
+
+- Reproduce the defect with a fixed seed, viewport, language and animation
+  frame. Save before and after images under the ignored `test-results/` directory.
+- Open [the drawing studio](tools/studio.html) via the local server. Share a URL
+  with the same pose, room or face. Check contact with the ground, both sides
+  of a pose, overlapping layers, and transitions between keyframes.
+- Preserve original, procedural artwork and the Anatolian setting. Reuse the
+  existing palettes, motifs and type variables in [STYLE](docs/STYLE.md).
+  Isolate visual randomness from the simulation. Cache static layers and
+  release listeners, canvases and GPU resources when scenes close.
+- Review desktop first, including 1920×1080 and 1024×768. Check narrow widths,
+  reduced motion and the Canvas fallback for affected screens. Verify Turkish
+  and English after fonts load. Check dotted and dotless I, long names, keyboard
+  focus and the actual clickable area.
+
+## Verification
+
+- Run `npm run test:visual` for drawing and geometry regressions and `npm test`
+  for the full suite. Add a small reproducer for each invariant you fix.
+- Use `python tools/stages.py --quick` for Chromium screenshots and layout
+  assertions. See [STAGES](docs/STAGES.md) for optional Playwright setup and
+  frame timing. Inspect images and the browser console. State which devices,
+  renderers and languages were actually exercised.
+- For campaign UI changes, check both fresh starts and older saves in an isolated
+  browser profile. Keep the player's saves intact.
+- After edits to game scripts or styles, run `node tools/stamp.mjs` and include
+  the updated references in `index.html`. Review `git diff --check` before commit.

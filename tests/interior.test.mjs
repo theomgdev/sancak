@@ -8,6 +8,27 @@ const M = await import('../src/scenes/interior.js');
 const CULTURES = ['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland'];
 const ROLES = ['ruler', 'lord', 'lady', 'innkeeper', 'smith', 'bard', 'merchant', 'guard', 'prisoner', 'gambler', 'notable', 'wanderer', 'commoner', 'priest'];
 
+test('scrubbing the studio replays weather and sparks silently, independent of frame order', () => {
+  for (const kind of ['market','smithy']) {
+    let sounds = 0;
+    const L = M.layoutScene({ kind, seed:25, weather:'storm', people:[{ id:'smith',role:'smith' }] });
+    const R = M.createRenderer(L, { makeCanvas:mockCanvas, onStrike:() => sounds++ });
+    const ctx = mockCanvas(960,540).getContext('2d');
+    R.resize(960,540,1);
+    const snapshot = () => JSON.stringify([R.wx, R.parts, R.lightning, R.strikes]);
+    R.preview(ctx,244);
+    const expected = snapshot();
+    if (kind === 'market') assert.ok(R.wx.length > 0 && R.lightning > 0);
+    if (kind === 'smithy') assert.ok(R.strikes > 0);
+    R.preview(ctx,58);
+    assert.notEqual(snapshot(),expected);
+    R.preview(ctx,244);
+    assert.equal(snapshot(),expected);
+    assert.equal(sounds,0);
+    R.destroy();
+  }
+});
+
 // ---------------------------------------------------------------------------------------------
 // mock canvas: a Proxy 2D context that rejects the inputs real browsers reject
 function mockCanvas(w, h) {
