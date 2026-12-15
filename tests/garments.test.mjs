@@ -32,7 +32,7 @@ test('individual folds are seeded and the outer cloth light remains translucent'
       createLinearGradient() { return { addColorStop(_, colour) { stops.push(colour); } }; },
     }, { get: (target, key) => target[key] || (() => {}) });
     drawKaftan(canvas, { pose: 'stand', person: { role: 'commoner' },
-      look: { seed, robe: true }, k: { side: 1, rim: 3 } }, -192, -108, 0);
+      look: { seed, robe: true }, k: { side: 1, rim: 3, glint:'#ffd18a39', ink:'#25121a50' } }, -192, -108, 0);
     assert.equal(depth, 0);
     assert.ok(stops.length > 0);
     for (const colour of stops) {

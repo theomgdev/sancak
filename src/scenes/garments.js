@@ -188,8 +188,12 @@ export function drawKaftan(c, P, sy, hip, lean) {
   c.bezierCurveTo(lean*.83 + 27, sy + 26, lean + 34, sy + 3, lean + 11, sy - 4);
   c.quadraticCurveTo(lean, sy + 5, lean - 9, sy - 4);
   c.closePath(); c.fillStyle = k.main; c.fill();
-  c.strokeStyle = '#1b101f40'; c.lineWidth = 1.4; c.stroke();
+  c.strokeStyle = k.ink || '#1b101f40'; c.lineWidth = 1.4; c.stroke();
   c.save(); c.clip();
+  if (k.glint) {
+    c.strokeStyle = ramp(c,lean+28*k.side,sy,lean,sy+37,k.glint,'#ffe4b900');
+    c.lineWidth = 3.2; c.stroke();
+  }
   // The overlap of the two front panels pulls across the lap when seated.
   if (look.robe && !work && !plain) {
     const edge = sit ? 30 : 11 + hash01(seed, 77) * 12;

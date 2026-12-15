@@ -6,6 +6,27 @@ import { BELLOWS, HAMMER, IMPACT } from '../src/scenes/figurePose.js';
 const cultures = ['west', 'north', 'desert', 'highland', 'steppe', 'empire', 'forest'];
 const figures = (role, n = 1) => Array.from({ length: n }, (_, i) => ({ id: role + i, role }));
 
+test('profile accents follow the upper body light and stay subdued on distant figures', () => {
+  const p = {x:200,y:700,h:262,lift:40,sc:1,facing:1};
+  const L = {outdoor:false, lights:[
+    {x:150,y:470,r:180,i:1,on:'day',warm:0},
+    {x:235,y:470,r:150,i:1,on:'night',warm:1},
+    {x:220,y:700,r:50,i:1,on:'always',warm:1}, // by the feet
+  ]};
+  const alpha = colour => Number(colour.match(/,([\d.]+)\)$/)[1]);
+  for (const hour of [0,12]) {
+    const lit = interior.lightingAt(hour);
+    const light = actor => interior.figureLight(actor,L,lit);
+    const key = light(p), extra = light({...p,dim:true});
+    assert.equal(key.side,hour===12 ? -1 : 1);
+    assert.deepEqual(light({...p,facing:-1}),{...key,side:-key.side});
+    for (const [tone,limit] of [['glint',.24],['ink',.34]]) {
+      assert.ok(alpha(key[tone])<=limit);
+      assert.ok(alpha(extra[tone])>0 && alpha(extra[tone])<alpha(key[tone]));
+    }
+  }
+});
+
 test('room gestures keep both arms reachable and the head above the collar', () => {
   const actions = ['wait','gesture','drink','wipe','towel','lean','cross','play','hammer',
     'guard','staff','pump','slump','dice','idle'];

@@ -3066,6 +3066,29 @@ function figureLook(P, L) {
   };
 }
 
+// Sample the light at the upper body, once per palette. The artist's space
+// faces right, so mirror the light as well as the pose.
+export function figureLight(P, L, lit) {
+  const y = P.y - P.lift - (P.h - 68) * P.sc;
+  let best = 0, side = L.outdoor && lit.sunDir < 0 ? -1 : 1;
+  let warmth = lit.warm;
+  for (const g of L.lights) {
+    const falloff = 1 - Math.hypot(g.x-P.x, g.y-y)/g.r;
+    const amount = lightMult(g,lit) * g.i * falloff;
+    if (amount <= best) continue;
+    best = amount;
+    side = g.x >= P.x ? 1 : -1;
+    warmth = g.warm;
+  }
+  const strength = clamp(best + (L.outdoor ? .34*lit.shaft : 0),0,1);
+  const opacity = (.08 + .055*lit.day + .095*strength) * (P.dim ? .58 : 1);
+  const tone = mixc('#e4e3ce','#ffd18a',warmth);
+  return {
+    side:side*P.facing, rim:best*(.4+clamp(warmth,0,1)*.46),
+    glint:css(tone,opacity), ink:css('#25121a',(P.dim ? .22 : .33) * (1-.3*lit.dark)),
+  };
+}
+
 function figureColors(P, L, lit) {
   const p = P.person, pal = L.pal;
   P.look = P.look || figureLook(P, L);
@@ -3093,11 +3116,7 @@ function figureColors(P, L, lit) {
   set('lip', mixc(lk.skin, '#9b3730', lk.female ? .63 : .44));
   set('white', mixc(lk.skin, '#fff7de', .68));
   set('iris', isHex(lk.genes?.eyeColor) ? lk.genes.eyeColor : hash01(lk.seed, 72) < .35 ? '#486158' : '#58381c');
-  // where the strongest light is (for a soft rim)
-  let best = 0, side = 1;
-  for (const g of L.lights) { const m = lightMult(g, lit) * g.i; const dd = Math.hypot(g.x - P.x, g.y - P.y); if (dd < g.r && m * (1 - dd / g.r) > best) { best = m * (1 - dd / g.r); side = g.x >= P.x ? 1 : -1; } }
-  k.side = side * P.facing; k.rim = best * (0.4 + w);
-  P.k = k;
+  P.k = Object.assign(k, figureLight(P,L,lit));
 }
 
 // Paint in joint-local space. The upper sleeve overlaps the elbow, and
@@ -3122,6 +3141,13 @@ function upperSleeve(c, [sx, sy], [ex, ey], k, front) {
   c.bezierCurveTo(15,12,-4,16,-8,3); c.closePath();
   c.fillStyle = ramp(c,4,-15,15,12,front ? k.mainL : k.main,k.main,k.main,k.mainD); c.fill();
   c.strokeStyle = '#190f1e44'; c.lineWidth = .75; c.stroke();
+  if (front) {
+    // Turn the light into the sleeve's frame so the glint stays on the
+    // same side of the shoulder as the elbow rises.
+    const u = (k.side*(ex-sx)-(ey-sy))/len, v = (sx-ex-k.side*(ey-sy))/len;
+    c.strokeStyle = ramp(c,11*u,11*v,0,0,k.glint,'#ffebc300');
+    c.lineWidth = 1.2; c.stroke();
+  }
   sleeveFold(c,5,11,8,-14);
   sleeveFold(c,len-16,11,6,-12);
   sleeveFold(c,len-6,-8,-15,3);
@@ -3725,7 +3751,7 @@ export function createRenderer(L, env = {}) {
   };
 
   // --- tint maps (darkness & firelight) ------------------------------------------------------
-  function shade(target, wx0, wy0, ww, wh, step = 24) {
+  function shade(target, wx0, wy0, ww, wh, step, depthY) {
     const { cv, cx } = target;
     if (!cx) return;
     const lit = R.lit;
@@ -3733,17 +3759,25 @@ export function createRenderer(L, env = {}) {
     const dm = mk(gw, gh), wm = mk(gw, gh);
     if (!dm.cx || !wm.cx) return;
     const dt = lit.darkTint;
+    // Fold distance into the existing low-resolution shadow map. Props stay
+    // at their footprint's depth. Only the floor recedes from row to row.
+    const air = mixc(dt, L.outdoor ? '#948d7c' : '#604c41', .4+.6*lit.day);
+    const veil = y => (.048 + .044*lit.day) * (1-smooth(L.floorY,H,y));
+    const fixed = depthY == null ? null : veil(depthY);
     let idD = null, idW = null;
     try { idD = dm.cx.createImageData(gw, gh); idW = wm.cx.createImageData(gw, gh); } catch (e) { idD = idW = null; }
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
       const wx = wx0 + (i + 0.5) * ww / gw, wy = wy0 + (j + 0.5) * wh / gh;
       const lf = lightField(L, lit, wx, wy), q = (j * gw + i) * 4;
-      const da = clamp(lf.d * 0.94, 0, 0.94), wa = clamp(lf.warm * 0.3, 0, 0.4);
+      const fog = fixed ?? veil(wy);
+      const da = fog + (1-fog)*lf.d*.94, wa = clamp(lf.warm*.3,0,.4);
+      const mix = da > 0 ? fog/da : 0;
+      const red = lerp(dt[0],air[0],mix), green = lerp(dt[1],air[1],mix), blue = lerp(dt[2],air[2],mix);
       if (idD && idD.data) {
-        idD.data[q] = dt[0]; idD.data[q + 1] = dt[1]; idD.data[q + 2] = dt[2]; idD.data[q + 3] = da * 255;
+        idD.data[q] = red; idD.data[q + 1] = green; idD.data[q + 2] = blue; idD.data[q + 3] = da * 255;
         idW.data[q] = 255; idW.data[q + 1] = 146; idW.data[q + 2] = 64; idW.data[q + 3] = wa * 255;
       } else {
-        dm.cx.fillStyle = `rgba(${dt[0]},${dt[1]},${dt[2]},${da.toFixed(3)})`; dm.cx.fillRect(i, j, 1, 1);
+        dm.cx.fillStyle = css([red,green,blue],da); dm.cx.fillRect(i, j, 1, 1);
         wm.cx.fillStyle = `rgba(255,146,64,${wa.toFixed(3)})`; wm.cx.fillRect(i, j, 1, 1);
       }
     }
@@ -3792,7 +3826,7 @@ export function createRenderer(L, env = {}) {
     const k = Math.min(R.k, 2, 2400 / Math.max(b.w, b.h));
     const s = bakeWorld(b.w, b.h, b.x0, b.y0, k, paint);
     if (!s) return null;
-    shade(s, b.x0, b.y0, b.w, b.h, 18);
+    shade(s, b.x0, b.y0, b.w, b.h, 18, p.wall ? L.floorY : p.y);
     if (p.hs) {
       const o = mk(s.cv.width, s.cv.height);
       if (o.cx) {
@@ -3844,7 +3878,7 @@ export function createRenderer(L, env = {}) {
         for (const d of L.wallDecor) drawWallDecor(c, L, E, d, rd);
       }
     });
-    if (R.layers.wall) shade(R.layers.wall, X0, Y0, sw, sh, 16);
+    if (R.layers.wall) shade(R.layers.wall, X0, Y0, sw, sh, 16, fy);
     // floor
     const fx0 = X0 - 220, fw = X1 - X0 + 440, fy0 = fy - 2, fh = H + PAD_Y - fy0;
     R.layers.floor = bakeWorld(fw, fh, fx0, fy0, layerScale(fw, fh), c => drawFloor(c, L, E, lit, seedR('floor')));

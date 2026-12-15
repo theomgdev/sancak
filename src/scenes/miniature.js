@@ -4,7 +4,7 @@ import { hash01 } from '../core/rng.js';
 
 // A line, a quadratic or a cubic per segment. Keep paths in Canvas coordinates
 // so the same drawing code runs on the DOM-free test surface.
-function brush(c) {
+function brush(c, k) {
   const trace = ([x, y], ...segments) => {
     c.beginPath(); c.moveTo(x, y);
     for (const s of segments) {
@@ -28,12 +28,23 @@ function brush(c) {
     tones.forEach((t, i) => g.addColorStop(i / (tones.length - 1), t));
     return g;
   }
+  // Major planes only. Ink sits just outside the silhouette. A narrower
+  // band of reflected light fades before the jaw or the folds of a veil.
+  const glint = wash(18*k.side,-17,-14*k.side,9,k.glint,'#ffebc310','#ffebc300');
+  function mass(colour, ...path) {
+    trace(...path); c.closePath();
+    c.lineWidth = 1.65; c.strokeStyle = k.ink; c.stroke();
+    c.fillStyle = colour; c.fill();
+    c.save(); c.clip();
+    c.lineWidth = 2.6; c.strokeStyle = glint; c.stroke();
+    c.restore();
+  }
   function glow(colour, x, y, r) {
     const g = c.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, colour); g.addColorStop(1, colour.slice(0,7) + '00');
     return g;
   }
-  return { c, fill, pen, oval, wash, glow };
+  return { c, fill, mass, pen, oval, wash, glow };
 }
 
 // Keep proportions tied to identity across rooms. Motion, light and dress
@@ -60,7 +71,7 @@ function nape(b, lk, k, f) {
   const {fill, pen, wash} = b;
   const length = lk.longHair ? 35 + f.locks * 9 : 9 + 6 * f.locks;
   const hair = wash(-18, 3, -3, 0, k.hairShadow, k.hair, k.hairShadow);
-  fill(hair, [-14,-11], [-21,0,-13,length*.45,-18,length*.69],
+  b.mass(hair, [-14,-11], [-21,0,-13,length*.45,-18,length*.69],
     [-20,length*.87,-16,length,-11,length+1], [-13,length-3,-11,length-5],
     [-8,length,-5,length-2,-4,length-4], [-6,10,4,5,2,-12]);
   for (let i=0; i<5; i++) {
@@ -82,7 +93,7 @@ function complexion(b, lk, k, f) {
   const {c, fill, pen, wash, glow} = b;
   const {jaw, chin, nose, bridge} = f;
   // Continuous brow, bridge, lips, chin and jaw. Shade inside this contour.
-  fill(wash(-12,10,15,-6,k.skinShadow,k.skinD,k.skin,k.skinLit),
+  b.mass(wash(-12,10,15,-6,k.skinShadow,k.skinD,k.skin,k.skinLit),
     [-12,-10], [-7,-24,14,-21,14,-6], [14.4,-4,bridge,-2.3],
     [bridge+.3,.1,nose-1,2.5,nose,4], [nose+.8,5.4,14.1,5.7,13.7,6.6],
     [13.1,7.9,15.4,8.2,14.2,9.4], [15,10.4,13.4,11.6],
@@ -104,7 +115,6 @@ function complexion(b, lk, k, f) {
     pen('#71392424',.41,[1,1],[3.5,1.6,4.1,2]);
   }
   c.restore();
-  pen('#38191a55', .55, [-5,10],[5,jaw+1,chin,jaw],[chin+2,jaw-.4,chin+2.2,14.6]);
 }
 
 function expression(b, lk, k, f, closed, slump, merry) {
@@ -145,7 +155,7 @@ function hairline(b, lk, k, f) {
   const {c, fill, pen, wash} = b;
   const y = -12.8 + 2.9*f.sweep;
   const cap = wash(-14,8,2,-20,k.hairShadow,k.hair,k.hairLight,k.hair);
-  fill(cap, [-13,9],[-22,1,-20,-21,-3,-21.5],
+  b.mass(cap, [-13,9],[-22,1,-20,-21,-3,-21.5],
     [5,-23,16,-19,15.5,y+1.5],[12,y-2,8,y-2,5,y],
     [2,y+2,1,-7,.6,-4],[0,-1,-1,0,-2,1],[-3,-6,-9,-3,-7,3],
     [-6,7,-8,9,-9,12],[-12,9,-12,7],[-14,10]);
@@ -180,7 +190,7 @@ function whiskers(b, lk, k, f) {
   const tip = (lk.longBeard ? 26 + f.locks*8 : f.jaw+1.5+f.locks*3);
   const beard = wash(-5,5,13,15,k.hairShadow,k.hair,k.hairLight,k.hair);
   if (!['moustache','droopy'].includes(lk.genes?.beard)) {
-    fill(beard, [-3,-1],[-.4,3.5,-1,6.8,4,8.4],[6,9.5,7.1,12.7,12.9,12.1],
+    b.mass(beard, [-3,-1],[-.4,3.5,-1,6.8,4,8.4],[6,9.5,7.1,12.7,12.9,12.1],
       [14.3,14.4,14.7,tip-2,10.8,tip],[10.9,tip-1.4,10.4,tip-2.5],
       [9,tip-.35,7,tip+1],[-3,tip-4,-6,11,-6,4]);
     c.save(); c.clip();
@@ -229,7 +239,7 @@ function drape(b, lk, k, role) {
   const back = hood ? -24-gather*4 : -21;
   // Fall behind the ear, over the back of the collar. The lower edge rolls
   // back on itself. The forehead stays open to show a strip of hair.
-  fill(cloth, [16,-10],[10,-14,2,-14,-6,-8],
+  b.mass(cloth, [16,-10],[10,-14,2,-14,-6,-8],
     [-12,-2,-13,10,hood?-5:-9,end-5],[-12,end+1,-20,end-1,back,end+2],
     [back+5,end-11,back-3,-6,-16,-17],[-9,hood?-31:-28,14,-28,16,-10]);
   c.save(); c.clip();
@@ -274,9 +284,9 @@ function headdress(b, lk, k) {
     const steel = wash(-18,-9,16,-15,k.metalD,k.metal,k.cloth,k.metal,k.metalD);
     if (t === 'spike') {
       fill(k.metalD,[-18,-8],[-19,13],[-11,16],[-9,-8]);
-      fill(steel,[-18,-8],[-15,-30,1,-44],[17,-30,18,-8]);
+      b.mass(steel,[-18,-8],[-15,-30,1,-44],[17,-30,18,-8]);
     } else {
-      fill(steel,[-18,-8],[-18,-33,17,-34,18,-8]);
+      b.mass(steel,[-18,-8],[-18,-33,17,-34,18,-8]);
     }
     if (t === 'crest') {
       fill(k.trim,[-16,-21],[-2,-45,18,-24],[14,-19],[-2,-34,-12,-17]);
@@ -289,7 +299,7 @@ function headdress(b, lk, k) {
     for(let i=-14; i<17; i+=7) oval(k.gold,i,-9.8+.005*i*i,.67,.68);
   } else if (lk.hat === 'turban') {
     // Raised front roll leaves the eyebrow and temple visible.
-    fill(wash(-16,-11,10,-31,k.veilD,k.cloth,k.veil,k.cloth),
+    b.mass(wash(-16,-11,10,-31,k.veilD,k.cloth,k.veil,k.cloth),
       [-17,-4],[-28,-18,-15,-32,1,-31],[16,-31,23,-21,18,-9],
       [8,-14,-3,-12,-17,-4]);
     c.save(); c.clip();
@@ -306,7 +316,7 @@ function headdress(b, lk, k) {
     oval(k.gold,9,-18.5,1.5,2,.42);
   } else if (lk.hat === 'crown' || lk.hat === 'circlet') {
     if (lk.hat === 'crown') {
-      fill(gold,[-17,-11],[-18,-27],[-12,-15,-8,-31],[-4,-17,1,-33],
+      b.mass(gold,[-17,-11],[-18,-27],[-12,-15,-8,-31],[-4,-17,1,-33],
         [6,-16,12,-30],[14,-17,17,-26],[16,-11]);
       for (const [x,y] of [[-17.8,-27],[-8,-31],[1,-33],[12,-30],[17,-26]]) oval(k.gold,x,y,1.4,1.5);
     }
@@ -319,16 +329,16 @@ function headdress(b, lk, k) {
   } else if (lk.hat === 'chaperon') {
     fill(cloth,[-13,-16],[-28,-9,-19,17,-25,26],[-17,29],[-12,13,-18,4,-8,-13]);
     pen('#ffe6b332',1.2,[-17,-8],[-22,3,-17,15,-22,24]);
-    fill(cloth,[-17,-9],[-27,-23,-10,-29,3,-27],[18,-27,23,-18,16,-9],[5,-13,-17,-9]);
+    b.mass(cloth,[-17,-9],[-27,-23,-10,-29,3,-27],[18,-27,23,-18,16,-9],[5,-13,-17,-9]);
     pen(k.trimD,3,[-17,-10],[-2,-15,16,-10]);
     pen('#fff2cb64',.9,[-18,-14],[-4,-18,13,-24]);
   } else if (lk.hat === 'bonnet') {
-    fill(cloth,[-16,-9],[-33,-15,-12,-28,-1,-27],[21,-28,31,-15,16,-10],[2,-13,-16,-9]);
+    b.mass(cloth,[-16,-9],[-33,-15,-12,-28,-1,-27],[21,-28,31,-15,16,-10],[2,-13,-16,-9]);
     pen(k.main,3,[-17,-10],[-1,-16,16,-11]);
     oval(k.gold,8,-15,2.35,2.35);
   } else if (lk.hat === 'bork' || lk.hat === 'fur') {
     const y = lk.hat === 'bork' ? -45 : -32;
-    fill(cloth,[-16,-11],[-14,y+10,-6,y,2,y],[13,y,16,y+12,16,-10]);
+    b.mass(cloth,[-16,-11],[-14,y+10,-6,y,2,y],[13,y,16,y+12,16,-10]);
     pen('#fff2cb38',1.15,[3,y+3],[12,y+6,12,-16]);
     fill(wash(-19,0,16,-5,k.dark,k.fur,k.leather,k.fur),
       [-18,-6],[-24,-19,-15,-21,0,-21],[18,-22,22,-18,18,-6],[2,-10,-18,-6]);
@@ -344,7 +354,7 @@ export function paintProfile(c, P, closed) {
   const slump = P.action === 'slump' || P.sad;
   c.save();
   c.lineCap = c.lineJoin = 'round';
-  const b = brush(c);
+  const b = brush(c,k);
   nape(b,lk,k,f);
   complexion(b,lk,k,f);
   expression(b,lk,k,f,closed,slump,P.merry);
