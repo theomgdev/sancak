@@ -5,7 +5,7 @@ import { shower, listeningDistance } from '../src/audio/audio.js';
 
 test('relief is seeded, indices fit 16 bits and gameplay lanes stay flat', () => {
   const rect = { x: -360, y: -180, w: 2120, h: 1340 };
-  const { xyz, faces } = fieldMesh(12345, 'hills', rect);
+  const { xyz, faces, elevation } = fieldMesh(12345, 'hills', rect);
   assert.deepEqual(xyz, fieldMesh(12345, 'hills', rect).xyz);
   assert.ok(xyz.length / 3 < 65536);
   assert.equal(faces.at(-2), xyz.length / 3 - 1);
@@ -17,6 +17,10 @@ test('relief is seeded, indices fit 16 bits and gameplay lanes stay flat', () =>
     highest = Math.max(highest, z);
   }
   assert.ok(highest > 60);
+  for (let i = 0; i <= 320; i++) assert.equal(Math.abs(elevation(rect.x + rect.w*i/320, rect.y+rect.h)), 0);
+  for (let i = 0; i < xyz.length; i+= 3*97) {
+    assert.ok(Math.abs(elevation(xyz[i],xyz[i+1]) - xyz[i+2]) < .02);
+  }
 });
 
 test('camera follows active formations without chasing a routed detachment', () => {

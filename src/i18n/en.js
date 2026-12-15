@@ -1,6 +1,15 @@
 // English. Keys are the Turkish text exactly as it appears in the code; values are the English.
 // Keep the same {placeholders}. Tone: plain, a little old-fashioned, never cod-medieval.
 export default {
+  "Simge": "Icon",
+  "{p1} malını incele": "Inspect {p1}",
+  "Tezgâhta incele": "Inspect on the counter",
+  "Bu aramaya uyan mal bulunamadı.": "No goods match this search.",
+  "Vazife": "Quest",
+  "Şehir defteri": "Town ledger",
+  "Seyret": "Scenic view",
+  "Sahneyi genişlet veya menülere dön": "Expand the scene or return to the menus",
+  "İleri gelenler ve pazar fiyatları": "Notables and market prices",
   "Karakter (C)": "Character (C)",
   "Seyir görünümü (H)": "Scenic view (H)",
   "Haritaya dönmek için dokun veya Esc tuşuna bas": "Tap or press Esc to return to the map",

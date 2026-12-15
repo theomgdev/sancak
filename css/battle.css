@@ -345,3 +345,9 @@
 @media (prefers-reduced-motion: reduce) {
   .battle-root .bt-tactics { transition: none; }
 }
+
+.battle-root .bt-chronicle h3 button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: none; cursor: pointer; }
+.battle-root .bt-chronicle h3 button::after { content: '  ▴'; }
+.battle-root .bt-chronicle.folded { min-height: 0; padding-bottom: 4px; width: min(210px, 28vw); }
+.battle-root .bt-chronicle.folded h3 button::after { content: '  ▾'; }
+.battle-root .bt-chronicle.folded .bt-log { display: none; }

@@ -303,11 +303,13 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
     import('../scenes/battleScene.js').then(({ openBattleScene }) => {
       const host = el('div.sk-battlehost'); document.body.append(host);
       ctx.audio.music('battle', playerHero(g).culture);
+      ctx.audio.ambience?.('battle');
       const scene = openBattleScene(host, setup, {
         audio: ctx.audio,
         onFinish: async (result) => {
           scene.close && scene.close(); host.remove();
           ctx.audio.music('map', playerHero(g).culture);
+          ctx.audio.ambience?.(ctx.inTown ? 'town' : 'map');
           const side = attacker === 'player' ? 'attacker' : 'defender';
           await aftermath(ctx, q, result, side, extra);
           res(result);

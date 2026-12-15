@@ -413,3 +413,37 @@ kbd { font-family: var(--text); font-size: .72rem; padding: 0 .35em; border: 1px
   .tr-row, .tr-row.item { gap: 4px; font-size: .85rem; }
   .tr-row.item { grid-template-columns: 32px minmax(4em,1fr) 2em 3em 4em auto; }
 }
+
+/* An engraved print behind short inventories. The goods remain the sole hit targets. */
+.tr-print { position: absolute; width: calc(100% - 32px); height: auto; left: 16px; bottom: 16px; opacity: .68; pointer-events: none; }
+.tr-inspect {
+  display: grid; place-items: center; cursor: zoom-in; width: 34px; height: 34px; padding: 0;
+  background: radial-gradient(ellipse at 45% 30%, #49311f, #180f0b);
+  border: 1px solid #805e32; box-shadow: inset 0 0 0 2px #2b1c13, 0 1px 2px #0006;
+  border-radius: 4px;
+}
+.tr-col.theirs .tr-inspect { background: radial-gradient(ellipse at 40% 15%,#fff6db,#c6a770); box-shadow: inset 0 0 0 2px #e7d7b4; }
+.tr-inspect:is(:hover,:focus-visible) { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
+.tr-col.theirs .tr-inspect:is(:hover,:focus-visible) { outline-color: #68221c; }
+.tr-inspect[aria-pressed="true"] { border-color: #e7bb68; }
+.tr-goods .tr-row.sel { background: linear-gradient(90deg,#8031239e,#6b391927); box-shadow: inset 3px 0 #dfa950; }
+.tr-goods .theirs .tr-row.sel { background: linear-gradient(90deg,#8a301c42,#bd791420); box-shadow: inset 3px 0 #7a211d; }
+.tr-goods .tr-row { border-bottom: 1px solid #b8903e21; }
+.tr-goods .tr-qty { font-size: .94em; }
+.tr-goods .tr-price { gap: 5px; }
+.tr-goods .tr-bench__ico { border-radius: 50%; background: radial-gradient(ellipse at 42% 39%,#71472c,#2e1b14 52%,#170e0a 68%); }
+.tr-goods .tr-bench__ico img { width: 80%; height: 80%; }
+.tr-goods .tr-bench__prices { border-block: 1px solid #b88f4157; }
+.tr-goods .tr-bench__prices > div:first-child { background: linear-gradient(135deg,#442318,#25150f); }
+.tr-goods .tr-bench__prices > div:last-child { background: linear-gradient(135deg,#243529,#17201c); }
+.tr-goods .tr-bench__prices .tr-lab { color: #eed3a1; }
+.tr-goods .tr-bench__btns .sk-btn { min-height: 34px; }
+@media (min-width: 1250px) and (min-height: 820px) {
+  .tr-barter { grid-template-columns: minmax(0,1fr) clamp(310px,22vw,360px) minmax(0,1fr); }
+  .tr-goods .tr-bench__top { flex-direction: column; text-align: center; gap: .45rem; }
+  .tr-goods .tr-bench__base { justify-content: center; }
+  .tr-goods .tr-bench__ico { width: 118px; height: 118px; }
+  .tr-goods .tr-bench__top h3 { font-size: 1.55rem; }
+  .tr-goods .tr-bench__prices > div { padding: .5rem .75rem; }
+}
+@media (max-height: 830px), (max-width: 860px) { .tr-print { display: none; } }

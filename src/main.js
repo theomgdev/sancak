@@ -181,7 +181,8 @@ function showAbout() {
 
 async function newGame(auto = false, difficulty = 1) {
   const { openCreator } = await import('./ui/creator.js');
-  const seed = (Math.random() * 1e9) | 0;
+  const requested = auto ? new URLSearchParams(location.search).get('seed') : null;
+  const seed = requested && /^\d{1,9}$/.test(requested) ? Number(requested) : (Math.random() * 1e9) | 0;
   openCreator({
     seed, auto,
     onDone: async (res) => {
@@ -521,7 +522,7 @@ function loop(t) {
   const g = ctx.g;
   if (g && g.player && ctx.sim) {
     const p = playerParty(g);
-    const blocked = anyPanel() || document.querySelector('.battle-root, .sk-creator, .sk-title, .sk-town');
+    const blocked = anyPanel() || document.querySelector('.battle-root, .tourney-root, .sk-creator, .sk-title, .sk-town');
     if (!ctx.paused && !blocked && p) {
       const moving = (p.path && p.path.length) || g.player.waiting;
       if (moving) {
@@ -545,22 +546,17 @@ function loop(t) {
     if (p && g.day !== lastRealmCheck) { lastRealmCheck = g.day; if (g.ensureRealmsAround(p.x, p.y)) settDirty = true; }
   }
   // the town and battle screens cover the whole map: skip drawing it so they get the GPU to themselves
-  const uiBlocking = anyPanel() || !!document.querySelector('.battle-root, .sk-creator, .sk-title, .sk-town');
+  const uiBlocking = anyPanel() || !!document.querySelector('.battle-root, .tourney-root, .sk-creator, .sk-title, .sk-town');
   if (ctx.map?.rig) {
     ctx.map.rig.enabled = !uiBlocking;
     if (uiBlocking && ctx.map.rig.keys?.size) ctx.map.rig.keys.clear();
   }
-  const hideLabels = ctx.scenic || !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
+  const hideLabels = ctx.scenic || !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root, .tourney-root');
   if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
-  const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .sk-creator');
-  // Rain and daylight also change while resting or trading inside a town.
-  if (g && ctx.inTown && covered) {
-    const weather = weatherNow(g);
-    const key = weather + '|' + Math.floor(g.hour) + '|' + Math.floor(g.day);
-    if (key !== loop._amb) {
-      loop._amb = key;
-      audio.setWeather(weather); audio.setTimeOfDay(g.hour);
-    }
+  const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .tourney-root, .sk-creator');
+  if (ctx.inTown) {
+    ctx.inTown.syncClock();
+    loop._amb = null;
   }
   if (ctx.map && !covered) {
     const panelOpen = anyPanel();
@@ -889,7 +885,7 @@ addEventListener('keydown', e => {
   const g = ctx.g; if (!g?.player) return;
   if (e.target?.matches?.('input,textarea,select,[contenteditable="true"]') || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.key === ' ' && e.target?.matches?.('button:focus-visible') && !ctx.scenic) return;
-  if (document.querySelector('.battle-root, .sk-creator')) return;
+  if (document.querySelector('.battle-root, .tourney-root, .sk-creator')) return;
   const k = e.key.toLowerCase();
   if (ctx.scenic) {
     if (k === 'h' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); setScenic(false); }

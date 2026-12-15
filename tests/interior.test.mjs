@@ -278,7 +278,8 @@ function installFakeDom() {
   // drawImage of a fake-DOM canvas: give the mock something with width/height
   const g = globalThis;
   const saved = { document: g.document, window: g.window, requestAnimationFrame: g.requestAnimationFrame, cancelAnimationFrame: g.cancelAnimationFrame };
-  g.document = { hidden: false, activeElement: null, createElement: t => new El(t) };
+  g.document = { hidden: false, activeElement: null, createElement: t => new El(t),
+    querySelector: selector => selector.includes('.tourney-root') && g.document.arena ? g.document.arena : null };
   g.window = { devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} };
   g.requestAnimationFrame = cb => { rafQ.push(cb); return rafQ.length; };
   g.cancelAnimationFrame = () => {};
@@ -309,6 +310,13 @@ test('openInterior wires DOM, pointer and API (fake DOM)', () => {
     const canvas = root.children[0].children[0].children[0];
     assert.equal(canvas.tagName, 'CANVAS');
     assert.equal(canvas.width, 1100);
+    const stats = canvas._cv.getContext('2d').stats, before = stats.calls;
+    document.arena = new dom.El('div');
+    dom.pump(3);
+    assert.equal(stats.calls, before, 'the hidden tavern yields to the arena');
+    document.arena = null;
+    dom.pump(2);
+    assert.ok(stats.calls > before, 'the tavern resumes drawing on return');
     // strip has one button per person and hotspot
     const btns = root.querySelectorAll('[data-sel]');
     assert.equal(btns.length, 5 + M.HOTSPOT_KINDS.length);
@@ -350,4 +358,24 @@ test('openInterior wires DOM, pointer and API (fake DOM)', () => {
     assert.equal(got.amb.at(-1), null);
     assert.doesNotThrow(() => { api.close(); api.flash('x'); api.setTime(1); });
   } finally { dom.restore(); }
+});
+
+test('resting through a storm updates the same room and clears stale rain and lightning', () => {
+  const L = M.layoutScene({ kind: 'market', weather: 'storm', timeOfDay: 11, seed: 114 });
+  const R = M.createRenderer(L, { makeCanvas: mockCanvas });
+  R.resize(960, 560, 1);
+  const ctx = mockCanvas(960, 560).getContext('2d');
+  R.frame(ctx, .05);
+  assert.ok(R.wx.length);
+  R.lightning = .88;
+  R.setTime(20, 'clear');
+  R.frame(ctx, .05);
+  assert.equal(L.weather, 'clear');
+  assert.equal(L.timeOfDay, 20);
+  assert.equal(R.lightning, 0);
+  assert.equal(R.wx.length, 0);
+  R.setTime(23, 'snow');
+  R.setTime(1);
+  assert.equal(L.weather, 'snow');
+  R.destroy();
 });

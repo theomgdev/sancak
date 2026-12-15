@@ -49,7 +49,7 @@ export function runTournament(ctx, s) {
       const host = el('div.sk-tourneyhost'); document.body.append(host);
       try { ctx.audio?.ambience?.('market'); } catch (e) { /* optional */ }
       const sc = openTourneyScene(host, {
-        culture: s.culture, hour: g.hour, color: ownerClan?.color || CULTURES[s.culture]?.colors?.[0], seed: hash(hashStr(s.id), T.period), audio: ctx.audio,
+        culture: s.culture, hour: g.hour, weather: g.weatherAt(s.x, s.y), color: ownerClan?.color || CULTURES[s.culture]?.colors?.[0], seed: hash(hashStr(s.id), T.period), audio: ctx.audio,
         title: Tt('{p1} Turnuvası', { p1: s.name }),
         subtitle: Tt('{p1} · Ödül: {p2} altın ve {p3}', { p1: Tt(T.disc.name), p2: fmt(T.prizeGold), p3: Tt(prize.name) }),
       });

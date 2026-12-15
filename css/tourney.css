@@ -228,3 +228,51 @@
   .tourney-root, .tourney-root .tn-l, .tourney-root .tn-herald.show, .tourney-root .tn-results { animation: none; }
   .tourney-root .tn-herald.show { opacity: 1; }
 }
+
+.tourney-root .tn-title {
+  background: linear-gradient(180deg,#17120fee,#251914ed 73%,#281b15cf);
+  border-block: 1px solid #c9964e; padding: 8px 24px;
+  clip-path: polygon(0 0,100% 0,calc(100% - 14px) 100%,14px 100%);
+}
+.tourney-root .tn-round { color: #e0bd78; }
+.tourney-root .tn-herald {
+  background: linear-gradient(90deg,transparent,#1a1110ca 16% 84%,transparent);
+  padding: 4px 4vw; font-size: clamp(18px,2vw,34px);
+}
+.tourney-root .tn-plate { min-width: 0; }
+.tourney-root .tn-right { padding-right: 40px; }
+.tourney-root .tn-close { top: 15px; right: 21px; }
+.tourney-root .tn-bracket, .tourney-root .tn-side {
+  background: linear-gradient(180deg,#241c16f5,#17130ef2), var(--t-grain);
+}
+.tourney-root .tn-ent.me { background: #762a1e80; color: #ffe2a3; }
+@media (min-width: 1200px) {
+  .tourney-root .tn-sub { font-size: 15px; }
+  .tourney-root .tn-log { font-size: 15px; line-height: 1.45; }
+}
+@media (max-width: 780px) {
+  .tourney-root .tn-top { gap: 4px; padding-inline: 6px; }
+  .tourney-root .tn-close { right: 8px; }
+}
+
+@media (min-width: 720px) and (max-width: 1100px) {
+  .tourney-root .tn-moves { grid-template-columns: repeat(4, minmax(0,1fr)); width: 100%; }
+}
+.tourney-root .tn-pbody { min-width: 0; }
+.tourney-root .tn-plate { width: 100%; }
+@media (max-width: 860px) {
+  .tourney-root .tn-right { padding-right: 10px; }
+  .tourney-root .tn-title { min-width: 0; }
+  .tourney-root .tn-title h2 { font-size: 1.12rem; padding-inline: 10px; }
+  .tourney-root .tn-bar, .tourney-root .tn-right .tn-bar { gap: 4px; }
+  .tourney-root .tn-close { top: 12px; }
+  .tourney-root .tn-herald { top: 30%; }
+  .tourney-root .tn-name { font-size: 15px; }
+  .tourney-root .tn-ctl { padding-inline: 8px; }
+}
+@media (max-width: 719px) {
+  .tourney-root .tn-moves { grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 6px; }
+  .tourney-root .tn-bottom { padding: 0 6px 6px; }
+  .tourney-root .tn-ctl { max-height: 42vh; overflow-y: auto; }
+  .tourney-root .tn-move { padding: 8px 6px 8px 36px; }
+}

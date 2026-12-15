@@ -9,6 +9,7 @@ import { CULTURES } from '../data/cultures.js';
 import { dist, hashStr } from '../core/rng.js';
 import audio from '../audio/audio.js';
 import { glyphURL, shade, P, Pl, noShadow } from './glyphKit.js';
+import { drawCaravan } from './caravanPrint.js';
 import { paintGood } from './goodArt.js';
 import { paintItem, paintTroopClass } from './itemArt.js';
 import { overloadFactor } from '../sim/load.js';
@@ -298,7 +299,7 @@ export function openTrade(ctx, settlement) {
         el('span.tr-kinds', {}, FOOD_IDS.filter(f => (inv[f] || 0) > 0).map(f => goodIcon(f, 16)))),
       el('div.tr-foot__cell.skill', { tip: () => el('div', {}, el('b', {}, 'Ticaret becerisi'), el('div', {}, Tt('Alış ile satış arasındaki makas: %{p1}', { p1: (spreadOf(g) * 200).toFixed(1) })), el('div.muted', {}, 'Becerin arttıkça makas daralır.')) },
         el('span.tr-lab', {}, 'Ticaret'), el('span.tr-v', {}, String(playerHero(g)?.skills?.trade || 0))),
-      el('div.tr-foot__keys', {}, el('span', {}, el('kbd', {}, 'Tık'), ' 1'), el('span', {}, el('kbd', {}, 'Shift'), ' 5'), el('span', {}, el('kbd', {}, 'Ctrl'), ' ', Tt('tümü')), el('span', {}, el('kbd', {}, 'Sağ tık'), ' ', Tt('incele'))));
+      el('div.tr-foot__keys', {}, el('span', {}, el('kbd', {}, 'Tık'), ' 1'), el('span', {}, el('kbd', {}, 'Shift'), ' 5'), el('span', {}, el('kbd', {}, 'Ctrl'), ' ', Tt('tümü')), el('span', {}, el('kbd', {}, 'Simge'), ' ', Tt('incele'))));
   }
 
   const defs = [{ label: 'Mallar', render: renderGoods }];
@@ -318,7 +319,9 @@ export function openTrade(ctx, settlement) {
     const left = el('div.tr-col.mine'), right = el('div.tr-col.theirs'), bench = el('div.tr-bench');
     const leftList = el('div.tr-list'), rightList = el('div.tr-list');
     const leftHead = el('div.tr-col__head'), rightHead = el('div.tr-col__head');
-    left.append(leftHead, leftList); right.append(rightHead, rightList);
+    const print = el('canvas.tr-print', { width: 800, height: 350, 'aria-hidden': 'true' });
+    drawCaravan(print.getContext('2d'), hashStr(v.real.id));
+    left.append(print, leftHead, leftList); right.append(rightHead, rightList);
     root.append(left, bench, right);
     const rowsL = new Map(), rowsR = new Map();
     let flashGid = null, flashSide = null;
@@ -345,11 +348,25 @@ export function openTrade(ctx, settlement) {
     function makeRow(gid, side) {
       const G = GOODS[gid];
       const qty = el('span.tr-qty'), price = el('span.tr-price'), hint = el('span.tr-hint');
+      function inspect(ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        UI.sel = gid; sync(); sfx('click');
+        if (window.innerWidth <= 860) bench.scrollIntoView({ block: 'nearest' });
+      }
+      const inspectBtn = el('button.tr-inspect', { type: 'button', onclick: inspect,
+        'aria-label': Tt('{p1} malını incele', { p1: TXg(G.name) }), tip: 'Tezgâhta incele' }, goodIcon(gid, 28));
       const row = el('div.tr-row', { dataset: { gid }, tip: () => goodTip(g, sim, v, gid) },
-        el('span.tr-icobox', {}, goodIcon(gid, 28)), el('span.tr-name', {}, el('b', {}, G.name), hint), qty, price);
+        inspectBtn, el('span.tr-name', {}, el('b', {}, G.name), hint), qty, price);
       row.addEventListener('click', ev => onRowClick(ev, gid, side));
-      row.addEventListener('contextmenu', ev => { ev.preventDefault(); UI.sel = gid; sync(); sfx('click'); });
-      row._u = { qty, price, hint };
+      row.addEventListener('contextmenu', inspect);
+      inspectBtn.addEventListener('keydown', ev => {
+        if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+        ev.preventDefault(); ev.stopPropagation();
+        const items = [...row.parentElement.querySelectorAll('.tr-inspect')];
+        const next = items[items.indexOf(inspectBtn) + (ev.key === 'ArrowUp' ? -1 : 1)];
+        if (next) { next.click(); next.focus(); }
+      });
+      row._u = { qty, price, hint, inspectBtn };
       return row;
     }
     function updRow(row, gid, side) {
@@ -368,6 +385,7 @@ export function openTrade(ctx, settlement) {
         if (best && best.sell > pr) u.hint.append(el('span.pos', {}, `→ ${fmt(best.sell)}`));
       }
       row.classList.toggle('sel', UI.sel === gid);
+      u.inspectBtn.setAttribute('aria-pressed', String(UI.sel === gid));
       row.classList.toggle('food', GOODS[gid].category === 'food');
       if (flashGid === gid && flashSide === side) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
     }
@@ -384,10 +402,12 @@ export function openTrade(ctx, settlement) {
       }
       // keep scroll position; re-append in order (moves existing nodes)
       const sc = list.scrollTop;
+      const active = list.contains(document.activeElement) ? document.activeElement : null;
       for (const c of [...list.children]) if (c.classList.contains('tr-cat') || c.classList.contains('tr-empty')) c.remove();
       list.append(...frag);
       if (!gids.length) list.append(el('div.tr-empty', {}, side === 'L' ? 'Heybende satılacak mal yok.' : 'Tezgâhlar bomboş.'));
       list.scrollTop = sc;
+      active?.focus({ preventScroll: true });
     }
     function matchesGoodFilter(gid) {
       const G = GOODS[gid];
@@ -407,8 +427,10 @@ export function openTrade(ctx, settlement) {
       clear(leftHead).append(el('h3', {}, 'Heyben'), el('span.muted', {}, (Tt('{p1} çeşit · satışta ≈', { p1: mine.length }) + ' ')), coin(val));
       clear(rightHead).append(el('h3', {}, v.village ? 'Köyün Ambarı' : 'Pazar'), el('span.muted', {}, Tt('{p1} çeşit', { p1: theirs.length })),
         ...(v.village && v.town ? [el('span.muted.tr-bound', {}, Tt('· {p1} fiyatlarına bağlı', { p1: v.town.name }))] : []));
+      // Never leave the purchase controls on a good hidden by a new search.
+      if (!mine.includes(UI.sel) && !theirs.includes(UI.sel)) UI.sel = mine[0] || theirs[0] || null;
+      print.hidden = mine.length > 5;
       syncList(leftList, rowsL, mine, 'L'); syncList(rightList, rowsR, theirs, 'R');
-      if (!UI.sel || !GOODS[UI.sel] || (!(g.player.inventory.goods[UI.sel] > 0) && stockOf(v, UI.sel) < 1)) UI.sel = mine[0] || theirs[0] || null;
       renderBench();
       flashGid = null;
     }
@@ -419,7 +441,7 @@ export function openTrade(ctx, settlement) {
       if (dragging) return;
       clear(bench);
       const gid = UI.sel;
-      if (!gid) { bench.append(el('div.tr-bench__empty', {}, 'Bir mala sağ tıklayarak tezgâha koy.')); return; }
+      if (!gid) { bench.append(el('div.tr-bench__empty', {}, 'Bu aramaya uyan mal bulunamadı.')); return; }
       const G = GOODS[gid];
       const have = g.player.inventory.goods[gid] || 0, st = stockOf(v, gid);
       const buyP = st > 0 ? priceAt(g, v, gid, true) : null, sellP = priceAt(g, v, gid, false), mid = midPrice(v, gid);
@@ -436,6 +458,7 @@ export function openTrade(ctx, settlement) {
           el('span.muted', {}, Tt('ort. {p1}', { p1: fmt(q.avg) })), ...(q.n < Math.abs(d) && q.limit === 'gold' ? [el('span.neg', {}, '(altın yetmez)')] : []));
       };
       range.addEventListener('pointerdown', () => { dragging = true; });
+      range.addEventListener('pointercancel', () => { dragging = false; renderBench(); });
       range.addEventListener('input', () => { setPreview(); range.style.setProperty('--val', (+range.value / Math.max(1, have + st) * 100) + '%'); });
       range.addEventListener('change', () => { dragging = false; const d = +range.value - have; if (d) act(gid, d, d > 0 ? 'R' : 'L'); else renderBench(); });
       range.addEventListener('pointerup', () => { if (dragging && +range.value === have) { dragging = false; } });
@@ -445,7 +468,7 @@ export function openTrade(ctx, settlement) {
         onclick: ev => act(gid, ev.ctrlKey || ev.metaKey ? (d > 0 ? st : -have) : d, d > 0 ? 'R' : 'L') }, label);
       const rec = priceRecall(g, sim, v, gid);
       bench.append(
-        el('div.tr-bench__top', {}, el('div.tr-bench__ico', {}, goodIcon(gid, 64)),
+        el('div.tr-bench__top', {}, el('div.tr-bench__ico', {}, goodIcon(gid, 112)),
           el('div', {}, el('h3', {}, G.name), el('div.muted', {}, Tt(CAT_NAMES[G.category]) + ` · ${G.weight ? G.weight + ' kg' : Tt('kendi yürür')}`),
             el('div.tr-bench__base', {}, Tt('Olağan fiyat') + ' ', coin(G.basePrice), el('span.tr-tone.' + priceTone(mid, gid), {}, toneWord(priceTone(mid, gid)))))),
         el('p.tr-bench__desc', {}, G.desc),

@@ -4,6 +4,7 @@
 // Imports in Node without touching the DOM; everything browser-only happens inside openTourneyScene.
 import { tx as TXb } from '../i18n/index.js';
 import { RNG, hash, clamp, lerp } from '../core/rng.js';
+import { braid, pennant, ramp, rosette, skyline, volume } from './atelier.js';
 import { CULTURES } from '../data/cultures.js';
 
 const Tt = s => TXb(s);
@@ -99,6 +100,9 @@ function limb(g, x1, y1, x2, y2, w1, w2, fill, edge) {
   g.lineTo(x1 - px * w1 / 2, y1 - py * w1 / 2);
   g.arc(x1, y1, w1 / 2, a - Math.PI / 2, a + Math.PI / 2, true);
   g.closePath(); g.fillStyle = fill; g.fill();
+  g.fillStyle = ramp(g, x1 - px*w1/2, y1 - py*w1/2, x1 + px*w1/2, y1 + py*w1/2,
+    '#110e1f99', '#3721342f', '#ffeab431', '#170d2377');
+  g.fill();
   if (edge) { g.lineWidth = 1.3; g.strokeStyle = edge; g.stroke(); }
 }
 
@@ -188,7 +192,18 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
   // torso: the cloth or armour of the realm
   const tw = 30 * bulk;
   g.save(); g.translate(hipX, hipY); g.rotate(pose.lean);
-  const tunic = (top, bot, w1, w2, fill, edge) => { g.beginPath(); g.moveTo(-w1 / 2, top); g.lineTo(w1 / 2, top); g.quadraticCurveTo(w2 / 2 + 3, (top + bot) / 2, w2 / 2, bot); g.lineTo(-w2 / 2, bot); g.quadraticCurveTo(-w2 / 2 - 2, (top + bot) / 2, -w1 / 2, top); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 1.2; g.stroke(); } };
+  const tunic = (top, bot, w1, w2, fill, edge) => { g.beginPath(); g.moveTo(-w1 / 2, top); g.lineTo(w1 / 2, top); g.quadraticCurveTo(w2 / 2 + 3, (top + bot) / 2, w2 / 2, bot); g.lineTo(-w2 / 2, bot); g.quadraticCurveTo(-w2 / 2 - 2, (top + bot) / 2, -w1 / 2, top); g.closePath(); g.fillStyle = fill; g.fill();
+    volume(g, -w1/2, top, w1, fill === steel);
+    if (fill === team && bot > 5) {
+      g.save(); g.clip();
+      for (let i = -2; i <= 2; i++) {
+        g.fillStyle = '#1a0d223b'; g.beginPath(); g.moveTo(i*4, -8);
+        g.lineTo(i*7-4, bot); g.lineTo(i*7+1, bot); g.fill();
+      }
+      braid(g, -w2/2, bot-6, w2, 4);
+      g.restore();
+    }
+    if (edge) { g.strokeStyle = edge; g.lineWidth = 1.2; g.stroke(); } };
   if (cul === 'wrestle' || L.weapon === 'wrestle') {
     // bare-chested, leather breeches to the knee
     tunic(-BODY.torso + 2, 4, tw + 4, tw - 2, skin, skinLo);
@@ -222,9 +237,15 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
       tunic(0, 26, tw, tw + 10, team, teamLo);                                               // the kilt
       g.strokeStyle = rgb(shade(L.team, -0.45)); g.lineWidth = 1; for (let i = -tw / 2; i < tw / 2 + 6; i += 5) { g.beginPath(); g.moveTo(i, 2); g.lineTo(i + 2, 26); g.stroke(); }
     }
+    // Crossed facing, brooch and a studded belt.
+    g.strokeStyle = '#321b18a8'; g.lineWidth = 4; g.beginPath();
+    g.moveTo(-tw*.39,-BODY.torso+5); g.lineTo(tw*.4,-4); g.stroke();
+    g.strokeStyle = '#e3ab65'; g.lineWidth = .8; g.stroke();
+    rosette(g, 2, -30, 5, '#edc275', teamLo);
     // belt
     if (cul !== 'desert') { g.fillStyle = rgb(shade(L.leather, -0.4)); g.fillRect(-tw / 2 - 1, -4, tw + 3, 5);
-    g.fillStyle = rgb([196, 162, 82]); g.fillRect(-2, -4, 5, 5); }
+    g.fillStyle = rgb([196, 162, 82]); g.fillRect(-2, -4, 5, 5);
+    for (let i = -2; i <= 2; i++) g.fillRect(i*6, -2.5, 1.4, 1.4); }
   }
   if (cul === 'north' && L.weapon !== 'wrestle') { g.fillStyle = rgb([92, 74, 56]); g.beginPath(); g.ellipse(0, -BODY.torso + 4, tw / 2 + 4, 6, 0, 0, Math.PI * 2); g.fill(); } // fur on the shoulders
   g.restore();
@@ -234,8 +255,22 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
   limb(g, fl[0], fl[1], fl[2], fl[3], 12.5 * bulk, 9.5, trou);
   limb(g, fl[2] - 1, fl[3] - 11, fl[2], fl[3] - 1, 10.5, 10.5, boot);
   g.fillStyle = boot; g.beginPath(); g.ellipse(fl[2] + 5.5, fl[3] - 2.6, 8.5, 3.4, 0, 0, Math.PI * 2); g.fill();
-  if ((cul === 'desert' || cul === 'steppe') && L.weapon !== 'wrestle') { g.fillStyle = cul === 'desert' ? rgb(shade(L.trim, 0.05)) : team; g.beginPath(); g.moveTo(hipX - 15, hipY - 12); g.lineTo(hipX + 15, hipY - 12); g.lineTo(hipX + 16, hipY + 2); g.lineTo(fl[0] + 10, fl[1] + 8); g.lineTo(fl[0] - 14, fl[1] + 12); g.closePath(); g.globalAlpha = 1; g.fill(); g.globalAlpha = 1;  if (cul === 'desert') { g.save(); g.translate(hipX, hipY); g.rotate(pose.lean); g.fillStyle = teamHi; g.fillRect(-tw / 2 - 2, -10, tw + 5, 9); g.fillStyle = rgb([196, 162, 82]); g.fillRect(-tw / 2 - 2, -6, tw + 5, 1.5); g.restore(); } }
+  if ((cul === 'desert' || cul === 'steppe') && L.weapon !== 'wrestle') { g.fillStyle = cul === 'desert' ? rgb(shade(L.trim, 0.05)) : team; g.beginPath(); g.moveTo(hipX - 15, hipY - 12); g.lineTo(hipX + 15, hipY - 12); g.lineTo(hipX + 16, hipY + 2); g.lineTo(fl[0] + 10, fl[1] + 8); g.lineTo(fl[0] - 14, fl[1] + 12); g.closePath(); g.fill();
+    volume(g,-16,hipY+5,34);
+    g.save(); g.translate(fl[0],fl[1]+3); g.rotate(-.11); braid(g,-13,0,22,4); g.restore();
+    if (cul === 'desert') { g.save(); g.translate(hipX, hipY); g.rotate(pose.lean); g.fillStyle = teamHi; g.fillRect(-tw / 2 - 2, -10, tw + 5, 9); g.fillStyle = rgb([196, 162, 82]); g.fillRect(-tw / 2 - 2, -6, tw + 5, 1.5); g.restore(); } }
 
+  // Wrapped boots follow the shin rather than the canvas axes.
+  for (const [kx, ky, ax, ay] of [fl, bl]) {
+    g.save(); g.translate(ax, ay); g.rotate(Math.atan2(ay-ky,ax-kx)-Math.PI/2);
+    g.fillStyle = ramp(g, -6, 0, 6, 0, '#241619','#704227','#351d19');
+    g.fillRect(-5.4,-25,10.8,22);
+    for (let j = 0; j < 3; j++) {
+      g.fillStyle = '#aa7748'; g.fillRect(-5.6,-25+j*7,11.2,1.35);
+      g.fillStyle = '#eca94e'; g.fillRect(2,-25+j*7,2,2);
+    }
+    g.restore();
+  }
   // head and helmet
   const [hx, hy] = (() => { const [a, b] = dir(Math.PI - pose.lean - pose.head * 0.5); return [nx + a * (BODY.neck + BODY.head), ny + b * (BODY.neck + BODY.head)]; })();
   limb(g, nx, ny + 2, hx, hy + 4, 9, 9, skinLo);
@@ -245,7 +280,11 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
   g.fillStyle = skinLo; g.beginPath(); g.moveTo(R * 0.85, -1); g.lineTo(R + 3.4, 3); g.lineTo(R * 0.86, 4.5); g.closePath(); g.fill(); // nose
   g.fillStyle = 'rgba(30,20,14,.85)'; g.beginPath(); g.arc(R * 0.52, -2, 1.3, 0, Math.PI * 2); g.fill();                            // eye
   if (L.beard && !['west'].includes(cul)) { g.fillStyle = rgb(L.hair); g.beginPath(); g.moveTo(-R * 0.4, 1); g.quadraticCurveTo(R * 0.2, R * 1.55, R * 0.95, R * 0.55); g.lineTo(R * 0.6, 5); g.quadraticCurveTo(0, 8, -R * 0.4, 1); g.fill(); }
-  const helm = (f2, edge) => { g.fillStyle = f2; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 1.1; g.stroke(); } };
+  g.fillStyle = '#331d19'; g.beginPath(); g.arc(R*.62,.6,1.2,0,7); g.fill();
+  g.fillStyle = '#52291f'; g.fillRect(R*.28, -4.9, 6.3, 1.3);
+  g.fillRect(R*.61, 6.3, 3.8, .98);
+  g.fillStyle = '#ffedcf'; g.fillRect(R*.5, -2.7, .7, .7);
+  const helm = (f2, edge) => { g.fillStyle = f2; g.fill(); volume(g,-R-1,-7,R*2.25,cul !== 'forest' && cul !== 'desert'); if (edge) { g.strokeStyle = edge; g.lineWidth = 1.1; g.stroke(); } };
   if (L.weapon === 'wrestle') { // a wrestler goes bare-headed: shaven crown, a braid at the back, a cloth band in his colours
     g.fillStyle = rgb(shade(L.hair, 0.15), 0.55); g.beginPath(); g.ellipse(-1, -R * 0.3, R * 0.95, R * 0.72, 0, Math.PI, 0); g.fill();
     g.strokeStyle = rgb(L.hair); g.lineWidth = 3.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-R * 0.7, -R * 0.55); g.quadraticCurveTo(-R - 7, -R * 0.2, -R - 5, R * 0.9); g.stroke();
@@ -260,10 +299,21 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
   else { g.fillStyle = rgb(L.hair); g.beginPath(); g.ellipse(-2, -R * 0.4, R, R * 0.65, 0, Math.PI, 0); g.fill(); }
   g.restore();
 
+  if (L.weapon !== 'wrestle') {
+    g.save(); g.translate(fShX, fShY); g.rotate(-pose.fU);
+    g.fillStyle = teamLo; g.beginPath(); g.ellipse(0, 0, 11, 10, 0, 0, Math.PI*2); g.fill();
+    volume(g,-11,0,22,true); g.strokeStyle = '#3a2925'; g.lineWidth = 1; g.stroke(); g.restore();
+  }
   // near arm: the shield or the second blade, or the grappling hand
   limb(g, fShX, fShY, fa[0], fa[1], 12.5 * bulk, 10.5 * bulk, L.weapon === 'wrestle' ? skin : cul === 'desert' ? rgb(shade(L.trim, 0.05)) : (cul === 'empire' || cul === 'highland') ? skin : team, L.weapon === 'wrestle' ? skinLo : cul === 'desert' ? null : teamLo);
   limb(g, fa[0], fa[1], fa[2], fa[3], 10.5 * bulk, 8.5, L.weapon === 'wrestle' || cul === 'empire' || cul === 'highland' ? skin : rgb(shade(L.leather, -0.1)));
   g.fillStyle = skin; g.beginPath(); g.arc(fa[2], fa[3], 4.5, 0, Math.PI * 2); g.fill();
+  if (L.weapon !== 'wrestle') {
+    g.save(); g.translate(fa[2], fa[3]); g.rotate(Math.atan2(fa[3]-fa[1],fa[2]-fa[0]));
+    g.fillStyle = ramp(g, 0,-5,0,5,'#2b1920','#985830','#4a2623'); g.fillRect(-23,-5,18,10);
+    g.fillStyle = '#ce9d5c'; for (let i=0;i<3;i++) g.fillRect(-22+i*7,-5,1.25,10);
+    g.restore();
+  }
   if (L.weapon === 'twinsabre') drawWeapon(g, L, 'twinsabre', fa[2], fa[3], pose.fF + 0.35, true);
   if (L.shield) {
     const big = cul === 'empire', rx = big ? 13 : 10, ry = big ? 30 : 23;
@@ -364,6 +414,18 @@ export function openTourneyScene(container, info = {}) {
   const town = hexRgb(info.color || '#7a1f1f');
   const light = lightOf(info.hour ?? 13);
   const seed = info.seed || 1;
+  const raining = info.weather === 'rain' || info.weather === 'storm';
+  const snowing = info.weather === 'snow';
+  const overcast = raining || snowing || info.weather === 'cloudy' || info.weather === 'fog';
+  // Normalized screen coordinates survive resizing without re-rolling the shower.
+  const drops = [];
+  if ((raining || snowing) && !reduced) {
+    const wind = new RNG(hash(seed, 0x42c));
+    const count = info.weather === 'storm' ? 422 : 236;
+    for (let i=0;i<count;i++) drops.push({
+      x: wind.next(), phase: wind.next(), depth: wind.float(.38,1), ground: wind.float(.51,1.12),
+    });
+  }
 
   const root = document.createElement('div');
   root.className = 'tourney-root';
@@ -397,8 +459,8 @@ export function openTourneyScene(container, info = {}) {
     const L = lb.width && getComputedStyle(N.bracketBox).display !== 'none' && lb.right < W * 0.45 ? lb.right : 0;
     const R = rb.width && getComputedStyle(N.sideBox).display !== 'none' && rb.left > W * 0.55 ? rb.left : W;
     cx = (L + R) / 2;
-    feetY = H * 0.75;
-    fs = Math.min(H * 0.34 / 180, (R - L) * 0.0021 + 0.3);
+    feetY = Math.max(H*.5, Math.min(H*.74, H - (W < 720 ? 268 : 196)));
+    fs = Math.min(H * .345 / 180, (R - L) * .0021 + .3, (feetY - H*.23)/196);
     build();
   }
 
@@ -417,8 +479,29 @@ export function openTourneyScene(container, info = {}) {
       b.fillStyle = cg; b.save(); b.translate(x, y); b.scale(1, 0.32); b.translate(-x, -y); b.beginPath(); b.arc(x, y, w, 0, Math.PI * 2); b.fill(); b.restore();
     }
     backdrop(b, r, horizon, standTop);
+    if (['west','empire','highland','north'].includes(info.culture)) {
+      skyline(b, seed, 0, W, standTop + 36, Math.max(.16, H / 2350), info.culture === 'north' ? 'slate' : 'tile', light.sun);
+    }
     stands(b, r, standTop, standBot);
     sand(b, r, standBot);
+    // Projecting shade under the canopy. Soft side light picks out the dusty centre.
+    b.fillStyle = ramp(b, 0, standTop, 0, standBot, '#110c20a6','#21122262','#46221220','#1d122060');
+    b.fillRect(0,standTop,W,standBot-standTop);
+    const pool = b.createRadialGradient(cx,feetY,0,cx,feetY,W*.48);
+    pool.addColorStop(0,'#ffdc8733'); pool.addColorStop(.5,'#e8853719'); pool.addColorStop(1,'#140f227a');
+    b.fillStyle = pool; b.fillRect(0,standBot,W,H-standBot);
+    if (overcast) {
+      b.fillStyle = ramp(b,0,0,0,H,'#222f47a1','#43496742','#32334962');
+      b.fillRect(0,0,W,H);
+      if (raining) {
+        const sheen = new RNG(hash(seed,715));
+        for (let i=0; i<480; i++) {
+          const x = sheen.float(0,W), y = sheen.float(standBot,H);
+          b.fillStyle = i%3 ? '#e6f4fa24' : '#26172223';
+          b.beginPath(); b.ellipse(x,y,sheen.float(2,30),sheen.float(.4,1.7),0,0,Math.PI*2); b.fill();
+        }
+      }
+    }
     // light of the hour over everything
     if (light.tintA) { b.globalCompositeOperation = 'multiply'; b.fillStyle = rgb(light.tint, light.tintA); b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over'; }
     // the front rail and the heads of the nearest crowd (drawn over the fighters)
@@ -456,7 +539,7 @@ export function openTourneyScene(container, info = {}) {
   function stands(b, r, top, bot) {
     const wood = style.wood, stone = style.stone;
     const mat = style.stand === 'stone' ? stone : wood;
-    const tiers = 4, th = (bot - top - H * 0.07) / tiers, canopyY = top;
+    const tiers = H > 700 ? 5 : 4, th = (bot - top - H * 0.07) / tiers, canopyY = top;
     const boxW = Math.min(W * 0.2, 340), boxL = cx - boxW / 2, boxR = cx + boxW / 2;
     // the back wall of the stands
     b.fillStyle = rgb(shade(mat, -0.45)); b.fillRect(0, canopyY + 18, W, bot - canopyY - 18);
@@ -472,7 +555,7 @@ export function openTourneyScene(container, info = {}) {
       for (let x = r.float(0, 10); x < W; x += ps * 4.2 * r.float(1.7, 2.3)) {
         if (x > boxL - 6 && x < boxR + 6) continue;
         if (r.chance(0.07)) continue;
-        crowd.push({ x, y: y + th * 0.5, s: ps, c: shade(r.chance(0.5) ? shade(r.pick(C), r.float(-0.35, 0.05)) : r.pick([[120, 96, 70], [86, 72, 58], [150, 130, 100], [70, 80, 92], [118, 60, 46], [96, 110, 70], [140, 120, 92]]), -0.12 - (tiers - 1 - i) * 0.05), skin: skinRgb(r.float(0.45, 0.95)), hat: r.chance(0.25) ? r.pick([[60, 46, 34], [180, 160, 120], C[0], C[1]]) : null, ph: r.float(0, 6.28), rate: r.float(2.2, 4.2), tier: i, female: r.chance(0.35) });
+        crowd.push({ x, y: y + th * r.float(.39, .59), s: ps * r.float(.91,1.09), c: shade(r.chance(0.5) ? shade(r.pick(C), r.float(-0.35, 0.05)) : r.pick([[120, 96, 70], [86, 72, 58], [150, 130, 100], [70, 80, 92], [118, 60, 46], [96, 110, 70], [140, 120, 92]]), -0.12 - (tiers - 1 - i) * 0.05), skin: skinRgb(r.float(0.45, 0.95)), hat: r.chance(0.25) ? r.pick([[60, 46, 34], [180, 160, 120], C[0], C[1]]) : null, ph: r.float(0, 6.28), rate: r.float(2.2, 4.2), tier: i, female: r.chance(0.35) });
       }
     }
     // posts and the canopy with its cloth
@@ -505,6 +588,20 @@ export function openTourneyScene(container, info = {}) {
     b.fillStyle = rgb([196, 162, 82]); b.fillRect(boxL + 6, by0 + (by1 - by0) * 0.55, boxW - 12, 3); b.fillRect(boxL + 6, by1 - 3, boxW - 12, 3);
     // drapes with the town's colour hanging from the box rail
     for (let i = 0; i < 5; i++) { const x = boxL + 14 + i * (boxW - 28) / 4; b.fillStyle = rgb(i % 2 ? town : shade(town, 0.12)); b.beginPath(); b.moveTo(x - 12, by0 + (by1 - by0) * 0.58); b.lineTo(x + 12, by0 + (by1 - by0) * 0.58); b.lineTo(x + 12, by1 - 10); b.lineTo(x, by1 - 2); b.lineTo(x - 12, by1 - 10); b.closePath(); b.fill(); b.fillStyle = rgb([210, 176, 96]); b.beginPath(); b.arc(x, by0 + (by1 - by0) * 0.75, 3, 0, Math.PI * 2); b.fill(); }
+    // Velvet backing with a carved arcade and woven borders.
+    const railY = by0 + (by1 - by0)*.55;
+    b.fillStyle = ramp(b, 0, by0, 0, railY, '#160d18', '#3b1d24', '#27151b');
+    b.fillRect(boxL+6, by0, boxW-12, railY-by0);
+    for (let i=0; i<3; i++) {
+      const u = boxL+boxW*(i+.5)/3, w=boxW/6-3;
+      b.beginPath(); b.moveTo(u-w,railY); b.lineTo(u-w,by0+22);
+      b.quadraticCurveTo(u,by0-16,u+w,by0+22); b.lineTo(u+w,railY);
+      b.strokeStyle='#b88542'; b.lineWidth=3; b.stroke();
+      rosette(b,u,by0+19,7);
+    }
+    braid(b,boxL+6,railY,boxW-12,9);
+    braid(b,boxL+6,by1-14,boxW-12,9);
+    for (let i=0; i<5; i++) rosette(b,boxL+14+i*(boxW-28)/4,by1-32,10);
     // nobles in the box
     for (let i = 0; i < 6; i++) crowd.push({ x: boxL + 24 + i * (boxW - 48) / 5, y: by0 + (by1 - by0) * 0.5, s: Math.min(boxW / 6 * 0.4, th * 0.48) / 4.2, c: i === 2 || i === 3 ? shade(town, 0.05) : shade(r.pick(C), -0.1), skin: skinRgb(r.float(0.55, 0.95)), hat: i === 2 ? [212, 176, 80] : null, crown: i === 2, ph: r.float(0, 6), rate: 1.6, tier: 9, female: i === 3 });
     // the canopy over the box
@@ -513,6 +610,9 @@ export function openTourneyScene(container, info = {}) {
     awning(boxL - 10, boxR + 10, cy0 + 10, 26, true);
     b.fillStyle = rgb(mix(town, [230, 200, 140], 0.2)); b.beginPath(); b.moveTo(boxL - 12, cy0 + 12); b.lineTo(cx, cy0 - H * 0.05); b.lineTo(boxR + 12, cy0 + 12); b.closePath(); b.fill();
     b.strokeStyle = rgb([200, 166, 88]); b.lineWidth = 2; b.stroke();
+    volume(b, boxL, cy0, boxW);
+    braid(b,boxL-10,cy0+8,boxW+20,9);
+    rosette(b,cx,cy0-6,12);
     // banner poles along the stands; their cloth is drawn alive
     const n = Math.max(4, Math.round(W / 260));
     for (let i = 0; i <= n; i++) {
@@ -562,11 +662,24 @@ export function openTourneyScene(container, info = {}) {
       b.fillStyle = r.chance(0.5) ? rgb(shade(base, -r.float(0.1, 0.3)), 0.5) : rgb(shade(base, r.float(0.05, 0.25)), 0.55);
       b.fillRect(x, y, s, s * 0.6);
     }
+    // Fine sand and wind-swept bands at the foot of the stands.
+    const grit = new RNG(hash(seed, 733));
+    for (let j = 0; j < Math.min(46000, W * H / 32); j++) {
+      const y = grit.float(top,H), k = (y-top) / (H-top);
+      b.fillStyle = grit.chance(.53) ? '#59282132' : '#fff1be58';
+      b.fillRect(grit.next()*W,y,(1+k*4)*grit.float(.35,1.3),.48+k*.88);
+    }
     // the raked rings and the trampled middle where bouts are fought
     b.save(); b.translate(cx, feetY); b.scale(1, 0.22);
     const tr = b.createRadialGradient(0, 0, 0, 0, 0, W * 0.3); tr.addColorStop(0, rgb(shade(base, -0.12), 0.55)); tr.addColorStop(1, rgb(shade(base, -0.12), 0)); b.fillStyle = tr; b.beginPath(); b.arc(0, 0, W * 0.3, 0, Math.PI * 2); b.fill();
     b.strokeStyle = rgb(shade(base, -0.18), 0.32); b.lineWidth = 3;
     for (let rr = W * 0.12; rr < W * 0.75; rr += W * 0.035) { b.beginPath(); b.arc(0, 0, rr, 0, Math.PI * 2); b.stroke(); }
+    for (let i = 0; i < 48; i++) {
+      b.rotate(Math.PI / 24);
+      rosette(b, W*.235, 0, W*.006, '#ffe9aca6', '#863e2070');
+    }
+    b.strokeStyle = '#fff2c697'; b.lineWidth = 4;
+    for (const rr of [.22,.25]) { b.beginPath(); b.arc(0,0,W*rr,0,Math.PI*2); b.stroke(); }
     b.restore();
     // footprints and scuffs of earlier bouts
     for (let i = 0; i < 60; i++) { const x = cx + r.gauss(0, W * 0.12), y = feetY + r.gauss(0, H * 0.03); b.fillStyle = rgb(shade(base, -0.28), 0.35); b.beginPath(); b.ellipse(x, y, r.float(3, 6), r.float(1.2, 2), r.float(-0.4, 0.4), 0, Math.PI * 2); b.fill(); }
@@ -595,7 +708,7 @@ export function openTourneyScene(container, info = {}) {
   let mode = 'idle', exStart = 0, exDone = null, walk = 0;
 
   function drawCrowd(now) {
-    const t = now / 1000;
+    const t = reduced ? 0 : now / 1000;
     for (const p of crowd) {
       const ex = p.tier === 9 ? excite * 0.35 : excite;
       const up = ex > 0.55 ? Math.max(0, Math.sin(t * p.rate + p.ph)) * (ex - 0.45) * 8 * p.s : Math.sin(t * p.rate * 0.5 + p.ph) * 0.8 * p.s;
@@ -604,6 +717,13 @@ export function openTourneyScene(container, info = {}) {
       g.fillStyle = rgb(p.c); g.beginPath(); g.ellipse(x, y + s * 0.55, s * 0.95, s * 0.75, 0, Math.PI, 0); g.fill(); g.fillRect(x - s * 0.95, y + s * 0.54, s * 1.9, s * 0.9);
       if (ex > 0.62 && Math.sin(t * 1.3 + p.ph * 3) > 0.2) { g.strokeStyle = rgb(p.c); g.lineWidth = s * 0.34; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + s * 0.7, y + s * 0.4); g.lineTo(x + s * 1.1, y - s * 0.7 - up * 0.3); g.stroke(); g.fillStyle = rgb(p.skin); g.beginPath(); g.arc(x + s * 1.12, y - s * 0.8 - up * 0.3, s * 0.2, 0, Math.PI * 2); g.fill(); }
       g.fillStyle = rgb(p.skin); g.beginPath(); g.arc(x, y - s * 0.12, s * 0.42, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#221623a8'; g.fillRect(x-s*.16,y-s*.15,s*.085,s*.09);
+      g.fillRect(x+s*.14,y-s*.15,s*.085,s*.09);
+      g.fillStyle = '#ffdd8c91'; g.fillRect(x-s*.46,y+s*.43,s*.92,s*.09);
+      if (!p.female) {
+        g.fillStyle = '#241617c7'; g.beginPath(); g.arc(x,y-s*.23,s*.44,Math.PI,2*Math.PI); g.fill();
+        if (p.ph>2) { g.beginPath(); g.arc(x,y-.04*s,.36*s,.12,Math.PI-.1); g.fill(); }
+      }
       if (p.female) { g.fillStyle = rgb(shade(p.c, 0.35)); g.beginPath(); g.arc(x, y - s * 0.2, s * 0.48, Math.PI * 1.05, Math.PI * 1.95); g.fill(); }
       if (p.hat) { g.fillStyle = rgb(p.hat); if (p.crown) { g.fillRect(x - s * 0.38, y - s * 0.62, s * 0.76, s * 0.22); for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * s * 0.28 - s * 0.1, y - s * 0.6); g.lineTo(x + k * s * 0.28, y - s * 0.85); g.lineTo(x + k * s * 0.28 + s * 0.1, y - s * 0.6); g.fill(); } } else { g.beginPath(); g.ellipse(x, y - s * 0.42, s * 0.55, s * 0.24, 0, Math.PI, 0); g.fill(); } }
     }
@@ -614,11 +734,7 @@ export function openTourneyScene(container, info = {}) {
       g.fillStyle = 'rgb(70,52,34)'; g.fillRect(p.x - 1.5, p.y - p.h, 3, p.h + 20);
       g.fillStyle = 'rgb(210,176,90)'; g.beginPath(); g.arc(p.x, p.y - p.h - 2, 3, 0, Math.PI * 2); g.fill();
       const len = p.big ? H * 0.07 : H * 0.055, wd = p.big ? H * 0.032 : H * 0.022;
-      const seg = 10; g.fillStyle = rgb(p.c); g.beginPath(); g.moveTo(p.x, p.y - p.h);
-      for (let i = 0; i <= seg; i++) { const u = i / seg, w = Math.sin(t * 3.2 - u * 4 + p.ph) * 4 * u; g.lineTo(p.x + u * len, p.y - p.h + w + u * 3); }
-      for (let i = seg; i >= 0; i--) { const u = i / seg, w = Math.sin(t * 3.2 - u * 4 + p.ph) * 4 * u; g.lineTo(p.x + u * len - (i === seg ? 6 : 0), p.y - p.h + wd * (1 - u * 0.4) + w + u * 3); }
-      g.closePath(); g.fill();
-      g.fillStyle = rgb(p.c2); g.fillRect(p.x + 2, p.y - p.h + wd * 0.38, len * 0.35, wd * 0.2);
+      pennant(g, p.x, p.y - p.h, len, wd, t*3.2 + p.ph, rgb(p.c), rgb(p.c2));
     }
     for (const tc of torches) {
       const fl = 0.85 + Math.sin(now / 90 + tc.ph) * 0.1 + Math.sin(now / 37 + tc.ph * 2) * 0.05;
@@ -629,9 +745,29 @@ export function openTourneyScene(container, info = {}) {
       g.fillStyle = `rgb(255,${180 + (fl * 40) | 0},90)`; g.beginPath(); g.ellipse(tc.x, tc.y - 36, 4 * fl, 9 * fl, 0, 0, Math.PI * 2); g.fill();
     }
   }
-  function fighterPos(i) { const gap = Math.min(W * 0.11, (REACH[F[0]?.look.weapon || F[1]?.look.weapon] || 100) * fs); return i === 0 ? cx - gap : cx + gap; }
+  function fighterPos(i) { const gap = Math.min(W * (W < 720 ? .195 : .11), (REACH[F[0]?.look.weapon || F[1]?.look.weapon] || 100) * fs); return i === 0 ? cx - gap : cx + gap; }
+  // The same articulated pose casts a flattened silhouette across the sand.
+  // A single low-resolution mask serves both figures, even on HiDPI displays.
+  const mask = mkCanvas(480, 340), shadeCtx = mask.getContext('2d');
   function drawFighters(now) {
     const order = [0, 1].filter(i => F[i]).sort((a, b) => (F[a].pose?.fall || 0) - (F[b].pose?.fall || 0));
+    for (const i of order) {
+      const f = F[i], face = i === 0 ? 1 : -1, fx = fighterPos(i) - (f.walk || 0) * face;
+      shadeCtx.clearRect(0,0,480,340);
+      drawFighter(shadeCtx, f.look, f.pose || P.idle, 240, 300, .89, face);
+      if (raining) {
+        g.save(); g.translate(fx,feetY); g.scale(fs/.89,-fs/.89*.41);
+        g.globalAlpha = .14;
+        g.drawImage(mask,-240,-300); g.restore();
+      }
+      shadeCtx.globalCompositeOperation = 'source-in';
+      shadeCtx.fillStyle = '#230f21'; shadeCtx.fillRect(0,0,480,340);
+      shadeCtx.globalCompositeOperation = 'source-over';
+      g.save(); g.translate(fx, feetY); g.scale(fs/.89,fs/.89);
+      g.transform(1,0,(info.hour < 12 ? -.58 : .58)*(1.38-light.sun*.6),.26,0,0);
+      g.globalAlpha = overcast ? .14 : .35 - light.night * .17;
+      g.drawImage(mask,-240,-300); g.restore();
+    }
     for (const i of order) {
       const f = F[i], fx = fighterPos(i) + (f.walk || 0) * (i === 0 ? -1 : 1), face = i === 0 ? 1 : -1;
       // shadow on the sand: under the feet while standing, under the whole body once he lies on it
@@ -690,12 +826,45 @@ export function openTourneyScene(container, info = {}) {
     } else for (const f of F) if (f && f.idleBob !== false && f.pose && !f.pose.fall && f.pose !== P.victory) { const b = Math.sin(now / 520 + (f === F[0] ? 0 : 2)) * 1.6; f.pose = { ...f.rest, crouch: (f.rest?.crouch || 0) + b }; }
     // draw
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0; shake = Math.max(0, shake - dt * 40);
+    const sx = !reduced && shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = !reduced && shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0; shake = Math.max(0, shake - dt * 40);
     g.save(); g.translate(sx, sy);
     g.drawImage(bg, 0, 0, W, H);
-    drawCrowd(now); drawPoles(now);
+    drawCrowd(now); drawPoles(reduced ? 0 : now);
+    // Oblique light and airborne grit between the gallery and the contestants.
+    g.save();
+    const beam = g.createLinearGradient(cx - W*.28,0,cx + W*.18,H*.23);
+    beam.addColorStop(0,'#ffe0ab00'); beam.addColorStop(.35,'#ffdda32c'); beam.addColorStop(.65,'#ffeabc0d'); beam.addColorStop(1,'#ffe0b000');
+    g.globalAlpha = .3 + .7*light.sun;
+    g.fillStyle = beam; g.fillRect(0,0,W,H);
+    const time = reduced ? 0 : now*.0001;
+    for (let j=0;j<(overcast ? 0 : 78);j++) {
+      const phase = (j*.618 + time*.4)%1;
+      const x = cx+W*((j*.331 + time*.25)%1-.5)*.8;
+      g.fillStyle = j%2 ? '#ffe9ae87' : '#fffceb66';
+      g.globalAlpha = Math.sin(phase*Math.PI)*.78;
+      g.fillRect(x+Math.sin(time*8+j)*8, H*(.28+phase*.52), 1+j%3, 1+j%2);
+    }
+    g.restore();
     drawFighters(now);
     drawParts(dt);
+    if (drops.length) {
+      g.save();
+      g.strokeStyle = '#d4e5f05c'; g.lineWidth = 1.05; g.beginPath();
+      g.fillStyle = '#edfaffae';
+      for (const drop of drops) {
+        const z = drop.depth, phase = (drop.phase + now * (snowing ? .00013 : .0013) * z) % 1;
+        const x = (drop.x + 1 - phase*.1)%1 * W;
+        const y = phase * drop.ground * H;
+        if (snowing) g.fillRect(x+Math.cos(phase*13)*10,y,3*z,3*z);
+        else if (phase < .95) { g.moveTo(x,y); g.lineTo(x+2*z,y-16*z); }
+        else {
+          const radius = (phase-.95)*146*z;
+          g.moveTo(x+radius,y);
+          g.ellipse(x,y,radius,radius*.28,0,0,Math.PI*2);
+        }
+      }
+      g.stroke(); g.restore();
+    }
     g.restore();
     g.drawImage(fg, 0, 0, W, H);
   }

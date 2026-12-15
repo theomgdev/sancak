@@ -167,8 +167,15 @@ function inside(ctx, s) {
     const head = el('header.sk-town__head');
     root.append(head, el('div.sk-town__body', {}, rail, stageHost, side));
     document.body.append(root);
-    ctx.inTown = { s, root };
-    let scene = null, venue = null;
+    let scene = null, venue = null, sceneDay, sceneHour, sceneSeason;
+    ctx.inTown = { s, root, syncClock };
+    const localWeather = () => g.weatherAt(s.x, s.y);
+    function syncClock() {
+      if (!scene || (sceneHour === g.hour && sceneDay === g.day)) return;
+      if (sceneSeason !== g.season) { go(venue); return; }
+      sceneDay = g.day; sceneHour = g.hour;
+      scene.setTime(g.hour, localWeather());
+    }
     const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon' || v === 'temple') ? 'castle' : 'town';
     let closed = false;
     function close() {
@@ -181,7 +188,19 @@ function inside(ctx, s) {
       g.player.safeUntil = g.day * 24 + g.hour + 1;
       ctx.refresh(); resolve();
     }
-    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.sk-panel')) { e.preventDefault(); close(); } };
+    // Keep the scene and its people mounted when switching to the ledger.
+    // In a dialogue, tournament or battle Escape belongs to the topmost screen.
+    function view(mode) {
+      root.dataset.view = root.dataset.view === mode ? '' : mode;
+      for (const btn of head.querySelectorAll('[data-view]')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.view === root.dataset.view));
+      }
+    }
+    const onKey = e => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.sk-panel,.tourney-root,.battle-root,.sk-choice')) return;
+      e.preventDefault();
+      if (root.dataset.view) view(root.dataset.view); else close();
+    };
     addEventListener('keydown', onKey);
     function drawHead() {
       clear(head);
@@ -207,12 +226,17 @@ function inside(ctx, s) {
         el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${T({ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind])} · ${T(CULTURES[culture]?.name || '')}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
         el('div.sk-town__facts', {}, facts.map(([a, b, t]) => el('div.sk-town__fact', { tip: t }, el('span', {}, a), el('b', {}, b)))),
         el('div.sk-town__clock', {}, g.dateText ? g.dateText() : ''),
+        ...[['ledger', 'Şehir defteri'], ['wide', 'Seyret']].map(([mode, label]) =>
+          el('button.sk-btn.sk-town__view', { dataset: { view: mode }, 'aria-pressed': String(root.dataset.view === mode),
+            onclick: () => view(mode), tip: mode === 'wide' ? 'Sahneyi genişlet veya menülere dön' : 'İleri gelenler ve pazar fiyatları' }, label)),
         el('button.sk-btn.sk-town__leave', { onclick: close, tip: 'Esc' }, 'Ayrıl ⟶'),
       );
     }
     function drawRail() {
+      const scrollX = rail.scrollLeft, scrollY = rail.scrollTop;
+      const focused = rail.contains(document.activeElement);
       clear(rail);
-      for (const v of venueList(g, s)) rail.append(el('button.sk-town__venue', { class: (venue === v.id || (venue === 'loft' && v.id === 'tavern') ? 'on' : '') + (v.hot ? ' hot' : ''), onclick: () => go(v.id) }, el('span.ico', {}, v.icon), el('span', {}, v.label)));
+      for (const v of venueList(g, s)) rail.append(el('button.sk-town__venue', { 'aria-pressed': String(venue === v.id || (venue === 'loft' && v.id === 'tavern')), class: (venue === v.id || (venue === 'loft' && v.id === 'tavern') ? 'on' : '') + (v.hot ? ' hot' : ''), onclick: () => go(v.id) }, el('span.ico', {}, v.icon), el('span', {}, v.label)));
       rail.append(el('div.sk-town__sep'));
       const act = (label, fn, o = {}) => rail.append(el('button.sk-town__act', { onclick: fn, tip: o.tip || null, disabled: o.disabled ? true : null }, label));
       if (s.kind !== 'castle' || s.market) act('Pazar', () => ctx.openTrade(s), { tip: 'Mal, silah, zırh ve at alım satımı' });
@@ -281,6 +305,8 @@ function inside(ctx, s) {
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
       for (const a of taleActionsAt(ctx, s)) act('✧ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); drawHead(); }, { tip: a.tip, disabled: a.disabled });
       for (const a of [sagaActionAt(ctx, s), sagaOfferAt(ctx, s)]) if (a) act('❖ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); drawHead(); }, { tip: a.tip });
+      rail.scrollLeft = scrollX; rail.scrollTop = scrollY;
+      if (focused) rail.querySelector('.sk-town__venue.on')?.focus({ preventScroll: true });
     }
     function drawSide() {
       clear(side);
@@ -292,12 +318,12 @@ function inside(ctx, s) {
       // notables
       if (s.notables?.length) {
         side.append(el('div.sk-section', {}, 'İleri gelenler'));
-        for (const n of s.notables) side.append(el('div.sk-town__who', { onclick: () => notableTalk(ctx, s, n).then(() => { drawSide(); refreshPeople(); }) }, notablePortrait(g, n, 40), el('div', {}, el('b', {}, n.name), el('div.muted', {}, Tt('{p1} · güç {p2} · ilişki {p3}', { p1: NOTABLE_NAME[n.type] || n.type, p2: n.power, p3: n.relation })))));
+        for (const n of s.notables) side.append(el('button.sk-town__who', { onclick: () => notableTalk(ctx, s, n).then(() => { drawSide(); refreshPeople(); }) }, notablePortrait(g, n, 40), el('div', {}, el('b', {}, n.name), el('div.muted', {}, Tt('{p1} · güç {p2} · ilişki {p3}', { p1: NOTABLE_NAME[n.type] || n.type, p2: n.power, p3: n.relation })))));
       }
       const lords = lordsIn(g, s);
       if (lords.length && s.kind !== 'village') {
         side.append(el('div.sk-section', {}, 'Konuktaki soylular'));
-        for (const { h } of lords) side.append(el('div.sk-town__who', { onclick: () => openLordTalk(ctx, h).then(() => { drawSide(); drawHead(); }) }, ctx.heroPortrait(h, 40), el('div', {}, el('b', {}, h.name), el('div.muted', {}, Tt('{p1} · ilişki {p2}', { p1: g.clans[h.clan]?.name || '', p2: h.relation || 0 })))));
+        for (const { h } of lords) side.append(el('button.sk-town__who', { onclick: () => openLordTalk(ctx, h).then(() => { drawSide(); drawHead(); }) }, ctx.heroPortrait(h, 40), el('div', {}, el('b', {}, h.name), el('div.muted', {}, Tt('{p1} · ilişki {p2}', { p1: g.clans[h.clan]?.name || '', p2: h.relation || 0 })))));
       }
       // local prices teaser
       if (s.kind === 'town') {
@@ -375,10 +401,12 @@ function inside(ctx, s) {
     }
     function refreshPeople() { if (scene && scene.setPeople) scene.setPeople(personList(venue)); }
     function go(v) {
+      if (root.dataset.view === 'ledger') view('ledger');
       venue = v;
       if (scene) scene.close();
       clear(stageHost);
-      const weather = ctx.weatherNow ? ctx.weatherNow() : 'clear';
+      sceneDay = g.day; sceneHour = g.hour; sceneSeason = g.season;
+      const weather = localWeather();
       scene = openInterior(stageHost, {
         kind: v, culture, wealth: Math.min(1, (s.kind === 'village' ? s.hearth / 700 : s.prosperity / 7000)), timeOfDay: g.hour,
         season: g.season || 'summer', weather, settlementName: s.name, seed: hash(hashStr(s.id), v.length),
@@ -429,10 +457,10 @@ function inside(ctx, s) {
       if (id === 'arena') return arena(ctx, s);
       const rd = () => { drawHead(); drawSide(); drawRail(); refreshPeople(); };
       if (id === 'altar') return altar(ctx, s, rd);
-      if (id === 'library') return library(ctx, s).then(() => { if (scene?.setTime) scene.setTime(g.hour); rd(); });
+      if (id === 'library') return library(ctx, s).then(() => { syncClock(); rd(); });
       if (id === 'heal') return infirmary(ctx, s).then(rd);
       if (id === 'alms') return almsBox(ctx, s, rd);
-      if (id === 'soak') return soak(ctx, s, () => { if (scene?.setTime) scene.setTime(g.hour); rd(); });
+      if (id === 'soak') return soak(ctx, s, () => { syncClock(); rd(); });
       if (id === 'shave') return barberChair(ctx, s, rd);
       if (id === 'bench') return bathBench(ctx, s, { rumor: () => rumor(ctx, s), redraw: rd });
       if (id === 'storage') return toast('Cephanelik şimdilik kilitli.');
@@ -441,7 +469,7 @@ function inside(ctx, s) {
       const step = 2; g.player.waiting = true;
       for (let t = 0; t < hours; t += step) { g.player.safeUntil = g.day * 24 + g.hour + 3; ctx.sim.advance(step); }
       g.player.waiting = false;
-      if (scene?.setTime) scene.setTime(g.hour);
+      syncClock();
       toast(Tt('{p1} dinlendin. Yaralı: {p2}', { p1: hours >= 24 ? Tt('{p1} gün', { p1: Math.round(hours / 24) }) : Tt('{p1} saat', { p1: hours }), p2: p.troops.reduce((a, t) => a + t.wounded, 0) }));
       drawHead(); drawSide(); ctx.refresh();
     }

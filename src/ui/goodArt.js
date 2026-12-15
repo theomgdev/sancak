@@ -1,4 +1,5 @@
 // Sancak — trade-good glyphs. One distinct ink drawing per good; no shared fallback shapes.
+import { ramp } from '../scenes/atelier.js';
 import { INK, shade, P, E, Pl, L, R, noShadow, sack, jar, bolt, rock, horseHead } from './glyphKit.js';
 
 export const GOOD_GLYPHS = {
@@ -268,4 +269,18 @@ export const GOOD_GLYPHS = {
   },
 };
 // Paint a good; an unknown id paints a plain bale so the row never breaks (tests forbid it for real goods).
-export function paintGood(c, gid) { (GOOD_GLYPHS[gid] || (k => bolt(k, '#8a7a5a', null)))(c); }
+export function paintGood(c, gid) {
+  (GOOD_GLYPHS[gid] || (k => bolt(k, '#8a7a5a', null)))(c);
+  // Shade only the inked surface, at the resolution of the cached glyph.
+  c.save();
+  c.globalCompositeOperation = 'source-atop'; c.shadowColor = 'transparent';
+  c.fillStyle = ramp(c, 5, 8, 26, 22, '#ffd68412','#ffedb466','#ffbe5300','#32152650','#100b1b91');
+  c.fillRect(0, 0, 32, 32);
+  if (c.canvas.width >= 64) {
+    c.strokeStyle = '#25101b3d'; c.lineWidth = .14;
+    c.beginPath();
+    for (let i = -12; i < 32; i+=.68) { c.moveTo(i,32); c.lineTo(i+24,3); }
+    c.stroke();
+  }
+  c.restore();
+}

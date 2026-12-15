@@ -12,7 +12,16 @@
   /* inventory, market, town, codex */
   html .skinv-grid { grid-template-columns: 1fr; overflow: auto; }
   html .sk-sm { grid-template-columns: 1fr; min-height: 0; }
-  html .sk-town__body { grid-template-columns: 1fr; overflow: auto; }
+  html .sk-town { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  html .sk-town__head { min-width: 0; gap: 7px; padding: 6px 8px; }
+  html .sk-town__crest canvas { width: 38px; height: 38px; }
+  html .sk-town__titles h1 { font-size: 1.24rem; }
+  html .sk-town__body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); overflow: hidden; }
+  html .sk-town__rail { flex-direction: row; overflow: auto hidden; padding: 4px 6px; gap: 4px; scroll-snap-type: x proximity; }
+  html .sk-town__rail button { flex: none; white-space: nowrap; min-height: 44px; padding: 6px 11px; scroll-snap-align: start; }
+  html .sk-town__sep { height: auto; width: 1px; flex: none; margin: 4px; background: #ab8a54; }
+  html .sk-town .sk-int__head { margin: 0; }
+  html .sk-town .sk-int__strip { overflow-y: auto; }
   html .cx-wrap { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   html .cx-wrap > :first-child { max-height: 32vh; overflow: auto; border-right: 0; }
   html .cx-hero__top { grid-template-columns: 1fr; }

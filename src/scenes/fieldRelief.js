@@ -14,7 +14,10 @@ export function fieldMesh(seed, terrain, rect, siege) {
     for (let i = 0; i <= cols; i++) {
       const x = rect.x + rect.w * i / cols, y = rect.y + rect.h * j / rows;
       const edge = clamp(Math.max((Math.abs(x - 700) - 615) / 270, (Math.abs(y - 460) - 340) / 260), 0, 1);
-      const k = siege && y < 350 ? 0 : edge * edge * (3 - 2 * edge);
+      // Feather to a level apron at the near edge so a raised ridge cannot
+      // uncover the background below the mesh on a tall screen.
+      const apron = clamp((rect.y + rect.h - y) / 240, 0, 1);
+      const k = siege && y < 350 ? 0 : apron * edge * edge * (3 - 2 * edge);
       xyz[v++] = x;
       xyz[v++] = y;
       xyz[v++] = k * amplitude * (0.4 + n.fbm(x / 270, y / 270, 4) * 0.62 + n.ridged(x / 180, y / 180, 3) * 0.45);
@@ -25,7 +28,15 @@ export function fieldMesh(seed, terrain, rect, siege) {
       }
     }
   }
-  return { xyz, faces };
+  function elevation(x, y) {
+    const u = clamp((x - rect.x) / rect.w * cols, 0, cols);
+    const v = clamp((y - rect.y) / rect.h * rows, 0, rows);
+    const i = Math.min(cols - 1, Math.floor(u)), j = Math.min(rows - 1, Math.floor(v)), a = 3 * (j * stride + i) + 2;
+    const dx = u - i, dy = v - j;
+    return xyz[a] * (1 - Math.max(dx,dy)) + xyz[a+3*(stride+1)] * Math.min(dx,dy)
+      + (dx > dy ? xyz[a+3] * (dx-dy) : xyz[a+3*stride] * (dy-dx));
+  }
+  return { xyz, faces, elevation };
 }
 
 // A continuous frame for the two formations, including standard bearers. Reserve
@@ -125,7 +136,7 @@ export function createRelief(host, painting, rect, battle, light) {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const { xyz, faces } = fieldMesh(battle.seed, battle.terrain, rect, battle.siege);
+    const { xyz, faces, elevation } = fieldMesh(battle.seed, battle.terrain, rect, battle.siege);
     const count = faces.length;
     for (const [type, data] of [[gl.ARRAY_BUFFER, xyz], [gl.ELEMENT_ARRAY_BUFFER, faces]]) {
       gl.bindBuffer(type, gl.createBuffer()); gl.bufferData(type, data, gl.STATIC_DRAW);
@@ -146,7 +157,7 @@ export function createRelief(host, painting, rect, battle, light) {
     gl.uniform3f(loc('climate'), ['snow', 'desert'].includes(battle.terrain) ? 1 : 0, wet ? 1 : 0, battle.siege ? 1 : 0);
     host.prepend(canvas);
     return {
-      close,
+      close, elevation,
       draw(cam, pitch, width, height, dpr, time) {
         if (gl.isContextLost()) return false;
         const w = Math.round(width * dpr), h = Math.round(height * dpr);

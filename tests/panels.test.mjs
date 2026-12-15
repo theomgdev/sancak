@@ -1,7 +1,7 @@
 // Run: node --test tests/panels.test.mjs
 // Builds every panel on a fake DOM, in Turkish and English, on a fresh campaign and on one that has been
 // saved and loaded with older data, then clicks each tab and builds each tooltip.
-import './helpers/fake-dom.mjs';
+import { fakeEvent } from './helpers/fake-dom.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -143,4 +143,31 @@ test('the gear tab says how you are seen', async () => {
   assert.ok(document.body.querySelector('.skinv-seen'), 'attire line');
   assert.equal(document.body.querySelectorAll('.skch-slot').length, P.SLOTS.length);
   UI.closeAllPanels();
+});
+
+test('inspecting and filtering never trades or leaves controls for a hidden good', () => {
+  setLang('tr');
+  const { g, sim, town } = campaign();
+  const initial = g.player.gold;
+  const panel = openTrade({ g, sim, refresh() {} }, town);
+  try {
+    panel.body.querySelector('.sk-tab').click();
+    const goods = panel.body.querySelector('.tr-goods');
+    const inspect = goods.querySelectorAll('.theirs .tr-inspect');
+    assert.ok(inspect.length >= 2);
+    inspect[1].click();
+    assert.equal(inspect[1].getAttribute('aria-pressed'), 'true');
+    const search = goods.querySelector('.tr-search');
+    search.value = 'qqqxq';
+    search.dispatchEvent(fakeEvent('input'));
+    assert.ok(goods.querySelector('.tr-bench__empty'));
+    assert.equal(goods.querySelector('.tr-bench button'), null);
+    search.value = '';
+    search.dispatchEvent(fakeEvent('input'));
+    assert.ok(goods.querySelector('.tr-row.sel'));
+    assert.ok(goods.querySelector('.tr-slider'));
+    assert.equal(g.player.gold, initial);
+  } finally {
+    UI.closeAllPanels();
+  }
 });

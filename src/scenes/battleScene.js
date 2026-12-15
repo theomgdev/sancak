@@ -10,6 +10,7 @@ import { locale as Tloc, tx as TXb } from '../i18n/index.js';
 /** Translates the plain text nodes of a block built from a static HTML template. */
 function trText(node) { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const v = n.nodeValue; if (v.trim()) { const r = TXb(v); if (r !== v) n.nodeValue = r; } } }
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
+import { house } from './atelier.js';
 import { fieldFrame, createRelief } from './fieldRelief.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
@@ -305,6 +306,10 @@ function treeSprite(kind, seed, snowy) {
     }
   }
   c.uw = W; c.uh = H;
+  c.shade = mkCanvas(c.width, c.height);
+  const m = c.shade.getContext('2d');
+  m.drawImage(c, 0, 0); m.globalCompositeOperation = 'source-in';
+  m.fillStyle = '#181123'; m.fillRect(0, 0, c.width, c.height);
   return c;
 }
 
@@ -438,7 +443,7 @@ function paintWallFace(stone, seed, width, height) {
 // Link css/battle.css once if the host page has not already done so.
 function ensureStyles() {
   try {
-    if (document.querySelector('link[data-sancak-battle], link[href$="battle.css"]')) return;
+    if (document.querySelector('link[data-sancak-battle], link[href*="battle.css"]')) return;
     const l = document.createElement('link');
     l.rel = 'stylesheet'; l.href = new URL('../../css/battle.css', import.meta.url).href;
     l.setAttribute('data-sancak-battle', '');
@@ -492,7 +497,7 @@ export function openBattleScene(container, setup, opts = {}) {
       </div>
       <section class="bt-side bt-right"></section>
     </header>
-    <aside class="bt-chronicle"><h3><span>Vakayiname</span></h3><div class="bt-log"></div></aside>
+    <aside class="bt-chronicle"><h3><button type="button" aria-expanded="true">Vakayiname</button></h3><div class="bt-log"></div></aside>
     <div class="bt-herald" aria-live="polite"></div>
     <footer class="bt-bottom">
       <div class="bt-intel"></div>
@@ -509,6 +514,12 @@ export function openBattleScene(container, setup, opts = {}) {
   const canvas = $('.bt-canvas');
   const ctx = canvas.getContext('2d');
   const elLog = $('.bt-log'), elTactics = $('.bt-tactics'), elHerald = $('.bt-herald'), elIntel = $('.bt-intel');
+  const journal = $('.bt-chronicle button');
+  journal.addEventListener('click', () => {
+    const folded = $('.bt-chronicle').classList.toggle('folded');
+    journal.setAttribute('aria-expanded', String(!folded));
+  });
+  if (siege && window.innerWidth < 1280) journal.click();
   const elPhase = $('.bt-phase'), elCond = $('.bt-cond'), elSiege = $('.bt-siege');
   const btnGo = $('.bt-go'), btnAuto = $('.bt-auto'), btnFlee = $('.bt-flee');
   const elResults = $('.bt-results');
@@ -568,7 +579,11 @@ export function openBattleScene(container, setup, opts = {}) {
       // houses beyond the wall
       for (let i = 0; i < 16; i++) {
         const x = GX0 + 120 + i * (GW - 240) / 16 + r.float(-20, 20), y = WALL_Y - r.float(110, 200);
-        scenery.push({ kind: 'house', x, y, w: r.float(34, 58), d: r.float(20, 30), h: r.float(18, 30), roof: r.int(0, 2) });
+        const w = r.float(34, 58), d = r.float(20, 30), h = r.float(22, 38), roof = r.int(0, 2);
+        const img = mkCanvas(320, 240), g = img.getContext('2d');
+        g.scale(3, 3);
+        house(g, hash(seed, 471, i), 12, 70, w, h, ['tile', 'slate', 'flat'][roof], 1-light.night);
+        scenery.push({ kind: 'house', x, y, w, d, img });
       }
     }
   }
@@ -1407,30 +1422,25 @@ export function openBattleScene(container, setup, opts = {}) {
     }
     ctx.fillStyle = '#c9a552'; ctx.beginPath(); ctx.arc(px, py - pole - 1, 1.3 * z, 0, 7); ctx.fill();
   }
-  function drawTree(o) {
-    const [px, py] = proj(o.x, o.y);
+  function drawTree(o, gpu) {
+    const [px, py] = proj(o.x, o.y, gpu ? relief.elevation(o.x, o.y) : 0);
     const z = cam.z * o.s, w = o.img.uw * z * 0.9, h = o.img.uh * z * 0.9;
     if (px < -w || px > cw + w || py < -10 || py > ch + h) return;
     ctx.drawImage(SPR.shadow, px - w * 0.45 + light.sunX * light.shadowLen * 6 * z, py - h * 0.08, w * 0.9, h * 0.2);
     if (light.night < .5) {
       ctx.save(); ctx.translate(px, py);
       ctx.transform(1, .06, -light.sunX * (.48 + light.shadowLen * .6), -.46, 0, 0);
-      ctx.globalAlpha = .36; ctx.globalCompositeOperation = 'multiply';
-      ctx.drawImage(o.img, -w / 2, -h, w, h); ctx.restore();
+      ctx.globalAlpha = .36;
+      ctx.drawImage(o.img.shade, -w / 2, -h, w, h); ctx.restore();
     }
     const sway = reduced ? 0 : Math.sin(timeAcc * 0.9 + o.sway) * 0.6 * z * (battle.weather === 'rain' ? 2 : 1);
     ctx.save(); ctx.translate(px, py); ctx.transform(1, 0, sway * 0.02, 1, 0, 0); ctx.drawImage(o.img, -w / 2, -h, w, h); ctx.restore();
   }
   function drawHouse(o) {
     const z = cam.z;
-    const [x0, y0] = proj(o.x - o.w / 2, o.y);
-    const wpx = o.w * z, hpx = o.h * z, dpx = o.d * z * K;
-    ctx.fillStyle = rgbStr(shade(hexRgb(stoneColor), -0.25)); ctx.fillRect(x0, y0 - hpx, wpx, hpx);
-    ctx.fillStyle = rgbStr(shade(hexRgb(stoneColor), -0.5)); ctx.fillRect(x0 + wpx * 0.4, y0 - hpx * 0.55, wpx * 0.14, hpx * 0.55);
-    const roofs = [[122, 58, 40], [86, 70, 52], [70, 74, 82]];
-    ctx.fillStyle = rgbStr(roofs[o.roof]);
-    ctx.beginPath(); ctx.moveTo(x0 - 2 * z, y0 - hpx); ctx.lineTo(x0 + wpx + 2 * z, y0 - hpx); ctx.lineTo(x0 + wpx * 0.8, y0 - hpx - dpx - 10 * z); ctx.lineTo(x0 + wpx * 0.2, y0 - hpx - dpx - 10 * z); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x0 - 2 * z, y0 - hpx, wpx + 4 * z, 1.5 * z);
+    const [x, y] = proj(o.x, o.y);
+    ctx.drawImage(SPR.shadow, x - o.w*z, y - o.d*z*.5, o.w*z*2, o.d*z);
+    ctx.drawImage(o.img, x - (o.w/2+12)*z, y - 70*z, o.img.width*z/3, o.img.height*z/3);
   }
   function drawWall() {
     const z = cam.z;
@@ -1712,7 +1722,7 @@ export function openBattleScene(container, setup, opts = {}) {
     for (const d of drawList) {
       switch (d.f) {
         case 0: drawSprite(d.o); break;
-        case 1: drawTree(d.o); break;
+        case 1: drawTree(d.o, gpu); break;
         case 2: drawHouse(d.o); break;
         case 3: drawWall(); break;
         case 4: drawLadder(d.o); break;
@@ -1890,6 +1900,7 @@ export function openBattleScene(container, setup, opts = {}) {
   btnFlee.addEventListener('click', fleeNow);
   function onKey(e) {
     if (closed) return;
+    if (e.target === journal && (e.key === ' ' || e.key === 'Enter')) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (state === 'results') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); done(); } return; }
     if (e.code === 'Space' || e.key === ' ') {
