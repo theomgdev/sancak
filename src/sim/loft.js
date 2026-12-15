@@ -187,8 +187,19 @@ export function highTableOpen(g, s) {
   if (s.kind !== 'town') return { ok: false, why: 'Bu kasabada böyle bir masa kurulmaz.' };
   const b = at(g, s);
   if ((b.bannedUntil || 0) > g.day) return { ok: false, why: Tt('Masadakiler seni hatırlıyor. {p1} gün kimse seninle oynamaz.', { p1: b.bannedUntil - g.day }) };
+  const n = nightAt(g, s);
+  if (n.net >= NIGHT_WIN_CAP) return { ok: false, why: 'Bu gece kesesini yeterince hafiflettin. Karşındaki kalkıp gitti; masaya kimse oturmuyor.' };
+  if (n.hands >= HANDS_A_NIGHT) return { ok: false, why: 'Mumlar dibine indi. Bu masa bir gecede üç elden fazla oynamaz; yarın yine gel.' };
   if (g.player.gold < HIGH_STAKES[0]) return { ok: false, why: 'Yüksek masaya boş keseyle oturulmaz.' };
   return { ok: true };
+}
+// The quiet table keeps its own customs: three hands a night, the house takes a tenth of a winner's pot,
+// a tie stays with the man who keeps the table, and a winner the table has had enough of finds it empty.
+export const HANDS_A_NIGHT = 3, HOUSE_SHARE = 0.1, NIGHT_WIN_CAP = 1500;
+export function nightAt(g, s) {
+  const b = at(g, s);
+  if (!b.night || b.night.day !== g.day) b.night = { day: g.day, hands: 0, net: 0 };
+  return b.night;
 }
 export function highRoller(g, s) {
   const r = new RNG(hash(g.day, hashStr(s.id), 3301));
@@ -203,11 +214,18 @@ export function dealHand(g, s, stake, seed) {
   return { stake, mine: throw3(r), theirs: throw3(r), seed: r.int(0, 1e9), cheated: false };
 }
 // swap your lowest die for a loaded one. Odds of being seen fall with roguery but never vanish.
-export function cheatOdds(g) { const sk = heroOf(g)?.skills?.roguery || 0; return clamp(0.4 - sk / 400, 0.08, 0.4); }
+// Every swap this week at the same table makes the next one likelier to be seen.
+export function cheatOdds(g, s) {
+  const sk = heroOf(g)?.skills?.roguery || 0;
+  const b = s ? at(g, s) : null, recent = b && g.day - (b.cheatWeek?.day ?? -99) < 7 ? b.cheatWeek.n : 0;
+  return clamp(clamp(0.45 - sk / 500, 0.15, 0.45) + recent * 0.1, 0.15, 0.8);
+}
 export function cheat(g, s, hand) {
   const r = new RNG(hash(hand.seed, 7));
+  const odds = cheatOdds(g, s);
+  const b = at(g, s); b.cheatWeek = { day: b.cheatWeek && g.day - b.cheatWeek.day < 7 ? b.cheatWeek.day : g.day, n: (b.cheatWeek && g.day - b.cheatWeek.day < 7 ? b.cheatWeek.n : 0) + 1 };
   hand.cheated = true;
-  if (r.next() < cheatOdds(g)) return { caught: true };
+  if (r.next() < odds) return { caught: true };
   const i = hand.mine.indexOf(Math.min(...hand.mine)); hand.mine[i] = 6;
   return { caught: false };
 }
@@ -220,18 +238,22 @@ export function caughtCheating(g, s, hand) {
   return { lost };
 }
 // how the hand ends. raise: you double; the other side folds on a weak throw unless his nerve holds.
+// raise: you double, and he answers by his own throw; a steady man meets a raise on less than a nervous one.
 export function settleHand(g, s, hand, how) {
-  const mine = sum(hand.mine), theirs = sum(hand.theirs), hr = highRoller(g, s);
+  const mine = sum(hand.mine), theirs = sum(hand.theirs), hr = highRoller(g, s), night = nightAt(g, s);
+  night.hands++;
+  const done = (result, delta, extra = {}) => { g.player.gold = Math.max(0, g.player.gold + delta); night.net += delta; return { result, delta, mine, theirs, ...extra }; };
+  const won = x => x - Math.ceil(x * HOUSE_SHARE);
+  if (how === 'fold') return done('fold', -Math.min(g.player.gold, Math.ceil(hand.stake / 2)));
   let pot = hand.stake;
-  if (how === 'fold') { const lost = Math.min(g.player.gold, Math.ceil(hand.stake / 2)); g.player.gold -= lost; return { result: 'fold', delta: -lost, mine, theirs }; }
   if (how === 'raise') {
     pot = hand.stake * 2;
     if (g.player.gold < pot) pot = hand.stake;
-    else if (theirs < 10 && hr.nerve < 0.65) { g.player.gold += hand.stake; return { result: 'theyFold', delta: hand.stake, mine, theirs }; }
+    else if (theirs < (hr.nerve < 0.65 ? 10 : 8)) return done('theyFold', won(hand.stake), { share: Math.ceil(hand.stake * HOUSE_SHARE) });
   }
-  const delta = mine > theirs ? pot : mine < theirs ? -pot : 0;
-  g.player.gold = Math.max(0, g.player.gold + delta);
-  return { result: delta > 0 ? 'win' : delta < 0 ? 'lose' : 'push', delta, mine, theirs, pot };
+  if (mine > theirs) return done('win', won(pot), { pot, share: Math.ceil(pot * HOUSE_SHARE) });
+  if (mine < theirs) return done('lose', -pot, { pot });
+  return done('tie', -pot, { pot });
 }
 
 // ---- the thin wall --------------------------------------------------------------------------------

@@ -12,6 +12,7 @@ export const LOAN_WEEKS = 8;
 export const DEPOSIT_RATE = 0.005;     // per week
 export const DEPOSIT_CAP = 4000;       // only this much of a deposit earns
 export const COLLECTOR_FEE = 0.15;
+export const WORD_DAYS = 180;        // after a default, no sarraf anywhere lends for this long
 export const STAGES = ['Temiz', 'Uyarı', 'Tahsildar', 'Haciz', 'Ödül'];
 
 const ledger = g => {
@@ -36,8 +37,12 @@ export function loanOffer(g, s) {
   if (p.lenderBan[s.id]) return { max: 0, rate: 0, why: 'ban' };
   const late = p.loans.some(l => l.stage >= 2);
   if (late) return { max: 0, rate: 0, why: 'late' };
+  // sarrafs write to each other: a debt handed to the kadi closes every counter for half a year,
+  // and each one after that makes the next loan smaller
+  const defaults = p.lenderDefaults || 0;
+  if (defaults && g.day - (p.lenderDefaultDay ?? -1e9) < WORD_DAYS) return { max: 0, rate: 0, why: 'word' };
   const renown = g.clans[p.clan]?.renown || 0;
-  const cap = Math.round(clamp(400 + renown * 2.5 + clanTier(g) * 450 + Math.max(0, honor(g)) * 6 + Math.floor((s.prosperity || 2000) / 40), 400, 9000) / 50) * 50;
+  const cap = Math.round(clamp(400 + renown * 2.5 + clanTier(g) * 450 + Math.max(0, honor(g)) * 6 + Math.floor((s.prosperity || 2000) / 40), 400, 9000) / (1 + defaults) / 50) * 50;
   const max = Math.max(0, Math.floor((cap - owedTotal(g)) / 50) * 50);
   const rate = clamp(0.22 - clanTier(g) * 0.015 - Math.max(0, honor(g)) * 0.002 + Math.max(0, -honor(g)) * 0.003 + p.loans.length * 0.03, 0.08, 0.35);
   return { max, rate: Math.round(rate * 100) / 100, why: max <= 0 ? 'full' : null };
@@ -79,6 +84,14 @@ export function withdraw(g, s, amount) {
   return amount;
 }
 export const weeklyInterest = d => Math.floor(Math.min(d.amount, DEPOSIT_CAP) * DEPOSIT_RATE);
+// What each deposit earns a week. The cap is on all your coin with sarrafs together, oldest deposit first,
+// so spreading money over many towns earns no more than keeping it in one.
+export function depositEarnings(g) {
+  const out = {}; let room = DEPOSIT_CAP;
+  const list = Object.entries(g.player?.deposits || {}).sort((a, b) => (a[1].since || 0) - (b[1].since || 0) || (a[0] < b[0] ? -1 : 1));
+  for (const [sid, d] of list) { const e = Math.min(d.amount, room); room -= e; out[sid] = Math.floor(e * DEPOSIT_RATE); }
+  return out;
+}
 
 // Take goods out of the saddlebags at base value until `need` is covered. Returns {value, taken: [[id,n]]}.
 function seizeGoods(g, need) {
@@ -102,7 +115,9 @@ export function lenderDay(g) {
   if (!(p.loans?.length) && !Object.keys(p.deposits || {}).length) return out;
   ledger(g);
   // deposits earn on the town's weekday
-  for (const [sid, d] of Object.entries(p.deposits)) if ((g.day - (d.since || 0)) > 0 && (g.day - (d.since || 0)) % 7 === 0) d.amount += weeklyInterest(d);
+  // the cap is on all your coin with sarrafs together: spreading it over many towns earns no more
+  const earns = depositEarnings(g);
+  for (const [sid, d] of Object.entries(p.deposits)) if ((g.day - (d.since || 0)) > 0 && (g.day - (d.since || 0)) % 7 === 0) d.amount += earns[sid] || 0;
   for (const l of p.loans.slice()) {
     if (l.next === g.day + 2 && p.gold < l.inst) out.push({ kind: 'info', text: Tt('{p1} sarrafının taksiti iki gün sonra: {p2} altın. Kesende {p3} var.', { p1: l.townName, p2: l.inst, p3: Math.floor(p.gold) }), ref: { type: 'settlement', id: l.town } });
     if (g.day < l.next) continue;
@@ -128,6 +143,7 @@ export function lenderDay(g) {
     } else if (l.stage >= 4) {
       const s = g.settlements[l.town], k = s && g.kingdomOfSettlement(s);
       p.loans = p.loans.filter(x => x !== l); p.lenderBan[l.town] = true;
+      p.lenderDefaults = (p.lenderDefaults || 0) + 1; p.lenderDefaultDay = g.day;
       const hero = g.heroes[p.heroId]; if (hero) hero.traits.honor = (hero.traits.honor || 0) - 6;
       if (k) { p.crimes ||= {}; p.crimes[k.id] = Math.max((p.crimes[k.id] || 0), BOUNTY_AT) + Math.ceil(l.owed * 1.25 / 12); }
       out.push({ kind: 'war', big: true, text: Tt('{p1} sarrafı alacağını kadıya devretti. {p2} senin başına ödül koydu; avcılar yola çıkacak. Bu sarraf sana bir daha para vermez.', { p1: l.townName, p2: k ? k.name : 'Diyar' }) });

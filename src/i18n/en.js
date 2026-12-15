@@ -5774,7 +5774,6 @@ export default {
   "{p1} sarrafına borcun kapandı.": "Your debt to the {p1} moneylender is settled.",
   "Başka şehrin borcu: sarraflar arası havale %2 kesintiyle.": "Another town's debt: transfers between moneylenders cost 2%.",
   "Emanet": "Deposit",
-  "Haftada %{p1} işler; {p2} altının üstü faiz getirmez. İstediğin gün geri alırsın.": "Earns {p1}% a week; nothing above {p2} gold earns interest. Take it back any day you like.",
   "Haftalık": "Weekly",
   "Bırak: ": "Deposit: ",
   "Yarısını çek ({p1})": "Withdraw half ({p1})",
@@ -5822,6 +5821,7 @@ export default {
   "Denedin ya. Herkes denemez.": "You tried. Not everyone does.",
   "Yüksek masa": "The high table",
   "<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class=\"muted\">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p>": "<p>Bone dice by candlelight, green baize, a table where nobody raises their voice. Across from you sits a {p1}: {p2}. Rings on the fingers, patience in the eyes.</p><p class=\"muted\">Each throws three dice. You see yours and decide: double the stake, call, or fold and leave half. Swapping a die is another way; but the men at this table have seen every trick.</p>",
+  "<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class=\"muted\">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p><p class=\"muted\">Masanın âdeti: gecede üç el oynanır, ev kazananın payından onda birini alır, beraberlikte kese masayı kuranda kalır.</p>": "<p>Bone dice by candlelight, green baize, a table where nobody raises their voice. Across from you sits a {p1}: {p2}. Rings on the fingers, patience in the eyes.</p><p class=\"muted\">Each throws three dice. You see yours and decide: double the stake, call, or fold and leave half. Swapping a die is another way; but the men at this table have seen every trick.</p><p class=\"muted\">The table's custom: three hands a night, the house takes a tenth of a winner's pot, and a tie goes to the house.</p>",
   "{p1} altınlık masaya otur": "Sit down at the {p1} gold table",
   "<p>Zarların: {p1}</p><p class=\"muted\">{p2} zarlarını avucunda tutuyor, yüzü taş gibi.</p>": "<p>Your dice: {p1}</p><p class=\"muted\">{p2} keeps their dice cupped in hand, face like stone.</p>",
   "Bahsi ikiye katla ({p1})": "Double the stake ({p1})",
@@ -7742,6 +7742,13 @@ export default {
   "Köyümü yaktın. Dumanını hâlâ görüyorum.": "You burned my village. I can still see the smoke.",
   "{p1} köyünü yaktın": "You burned their village of {p1}",
   "Köyünü yaktın": "You burned their village",
+  "Haftada %{p1} işler. Bütün sarraflardaki emanetin toplamda {p2} altını geçerse üstü faiz getirmez. İstediğin gün geri alırsın.": "Earns {p1}% a week. Past {p2} gold across all your deposits with sarrafs, the rest earns nothing. Take it back any day.",
+  "Sarraflar birbirine mektup yazar. Kadıya düşen borcun duyuldu; bir süre kimse sana para vermez.": "Sarrafs write to each other. Word of the debt you left to the kadi has spread; nobody will lend to you for a while.",
+  "<p>Bahsi ikiye katlıyorsun. {p1} bir an sana bakıyor, sonra zarlarını kapatıyor.</p><p class=\"pos\">+{p2} altın. Zarlarını görmedi bile. Evin payı: {p3}.</p>": "<p>You double the stake. {p1} looks at you a moment, then covers the dice.</p><p class=\"pos\">+{p2} gold. You never even saw them. The house's share: {p3}.</p>",
+  "<p class=\"pos\">+{p1} altın. Masadakiler kadehlerini sana kaldırıyor. Evin payı: {p2}.</p>": "<p class=\"pos\">+{p1} gold. The table raises its cups to you. The house's share: {p2}.</p>",
+  "<p class=\"neg\">Berabere. Masanın âdeti: {p1} altın masayı kuranda kalır.</p>": "<p class=\"neg\">A tie. By the table's custom, {p1} gold goes to the house.</p>",
+  "Bu gece kesesini yeterince hafiflettin. Karşındaki kalkıp gitti; masaya kimse oturmuyor.": "You've lightened enough purses tonight. Your opponent got up and left; nobody else sits down.",
+  "Mumlar dibine indi. Bu masa bir gecede üç elden fazla oynamaz; yarın yine gel.": "The candles have burned low. This table plays no more than three hands a night; come back tomorrow.",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

@@ -4,7 +4,7 @@ import { t as Tt } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { GOODS } from '../data/goods.js';
 import {
-  sarrafOf, loanOffer, takeLoan, repay, deposit, withdraw, owedTotal, depositTotal, weeklyInterest,
+  sarrafOf, loanOffer, takeLoan, repay, deposit, withdraw, owedTotal, depositTotal, depositEarnings,
   LOAN_WEEKS, DEPOSIT_RATE, DEPOSIT_CAP, STAGES, collectorFor, collectorDue, settleCollector,
 } from '../sim/lender.js';
 import { hash, hashStr, RNG } from '../core/rng.js';
@@ -83,7 +83,7 @@ export function openSarraf(ctx, s, onChange) {
     // --- borrow
     const bor = el('section.sk-lend__card', {}, el('h3', {}, 'Borç al'));
     if (o.max <= 0) {
-      bor.append(el('p.muted', {}, o.why === 'ban' ? 'Bu sarraf adını defterden sildi. Sana bir daha para vermez.' : o.why === 'late' ? 'Geciken bir taksitin varken hiçbir sarraf yeni borç vermez.' : 'Adının bugünkü ağırlığı bu kadarını taşıyor; önce eski borçlar kapansın.'));
+      bor.append(el('p.muted', {}, o.why === 'ban' ? 'Bu sarraf adını defterden sildi. Sana bir daha para vermez.' : o.why === 'late' ? 'Geciken bir taksitin varken hiçbir sarraf yeni borç vermez.' : o.why === 'word' ? 'Sarraflar birbirine mektup yazar. Kadıya düşen borcun duyuldu; bir süre kimse sana para vermez.' : 'Adının bugünkü ağırlığı bu kadarını taşıyor; önce eski borçlar kapansın.'));
     } else {
       loanAmt = Math.min(Math.max(50, loanAmt || Math.min(o.max, 500)), o.max);
       const out = el('div.sk-lend__calc');
@@ -119,8 +119,8 @@ export function openSarraf(ctx, s, onChange) {
     // --- deposit
     const dep = el('section.sk-lend__card', {}, el('h3', {}, 'Emanet'));
     const held = here?.amount || 0;
-    dep.append(el('p.muted', {}, Tt('Haftada %{p1} işler; {p2} altının üstü faiz getirmez. İstediğin gün geri alırsın.', { p1: (DEPOSIT_RATE * 100).toFixed(1), p2: fmt(DEPOSIT_CAP) })),
-      el('div.sk-lend__calc', {}, el('div', {}, el('span.muted', {}, 'Burada'), el('b', {}, fmt(held))), el('div', {}, el('span.muted', {}, 'Haftalık'), el('b', {}, '+' + fmt(weeklyInterest({ amount: held }))))));
+    dep.append(el('p.muted', {}, Tt('Haftada %{p1} işler. Bütün sarraflardaki emanetin toplamda {p2} altını geçerse üstü faiz getirmez. İstediğin gün geri alırsın.', { p1: (DEPOSIT_RATE * 100).toFixed(1), p2: fmt(DEPOSIT_CAP) })),
+      el('div.sk-lend__calc', {}, el('div', {}, el('span.muted', {}, 'Burada'), el('b', {}, fmt(held))), el('div', {}, el('span.muted', {}, 'Haftalık'), el('b', {}, '+' + fmt(depositEarnings(g)[s.id] || 0)))));
     const gold = Math.floor(g.player.gold);
     if (gold >= 10) {
       depAmt = Math.min(Math.max(10, depAmt || Math.floor(gold / 2 / 10) * 10), gold);

@@ -87,3 +87,24 @@ test('every line upstairs has an English version', () => {
   void T; void N; void W;
   for (const f of Object.values(F)) { assert.ok(en[f.title], f.title); assert.ok(en[f.text], f.text); for (const o of f.opts) { assert.ok(en[o.label], o.label); assert.ok(en[o.tip], o.tip); } }
 });
+test('the quiet table keeps its customs: three hands a night, a tenth to the house, ties to the house, and a winner it has had enough of', async () => {
+  const { nightAt, HANDS_A_NIGHT, HOUSE_SHARE, NIGHT_WIN_CAP, cheatOdds } = await import('../src/sim/loft.js');
+  const g = world(), s = houseTown(g); g.player.gold = 20000;
+  for (let i = 0; i < HANDS_A_NIGHT; i++) { assert.ok(highTableOpen(g, s).ok); settleHand(g, s, dealHand(g, s, 100, 50 + i), 'call'); }
+  assert.equal(highTableOpen(g, s).ok, false);
+  g.day++; assert.ok(highTableOpen(g, s).ok);
+  let win = null, tie = null;
+  for (let i = 0; i < 400 && (!win || !tie); i++) {
+    const h = dealHand(g, s, 300, 900 + i); const a = h.mine.reduce((x, y) => x + y), b = h.theirs.reduce((x, y) => x + y);
+    nightAt(g, s).hands = 0; nightAt(g, s).net = 0;
+    const out = settleHand(g, s, h, 'call');
+    if (a > b && !win) win = out; if (a === b && !tie) tie = out;
+  }
+  assert.equal(win.delta, 300 - Math.ceil(300 * HOUSE_SHARE));
+  assert.equal(tie.result, 'tie'); assert.equal(tie.delta, -300);
+  nightAt(g, s).hands = 0; nightAt(g, s).net = NIGHT_WIN_CAP;
+  assert.equal(highTableOpen(g, s).ok, false);
+  // each swap at the same table this week is likelier to be seen
+  g.day += 10; const h0 = cheatOdds(g, s); cheat(g, s, dealHand(g, s, 100, 1)); assert.ok(cheatOdds(g, s) > h0);
+  assert.ok(cheatOdds(g, s) <= 0.8 && h0 >= 0.15);
+});

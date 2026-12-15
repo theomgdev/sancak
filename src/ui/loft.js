@@ -92,14 +92,14 @@ export async function highTable(ctx, s) {
   if (!open.ok) return choice('Yüksek masa', `<p><i>“${Tt(open.why)}”</i></p>`, [{ label: 'Peki', primary: true }], { cls: 'sk-enc' });
   const hr = highRoller(g, s);
   const stakes = HIGH_STAKES.filter(x => g.player.gold >= x);
-  const v = await choice('Yüksek masa', Tt('<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class="muted">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p>', { p1: Tt(hr.kind), p2: hr.name }),
+  const v = await choice('Yüksek masa', Tt('<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class="muted">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p><p class="muted">Masanın âdeti: gecede üç el oynanır, ev kazananın payından onda birini alır, beraberlikte kese masayı kuranda kalır.</p>', { p1: Tt(hr.kind), p2: hr.name }),
     [...stakes.map(x => ({ label: Tt('{p1} altınlık masaya otur', { p1: fmt(x) }), value: x })), { label: 'Kalk', value: 0 }], { cls: 'sk-enc' });
   if (!v) return;
   let seed = hash(hashStr(s.id), g.hour, (g.player.loftHands = (g.player.loftHands || 0) + 1));
   const hand = dealHand(g, s, v, seed);
   ctx.audio?.sfx?.('dice');
   while (true) {
-    const odds = Math.round(cheatOdds(g) * 100);
+    const odds = Math.round(cheatOdds(g, s) * 100);
     const r = await choice('Yüksek masa', Tt('<p>Zarların: {p1}</p><p class="muted">{p2} zarlarını avucunda tutuyor, yüzü taş gibi.</p>', { p1: dice(hand.mine), p2: hr.name }), [
       { label: Tt('Bahsi ikiye katla ({p1})', { p1: fmt(v * 2) }), value: 'raise', disabled: g.player.gold < v * 2, tip: 'Zarı zayıfsa rakibin çekilebilir; güçlüyse kaybın iki katına çıkar.' },
       { label: 'Gör', value: 'call', primary: true },
@@ -120,9 +120,10 @@ export async function highTable(ctx, s) {
     const out = settleHand(g, s, hand, r);
     ctx.audio?.sfx?.('coins');
     const res = out.result === 'fold' ? Tt('<p>Zarlarını kapatıp çekiliyorsun. {p1} omuz silkiyor.</p><p class="neg">−{p2} altın.</p>', { p1: hr.name, p2: fmt(-out.delta) })
-      : out.result === 'theyFold' ? Tt('<p>Bahsi ikiye katlıyorsun. {p1} bir an sana bakıyor, sonra zarlarını kapatıyor.</p><p class="pos">+{p2} altın. Zarlarını görmedi bile.</p>', { p1: hr.name, p2: fmt(out.delta) })
-      : Tt('<p>Sen: {p1} · {p2}: {p3}</p>{p4}', { p1: dice(hand.mine), p2: hr.name, p3: dice(hand.theirs), p4: out.result === 'win' ? Tt('<p class="pos">+{p1} altın. Masadakiler kadehlerini sana kaldırıyor.</p>', { p1: fmt(out.delta) }) : out.result === 'lose' ? Tt('<p class="neg">−{p1} altın. {p2} hiç gülümsemeden keseyi çekiyor.</p>', { p1: fmt(-out.delta), p2: hr.name }) : '<p>Berabere. Bahisler yerinde kalıyor.</p>' });
-    const again = await choice('Yüksek masa', res, [{ label: 'Bir el daha', value: 'again', primary: true, disabled: g.player.gold < v }, { label: 'Kalk', value: 'x' }], { cls: 'sk-enc' });
+      : out.result === 'theyFold' ? Tt('<p>Bahsi ikiye katlıyorsun. {p1} bir an sana bakıyor, sonra zarlarını kapatıyor.</p><p class="pos">+{p2} altın. Zarlarını görmedi bile. Evin payı: {p3}.</p>', { p1: hr.name, p2: fmt(out.delta), p3: fmt(out.share) })
+      : Tt('<p>Sen: {p1} · {p2}: {p3}</p>{p4}', { p1: dice(hand.mine), p2: hr.name, p3: dice(hand.theirs), p4: out.result === 'win' ? Tt('<p class="pos">+{p1} altın. Masadakiler kadehlerini sana kaldırıyor. Evin payı: {p2}.</p>', { p1: fmt(out.delta), p2: fmt(out.share) }) : out.result === 'lose' ? Tt('<p class="neg">−{p1} altın. {p2} hiç gülümsemeden keseyi çekiyor.</p>', { p1: fmt(-out.delta), p2: hr.name }) : Tt('<p class="neg">Berabere. Masanın âdeti: {p1} altın masayı kuranda kalır.</p>', { p1: fmt(-out.delta) }) });
+    const next = highTableOpen(g, s);
+    const again = await choice('Yüksek masa', res, [{ label: 'Bir el daha', value: 'again', primary: true, disabled: !next.ok || g.player.gold < v, tip: next.ok ? '' : Tt(next.why) }, { label: 'Kalk', value: 'x' }], { cls: 'sk-enc' });
     ctx.refresh();
     if (again === 'again') return highTable(ctx, s);
     return;

@@ -58,3 +58,28 @@ test('early full repayment is accepted and texts are translated', () => {
   for (const m of src.matchAll(/Tt\('((?:[^'\\]|\\.)+)'/g)) assert.ok(en[m[1].replace(/\\'/g, "'")], m[1]);
 });
 test('a day in the sim with a loan runs', () => { const g = world(), sim = new Sim(g), s = town(g); takeLoan(g, s, 200); sim.advance(24 * 8); });
+test('a default closes every counter for half a year, and later loans are smaller', async () => {
+  const { WORD_DAYS } = await import('../src/sim/lender.js');
+  const g = world(), towns = Object.values(g.settlements).filter(s => s.kind === 'town');
+  const [a, b] = towns; assert.ok(b);
+  const before = loanOffer(g, b).max;
+  takeLoan(g, a, 400); g.player.gold = 0; g.player.inventory.goods = {};
+  for (let d = 0; d < 7 * 6 && g.player.loans.length; d++) { g.day++; lenderDay(g); }
+  assert.equal(g.player.loans.length, 0);
+  assert.equal(loanOffer(g, b).max, 0); assert.equal(loanOffer(g, b).why, 'word');
+  g.day += WORD_DAYS;
+  const after = loanOffer(g, b); assert.ok(after.max > 0 && after.max < before, `${after.max} < ${before}`);
+});
+test('spreading coin over many sarrafs earns no more than one deposit at the cap', async () => {
+  const { depositEarnings } = await import('../src/sim/lender.js');
+  const g = world(), towns = Object.values(g.settlements).filter(s => s.kind === 'town').slice(0, 4);
+  assert.equal(towns.length, 4);
+  g.player.gold = DEPOSIT_CAP * 4;
+  for (const s of towns) deposit(g, s, DEPOSIT_CAP);
+  const e = depositEarnings(g);
+  assert.equal(Object.values(e).reduce((x, y) => x + y, 0), weeklyInterest({ amount: DEPOSIT_CAP }));
+  const start = Object.values(g.player.deposits).reduce((x, d) => x + d.amount, 0);
+  for (let d = 0; d < 7; d++) { g.day++; lenderDay(g); }
+  const end = Object.values(g.player.deposits).reduce((x, d) => x + d.amount, 0);
+  assert.equal(end - start, weeklyInterest({ amount: DEPOSIT_CAP }));
+});
