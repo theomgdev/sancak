@@ -296,6 +296,7 @@ const LABEL_CSS = `
 .map-label--town{font-size:15px;padding:4px 9px 5px;border-color:rgba(224,189,106,.8);}
 .map-label--castle{font-size:13px;}
 .map-label--village{font-size:11px;background:rgba(21,19,15,.62);border-color:rgba(168,154,122,.45);}
+.map-label--ruin,.map-label--cave,.map-label--shrine{font-style:italic;color:#f5d990;border-color:#a8844b;background:#241d13cf;}
 .map-label--hideout{font-size:11px;color:#d8cba9;background:rgba(40,20,18,.72);border-color:rgba(122,31,31,.7);}
 .map-label--party{font-size:11px;background:rgba(21,19,15,.7);border-color:rgba(125,138,143,.5);}
 .map-label--feature{background:none;border:none;box-shadow:none;padding:0;font-family:"EB Garamond",Georgia,serif;font-style:italic;font-variant:normal;

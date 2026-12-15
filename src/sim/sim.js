@@ -185,6 +185,10 @@ export class Sim {
       if (p.kind === 'player') { this.interrupt = { type: 'arrive', settlement: s.id }; return; }
       this.aiArriveSettlement(p, s);
     }
+    if (t.type === 'legend' && p.kind === 'player') {
+      p.target = null;
+      this.interrupt = { type: 'legend', id: t.id };
+    }
     if (t.type === 'point' && p.kind === 'player') { p.target = null; }
   }
 

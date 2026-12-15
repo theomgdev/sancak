@@ -27,6 +27,9 @@ import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
 import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, caravanLost } from './ui/quests.js';
 import { companionsJudge } from './ui/livelihood.js';
 import { openHunt } from './ui/hunt.js';
+import { inspectLandmark } from './ui/explore.js';
+import { LANDMARK_CELL, nearbyLandmarks } from './world/landmarks.js';
+import { withinReach, LORE } from './sim/explore.js';
 import { openHere } from './ui/here.js';
 import { openFounding } from './ui/founding.js';
 import { SITE_ID, siteOf, siteProgress } from './sim/founding.js';
@@ -270,6 +273,14 @@ try {
 function startGame(g) {
   bannerCache.clear();
   ctx.g = g; ctx.sim = new Sim(g);
+  ctx.landmarks = new Map(); ctx.region = null;
+  refreshLegends(g);
+  const traveller = playerParty(g);
+  if (traveller.target?.type === 'legend') {
+    const site = ctx.landmarks.get(traveller.target.id);
+    if (site) ctx.sim.setDestination(traveller, site.x, site.y, traveller.target);
+    else traveller.target = null;
+  }
   preloadScreens();
   initMap(g);
   g.on('notice', n => { if (n.kind !== 'info' || n.ref || n.big) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null, n.big ? { big: true } : null); });
@@ -330,6 +341,25 @@ ctx.save = autosave;
 
 // ---------------------------------------------------------------------------------------------
 // map interaction
+function refreshLegends(g) {
+  const p = playerParty(g);
+  if (!p) return;
+  const i = Math.floor(p.x / LANDMARK_CELL), j = Math.floor(p.y / LANDMARK_CELL);
+  if (ctx.region?.i === i && ctx.region.j === j) return;
+  ctx.region = { i, j };
+  ctx.landmarks = nearbyLandmarks(g.world, p.x, p.y, ctx.landmarks);
+  settDirty = true;
+}
+
+ctx.visitLandmark = site => {
+  const g = ctx.g, p = playerParty(g);
+  if (!site || !p || g.player.enlisted || p.prisonerHold) return;
+  if (withinReach(g, site)) { inspectLandmark(ctx, site); return; }
+  ctx.sim.setDestination(p, site.x, site.y, { type: 'legend', id: site.id });
+  g.player.waiting = false;
+  ctx.map.setPath([[p.x, p.y], ...p.path]);
+  setSpeed(ctx.speed || 1);
+};
 function onMapClick(pick, ev, right = false) {
   const g = ctx.g; if (!g?.player || anyPanel()) return;
   audio.init();
@@ -337,6 +367,8 @@ function onMapClick(pick, ev, right = false) {
   const p = playerParty(g);
   if (!pick) return;
   if (pick.type === 'entity') {
+    const legend = ctx.landmarks.get(pick.id);
+    if (legend) { if (right) inspectLandmark(ctx, legend); else ctx.visitLandmark(legend); return; }
     if (pick.id === SITE_ID && siteOf(g)) {
       const site = siteOf(g);
       if (Math.hypot(site.x - p.x, site.y - p.y) <= 4) { openFounding(ctx); return; }
@@ -386,7 +418,9 @@ function onMapHover(pick, ev) {
   if (!g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
   const s = g.settlements[pick.id], q = g.parties[pick.id], site = pick.id === SITE_ID ? siteOf(g) : null;
   clear(hoverTip);
-  if (site) hoverTip.append(el('h4', {}, site.name), el('div.muted', {}, Tt('Kurulmakta olan köy · %{p1}', { p1: Math.round(siteProgress(site) * 100) })), el('div', {}, Tt('{p1} kişi işin başında. Sen kamp kurup başında durdukça duvarlar yükselir.', { p1: site.people })));
+  const legend = ctx.landmarks.get(pick.id);
+  if (legend) hoverTip.append(el('h4', {}, legend.name), el('div.muted', {}, LORE[legend.kind].name), el('div', {}, legend.story));
+  else if (site) hoverTip.append(el('h4', {}, site.name), el('div.muted', {}, Tt('Kurulmakta olan köy · %{p1}', { p1: Math.round(siteProgress(site) * 100) })), el('div', {}, Tt('{p1} kişi işin başında. Sen kamp kurup başında durdukça duvarlar yükselir.', { p1: site.people })));
   else if (s) hoverTip.append(settlementTip(s));
   else if (q) hoverTip.append(partyTip(q));
   else { hoverTip.classList.remove('on'); return; }
@@ -546,6 +580,12 @@ function handleInterrupt(intr) {
   const g = ctx.g;
   ctx.paused = true;
   if (intr.type === 'arrive') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
+  else if (intr.type === 'legend') {
+    ctx.map.setPath(null);
+    const site = ctx.landmarks.get(intr.id);
+    if (withinReach(g, site)) inspectLandmark(ctx, site);
+    else toast('Buraya giden yol kesildi.', 'war');
+  }
   else if (intr.type === 'encounter') encounter(intr.party, true);
   else if (intr.type === 'founded') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
 }
@@ -562,6 +602,7 @@ let syncAcc = 0;
 function syncMap(g) {
   const m = ctx.map;
   const cam = m.getCameraTarget();
+  if (g.player) refreshLegends(g);
   if (settDirty) {
     settDirty = false;
     const list = [];
@@ -575,6 +616,10 @@ function syncMap(g) {
     const site = siteOf(g);
     if (site) { const c = g.clans[g.player.clan]; list.push({ id: SITE_ID, kind: 'village', x: site.x, y: site.y, name: site.name, culture: site.culture, size: 0.15, building: Math.floor(siteProgress(site) * 4) / 4,
       ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: false, raided: false, hidden: false }); }
+    if (g.player) for (const site of ctx.landmarks.values()) if (site) {
+      const seen = !!g.player.discoveries?.[site.id];
+      list.push({ ...site, name: (seen ? '✓ ' : '') + site.name, ownerColor: seen ? '#847558' : '#d2a64c' });
+    }
     m.setSettlements(list);
   }
   // fallen bridges and the ones the player paid to mend

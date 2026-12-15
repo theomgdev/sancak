@@ -759,6 +759,45 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     // small owner banner on a pole by the well
     banner(0.7, 0.3, ground(0.7, 0.3), 1.3, 0.55, 0.38);
     radius = R + 2;
+  } else if (kind === 'shrine') {
+    // Octagonal kümbet on a stepped plinth, turquoise eaves and a brass finial.
+    b.setRect(ATLAS.ashlar).setColor(L('#cbb288'));
+    for (let i=0; i<3; i++) b.cylinder(0,-.54+i*.15,0,1.8-i*.15,1.8-i*.15,.65,8);
+    b.cylinder(0,.4,0,1.22,1.22,1.63,8,true,false,1,.3927);
+    b.setRect(null).setColor(L('#33251d')).box(0,.4,1.14,.52,.98,.05);
+    b.setRect(ATLAS.copper).setColor(L('#328679'));
+    b.cylinder(0,1.8,0,1.3,1.3,.19,8);
+    b.cone(0,2,0,1.5,1.46,8);
+    b.setRect(null).setColor(L('#e5bb57')).blob(0,3.49,0,.105,.18,.105,0);
+    for (const x of [-1.8,1.8]) {
+      b.setColor(L('#234532')).blob(x,ground(x,-1)+1.3,-1,.33,1.72,.33,1);
+    }
+    out.glow(0,1,1.23,.45);
+    top = 3.7;
+  } else if (kind === 'ruin') {
+    b.setRect(ATLAS.ashlar);
+    for (let k=0; k<7; k++) {
+      const x = (k%3-1)*1.45, z = (Math.floor(k/3)-1)*1.5;
+      const n = k<2 ? 6 : rng.int(1,5);
+      for (let i=0; i<n; i++) {
+        b.setColor(L(i%2 ? '#af9167' : '#c7ac86')).box(x,ground(x,z)-.3+i*.43,z,.6,.45,.62);
+      }
+    }
+    b.setColor(L('#d4bc92')).box(-.72,2.28,-1.5,2.26,.35,.8);
+    for (let i=0; i<16; i++) {
+      const x = rng.float(-2,2), z = rng.float(-1,2);
+      b.push().translate(x,ground(x,z)-.1,z).rotateY(i).box(0,0,0,.47,.27,.3); b.pop();
+    }
+    top = 2.8;
+  } else if (kind === 'cave') {
+    b.setRect(ATLAS.stone);
+    for (let i=0; i<13; i++) {
+      const a = i * Math.PI/12;
+      b.setColor(L(i%3 ? '#756c5c' : '#968976')).blob(Math.cos(a)*1.58, Math.sin(a)*1.84, -.35, .91,1.14,1.5,1);
+    }
+    b.setRect(null).setColor(L('#241e18')).blob(0,.32,0,1.18,1.27,.5,1);
+    campfire(b,P,0,1.55,ground(0,1.55),out);
+    top = 3;
   } else { // hideout
     const g = ground(0, 0);
     const cloth = [L('#6b5a40'), L('#5a4a36'), L('#7a6a4a'), L('#4a3c2c')];

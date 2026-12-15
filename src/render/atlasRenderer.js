@@ -397,7 +397,15 @@ export class AtlasRenderer {
     const hover = this._hover && String(this._hover.id) === String(st.id);
     g.save(); g.translate(p.x, p.y);
     g.lineWidth = Math.max(1, r * 0.14); g.strokeStyle = '#2a1e12';
-    if (st.kind === 'town') {
+    if (st.kind === 'ruin' || st.kind === 'cave' || st.kind === 'shrine') {
+      g.fillStyle = col; g.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8, d = r * (i%2 ? .73 : 1.38);
+        g.lineTo(Math.cos(a)*d, Math.sin(a)*d);
+      }
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#352319'; g.beginPath(); g.arc(0,0,r*.36,0,7); g.fill();
+    } else if (st.kind === 'town') {
       // walled ring with towers
       g.fillStyle = '#e8dcbc'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke();
       g.fillStyle = col; g.beginPath(); g.arc(0, 0, r * 0.62, 0, 7); g.fill(); g.stroke();
