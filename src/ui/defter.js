@@ -16,6 +16,7 @@ import { ambitionsPage } from './ambitions.js';
 import { shadowsPage } from './shadows.js';
 import { yurtPage } from './yurt.js';
 import { crisesPage } from './crises.js';
+import { maritimePage } from './maritime.js';
 import { risePage } from './rise.js';
 import { bondsPage } from './bonds.js';
 import { housesPage } from './houses.js';
@@ -31,6 +32,7 @@ const leaves = [
   ['shadows','Gölge âlemi','Underworld',shadowsPage],
   ['yurt','Yurt','Homestead',yurtPage],
   ['crises','Buhranlar','Crises',crisesPage],
+  ['maritime','Limanlar','Harbours',maritimePage],
   ['saray','Kervansaray','Caravanserai',sarayPage],
   ['circuit','Turnuva mevsimi','Tournament circuit',circuitPage],
   ['guild','Ahilik','Guild',guildPage],
@@ -43,18 +45,20 @@ const leaves = [
   ['civilians','Kuşatma divanı','Siege council',civiliansPage],
 ];
 export function openDefter(ctx,key) {
-  const g=ctx.g, p=panel(L('Sancak defteri','House ledger'),{wide:true,cls:'df'});
+  const g=ctx.g;
+  function disembark(){ if(g.player.fleet?.island)g.player.fleet.island=null; }
+  const p=panel(L('Sancak defteri','House ledger'),{wide:true,cls:'df',onClose:disembark});
   const side=el('nav.df-side'), page=el('section.df-page');
   p.body.append(side,page);
   const show=(leaf,reset=true)=>{
     const [id,tr,en,render]=leaf;
+    if(id!=='maritime')disembark();
     const scroll=reset?0:page.scrollTop;
     const previous=page.contains(document.activeElement)?document.activeElement.textContent:null;
     clear(page);
     for(const b of side.children)b.setAttribute('aria-pressed',String(b.dataset.key===id));
-    const head=el('header.df-head',{},miniature(g.seed,id),el('div',{},el('small',{},g.clans[g.player.clan].name),
-      el('h2',{},L(tr,en)),el('span',{},g.dateText(),'  ·  ',fmt(g.player.gold),L(' altın',' gold'))));
-    page.append(head);
+    if(id!=='maritime')page.append(el('header.df-head',{},miniature(g.seed,id),el('div',{},el('small',{},g.clans[g.player.clan].name),
+      el('h2',{},L(tr,en)),el('span',{},g.dateText(),'  ·  ',fmt(g.player.gold),L(' altın',' gold')))));
     render(ctx,page,()=>{ctx.refresh?.();show(leaf,false);});
     page.scrollTop=scroll;
     if(previous) Array.from(page.querySelectorAll('button')).find(b=>b.textContent===previous)?.focus({preventScroll:true});

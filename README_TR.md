@@ -14,6 +14,8 @@ Sancak, Anadolu’dan esinlenen tek oyunculu bir ortaçağ rol yapma oyunu. Java
 
 **H** ile zamanı durdurup manzarayı seyret. **M** atlası açar, **F** bölüğünü bulur. Ayrıntıları görmek için masaüstü tarayıcı önerilir.
 
+**B** ile Sancak defterini aç. Gazilerinden birini yoldaşlığa yükselt, bir vakıf kur ya da Limanlar sayfasından ilk ada seferini planla. **J** doğrudan vakayinameyi açar.
+
 ## Neler var
 
 - **Sonsuz dünya.** Her sefer bir tohumdan doğar. Ufka yürüdükçe yeni krallıklar, kültürler, şehirler ve yollar belirir.

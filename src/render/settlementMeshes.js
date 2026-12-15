@@ -561,6 +561,197 @@ function stakes(b, P, x, z, ground, ang, w, d) {
   b.push().translate(x, ground(x, z) + 0.18, z).rotateY(ang); b.box(0, 0, -d / 2, w, 0.012, 0.012); b.box(0, 0, d / 2, w, 0.012, 0.012); b.pop();
 }
 
+// A harbour belongs to its town's mesh, but not its land footprint. Local X
+// follows the jetty out to sea. Sea level is absolute zero, even on cliffs.
+function spar(b, a, end, radius) {
+  const x = end[0]-a[0], y = end[1]-a[1], z = end[2]-a[2];
+  b.push().translate(...a).rotateY(Math.atan2(x,z)).rotateX(Math.atan2(Math.hypot(x,z),y));
+  b.cylinder(0,0,0,radius,radius,Math.hypot(x,y,z),4,false).pop();
+}
+
+// A flared hull lofted over transverse frames. The rise in the sheer at
+// the ends continues through the deck and the narrow painted strake.
+function hull(b, paint, coarse) {
+  const stations = coarse ? [[-2,.11,.7],[-.9,.64,.47],[.8,.61,.48],[2.25,.02,.82]]
+    : [[-2,.14,.7],[-1.61,.49,.59],[-.85,.66,.48],[.25,.69,.46],[1.05,.58,.51],[1.74,.31,.64],[2.25,.024,.82]];
+  const stages = coarse ? [[.46,-.27],[1,0]] : [[.45,-.28],[.9,-.14],[1,-.07],[1,0]];
+  const point = (i, j, side) => {
+    const [x, w, h] = stations[i], [k, dy] = stages[j];
+    return [x * (j ? 1 : .83), (j ? h : 0) + dy, side*w*k];
+  };
+  const top = stages.length - 1;
+  for (let i = 1; i < stations.length; i++) {
+    for (const side of [-1,1]) for (let j = 1; j <= top; j++) {
+      const a = side > 0 ? i-1 : i, d = side > 0 ? i : i-1;
+      b.setRect(ATLAS.wood).setColor(j === 1 ? L('#663a26') : j === top ? L('#dfb36d') : paint);
+      b.quad(point(a,j-1,side), point(d,j-1,side), point(d,j,side), point(a,j,side));
+    }
+    b.setColor(L('#b07f52')).quad(point(i-1,top,1), point(i,top,1), point(i,top,-1), point(i-1,top,-1));
+  }
+  for (const side of [-1,1]) for (let j = 1; j <= top; j++) {
+    const i = side < 0 ? 0 : stations.length-1;
+    b.setColor(L('#78442a')).quad(point(i,j-1,side), point(i,j-1,-side), point(i,j,-side), point(i,j,side));
+  }
+}
+
+function lateen(b, P, coarse) {
+  const stripe = mixColor(P.accent[0], L('#a63824'), .68);
+  hull(b, stripe, coarse);
+  b.setRect(ATLAS.wood).setColor(P.wood).cylinder(0,.42,0,.075,.038,3.64,6,true);
+  spar(b, [-1.8,1.02,0], [1.55,3.7,0], .045);
+  // A bowed, double-sided triangular sail. Share every edge between strips
+  // to keep the belly seamless, including the narrow dyed border at the foot.
+  const seam = (u,v) => [-1.68+u*3.08, 1.116+u*(2.464*v-.13*(1-v)),
+    .025 + u*(1-v)*(.08+.42*Math.sin(u*Math.PI)) + u*.29*Math.sin(v*Math.PI)];
+  const N = coarse ? 1 : 7, rows = coarse ? [0,1] : [0,.08,.36,.70,1];
+  b.setRect(ATLAS.cloth);
+  for (let i=0; i<N; i++) for (let j=1; j<rows.length; j++) {
+    const u = i/N, v = rows[j-1], w = (i+1)/N, t = rows[j];
+    const A = seam(u,v), B = seam(w,v), C = seam(w,t), D = seam(u,t);
+    b.setColor(coarse || j !== 1 ? L(i%2 ? '#f6e7c1' : '#ece0bc') : stripe);
+    if (i) {
+      b.quad(A,B,C,D,[u,v],[w,v],[w,t],[u,t]);
+      b.quad(D,C,B,A,[u,t],[w,t],[w,v],[u,v]);
+    } else {
+      b.tri(A,B,C,[u,v],[w,v],[w,t]); b.tri(C,B,A,[w,t],[w,v],[u,v]);
+    }
+  }
+  if (coarse) return;
+  b.setRect(null).setColor(P.dark);
+  for (const sign of [-1,1]) {
+    spar(b, [0,3.65,0], [-1.62,.57,sign*.44], .012);
+    if (sign < 0) spar(b, [0,3.65,0], [1.74,.62,sign*.28], .012);
+  }
+  spar(b, seam(1,0), [2.18,.77,0], .016);
+  spar(b, [-1.68,1.116,0], [-1.85,.63,0], .016);
+  b.setRect(ATLAS.wood).setColor(P.wood);
+  for (const side of [-1,1]) b.cylinder(-.83,.44,side*.28,.19,.17,.36,7,true);
+  b.setColor(L('#97623a')).box(.83,.46,0,.64,.31,.59);
+  b.setColor(P.dark).box(.83,.77,0,.08,.02,.59);
+}
+
+function fishingRock(b, P, rng, coarse) {
+  const N = coarse ? 9 : 22;
+  const shore = [], ledge = [], rim = [];
+  for (let i=0; i<N; i++) {
+    const a = i*TAU/N, x = Math.cos(a), z = Math.sin(a)*.83, r = rng.float(4.3,5.45);
+    shore.push([x*r,-.25,z*r]); ledge.push([x*r*.89,rng.float(.16,.49),z*r*.89]);
+    rim.push([x*3.27,.83,z*3.27]);
+  }
+  for (let i=0; i<N; i++) {
+    const j = (i+1)%N;
+    b.setRect(null).setColor(L('#827567')).quad(shore[j],shore[i],ledge[i],ledge[j]);
+    b.setColor(L(i%3 ? '#b09d7f' : '#9c8a70')).tri(ledge[j],ledge[i],rim[i]);
+    b.setColor(L(i%4 ? '#918777' : '#bcaa87')).tri(rim[i],rim[j],ledge[j]);
+    b.setRect(ATLAS.turf).setColor(L('#8a934a')).tri([0,.83,0],rim[j],rim[i]);
+    if (!coarse && i%3 === 1) {
+      const [x,y,z] = ledge[i];
+      b.setRect(null).setColor(L('#898175')).blob(x,y-.09,z,.63,.48,.71,1,i);
+      b.setColor(L('#9a917f')).blob(x*.94+.37,y-.04,z*.96,.53,.38,.49,1,i+62);
+      b.setColor(L('#6b715a')).blob(x*.83,y+.31,z*.83,.42,.29,.38,1,i+17);
+    }
+  }
+  // Low plaster fishermen's cottages around a stone beacon.
+  for (const [x,z,a] of [[-1.1,-1.13,.16],[-1.5,.38,-.43],[.28,.96,.12],[1.67,.21,.8]]) {
+    const h = rng.float(.62,.93);
+    b.push().translate(x,.83,z).rotateY(a);
+    b.setRect(ATLAS.plaster).setColor(P.plaster).box(0,-.04,0,1.14,h+.04,.84);
+    b.setRect(ATLAS.tile).setColor(rng.pick(P.roofs.tile)).gable(0,h,0,1.14,.84,.37,.09);
+    if (!coarse) {
+      b.setRect(ATLAS.wood).setColor(P.wood).box(0,.82*h,.426,1.17,.055,.05);
+      b.setRect(ATLAS.ashlar).setColor(P.stone).box(0,-.015,0,1.18,.13,.89);
+      door(b,P,h,.84);
+      b.setRect(null).setColor(P.window).setAnim(1);
+      for (const side of [-1,1]) b.box(.34*side,h*.38,.42,.16,.2,.04);
+      b.setAnim().setRect(ATLAS.ashlar).setColor(P.stone).box(.32,h,0,.18,.56,.2);
+    }
+    b.pop();
+  }
+  const sides = coarse ? 6 : 10;
+  b.setRect(ATLAS.ashlar).setColor(P.stone).cylinder(.65,.79,-1.07,.64,.43,1.7,sides);
+  b.setRect(ATLAS.wood).setColor(P.wood).cylinder(.65,2.49,-1.07,.58,.58,.14,sides);
+  b.setRect(null).setColor(L('#eaa453')).setAnim(1).cylinder(.65,2.63,-1.07,.32,.32,.43,sides,false);
+  b.setAnim().setColor(L('#803928')).cone(.65,3.06,-1.07,.55,.52,sides);
+  if (coarse) return;
+  for (let i=0;i<6;i++) {
+    const a = TAU*i/6;
+    b.setColor(P.wood).box(.65+.33*Math.cos(a),2.61,-1.07+.33*Math.sin(a),.06,.48,.06);
+  }
+  for (const [x,z] of [[-2.31,-.49],[1.47,-1.26],[1.61,-1.49],[-.83,1.76]]) {
+    b.setColor(P.wood).cylinder(x,.8,z,.065,.05,.51,5,false);
+    b.setColor(L('#2e5344')).blob(x,1.69,z,.21,rng.float(.63,.93),.21,1);
+  }
+  b.setRect(ATLAS.wood).setColor(P.wood).box(-.45,.73,3.86,.74,.13,2.94);
+  for (const x of [-.77,-.13]) for (const z of [3.63,5.16]) b.box(x,-.28,z,.12,1.33,.12);
+  b.push().translate(.49,0,4.77).rotateY(1.24).scale(.42);
+  hull(b,L('#385562'),true);
+  for (const x of [-.91,0,.91]) b.setColor(P.wood).box(x,.49,0,.22,.09,1.23);
+  b.pop();
+  b.setRect(null).setColor(P.dark);
+  spar(b,[-.13,.98,5.16],[.23,.29,5.54],.017);
+  // A path, baskets and a line of drying linen lead from the landing.
+  b.setRect(ATLAS.cobble).setColor(L('#b8a079'));
+  b.quad([-.69,.84,2.62],[-.21,.84,2.62],[-.27,.84,.13],[-.63,.84,.13]);
+  b.quad([-.5,.84,1.98],[1.26,.84,1.19],[1.08,.84,.92],[-.5,.84,1.66]);
+  b.setRect(ATLAS.wood).setColor(P.wood);
+  for (const x of [.05,1.24]) b.box(x,.81,2.02,.04,.69,.04);
+  b.box(.645,1.48,2.02,1.23,.022,.024);
+  for (let j=0;j<4;j++) {
+    b.setRect(ATLAS.cloth).setColor(L(['#f0e0bd','#8b472c','#e4d8bc','#405765'][j]));
+    b.box(.25+j*.26,1.15+(j%2)*.09,2.02,.195,.35-(j%2)*.09,.024);
+  }
+  for (const z of [2.73,3.05]) b.setRect(ATLAS.thatch).setColor(L('#b8854d')).cylinder(-.68,.85,z,.12,.14,.25,7);
+}
+
+function harbourMesh(b, desc, P, baseY, ground, banners, out) {
+  const h = desc.harbour, coarse = !!desc.coarse;
+  if (![h.x,h.y,h.dx,h.dy].every(Number.isFinite) || Math.hypot(h.dx,h.dy)<.01) return;
+  const yaw = -Math.atan2(h.dy,h.dx), x = h.x - (desc.x || 0), z = h.y - (desc.y || 0);
+  const ca = Math.cos(yaw), sa = Math.sin(yaw);
+  const rng = new RNG(hash(siteSeed(desc),7321));
+  b.push().translate(x,-baseY,z).rotateY(yaw).setAnim();
+  b.setRect(ATLAS.wood).setColor(P.wood);
+  b.box(3.46,.21,0,6.92,.17,1.17);
+  // Grade the inshore ramp to the actual bank, not to the town's elevation.
+  const rise = ground(x-ca*1.75,z+sa*1.75)+baseY-.36;
+  b.push().translate(0,.38,0).rotateZ(-Math.atan2(rise,1.75));
+  const length = Math.hypot(rise,1.75);
+  b.box(-length/2,-.14,0,length,.14,1.17).pop();
+  if (!coarse) {
+    for (let i=0; i<28; i++) {
+      b.setColor(mulColor(L('#ab8052'),rng.float(.84,1.1))).box((i+.5)*.247,.38,0,.232,.043,1.2,2);
+    }
+    for (const side of [-1,1]) for (let i=0; i<5; i++) {
+      b.setColor(P.wood).cylinder(.15+i*1.62,-.64,.57*side,.088,.084,1.32,6,true);
+    }
+    b.setColor(P.dark);
+    spar(b,[3.39,.64,.57],[3.68,.6,1.18],.022);
+    spar(b,[6.63,.64,.57],[7.08,.62,1.22],.022);
+    b.setColor(P.wood).push().translate(5.03,.41,.48).rotateX(-.1);
+    b.box(0,0,.37,.55,.065,.76).pop();
+    for (const i of [1.2,1.68,2.16]) {
+      b.setColor(L('#936044')).cylinder(i,.42,-.28,.21,.196,.49,8);
+      for (const y of [.49,.81]) b.setColor(P.dark).cylinder(i,y,-.28,.216,.216,.035,8,false);
+    }
+    b.setColor(L('#c59859')).box(5.93,.42,-.28,.53,.52,.52);
+    b.setColor(P.dark).box(5.93,.42,-.28,.064,.53,.54);
+  }
+  b.push().translate(5.35,0,1.5);
+  lateen(b,P,coarse);
+  b.pop().pop();
+  if (!coarse) banners.push({ x:x+5.35*ca+1.5*sa, y:4-baseY, z:z-5.35*sa+1.5*ca, w:.91, h:.37 });
+  const a = h.island;
+  if (a && Number.isFinite(a.x) && Number.isFinite(a.y)) {
+    const ix = a.x-(desc.x || 0), iz = a.y-(desc.y || 0), angle = Math.atan2(h.x-a.x,h.y-a.y);
+    b.push().translate(ix,-baseY,iz).rotateY(angle);
+    fishingRock(b,P,new RNG(hashStr(String(a.id))),coarse);
+    b.pop();
+    if (!coarse) out.glow(ix+.65*Math.cos(angle)-1.07*Math.sin(angle),2.85-baseY,
+      iz-.65*Math.sin(angle)-1.07*Math.cos(angle),1.1);
+  }
+  b.setAnim();
+}
+
 // Beyond the readable scale retain the skyline, palette and gate massing.
 // Never populate the entire infinite map with full-detail window geometry.
 export function settlementDetail(kind, distance, previous) {
@@ -1114,6 +1305,10 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
       out.ember(h.x, h.top, h.z);
     }
   }
+  if (desc.harbour && kind === 'town') {
+    yield;
+    harbourMesh(b, desc, P, baseY, ground, banners, out);
+  }
   const plan = houses.length ? { radius: settlementRadius(kind,size), gate, houses, lamps: emitters } : null;
   return { arrays: b.arrays(), emitters, banners, radius, top, baseY, triCount: b.triCount, houses: houses.length, plan };
 }
@@ -1137,7 +1332,8 @@ export function bannerGeometry(w, h) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function geomSig(d) {
-  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0, d.waqf || '', +!!d.saray, +!!d.yurt].join('|');
+  const h = d.harbour, port = h ? [h.x,h.y,h.dx,h.dy,h.island?.id,h.island?.x,h.island?.y].join(',') : '';
+  return [port, d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0, d.waqf || '', +!!d.saray, +!!d.yurt].join('|');
 }
 
 export class SettlementLayer {
@@ -1302,6 +1498,12 @@ export class SettlementLayer {
       if (e.desc.hidden || !e.group.visible) continue;
       const r = Math.max(2.5, e.radius * (e.desc.kind === 'town' ? 0.75 : 0.8));
       out.push({ id: e.desc.id, kind: e.desc.kind, x: e.desc.x, y: e.baseY + Math.min(e.top, r) * 0.5, z: e.desc.y, r, type: 'settlement' });
+      const h = e.desc.harbour;
+      if (h) {
+        const port = { id:e.desc.id, kind:e.desc.kind, type:'settlement', y:1 };
+        out.push({ ...port, x:h.x+5.35*h.dx-1.5*h.dy, z:h.y+5.35*h.dy+1.5*h.dx, r:2.55 });
+        if (h.island) out.push({ ...port, x:h.island.x, z:h.island.y, r:4.8 });
+      }
     }
     return out;
   }

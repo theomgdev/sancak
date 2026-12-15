@@ -178,6 +178,12 @@ export class AtlasRenderer {
       const s = this.worldToScreen(st.x, st.y); const d = Math.hypot(s.x - px, s.y - py);
       const rr = this._settR(st) + 6;
       if (d < rr && d < sd) { sd = d; sb = { type: 'entity', id: st.id, kind: st.kind }; }
+      if (st.harbour) for (const mark of this._seaMarks(st)) {
+        const distance = Math.hypot(mark.x-px,mark.y-py);
+        if (distance < mark.r+4 && distance < sd) {
+          sd = distance; sb = { type: 'entity', id: st.id, kind: st.kind };
+        }
+      }
     }
     // a friendly party idling on a town should not hide the town itself
     if (best && sb && !bp.hostile) return sb;
@@ -389,7 +395,58 @@ export class AtlasRenderer {
     const base = st.kind === 'town' ? 9 : st.kind === 'castle' ? 7 : st.kind === 'village' ? 4.2 : 4;
     return clamp(base * Math.pow(s * 2.2, 0.45), base * 0.55, base * 2.6);
   }
+  // Piers and islands are reached through the same port town. Separate
+  // screen anchors keep the offshore symbols visible when its walls scroll off.
+  _seaMarks(st) {
+    const h = st.harbour, s = this.ppu;
+    const r = this._settR(st), d = clamp(r*.78,6,14);
+    const port = this.worldToScreen(h.x+h.dx*5.35-h.dy*1.5,h.y+h.dy*5.35+h.dx*1.5);
+    const town = this.worldToScreen(st.x,st.y);
+    const a = h.island && this.worldToScreen(h.island.x,h.island.y);
+    const dock = { ...port, r:d };
+    if (Math.hypot(town.x-port.x,town.y-port.y) < r+d+1) {
+      dock.x = town.x+h.dx*(r+d*.8);
+      dock.y = town.y+h.dy*(r+d*.8);
+    }
+    const marks = [dock];
+    if (a && s>.25 && Math.hypot(a.x-dock.x,a.y-dock.y)>d*2+4)
+      marks.push({ ...a, r:d });
+    return marks;
+  }
+  _drawHarbour(st) {
+    const [p, a] = this._seaMarks(st), g = this.g;
+    if (!p.visible && !a?.visible) return;
+    const ink = '#312923', sail = '#fff0c5';
+    g.save();
+    if (a) {
+      g.strokeStyle = '#f7e7beaa'; g.lineWidth = 1.2; g.setLineDash([3,5]);
+      g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(a.x,a.y); g.stroke(); g.setLineDash([]);
+      if (a.visible) {
+        g.save(); g.translate(a.x,a.y); g.scale(a.r,a.r);
+        g.lineWidth=.13; g.lineJoin='round'; g.strokeStyle=ink;
+        g.fillStyle='#b8aa76'; g.beginPath(); g.ellipse(0,.36,1,.42,0,0,7); g.fill(); g.stroke();
+        g.fillStyle=sail; g.beginPath(); g.moveTo(-.32,.38); g.lineTo(-.21,-.5);
+        g.lineTo(.21,-.5); g.lineTo(.32,.38); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle='#9f472c'; g.beginPath(); g.moveTo(-.38,-.5); g.lineTo(0,-1);
+        g.lineTo(.38,-.5); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle=ink; g.fillRect(-.09,.04,.18,.34); g.restore();
+      }
+    }
+    if (p.visible) {
+      g.translate(p.x,p.y); g.scale(p.r,p.r);
+      g.lineWidth=.13; g.strokeStyle=ink; g.lineJoin='round';
+      g.beginPath(); g.moveTo(-.03,-1); g.lineTo(-.03,.52); g.stroke();
+      g.fillStyle=sail; g.beginPath(); g.moveTo(-.03,-.94); g.lineTo(.86,.1);
+      g.lineTo(-.03,.1); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle='#ecc484'; g.beginPath(); g.moveTo(-.22,-.68); g.lineTo(-.82,.15);
+      g.lineTo(-.22,.15); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle='#965034'; g.beginPath(); g.moveTo(-1,.38); g.lineTo(.98,.38);
+      g.lineTo(.59,.82); g.lineTo(-.62,.82); g.closePath(); g.fill(); g.stroke();
+    }
+    g.restore();
+  }
   _drawSettlement(st, s) {
+    if (st.harbour) this._drawHarbour(st);
     const p = this.worldToScreen(st.x, st.y); if (!p.visible) return;
     if (st.kind === 'village' && s < 0.12) return;
     if (st.kind === 'hideout' && s < 0.3) return;
@@ -493,6 +550,11 @@ export class AtlasRenderer {
     const items = []; const hk = this._hover ? String(this._hover.id) : null;
     for (const st of this._sett) {
       if (st.hidden) continue;
+      if (st.harbour?.island && s > .72) {
+        const a = this._seaMarks(st)[1];
+        if (a?.visible) items.push({ key:'isle:'+st.id, text:st.harbour.island.name, cls:'map-label--village',
+          sx:a.x, sy:a.y-a.r-5, visible:true, z:12 });
+      }
       const isH = hk === String(st.id);
       let show = st.kind === 'town' ? true : st.kind === 'castle' ? s > 0.18 : st.kind === 'village' ? s > 0.45 : s > 0.8;
       if (isH) show = true; if (!show) continue;

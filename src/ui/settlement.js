@@ -244,6 +244,7 @@ function inside(ctx, s) {
       act('Asker topla', () => ctx.openRecruit(s), { tip: 'İleri gelenlerden gönüllü topla' });
       act('Bölüğü yönet', () => ctx.openParty());
       if (ctx.openDefter) act('Defter', () => ctx.openDefter(s.kind==='town'?'guild':'annals'));
+      if (ctx.openDefter && s.harbour) act('Limanlar',()=>ctx.openDefter('maritime'));
       act('Envanter', () => ctx.openInventory && ctx.openInventory(), { tip: 'Taşıdığın mallar, heybedeki eşyalar ve kuşamın' });
       if (s.kind !== 'castle') act('Ekmek parası', async () => { const r = await breadMoney(ctx, s, { wait, redraw: () => { drawSide(); drawHead(); } }); if (r === 'leave') close(); }, { tip: 'Tarlada çalışmak, dilenmek ya da gecenin karanlığında daha hızlı yollar' });
       if (s.kind === 'village' && s.owner !== g.player.clan) act('Köyü yağmala', async () => {

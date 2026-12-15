@@ -14,6 +14,8 @@ Sancak is a single-player medieval sandbox RPG inspired by Anatolia. It runs in 
 
 Press **H** to pause and hide the interface, **M** for the atlas and **F** to find your company again. For the best view, use a desktop browser.
 
+Press **B** to open the house ledger. Promote a veteran to companion, establish an endowment or plan your first island crossing from Harbours. **J** opens the chronicle directly.
+
 ## What it is
 
 - **An infinite world.** Every campaign grows from a seed. Walk towards the horizon and new kingdoms, cultures, towns and roads appear.

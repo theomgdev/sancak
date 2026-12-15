@@ -1,6 +1,7 @@
 // Sancak — boot, main loop, map wiring and HUD.
 import { insignia } from './ui/insignia.js';
 import { recordDeed } from './sim/annals.js';
+import { shore } from './sim/coast.js';
 import { t as Tt, tx as TXm } from './i18n/index.js';
 import { plagued, setQuarantine } from './sim/plague.js';
 import { featureHere } from './world/features.js';
@@ -278,6 +279,7 @@ function startGame(g) {
   ctx.landmarks = new Map(); ctx.region = null;
   refreshLegends(g);
   const traveller = playerParty(g);
+  if (g.player.fleet) g.player.fleet.island=null; // shore leave ends on returning to the map
   if (traveller.target?.type === 'legend') {
     const site = ctx.landmarks.get(traveller.target.id);
     if (site) ctx.sim.setDestination(traveller, site.x, site.y, traveller.target);
@@ -333,6 +335,7 @@ function openRef(ref) {
 }
 
 const autosave = coalesce(async () => {
+  if (ctx.g?._sailing) return false;
   try {
     const ok = await saveGame(ctx.g);
     if (ok) hud.flashSave();
@@ -619,7 +622,7 @@ function syncMap(g) {
       if (s.kind === 'hideout' && (s.cleared || (s.hidden && !g.player?.known[s.id]))) continue;
       const c = g.clans[s.owner];
       list.push({ id: s.id, kind: s.kind, boundTo: s.boundTo, x: s.x, y: s.y, name: s.name, culture: s.culture, size: s.kind === 'town' ? s.prosperity / 5000 : s.kind === 'village' ? s.hearth / 400 : 1,
-        waqf:s.waqf?.kind, saray:!!s.saray, yurt:!!s.yurt,
+        harbour:shore(g.world,s), waqf:s.waqf?.kind, saray:!!s.saray, yurt:!!s.yurt,
         ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: !!s.siege, raided: g.day < s.raidedUntil, hidden: false });
     }
     // the village you are founding: stakes, timber and the first frames, growing as the work goes on
@@ -895,6 +898,7 @@ addEventListener('keydown', e => {
     if (k === 'h' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); setScenic(false); }
     return;
   }
+  if (g._sailing) {e.preventDefault();return;}
   if (e.key === 'F5') { e.preventDefault(); autosave().then(ok => { if (ok) toast('Oyun kaydedildi.', 'good'); }); return; }
   // Tester's shortcut, only with ?dev=1 in the address: F9 grants the nearest town and some gold.
   if (e.key === 'F9' && /[?&]dev=1/.test(location.search)) {

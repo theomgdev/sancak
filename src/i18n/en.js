@@ -813,6 +813,7 @@ export default {
   "Laf dinlemiyor. Başka bir gün yeniden dene.": "They won't listen. Try another day.",
   "Adamların onu korkutmaya yetmedi.": "Your men weren't enough to scare them.",
   "Defter": "Ledger",
+  "Limanlar": "Harbours",
   "Görev Defteri": "Quest log",
   "Şu an üstlendiğin bir görev yok. Şehirlerin ileri gelenleri ve lordlar iş verebilir.": "You have no quests right now. Town notables and lords may give you work.",
   "Henüz biten görev yok.": "No finished quests yet.",
