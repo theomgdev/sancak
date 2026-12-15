@@ -3,6 +3,7 @@
 // - horses help little in thick woods, bogs and mountains
 // - woods hide what is ahead, high ground shows far, fog closes in
 // - fresh food spoils in the heat; salt in the packs keeps fish and meat
+import { t as Tt } from '../i18n/index.js';
 import { GOODS } from '../data/goods.js';
 
 const BIOME_FOOD = {
@@ -13,9 +14,9 @@ const BIOME_FOOD = {
 export function foodRows(g, p, biome) {
   const rows = [];
   if (!p || p.inSettlement) return rows;
-  const b = BIOME_FOOD[biome]; if (b) rows.push(b);
-  if (g.season === 'winter' && biome !== 'desert') rows.push(['Kış', 1.06]);
-  if (g.season === 'summer' && biome === 'desert') rows.push(['Yaz güneşi', 1.05]);
+  const b = BIOME_FOOD[biome]; if (b) rows.push([Tt(b[0]), b[1]]);
+  if (g.season === 'winter' && biome !== 'desert') rows.push([Tt('Kış'), 1.06]);
+  if (g.season === 'summer' && biome === 'desert') rows.push([Tt('Yaz güneşi'), 1.05]);
   return rows;
 }
 export function foodFactor(g, p, biome) { return foodRows(g, p, biome).reduce((a, r) => a * r[1], 1); }
@@ -23,7 +24,7 @@ export function foodFactor(g, p, biome) { return foodRows(g, p, biome).reduce((a
 const THICK = { forest: 'ormanda', taiga: 'ormanda', marsh: 'bataklıkta', mountain: 'dağda' };
 // share of the mounted bonus lost on ground where horses must be led
 export function mountedLoss(biome) { return THICK[biome] ? 0.6 : 0; }
-export function thickWord(biome) { return THICK[biome] || ''; }
+export function thickWord(biome) { return THICK[biome] ? Tt(THICK[biome]) : ''; }
 
 export function sightFactor(g, biome, weather) {
   let f = 1;
@@ -60,4 +61,4 @@ export function spoilFood(g, biome, rng = Math.random) {
   }
   return lost;
 }
-export function spoilText(lost) { return lost.map(([gid, k]) => `${k} ${GOODS[gid]?.name || gid}`).join(', '); }
+export function spoilText(lost) { return lost.map(([gid, k]) => `${k} ${Tt(GOODS[gid]?.name || gid)}`).join(', '); }

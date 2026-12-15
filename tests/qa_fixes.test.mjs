@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 import { Game, addTroops, troopCount } from '../src/sim/game.js';
 import { Sim } from '../src/sim/sim.js';
 import { createPlayer, playerHero, playerParty, playerClan, roleHolder, roleSkill, perkEffects, giveSkillXp, heroArmor, recomputePower } from '../src/sim/player.js';
-import { createBattle, runPhase, autoResolve } from '../src/sim/combat.js';
+import { createBattle, runPhase, autoResolve, retreat } from '../src/sim/combat.js';
 import { PathFinder } from '../src/sim/pathfind.js';
 import { ensureWorkshops, buyWorkshop, sellWorkshop, upgradeWorkshop, convertWorkshop } from '../src/sim/economy.js';
-import { foundKingdom, playerMakePeace, PEACE_INFLUENCE } from '../src/sim/sovereign.js';
+import { foundKingdom, foundRequirements, playerMakePeace, PEACE_INFLUENCE } from '../src/sim/sovereign.js';
 import { favorOffer, favorChoice } from '../src/sim/loft.js';
 import { rustle } from '../src/sim/livelihood.js';
-import { resetCraftedItems } from '../src/sim/save.js';
+import { resetCraftedItems, serialize, deserialize } from '../src/sim/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { esc } from '../src/ui/ui.js';
 import { buildCreatorResult } from '../src/ui/creator.js';
 import { marry } from '../src/ui/talk.js';
 import { describeDecision, lawRows } from '../src/sim/council.js';
+import { canHoldDivan } from '../src/sim/feast.js';
+import { foodRows } from '../src/sim/realism.js';
+import { MeshBuilder } from '../src/render/meshBuilder.js';
 import { setLang } from '../src/i18n/index.js';
 
 function makeGame(seed = 42) {
@@ -278,6 +281,100 @@ test('QA-110: Council laws and decisions translate cleanly in English mode', () 
     assert.ok(rows[0][0].includes('Fief Charter'), `expected English law name, got: ${rows[0][0]}`);
     const decText = describeDecision(g, { type: 'enact', law: 'crownGuard' });
     assert.ok(decText.includes('Crown Guard'), `expected English decision, got: ${decText}`);
+  } finally {
+    setLang('tr');
+  }
+});
+
+test('QA-010: MeshBuilder emits indexed BufferGeometry with 4 shared vertices per quad', () => {
+  const mb = new MeshBuilder();
+  mb.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]);
+  const geo = mb.toGeometry();
+  const idx = geo.getIndex();
+  assert.ok(idx !== null, 'geometry must have an index buffer');
+  assert.equal(geo.getAttribute('position').count, 4, 'single quad should allocate 4 shared vertices');
+  assert.equal(idx.count, 6, 'single quad should have 6 indices (2 triangles)');
+});
+
+test('QA-038 & QA-082: findDrySpot escapes water and generated settlement names stay unique', () => {
+  const { g } = makeGame(112);
+  let wx = null, wy = null;
+  outer: for (let r = 40; r <= 700; r += 25) {
+    for (let a = 0; a < 16; a++) {
+      const tx = Math.cos(a * Math.PI / 8) * r;
+      const ty = Math.sin(a * Math.PI / 8) * r;
+      if (g.world.height(tx, ty) < 0.1) { wx = tx; wy = ty; break outer; }
+    }
+  }
+  assert.ok(wx != null, 'expected an ocean tile to test water rescue');
+  const dry = g.findDrySpot(wx, wy, 2, 160);
+  assert.ok(g.world.height(dry.x, dry.y) >= 0.25 && !g.world.isRiver(dry.x, dry.y), 'findDrySpot must land on dry ground');
+
+  const names = Object.values(g.settlements).map(s => s.name);
+  assert.equal(new Set(names).size, names.length, 'every generated settlement must have a unique name');
+});
+
+test('QA-063: duplicate perkEffects keys across perks stack additively', () => {
+  const { g } = makeGame(113);
+  const me = playerHero(g);
+  // Riding 25a (+0.02 partySpeed) and Athletics 25a (+0.02 partySpeed)
+  me.perks = ['riding_25_a', 'athletics_25_a'];
+  const fx = perkEffects(g, me.id);
+  assert.ok(Math.abs(fx.partySpeed - 0.04) < 1e-9, `expected 0.04 partySpeed, got ${fx.partySpeed}`);
+});
+
+test('QA-052: combat retreat leaves at least 1 rearguard casualty even for a small party', () => {
+  const b = createBattle({
+    attacker: {
+      name: 'Small', color: '#7a1f1f', isPlayer: true, leader: { name: 'A', tactics: 10, leadership: 10 },
+      troops: [{ id: 'looter', name: 'Looter', tier: 1, cls: 'inf', mounted: false, hp: 35, atk: 5, def: 3, rng: 0, spd: 5, count: 4, wounded: 0 }],
+      heroes: [], morale: 70,
+    },
+    defender: {
+      name: 'Pursuer', color: '#444', isPlayer: false, leader: { name: 'B', tactics: 30, leadership: 30 },
+      troops: [{ id: 'west_knight', name: 'Knight', tier: 5, cls: 'hcav', mounted: true, hp: 110, atk: 24, def: 22, rng: 0, spd: 9, count: 10, wounded: 0 }],
+      heroes: [], morale: 80,
+    },
+    terrain: 'plains', timeOfDay: 12, weather: 'clear', seed: 29,
+  });
+  const res = retreat(b, 'attacker');
+  assert.equal(res.winner, 'defender');
+  const lost = res.totals.attacker.killed + res.totals.attacker.captured;
+  assert.ok(lost >= 1, `expected >= 1 rearguard casualty on small-party retreat, got ${lost}`);
+});
+
+test('QA-091: v2 save compaction shrinks save JSON and round-trips heroes, genes & settlements cleanly', () => {
+  const { g } = makeGame(114);
+  const json = serialize(g);
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.v, 2);
+  const g2 = deserialize(json);
+  assert.equal(Object.keys(g2.settlements).length, Object.keys(g.settlements).length);
+  assert.equal(Object.keys(g2.heroes).length, Object.keys(g.heroes).length);
+  const sampleHero = Object.values(g.heroes).find(h => !h.isPlayer && h.genes?._s != null);
+  assert.ok(sampleHero, 'procedural heroes should store compact RNG seed _s');
+  assert.deepEqual(g2.heroes[sampleHero.id].genes, sampleHero.genes, 'compacted hero genes must reconstruct identically');
+});
+
+test('QA-109 & QA-114 & QA-115: Divan ownership guard and newly localized strings work in English', () => {
+  const { g } = makeGame(115);
+  const town = Object.values(g.settlements).find(s => s.kind === 'town');
+  try {
+    setLang('en');
+    const divanCheck = canHoldDivan(g, town);
+    assert.equal(divanCheck.ok, false);
+    assert.ok(divanCheck.why && divanCheck.why.includes('not yours'), `expected English Divan refusal, got: ${divanCheck.why}`);
+
+    const reqs = foundRequirements(g);
+    assert.ok(reqs.some(r => r.text.includes('crown')), `expected English foundRequirements, got: ${reqs.map(r => r.text).join(', ')}`);
+
+    g.day = 30; // summer
+    assert.equal(g.season, 'summer');
+    const pp = playerParty(g);
+    pp.inSettlement = null;
+    const rows = foodRows(g, pp, 'desert');
+    assert.ok(rows.some(([label]) => label === 'Desert heat'), `expected Desert heat label, got: ${JSON.stringify(rows)}`);
+    assert.ok(rows.some(([label]) => label === 'Summer sun'), `expected Summer sun label, got: ${JSON.stringify(rows)}`);
   } finally {
     setLang('tr');
   }

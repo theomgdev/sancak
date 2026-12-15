@@ -40,7 +40,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   }
   if (canBeg(g)) opts.push({ label: 'Dilen', value: 'beg', tip: 'Kesen bomboş. Birkaç kuruş ve biraz utanç.' });
   const kin = youngKin(g);
-  if (kin.length && g.player.gold < 100) opts.push({ label: `${kin[0].name} dilensin`, value: 'kin', tip: 'Birkaç kuruş getirir, ama çocuk sana küser ve dersinden geri kalır. Hanedanın adı da zarar görür.' });
+  if (kin.length && g.player.gold < 100) opts.push({ label: Tt('{p1} dilensin', { p1: kin[0].name }), value: 'kin', tip: 'Birkaç kuruş getirir, ama çocuk sana küser ve dersinden geri kalır. Hanedanın adı da zarar görür.' });
   if (!opts.length) return choice('Ekmek parası', '<p>Burada şu saatte yapılacak bir iş yok.</p>', [{ label: 'Tamam', primary: true }]);
   opts.push({ label: 'Vazgeç', value: 'x' });
   const lead = night ? '<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>' : '<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>';
@@ -117,7 +117,7 @@ const SAID = {
 export async function companionsJudge(ctx, deed) {
   const g = ctx.g, out = companionsReact(g, deed);
   const sour = out.filter(o => o.d < 0), glad = out.filter(o => o.d > 0);
-  for (const o of sour.filter(o => !o.leaves).slice(0, 2)) { const l = SAID[deed] || SAID.theft; toast(`${o.c.name} ${l[(o.c.id.length + g.day) % l.length]}`, 'info'); }
+  for (const o of sour.filter(o => !o.leaves).slice(0, 2)) { const l = SAID[deed] || SAID.theft; toast(`${o.c.name} ${Tt(l[(o.c.id.length + g.day) % l.length])}`, 'info'); }
   if (glad.length) toast(Tt('{p1} bundan hoşlandı.', { p1: glad.map(o => o.c.name).join(', ') }), 'good');
   for (const o of out.filter(o => o.warn)) {
     await choice(o.c.name, Tt('<p>{p1} seni ateşten uzağa çekiyor. <i>“Bunu bir kez söyleyeceğim. Seninle yola bu işler için çıkmadım. Bir daha olursa yollarımız ayrılır.”</i></p><p class="muted">Bir daha böyle bir şey yaparsan {p2} bölükten ayrılabilir.</p>', { p1: o.c.name, p2: o.c.name }), [{ label: 'Anlıyorum', primary: true }], { portrait: ctx.heroPortrait?.(o.c, 120) });

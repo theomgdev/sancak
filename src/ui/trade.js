@@ -622,7 +622,7 @@ export function openTrade(ctx, settlement) {
     const net = session.earned - session.spent;
     const inv = g.player.inventory.goods;
     footer.append(
-      el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kesen'), el('div', {}, Tt('Bu ziyarette harcanan: {p1} · kazanılan: {p2}', { p1: fmt(session.spent), p2: fmt(session.earned) }))) },
+      el('div.tr-foot__cell.gold', { tip: () => el('div', {}, el('b', {}, 'Kese'), el('div', {}, Tt('Bu ziyarette harcanan: {p1} · kazanılan: {p2}', { p1: fmt(session.spent), p2: fmt(session.earned) }))) },
         el('span.tr-lab', {}, 'Kese'), coin(g.player.gold, 'big'), net ? el('span.tr-net.' + (net > 0 ? 'pos' : 'neg'), {}, sign(net)) : null),
       el('div.tr-foot__cell.load', { tip: () => el('div', {}, el('b', {}, 'Yük'), el('div', {}, `${w.toFixed(0)} / ${fmt(cap)} kg`), el('div.muted', {}, 'Her yaya asker 12, atlı 40, heybedeki at 65, yük atı 55 kg taşır.'), w > cap ? el('div.neg', {}, Tt('Taşıma sınırını aştın, bölük %{p1} yavaş yürür.', { p1: Math.round((1 - overloadFactor(w, cap)) * 100) })) : null) },
         el('span.tr-lab', {}, 'Yük'), el('div.tr-loadbar', {}, bar(w, cap, w > cap ? 'red' : w > cap * 0.85 ? '' : 'green')), el('span.tr-v', { class: w > cap ? 'neg' : '' }, `${fmt(w)}/${fmt(cap)} kg`)),

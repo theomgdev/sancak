@@ -95,8 +95,8 @@ export function runTournament(ctx, s) {
       const idx = alive.findIndex(e => e.isMe); const opp = alive[idx % 2 === 0 ? idx + 1 : idx - 1];
       const meE = alive.find(e => e.isMe); meE.power = skillPow(playerHero(g));
       const odds = Math.max(1.1, Math.min(6, opp.power / Math.max(20, meE.power) * 2));
-      controls.append(el('div.sk-tctl__opp', {}, `Rakibin: `, el('b', {}, opp.name), el('span.muted', {}, (' ' + Tt('· {p1} gücü {p2} (sen {p3})', { p1: disc.name.toLowerCase(), p2: opp.power, p3: meE.power })))),
-        el('div.sk-tctl__bet', {}, `Kendine bahis (oran ${odds.toFixed(1)}×): `,
+      controls.append(el('div.sk-tctl__opp', {}, Tt('Rakibin:') + ' ', el('b', {}, opp.name), el('span.muted', {}, (' ' + Tt('· {p1} gücü {p2} (sen {p3})', { p1: Tt(disc.name).toLocaleLowerCase(), p2: opp.power, p3: meE.power })))),
+        el('div.sk-tctl__bet', {}, Tt('Kendine bahis (oran {p1}×):', { p1: odds.toFixed(1) }) + ' ',
           [0, 50, 150, 400].filter(x => x <= g.player.gold).map(x => el('button.sk-btn.small' + (bet === x ? '.primary' : ''), { onclick: e => { bet = x; controls.querySelectorAll('.sk-tctl__bet button').forEach(b => b.classList.remove('primary')); e.target.classList.add('primary'); } }, x ? fmt(x) : 'Yok'))),
         el('button.sk-btn.primary', { onclick: () => startDuel(meE, opp, odds) }, 'Meydana çık'));
     }
@@ -112,7 +112,7 @@ export function runTournament(ctx, s) {
         const shown = rng.chance(read) ? next : rng.pick(['aggr', 'bal', 'cau']);
         const bar = (n, v) => el('div.sk-duel__hp', {}, el('span', {}, n), el('i', {}, el('b', { style: { width: Math.max(0, v) + '%' } })), el('em', {}, String(Math.max(0, Math.round(v)))));
         controls.append(el('div.sk-duel', {}, bar(meE.name, d.hp[0]), bar(opp.name, d.hp[1])),
-          el('div.sk-tctl__opp', {}, el('span.muted', {}, `${d.ex + 1}. hamle · `), el('i', {}, `${opp.name}: ${rng.pick(TELLS[shown])}`)),
+          el('div.sk-tctl__opp', {}, el('span.muted', {}, Tt('{p1}. hamle', { p1: d.ex + 1 }) + ' · '), el('i', {}, `${opp.name}: ${Tt(rng.pick(TELLS[shown]))}`)),
           el('div.sk-tctl__tac', {}, TACTICS.map(t => el('button.sk-btn', { tip: t.desc, onclick: () => resolve(t.id, next) }, t.name))));
       }
       function resolve(tac, oppTac) {
@@ -121,7 +121,7 @@ export function runTournament(ctx, s) {
         const ratio = meE.power / Math.max(20, opp.power);
         const mine = Math.round(rng.float(16, 30) * Math.pow(ratio, 0.6) * edge), theirs = Math.round(rng.float(16, 30) * Math.pow(1 / ratio, 0.6) / edge);
         d.hp[1] -= mine; d.hp[0] -= theirs; d.ex++;
-        say(Tt('{p1} {p2} karşıladı. {p3}', { p1: opp.name, p2: B.name.toLowerCase(), p3: edge > 1 ? 'Açığını yakaladın!' : edge < 1 ? 'Seni okudu!' : 'Kılıçlar birbirine kilitlendi.' }), edge > 1 ? 'good' : edge < 1 ? 'bad' : 'muted');
+        say(Tt('{p1} {p2} karşıladı. {p3}', { p1: opp.name, p2: Tt(B.name).toLocaleLowerCase(), p3: Tt(edge > 1 ? 'Açığını yakaladın!' : edge < 1 ? 'Seni okudu!' : 'Kılıçlar birbirine kilitlendi.') }), edge > 1 ? 'good' : edge < 1 ? 'bad' : 'muted');
         if (rng.chance(0.5)) say(fill(rng.pick(TOURNAMENT_LINES.hit), { a: mine >= theirs ? opp.name : meE.name }));
         // an opponent who keeps getting caught changes his habits
         if (edge > 1) d.w[oppTac] *= 0.7;

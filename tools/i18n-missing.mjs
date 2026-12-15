@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const lang = process.argv[2] || 'en';
 const dict = (await import(`../src/i18n/${lang}.js`)).default;
 const files = [];
-(function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (!p.includes('i18n')) walk(p); } else if (p.endsWith('.js')) files.push(p); } })('src');
+(function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (!p.includes('i18n') && !p.includes('vendor')) walk(p); } else if (p.endsWith('.js')) files.push(p); } })('src');
 
 const seen = new Map();
 const TR = /[çğıöşüÇĞİÖŞÜâî]/;

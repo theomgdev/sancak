@@ -21,10 +21,10 @@ export function foundRequirements(g) {
   const c = playerClan(g), p = playerParty(g);
   const fiefs = (c.fiefs || []).map(id => g.settlements[id]).filter(s => s && (s.kind === 'town' || s.kind === 'castle'));
   return [
-    { ok: !c.kingdom, text: 'Hiçbir taca bağlı olmamak', have: c.kingdom ? 'Bir krallığa bağlısın' : 'Bağımsızsın' },
-    { ok: (c.tier || 0) >= FOUND_TIER, text: Tt('Hanedanın en az {p1}. katmanda olması', { p1: FOUND_TIER }), have: `${c.tier || 0}. katman` },
-    { ok: fiefs.length >= 1, text: 'En az bir kale ya da şehre sahip olmak', have: Tt('{p1} tımar', { p1: fiefs.length }) },
-    { ok: troopCount(p) >= FOUND_TROOPS, text: Tt('Bölükte en az {p1} asker', { p1: FOUND_TROOPS }), have: `${troopCount(p)} asker` },
+    { ok: !c.kingdom, text: Tt('Hiçbir taca bağlı olmamak'), have: Tt(c.kingdom ? 'Bir krallığa bağlısın' : 'Bağımsızsın') },
+    { ok: (c.tier || 0) >= FOUND_TIER, text: Tt('Hanedanın en az {p1}. katmanda olması', { p1: FOUND_TIER }), have: Tt('{p1}. katman', { p1: c.tier || 0 }) },
+    { ok: fiefs.length >= 1, text: Tt('En az bir kale ya da şehre sahip olmak'), have: Tt('{p1} tımar', { p1: fiefs.length }) },
+    { ok: troopCount(p) >= FOUND_TROOPS, text: Tt('Bölükte en az {p1} asker', { p1: FOUND_TROOPS }), have: Tt('{p1} asker', { p1: troopCount(p) }) },
   ];
 }
 export function canFound(g) { return foundRequirements(g).every(r => r.ok); }
@@ -77,7 +77,7 @@ export function neighbours(g, k, r = 2600) {
 
 export function warCheck(g, k, o) {
   const c = playerClan(g);
-  if (k.wars.includes(o.id)) return { ok: false, why: 'Zaten savaştasınız.' };
+  if (k.wars.includes(o.id)) return { ok: false, why: Tt('Zaten savaştasınız.') };
   if ((k.truces[o.id] || -1) >= g.day) return { ok: false, why: Tt('Ateşkes {p1} gün daha sürüyor.', { p1: k.truces[o.id] - g.day }) };
   if ((c.influence || 0) < WAR_INFLUENCE) return { ok: false, why: Tt('{p1} nüfuz gerekir.', { p1: WAR_INFLUENCE }) };
   return { ok: true };
@@ -132,7 +132,7 @@ export function acceptDefection(g, sim, h) {
   c.kingdom = pk.id; pk.clans.push(c.id);
   for (const q of Object.values(g.parties)) if (q.clan === c.id) { q.kingdom = pk.id; q.army = null; }
   changeRelation(g, h, 10);
-  g.chronicle(Tt('{p1}, {p2}{p3} sancağı altına girdi.', { p1: c.name, p2: old ? old.name + ' tacını bırakıp ' : '', p3: pk.name }));
+  g.chronicle(Tt('{p1}, {p2}{p3} sancağı altına girdi.', { p1: c.name, p2: old ? Tt('{p1} tacını bırakıp ', { p1: old.name }) : '', p3: pk.name }));
   g.notify(Tt('{p1} krallığına katıldı.', { p1: c.name }), 'good', { type: 'clan', id: c.id }, true);
   if (old && off.landed && !old.wars.includes(pk.id)) sim.declareWar(old, pk);
   if (old) sim.checkKingdomDeath(old);
