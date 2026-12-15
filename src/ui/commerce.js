@@ -1,6 +1,6 @@
 // Sancak — ownership screens: the town's workshop ledger (buy, upgrade, convert, sell) and the
 // caravanserai (outfit and send off your own caravans, watch them on the roads).
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice } from './ui.js';
 import { WORKSHOPS, WORKSHOP_INDEX, GOODS } from '../data/goods.js';
 import {
@@ -136,6 +136,9 @@ export function openCaravanserai(ctx, s, onChange) {
       } }, Tt('Kervanı yola çıkar · {p1} altın', { p1: fmt(k.cost) }))));
     if (mine.length) {
       P.body.append(el('div.sk-section', {}, 'Yoldaki kervanların'));
+      if (ctx.openDefter) P.body.append(el('button.sk-btn.small', {
+        onclick: () => { P.close(); ctx.closeTown?.(); ctx.openDefter('merchant'); },
+      }, locale().startsWith('en') ? 'Trade routes and contracts' : 'Ticaret yolları ve akitler'));
       for (const p of mine) {
         const cap = p.captain && g.heroes[p.captain];
         const dest = p.target?.type === 'settlement' ? g.settlements[p.target.id] : null;
@@ -145,7 +148,7 @@ export function openCaravanserai(ctx, s, onChange) {
         P.body.append(el('div.sk-cv', {},
           el('div.sk-cv__main', {},
             el('b', {}, p.name), el('span.muted', {}, (' ' + Tt('· {p1} kişi · {p2} · kâr ×{p3}', { p1: troopCount(p), p2: cap ? cap.name : Tt('kiralık kervanbaşı'), p3: caravanProfitMul(g, p).toFixed(2) }))),
-            el('div', {}, dest ? Tt('Yolda: {p1}', { p1: dest.name }) : Tt('Mola veriyor'), last ? el('span.muted', {}, ' · ' + Tt('son durak {p1} (+{p2})', { p1: last.name, p2: fmt(p.lastStop.n) })) : null),
+            el('div', {}, dest ? Tt('Yolda: {p1}', { p1: dest.name }) : Tt('Mola veriyor'), last ? el('span.muted', {}, ' · ' + (p.lastStop.n < 0 ? last.name + ' (' + fmt(p.lastStop.n) + ')' : Tt('son durak {p1} (+{p2})', { p1: last.name, p2: fmt(p.lastStop.n) }))) : null),
             el('div.muted', {}, Tt('Yük: {p1} (~{p2} altın) · toplam kazanç {p3}', { p1: cargoList, p2: fmt(cargoVal), p3: fmt(p.earned || 0) }))),
           el('div.sk-cv__acts', {},
             el('button.sk-btn.small', { onclick: () => { P.close(); ctx.closeTown?.(); ctx.focusParty?.(p.id); } }, 'Haritada göster'),

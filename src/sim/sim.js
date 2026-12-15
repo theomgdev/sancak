@@ -2,6 +2,10 @@
 import { expeditionDay, writsDay } from './expedition.js';
 import { pactsDay, pactWar, hasPact } from './pacts.js';
 import { civiliansDay } from './civilians.js';
+import { sarayDay } from './saray.js';
+import { circuitDay } from './circuit.js';
+import { endowmentDay } from './endowment.js';
+import { merchantDay, routeCaravan, tradeStop } from './merchant.js';
 import { lenderDay } from './lender.js';
 import { riseDaily } from './rise.js';
 import { bondsDay } from './bonds.js';
@@ -433,6 +437,7 @@ export class Sim {
   }
   thinkCaravan(p) {
     if (this.dangerCheck(p)) return;
+    if (p.route && routeCaravan(this.g,this,p)) return;
     if (p.target && p.target.type === 'settlement' && p.path && p.path.length) return;
     // pick a trade destination town (2..5 nearest towns, not at war with home)
     const home = this.g.settlements[p.home];
@@ -559,6 +564,7 @@ export class Sim {
     if (isWayfarer(p)) { g.removeParty(p); return; } // through the gate and out of the story
     if (p.kind === 'caravan') {
       if (plagued(s) && s.plague.quarantine) { p.target = null; p.path = null; p.mode = 'idle'; return; } // turned away at a shut gate
+      if (p.route && tradeStop(g,this,p,s)) return;
       // trade: sell cargo, buy cheap goods
       let earn = 0;
       for (const [gid, n] of Object.entries(p.cargo)) { const pr = this.price(s, gid); earn += pr * n * 0.9; s.market[gid] = (s.market[gid] || 0) + n; }
@@ -894,6 +900,10 @@ export class Sim {
       riseDaily(g);
       bondsDay(g);
       housesDay(g);
+      sarayDay(g,this);
+      circuitDay(g,this);
+      endowmentDay(g,this);
+      merchantDay(g,this);
       expeditionDay(g,this);
       writsDay(g,this);
       pactsDay(g,this);

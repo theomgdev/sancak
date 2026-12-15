@@ -1022,6 +1022,56 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   }
 
   yield 0;
+  // Civic annexes occupy separate plots outside the curtain wall. Sample the
+  // full foundation and sink the plinth to the lowest corner, even on a slope.
+  for(const [kind,side] of [[desc.waqf,1],[desc.saray?'inn':null,-1]]){
+    if(!kind)continue;
+    const inn=kind==='inn',d=inn?2.2:1.4;
+    const bearing=gate??townBearing(desc);
+    for(let i=0;i<9;i++){
+      const theta=bearing+side*(.52+i*.26),reach=radius+d+1.3;
+      const x=reach*Math.cos(theta),z=reach*Math.sin(theta);
+      const plots=[-d,0,d].flatMap(dx=>[-d,0,d].map(dz=>[x+dx,z+dz]));
+      if(plots.some(([a,b])=>unbuildable(a,b)))continue;
+      const heights=plots.map(([a,b])=>ground(a,b)),hi=Math.max(...heights),lo=Math.min(...heights);
+      if(hi-lo>1.1)continue;
+      b.push().translate(x,hi+.09,z);
+      b.setRect(ATLAS.stone).setColor(P.stone);
+      b.box(0,lo-hi-.25,0,d*2,hi-lo+.25,d*2);
+      if(inn){
+        for(const sign of [-1,1]){
+          b.box(sign*1.7,0,0,.94,1.32,4.24);
+          b.box(0,0,sign*1.7,2.5,1.32,.92);
+        }
+        b.box(0,0,1.8,1.56,1.88,.8);
+        b.setRect(ATLAS.wood).setColor(P.wood);b.box(0,0,2.22,.84,1.4,.08);
+        for(const sign of [-1,1]){
+          b.setRect(ATLAS.slate).setColor(L('#a45d42'));
+          b.box(sign*1.7,1.32,0,1.03,.14,4.35);b.box(0,1.32,sign*1.7,2.5,.12,.99);
+          b.setRect(ATLAS.wood).setColor(P.wood);
+          for(let k=-1;k<=1;k++)b.box(1.17*sign,0,k,.09,1.35,.1);
+        }
+        out.glow(x,hi+1.1,z+2.4,.45);
+      } else {
+        const roof={water:'#50a297',school:'#3a7892',kitchen:'#ad6146',clinic:'#f2e1b9',bridge:'#bb863a',library:'#528d73'}[kind];
+        b.cylinder(0,0,0,1.24,1.24,.28,12,true);
+        if(kind==='water'||kind==='bridge'){
+          for(const a of [-.62,.62])for(const k of [-.62,.62])b.cylinder(a,.28,k,.09,.09,1.36,7,false);
+          b.setRect(null).setColor(L('#568a93'));b.cylinder(0,.28,0,.74,.74,.1,10,true);
+        }else{
+          b.box(0,.22,0,1.98,1.45,1.98);
+          b.setRect(ATLAS.wood).setColor(P.wood);b.box(0,.26,1,.52,1.08,.06);
+          for(const a of [-.71,.71])b.box(a,.86,1,.23,.42,.06);
+          if(kind==='kitchen')out.smoke(x+.75,hi+2.2,z-.75);
+        }
+        b.setRect(ATLAS.copper).setColor(L(roof));
+        b.cylinder(0,1.62,0,1.36,1.36,.16,12,true);b.dome(0,1.78,0,1.2,12,4,1.4,.82);
+        b.setRect(null).setColor(L('#edbe64'));b.cone(0,2.7,0,.1,.38,6);
+      }
+      b.pop();
+      break;
+    }
+  }
   // ---- siege camp
   if (desc.underSiege && (kind === 'town' || kind === 'castle' || kind === 'village')) {
     const R = radius + 5;
@@ -1074,7 +1124,7 @@ export function bannerGeometry(w, h) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function geomSig(d) {
-  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0].join('|');
+  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0, d.waqf || '', +!!d.saray].join('|');
 }
 
 export class SettlementLayer {

@@ -52,7 +52,10 @@ export function holdingYield(g, h) {
   if (kv && pk && kv.id !== pk && g.atWar(pk, kv.id)) return { n: 0, why: 'Bu diyarla savaştasın; kâhya parayı gönderemiyor.' };
   const hearth = clamp((v.hearth || 300) / 400, 0.6, 1.5);
   const mul = (k.season[g.season] ?? 1) * (h.kind === 'mill' ? hearth : clamp(0.85 + hearth * 0.15, 0.9, 1.1));
-  return { n: Math.round(k.daily * mul), why: '' };
+  const gross=Math.round(k.daily*mul), w=g.settlements[h.trust]?.waqf;
+  if(!w)return {n:gross,why:''};
+  const gift=h.sentDay===g.day ? Math.min(gross,h.sent) : Math.min(Math.floor(gross/2),Math.max(0,600-w.reserve));
+  return {n:gross-gift,gift,why:''};
 }
 export function holdingsIncome(g) { let n = 0; for (const h of holdings(g)) n += holdingYield(g, h).n; return n; }
 // once a day: count earnings, burn in raids, help the village a little
@@ -64,7 +67,12 @@ export function holdingsDaily(g, rng) {
       h.seenRaid = v.raidedUntil;
       if (!h.burnt && rng.next() < 0.35) { h.burnt = true; burnt.push({ h, v }); }
     }
-    const y = holdingYield(g, h).n; h.earned = (h.earned || 0) + y;
+    const {n:y,gift}=holdingYield(g,h);
+    if(gift && h.sentDay!==g.day){
+      g.settlements[h.trust].waqf.reserve+=gift;
+      h.sentDay=g.day; h.sent=gift;
+    }
+    h.earned = (h.earned || 0) + y;
     if (y > 0) v.hearth = (v.hearth || 300) + 0.05;
   }
   return burnt;

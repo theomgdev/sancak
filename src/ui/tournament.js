@@ -2,7 +2,8 @@
 // your opponent's tell, choose how to meet him, spend your breath and your one trick, and play to a crowd that
 // remembers who fought boldly. Between bouts the bookmaker takes wagers on any pair but one: no man may bet
 // against himself. The rules live in sim/tourney.js; the arena is drawn by scenes/tourneyScene.js.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
+import { circuitTourney, circuitBout, settleCircuit, register, entered, FINAL_RENOWN } from '../sim/circuit.js';
 import { el, toast, fmt, clear, choice } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dedicationOptions, dedicate } from '../sim/dedicate.js';
@@ -20,11 +21,12 @@ import {
 } from '../sim/tourney.js';
 
 export const MIN_HP = 40;
+const L = (tr,en) => locale().startsWith('en') ? en : tr;
 
 // a fighter's face, from his own blood if he is a lord, from the fighter's own luck otherwise
-function faceOf(e, size = 64) {
+export function faceOf(e, size = 64) {
   try {
-    const genes = e.genes;
+    const genes = e.genes || makeGenes(new RNG(e.look || 1), {culture:e.culture,female:!!e.female});
     const src = renderPortrait(genes, { age: e.hero ? undefined : 28, female: e.hero ? e.hero.female : !!e.female, culture: e.culture, size, attire: { tier: e.tier || 3, colors: [e.color, ...(CULTURES[e.culture]?.colors || []).slice(1)] }, frame: true });
     const c = document.createElement('canvas'); c.width = size; c.height = size; c.getContext('2d').drawImage(src, 0, 0, size, size); return c;
   } catch (er) { return el('div.tn-noface'); }
@@ -39,9 +41,10 @@ const guileWord = e => (e.guile || 0) >= 0.1 ? 'Çok çalım atar' : (e.guile ||
 
 export function runTournament(ctx, s) {
   const g = ctx.g, me = playerHero(g);
+  if (entered(g,s)) return choice('Münadi', '<p><i>“Bu turnuvada zaten yarıştın, yiğit. Bir dahakine!”</i></p>', [{ label: 'Peki', primary: true }]);
   if ((me.hp ?? 100) < MIN_HP) return choice('Münadi', '<p><i>“Bu yaralarla meydana çıkamazsın, yiğit. Kum seni bekler; önce iyileş.”</i></p>', [{ label: 'Peki', primary: true }]);
-  const T = createTourney(g, s);
-  g.player.lastTournament = s.id + ':' + T.period;
+  const T = circuitTourney(g,s,createTourney(g,s));
+  const roundName = n => ROUND_NAMES[n+(T.final?2:0)];
   const prize = ITEMS[T.prizeItem];
   const ownerClan = g.clans[s.owner] || null;
   return new Promise(resolve => {
@@ -50,10 +53,11 @@ export function runTournament(ctx, s) {
       try { ctx.audio?.ambience?.('market'); } catch (e) { /* optional */ }
       const sc = openTourneyScene(host, {
         culture: s.culture, hour: g.hour, weather: g.weatherAt(s.x, s.y), color: ownerClan?.color || CULTURES[s.culture]?.colors?.[0], seed: hash(hashStr(s.id), T.period), audio: ctx.audio,
-        title: Tt('{p1} Turnuvası', { p1: s.name }),
+        title: T.final ? s.name+L(' · Yılın finali',' · Championship') : Tt('{p1} Turnuvası', { p1: s.name }),
         subtitle: Tt('{p1} · Ödül: {p2} altın ve {p3}', { p1: Tt(T.disc.name), p2: fmt(T.prizeGold), p3: Tt(prize.name) }),
       });
       if (!sc) { host.remove(); return resolve(); }
+      if (!register(g,T)) { sc.close(); host.remove(); return resolve(); }
       const E = sc.el, rng = T.rng;
       let st = 'lobby', bout = null, opp = null, stake = 0, betOn = null, betOdds = 0, wonEx = 0, closing = false, finished = false;
       let busy = false;
@@ -64,9 +68,11 @@ export function runTournament(ctx, s) {
         clear(E.bracket);
         // Preserve readable names across rounds. Open on the latest column.
         const cur = T.done ? T.rounds.length - 1 : T.round;
-        E.bracket.style.gridTemplateColumns = T.rounds.map((_, i) => i < cur ? 'minmax(92px, .78fr)' : 'minmax(110px, 1fr)').join(' ');
+        E.bracket.style.gridTemplateColumns = T.final
+          ? 'repeat('+T.rounds.length+', minmax(0, 1fr))'
+          : T.rounds.map((_, i) => i < cur ? 'minmax(92px, .78fr)' : 'minmax(110px, 1fr)').join(' ');
         T.rounds.forEach((ids, i) => {
-          const col = el('div.tn-col', { class: i < cur ? 'past' : '' }, el('div.tn-colh', {}, ROUND_NAMES[i]));
+          const col = el('div.tn-col', { class: i < cur ? 'past' : '' }, el('div.tn-colh', {}, roundName(i)));
           for (let k = 0; k < ids.length; k += 2) {
             const pair = el('div.tn-pair', { class: focus.some(f => ids.slice(k, k + 2).includes(f)) ? 'now' : '' });
             for (const id of ids.slice(k, k + 2)) {
@@ -78,7 +84,7 @@ export function runTournament(ctx, s) {
           E.bracket.append(col);
         });
         E.bracket.scrollLeft = E.bracket.scrollWidth;
-        E.round.textContent = T.done ? Tt('Şampiyon belli oldu') : Tt(ROUND_NAMES[T.round]);
+        E.round.textContent = T.done ? Tt('Şampiyon belli oldu') : Tt(roundName(T.round));
       }
       // the colours two fighters wear for one bout, so that the pair can be told apart in the sand
       const tint = new Map();
@@ -97,7 +103,8 @@ export function runTournament(ctx, s) {
         side.append(el('div.tn-face', {}, faceOf(e, 64)),
           el('div.tn-pbody', {},
             el('div.tn-name', {}, shieldOf(g, e, 22), el('span', { title: e.name }, e.name), e.isMe ? el('em', {}, 'Sen') : null),
-            el('div.tn-meta', {}, Tt('Güç {p1}', { p1: e.power }) + (e.hero && !e.isMe ? ' · ' + Tt('soylu') : '')),
+            el('div.tn-meta', {}, Tt('Güç {p1}', { p1: e.power }) + (e.hero && !e.isMe ? ' · ' + Tt('soylu') : '') +
+              (e.rival ? L(' · Rekabet ',' · Rivalry ')+e.won+'–'+e.lost : '')),
             el('div.tn-bar.hp', { title: Tt('Dayanma gücü') }, el('label', {}, 'Can'), el('div', {}, el('span', { style: { width: hp + '%' } })), el('b', {}, String(Math.round(hp)))),
             el('div.tn-bar.st', { title: Tt('Nefes') }, el('label', {}, 'Nefes'), el('div', {}, el('span', { style: { width: br + '%' }, class: br < EXHAUSTED ? 'low' : br < SPECIAL_COST ? 'mid' : '' })), el('b', {}, String(Math.round(br)))),
             el('div.tn-trick', { class: used ? 'used' : br >= SPECIAL_COST ? 'ready' : '' }, Tt(T.disc.special.name) + ' · ' + Tt(used ? 'kullanıldı' : br >= SPECIAL_COST ? 'hazır' : 'nefes yetmiyor'))));
@@ -149,7 +156,7 @@ export function runTournament(ctx, s) {
         const mine = pairs(T).find(([a, b]) => a.isMe || b.isMe);
         if (mine) {
           opp = mine[0].isMe ? mine[1] : mine[0];
-          sc.say(T.round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1} başlıyor', { p1: Tt(ROUND_NAMES[T.round]) }));
+          sc.say(T.alive.length === 2 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1} başlıyor', { p1: Tt(roundName(T.round)) }));
           drawBracket([meOf(T).id, opp.id]);
           pairUp(meOf(T), opp); plate(E.left, meOf(T), null, 0); plate(E.right, opp, null, 1);
           stage(meOf(T), opp, { walk: false });
@@ -159,7 +166,7 @@ export function runTournament(ctx, s) {
         } else {
           // out of it: watch from the stands, wager on the others
           const ps = pairs(T); const head = ps.slice().sort((x, y) => (y[0].power + y[1].power) - (x[0].power + x[1].power))[0];
-          sc.say(Tt('{p1}: tribünden izliyorsun', { p1: Tt(ROUND_NAMES[T.round]) }));
+          sc.say(Tt('{p1}: tribünden izliyorsun', { p1: Tt(roundName(T.round)) }));
           pairUp(head[0], head[1]); plate(E.left, head[0], null, 0); plate(E.right, head[1], null, 1);
           stage(head[0], head[1], { walk: false });
           ctl(el('div.tn-opp', {}, Tt('Elendin; ama meydan seni hâlâ eğlendirebilir.')), betBlock(),
@@ -173,6 +180,10 @@ export function runTournament(ctx, s) {
         st = 'bout'; busy = true;
         const m = meOf(T); bout = newBout(T, m, opp); wonEx = 0;
         say(fill(rng.pick(TOURNAMENT_LINES.round), { round: T.round + 1, a: opp.name, b: m.name }), 'big'); // a comes in from the right
+        if (opp.rival && opp.history.length) {
+          const prev = opp.history[0], town = g.settlements[prev.town]?.name || '—';
+          say(town+' · '+(prev.won ? L('Son karşılaşmayı hanen kazandı.', 'Your house won the last meeting.') : L('Son karşılaşmayı rakibin kazandı.', 'Your rival won the last meeting.')), 'muted');
+        }
         ctl(el('div.tn-wait', {}, 'Meydana çıkıyorsunuz…'));
         pairUp(m, opp); await stage(m, opp, { walk: true });
         busy = false; bout.bet = myBet; nextExchange();
@@ -216,6 +227,7 @@ export function runTournament(ctx, s) {
       }
       function endBout(won, how) {
         const m = meOf(T), b = bout; bout = null; st = 'after';
+        circuitBout(g,T,opp,won);
         const taken = 100 - b.hp[0];
         me.hp = Math.max(20, (me.hp ?? 100) - Math.round(taken * 0.15));
         if (won) say(fill(rng.pick(TOURNAMENT_LINES.win), { a: m.name }), 'good big'); else if (how === 'down') say(fill(rng.pick(TOURNAMENT_LINES.down), { a: m.name }), 'bad big');
@@ -269,6 +281,7 @@ export function runTournament(ctx, s) {
       // ---------------- the end
       function finish() {
         if (finished) return; finished = true; st = 'done';
+        settleCircuit(g,T);
         const champ = T.champion, m = meOf(T);
         drawBracket(); favour();
         pairUp(champ, null); plate(E.left, champ, null, 0); plate(E.right, null);
@@ -278,7 +291,7 @@ export function runTournament(ctx, s) {
         const rows = [];
         if (champ.isMe) {
           g.player.gold += T.prizeGold; addItem(g, T.prizeItem);
-          const rn = renownFor(T, true); addRenown(g, rn);
+          const rn = renownFor(T, true) + (T.final ? FINAL_RENOWN : 0); addRenown(g, rn);
           g.player.stats.tournaments = (g.player.stats.tournaments || 0) + 1;
           g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı!', { p1: me.name, p2: s.name }));
           for (const h of T.lords) changeRelation(g, h, 2);
@@ -289,8 +302,10 @@ export function runTournament(ctx, s) {
         } else {
           g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı.', { p1: champ.name, p2: s.name }));
           const outAt = T.rounds.findIndex((ids, i) => i > 0 && !ids.includes('me'));
-          rows.push(['Şampiyon', champ.name], ['Sen', Tt('{p1} turunda elendin', { p1: Tt(ROUND_NAMES[Math.max(0, outAt - 1)]) })]);
+          rows.push(['Şampiyon', champ.name], ['Sen', Tt('{p1} turunda elendin', { p1: Tt(roundName(Math.max(0, outAt - 1))) })]);
         }
+        if (T.stop) rows.push([L('Devre','Circuit'), (T.final ? L('Yılın finali','Championship') : T.stop.points.me+L(' puan',' pts')) +
+          ' · '+g.player.circuit.fans+L(' taraftar',' fans')]);
         if (T.purse) rows.push(['Bahis', (T.purse > 0 ? '+' : '−') + fmt(Math.abs(T.purse)) + ' ' + Tt('altın')]);
         rows.push(['Seyirci', Tt(favourWord(T.favour))]);
         box.append(el('div.tn-card', {},
@@ -312,6 +327,7 @@ export function runTournament(ctx, s) {
       let leaveAsked = false;
       function leave(force = false) {
         if (finished || force || !playerIn(T)) return shut();
+        if (T.done) return finish();
         // mid-blow: ask as soon as the exchange has played out
         if (busy) { leaveAsked = true; return; }
         leaveAsked = false;
@@ -325,6 +341,8 @@ export function runTournament(ctx, s) {
       function shut() {
         if (shutDone) return;
         shutDone = closing = true;
+        if (bout && !bout.over) circuitBout(g,T,opp,false);
+        if (!finished) settleCircuit(g,T,true);
         if (bout && !bout.over) { me.hp = Math.max(20, (me.hp ?? 100) - Math.round((100 - bout.hp[0]) * 0.15)); if (bout.bet) say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(bout.bet.amt) }), 'bad'); }
         removeEventListener('keydown', onKey);
         sc.close(); setTimeout(() => host.remove(), 300);
@@ -341,6 +359,8 @@ export function runTournament(ctx, s) {
       }
       addEventListener('keydown', onKey);
       say(pickLine(rng, TOURNAMENT_LINES.open, { town: s.name, gold: fmt(T.prizeGold) }), 'big');
+      if (T.stop) say((T.final ? L('Yılın finali', 'Championship') : L('Turnuva devresi', 'Circuit event'))+
+        ' · '+g.player.circuit.fans+L(' taraftar',' fans'),'good');
       say(Tt('Bugünün dövüşü: {p1}. {p2}', { p1: Tt(T.disc.name), p2: Tt(T.disc.special.desc) }), 'muted');
       lobby();
     });

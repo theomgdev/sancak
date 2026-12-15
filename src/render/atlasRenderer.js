@@ -432,6 +432,11 @@ export class AtlasRenderer {
     } else {
       g.fillStyle = '#5a2a22'; g.beginPath(); g.moveTo(0, -r); g.lineTo(r, r * 0.7); g.lineTo(-r, r * 0.7); g.closePath(); g.fill(); g.stroke();
     }
+    if(st.waqf||st.saray){
+      g.lineWidth=1;
+      if(st.waqf){g.fillStyle='#4d9b94';g.beginPath();g.arc(-r,r*.8,r*.42,0,7);g.fill();g.stroke();}
+      if(st.saray){g.fillStyle='#b76b3e';g.fillRect(.7*r,.5*r,.7*r,.7*r);g.strokeRect(.7*r,.5*r,.7*r,.7*r);}
+    }
     if (st.underSiege) { g.strokeStyle = 'rgba(160,40,30,.9)'; g.lineWidth = 2; g.setLineDash([3, 3]); g.beginPath(); g.arc(0, 0, r * 1.7, 0, 7); g.stroke(); g.setLineDash([]); }
     if (hover) { g.strokeStyle = 'rgba(224,189,106,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r * 1.5, 0, 7); g.stroke(); }
     g.restore();

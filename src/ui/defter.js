@@ -7,6 +7,11 @@ import { corpsPage } from './corps.js';
 import { expeditionPage, writsPage } from './expedition.js';
 import { pactsPage } from './pacts.js';
 import { civiliansPage } from './civilians.js';
+import { sarayPage } from './saray.js';
+import { circuitPage } from './circuit.js';
+import { guildPage } from './guild.js';
+import { endowmentPage } from './endowment.js';
+import { merchantPage } from './merchant.js';
 import { risePage } from './rise.js';
 import { bondsPage } from './bonds.js';
 import { housesPage } from './houses.js';
@@ -18,6 +23,11 @@ const leaves = [
   ['bonds','Yoldaş bağları','Bonds',bondsPage],
   ['houses','Kan ve vefa','Feuds & favours',housesPage],
   ['relic','Yadigâr','Heirloom',relicPage],
+  ['saray','Kervansaray','Caravanserai',sarayPage],
+  ['circuit','Turnuva mevsimi','Tournament circuit',circuitPage],
+  ['guild','Ahilik','Guild',guildPage],
+  ['endowment','Vakıflar','Endowments',endowmentPage],
+  ['merchant','Ticaret yolları','Trade routes',merchantPage],
   ['corps','Asker ocağı','Custom corps',corpsPage],
   ['expedition','Büyük sefer','Campaign',expeditionPage],
   ['pacts','Elçiler','Embassies',pactsPage],
@@ -41,9 +51,15 @@ export function openDefter(ctx,key) {
     page.scrollTop=scroll;
     if(previous) Array.from(page.querySelectorAll('button')).find(b=>b.textContent===previous)?.focus({preventScroll:true});
   };
-  for(const leaf of leaves) side.append(el('button',{dataset:{key:leaf[0]},onclick:()=>show(leaf)},L(leaf[1],leaf[2])));
+  const sections={annals:L('Hanedan','House'),saray:L('Şehir hayatı','Town life'),corps:L('İktidar','Rule')};
+  for(const leaf of leaves){
+    const group=sections[leaf[0]];
+    if(group)side.append(el('h4',{},group));
+    side.append(el('button',{dataset:{key:leaf[0]},onclick:()=>show(leaf)},L(leaf[1],leaf[2])));
+  }
   side.append(el('button',{onclick:()=>ctx.openChronicle()},L('Vakayiname · J','Chronicle · J')));
   show(leaves.find(a=>a[0]===key)||leaves[0]);
+  side.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   return p;
 }
 function lines(rows) {

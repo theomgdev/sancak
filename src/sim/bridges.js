@@ -35,7 +35,8 @@ export function washoutChance(g, s, br) {
   if (s.bridgeFixed != null && g.day - s.bridgeFixed < SPARE) return 0;
   const w = g.weatherAt ? g.weatherAt(br.cx, br.cy) : 'clear';
   const base = w === 'storm' ? WASH.storm : (w === 'rain' && g.season === 'spring') ? WASH.flood : 0;
-  return base * (STYLE_RISK[br.style] || 1);
+  const maintained = s.waqf?.kind === 'bridge' && s.waqf.open !== false;
+  return base * (STYLE_RISK[br.style] || 1) * (maintained ? .5 : 1);
 }
 
 // once a day: fallen bridges past their time stand again, and a storm may take one more

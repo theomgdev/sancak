@@ -12,7 +12,11 @@ def verify(browser, url, lang, width, height, legacy):
     page.on('console', lambda m: errors.append(m.text[:240]) if m.type=="error" else None)
     page.add_init_script(f"localStorage.setItem('sancak.lang','{lang}')")
     page.goto(url+f'?quick=1&dev=1&seed={SEED}',wait_until="domcontentloaded")
-    page.wait_for_function('window.__sancak?.g?.player && __sancak.map')
+    try:
+        page.wait_for_function('window.__sancak?.g?.player && __sancak.map',timeout=45000)
+    except Exception:
+        print(errors)
+        raise
     page.evaluate("document.fonts.ready.then(()=>true)")
     page.locator('.sk-menu.book').click(timeout=8000)
     page.wait_for_selector('.df-side button', timeout=6000)
@@ -47,6 +51,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--legacy',type=str)
     args=parser.parse_args()
+    ThreadingHTTPServer.request_queue_size=128
     handler=partial(Files,directory=str(ROOT))
     with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever,daemon=True).start()
