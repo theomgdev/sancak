@@ -195,8 +195,16 @@ export function deserialize(json) {
 // second slot to fall back on, so a lost battle stays lost: the road remembers.
 const LIST = 'sancak.campaigns';
 const slotKey = id => 'camp_' + id;
-function readList() { try { return JSON.parse(localStorage.getItem(LIST) || '[]'); } catch (e) { return []; } }
-function writeList(l) { try { localStorage.setItem(LIST, JSON.stringify(l)); } catch (e) { } }
+function readList() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LIST) || '[]');
+    return Array.isArray(list) ? list.filter(entry => entry?.id) : [];
+  } catch { return []; }
+}
+function writeList(l) {
+  try { localStorage.setItem(LIST, JSON.stringify(l)); return true; }
+  catch { return false; }
+}
 async function idbPut(key, data) { const db = await openDB(); try { await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(data, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
 async function idbGet(key) { const db = await openDB(); try { return await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).get(key); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } finally { db.close(); } }
 async function idbDel(key) { const db = await openDB(); try { await new Promise(res => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = res; tx.onerror = res; }); } finally { db.close(); } }
@@ -208,11 +216,17 @@ async function migrate() {
   let data = null;
   try { data = await idbGet(KEY); } catch (e) { }
   if (!data) try { data = localStorage.getItem(LS); } catch (e) { }
-  if (data) {
+  if (!data) return;
+  {
     const id = newCampaignId();
     try { const o = JSON.parse(data); if (o.player) { o.player.campaignId = id; data = JSON.stringify(o); } } catch (e) { }
-    try { await idbPut(slotKey(id), data); } catch (e) { try { localStorage.setItem('sancak.' + slotKey(id), data); } catch (e2) { } }
-    writeList([{ id, name: meta.name || 'Adsız', day: meta.day || 0, at: meta.at || Date.now() }, ...readList()]);
+    try { await idbPut(slotKey(id), data); } catch (e) { try { localStorage.setItem('sancak.' + slotKey(id), data); } catch (e2) { return; } }
+    // Keep the source until both the slot and its menu entry are durable.
+    if (!writeList([{ id, name: meta.name || 'Adsız', day: meta.day || 0, at: meta.at || Date.now() }, ...readList()])) {
+      try { localStorage.removeItem('sancak.' + slotKey(id)); } catch {}
+      try { await idbDel(slotKey(id)); } catch {}
+      return;
+    }
   }
   try { localStorage.removeItem(META); localStorage.removeItem(LS); } catch (e) { }
   try { await idbDel(KEY); } catch (e) { }
@@ -225,7 +239,11 @@ export function coalesce(job) {
   return () => {
     again = true;
     return running ||= (async () => {
-      try { while (again) { again = false; await job(); } }
+      let result;
+      try {
+        while (again) { again = false; result = await job(); }
+        return result;
+      }
       finally { running = null; }
     })();
   };
@@ -243,8 +261,7 @@ export async function saveGame(g) {
     try { localStorage.setItem('sancak.' + slotKey(entry.id), data); ok = true; try { await idbDel(slotKey(entry.id)); } catch (e2) { } }
     catch (e2) { console.error('Save failed in both IndexedDB and localStorage:', e, e2); return false; }
   }
-  if (ok) writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
-  return ok;
+  return ok && writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
 }
 export async function loadGame(id) {
   await migrate();

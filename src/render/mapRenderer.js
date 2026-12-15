@@ -504,9 +504,9 @@ export class MapRenderer {
     const placed = [];
     const items = [];
     const padX = 4, padY = 3;
-    const minY = 74, maxY = Math.max(minY + 40, h - 76), minX = 28, maxX = Math.max(minX + 40, w - 28);
+    const minY = (this.hudBounds?.top ?? 74) + 23, maxY = (this.hudBounds?.bottom ?? h - 66) - 5, minX = 28, maxX = Math.max(minX + 40, w - 28);
     for (const it of raw) {
-      if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < minX || it.sx > maxX)) continue;
+      if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < Math.max(minX,it.bw*.5) || it.sx > Math.min(maxX,w-it.bw*.5))) continue;
       const x0 = it.sx - it.bw * 0.5 - padX, x1 = it.sx + it.bw * 0.5 + padX;
       const y0 = it.sy - it.bh - padY, y1 = it.sy + padY;
       let hit = false;

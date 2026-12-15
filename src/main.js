@@ -1,4 +1,5 @@
 // Sancak — boot, main loop, map wiring and HUD.
+import { insignia } from './ui/insignia.js';
 import { t as Tt, tx as TXm } from './i18n/index.js';
 import { plagued, setQuarantine } from './sim/plague.js';
 import { featureHere } from './world/features.js';
@@ -119,8 +120,9 @@ async function showTitle() {
 // language picker: the choice is kept in the browser and the page reloads in the new language
 function langSelect(before = null) {
   return el('select.sk-select', { 'aria-label': 'Dil', onchange: async e => {
-    setLang(e.target.value); toast('Dil değişti; sayfa yeniden açılıyor.', 'info');
-    try { before && await before(); } catch { /* reload anyway */ }
+    const select = e.currentTarget, value = select.value;
+    if (before && await before() === false) { select.value = LANG; return; }
+    setLang(value); toast('Dil değişti; sayfa yeniden açılıyor.', 'info');
     setTimeout(() => location.reload(), 500);
   } }, Object.entries(LANGS).map(([id, name]) => el('option', { value: id, selected: id === LANG ? true : null }, name)));
 }
@@ -161,7 +163,7 @@ const ABOUT_EN = `
     <h3>Licence</h3>
     <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License 1.0 (PolyForm Noncommercial 1.0.0 with the Sancak Additional Terms). Free for non-commercial use with attribution; forks stay open.</p>
     <h3>Shortcuts</h3>
-    <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · J: chronicle · Q: quests · T: wait · F5: save</p>`;
+    <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · J: chronicle · Q: quests · T: wait · H: scenic view · M: atlas · F5: save</p>`;
 function showAbout() {
   const p = panel('Hakkında');
   p.body.append(el('div.sk-about', { html: LANG === 'en' ? ABOUT_EN : `
@@ -174,7 +176,7 @@ function showAbout() {
     <h3>Lisans</h3>
     <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı 1.0 ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve Sancak Ek Koşulları). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
     <h3>Kısayollar</h3>
-    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · F5: kaydet</p>` }));
+    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · H: seyir · M: atlas · F5: kaydet</p>` }));
 }
 
 async function newGame(auto = false, difficulty = 1) {
@@ -328,9 +330,10 @@ function openRef(ref) {
 const autosave = coalesce(async () => {
   try {
     const ok = await saveGame(ctx.g);
-    if (ok !== false) hud.flashSave();
+    if (ok) hud.flashSave();
     else toast('Kayıt yazılamadı: tarayıcı depolama alanı dolu olabilir.', 'war');
-  } catch (e) { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); }
+    return !!ok;
+  } catch (e) { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); return false; }
 });
 ctx.save = autosave;
 
@@ -357,6 +360,7 @@ ctx.visitLandmark = site => {
 };
 function onMapClick(pick, ev, right = false) {
   const g = ctx.g; if (!g?.player || anyPanel()) return;
+  if (ctx.scenic) { setScenic(false); return; }
   audio.init();
   if (g.player.enlisted && !right) { enlistedPanel(); return; }
   const p = playerParty(g);
@@ -410,7 +414,7 @@ addEventListener('pointermove', e => { lastPtr = e; }, { passive: true });
 function onMapHover(pick, ev) {
   ev = ev || lastPtr;
   const g = ctx.g;
-  if (!g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
+  if (ctx.scenic || !g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
   const s = g.settlements[pick.id], q = g.parties[pick.id], site = pick.id === SITE_ID ? siteOf(g) : null;
   clear(hoverTip);
   const legend = ctx.landmarks.get(pick.id);
@@ -545,7 +549,7 @@ function loop(t) {
     ctx.map.rig.enabled = !uiBlocking;
     if (uiBlocking && ctx.map.rig.keys?.size) ctx.map.rig.keys.clear();
   }
-  const hideLabels = !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
+  const hideLabels = ctx.scenic || !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
   if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
   const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .sk-creator');
   if (ctx.map && !covered) {
@@ -596,6 +600,7 @@ let syncAcc = 0;
 function syncMap(g) {
   const m = ctx.map;
   const cam = m.getCameraTarget();
+  m.hudBounds = hud.bounds;
   if (g.player) refreshLegends(g);
   if (settDirty) {
     settDirty = false;
@@ -664,19 +669,20 @@ const hud = {
     this.root = el('div.sk-hud', {},
       el('div.sk-hud__top', {},
         el('div.sk-hud__clock', {},
-          this.dial = el('canvas.sk-dial', { width: 56, height: 56 }),
+          this.dial = el('canvas.sk-dial', { width: 168, height: 168, 'aria-hidden': 'true' }),
           el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
           el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
           this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.' }, 'Bekle'),
           this.hereBtn = el('button.sk-btn.small.sk-herebtn', { onclick: (e) => openHere(ctx, e.currentTarget), title: 'Olduğun yerde yapılabilecekler: kamp, av, balık ve dahası', 'aria-haspopup': 'menu' }, 'Burada ▾'),
-          el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, '⌖'),
+          el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, insignia('F')),
+          el('button.sk-btn.small.sk-center', { onclick: () => setScenic(true), title: 'Seyir görünümü (H)', 'aria-label': 'Seyir görünümü (H)' }, insignia('H')),
         ),
         el('div.sk-hud__stats', {},
           this.sGold = stat('Altın', 'gold'), this.sTroops = stat('Asker', 'troops'), this.sFood = stat('Erzak', 'food'),
           this.sMorale = stat('Moral', 'morale'), this.sSpeed = stat('Hız', 'speed', true), this.sRenown = stat('Ün', 'renown'), this.sInf = stat('Nüfuz', 'influence'),
         ),
       ),
-      el('div.sk-hud__me', { onclick: () => ctx.openCharacter() },
+      el('button.sk-hud__me', { onclick: () => ctx.openCharacter(), title: 'Karakter (C)' },
         this.portrait = el('div.sk-hud__portrait'),
         el('div', {}, this.meName = el('div.sk-hud__name'), this.meSub = el('div.sk-hud__sub'), this.hpBar = el('div.sk-hud__hp'))),
       el('nav.sk-hud__menu', {},
@@ -684,7 +690,8 @@ const hud = {
         menuBtn('Q', 'Görevler', () => ctx.openQuests()), menuBtn('L', 'Hanedan', () => ctx.openClan()),
         menuBtn('K', 'Krallık', () => ctx.openKingdom()), menuBtn('O', 'Ordu', () => ctx.openArmy()), menuBtn('N', 'Ansiklopedi', () => ctx.openEncyclopedia()),
         menuBtn('J', 'Vakayiname', () => ctx.openChronicle()), menuBtn('Esc', 'Ayarlar', () => openSettings())),
-      this.saveMark = el('div.sk-hud__save', {}, 'Kaydedildi'),
+      el('button.sk-scenic-return', { onclick: () => setScenic(false) }, 'Haritaya dönmek için dokun veya Esc tuşuna bas'),
+      this.saveMark = el('div.sk-hud__save', { role: 'status' }, 'Kaydedildi'),
       this.region = el('div.sk-hud__region'),
     );
     function stat(label, key, tagged = false) {
@@ -692,8 +699,16 @@ const hud = {
       const e = el('div.sk-stat.' + key, {}, el('i.sk-ico.' + key), el('div', {}, el('span', {}, label, t), v));
       e._v = v; if (t) self.sSpeedTag = t; return e;
     }
-    function menuBtn(key, label, fn, cls = '') { return el('button.sk-menu' + (cls ? '.' + cls : ''), { onclick: fn, title: `${label} (${key})` }, el('span.sk-key', {}, key), el('span', {}, label)); }
+    function menuBtn(key, label, fn, cls = '') { return el('button.sk-menu' + (cls ? '.' + cls : ''), { onclick: fn, title: `${TXm(label)} (${key})` }, insignia(key), el('span.sk-key', {}, key), el('span.sk-menu__text', {}, label)); }
     document.body.append(this.root);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.sizeWatcher?.disconnect();
+      const top = this.root.querySelector('.sk-hud__top'), nav = this.root.querySelector('.sk-hud__menu');
+      this.sizeWatcher = new ResizeObserver(() => {
+        this.bounds = { top: top.getBoundingClientRect().bottom, bottom: nav.getBoundingClientRect().top };
+      });
+      this.sizeWatcher.observe(top); this.sizeWatcher.observe(nav);
+    }
     tip(this.sGold, () => { const w = wageBreakdown(g), i = incomeBreakdown(g, ctx.sim); return el('div', {}, breakdown('Günlük gelir', i, i.reduce((a, r) => a + r[1], 0)), el('div', { style: { height: '.5rem' } }), breakdown('Günlük gider', w, w.reduce((a, r) => a + r[1], 0))); });
     tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
@@ -710,7 +725,9 @@ const hud = {
     this.sGold._v.textContent = fmt(g.player.gold);
     const lim = partyLimit(g, ctx.sim).total;
     const am = (g.player.army || []).map(id => g.parties[id]).filter(q => q && q.army === p.id);
-    this.sTroops._v.textContent = `${healthyCount(p)}+${troopCount(p) - healthyCount(p)} / ${lim}` + (am.length ? ` · ${T('ordu')} ${fmt(am.reduce((a, q) => a + healthyCount(q), healthyCount(p)))}` : '');
+    const ready=healthyCount(p), hurt=troopCount(p)-ready;
+    this.sTroops._v.textContent = ready + (hurt ? '⁺' + hurt : '') + ' / ' + lim;
+    if (am.length) this.sTroops._v.append(el('small', {}, T('ordu') + ' ' + fmt(am.reduce((a,q)=>a+healthyCount(q),ready))));
     this.sTroops.classList.toggle('warn', troopCount(p) > lim);
     this.liveStats(g, p);
     this.paceTick(g, p);
@@ -718,9 +735,15 @@ const hud = {
     this.meName.textContent = h.name;
     const k = g.kingdoms[c.kingdom];
     this.meSub.textContent = `${TXm(c.name)} · ${k ? T(g.player.mercenaryOf ? 'Paralı asker, ' : 'Vasal, ') + k.short : T('Bağımsız')}`;
+    this.meSub.title = this.meSub.textContent;
+    this.meName.title = h.name;
+    this.hpBar.title = Math.round(h.hp) + ' / 100';
     clear(this.hpBar).append(bar(h.hp, 100, h.hp < 40 ? 'red' : 'green'));
-    if (!this.portrait.firstChild || this._pAge !== Math.floor(g.age(h))) { this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
-    for (const b of this.root.querySelectorAll('.sk-speed')) b.classList.toggle('on', (ctx.paused ? 0 : ctx.speed) === +b.dataset.s);
+    if (!this.portrait.firstChild || this._pHero !== h || this._pAge !== Math.floor(g.age(h))) { this._pHero = h; this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
+    for (const b of this.root.querySelectorAll('.sk-speed')) {
+      const on = (ctx.paused ? 0 : ctx.speed) === +b.dataset.s;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    }
     this.waitBtn.classList.toggle('primary', !!g.player.waiting);
     this.tick();
   },
@@ -730,7 +753,10 @@ const hud = {
     this.date.textContent = `${T(SEASON_TR[g.season])} ${g.dayOfSeason}, ${g.year}`;
     const hh = Math.floor(g.hour), mm = Math.floor((g.hour % 1) * 60);
     this.timeTxt.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
-    drawDial(this.dial, g.hour);
+    if (this._dialTime !== this.timeTxt.textContent) {
+      this._dialTime = this.timeTxt.textContent;
+      drawDial(this.dial, g.hour);
+    }
     this.sGold._v.textContent = fmt(g.player.gold);
     const p = playerParty(g);
     const b = g.world.biome(p.x, p.y);
@@ -759,7 +785,7 @@ const hud = {
     const w = cargoWeight(g), cap = carryCapacity(g), over = w > cap;
     const climb = p.moving && (p.slope ?? 1) < 0.85;
     this.sSpeed._v.textContent = dsep((p.moving ? r.total : ctx.sim.partySpeed(p)).toFixed(1));
-    const tag = over ? 'yük ağır' : climb ? (p.grade > 0 ? '▲ yokuş' : '▼ iniş') : '';
+    const tag = TXm(over ? 'yük ağır' : climb ? (p.grade > 0 ? '▲ yokuş' : '▼ iniş') : '');
     if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
     this.sSpeed.classList.toggle('slow', over || climb);
     // one quiet word when the load first tips over, and a single hint the first time a climb bites
@@ -770,14 +796,26 @@ const hud = {
   flashSave() { if (!this.saveMark) return; this.saveMark.classList.remove('on'); void this.saveMark.offsetWidth; this.saveMark.classList.add('on'); },
 };
 ctx.hud = hud;
+function setScenic(on) {
+  ctx.scenic = on;
+  document.body.classList.toggle('sk-scenic', on);
+  hoverTip.classList.remove('on');
+  if (on) { ctx.paused = true; hud.refresh(); }
+}
 function drawDial(c, hour) {
-  const x = c.getContext('2d'), w = c.width, r = w / 2;
+  const x = c.getContext('2d'), w = 56, r = w / 2;
+  x.setTransform(c.width/w,0,0,c.height/w,0,0);
   x.clearRect(0, 0, w, w);
   x.save(); x.translate(r, r);
   x.beginPath(); x.arc(0, 0, r - 3, 0, Math.PI * 2); x.fillStyle = '#15130f'; x.fill();
   x.strokeStyle = 'rgba(224,189,106,.7)'; x.lineWidth = 1.5; x.stroke();
   // day/night disc
-  const a = (hour / 24) * Math.PI * 2 + Math.PI / 2;
+  for (let i=0;i<24;i++) {
+    x.rotate(Math.PI/12);
+    x.fillStyle = i%6 ? '#aa8649' : '#ffe299';
+    x.fillRect(-.55, -24, 1.1, i%6 ? 1.5 : 3);
+  }
+  const a = (hour / 24) * Math.PI * 2 + Math.PI;
   x.rotate(a);
   const gr = x.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, '#3b5f80'); gr.addColorStop(0.49, '#c9a861'); gr.addColorStop(0.51, '#1a1d2e'); gr.addColorStop(1, '#0b0c16');
   x.beginPath(); x.arc(0, 0, r - 7, 0, Math.PI * 2); x.fillStyle = gr; x.fill();
@@ -828,9 +866,9 @@ function openSettings() {
     el('p.muted', { style: { fontSize: '.85rem', margin: '0 0 .4rem' } }, 'Oyunun dili. Çevirisi henüz olmayan yazılar Türkçe kalır.'),
     el('div.sk-section', {}, 'Oyun'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-      el('button.sk-btn', { onclick: async () => { await autosave(); toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
+      el('button.sk-btn', { onclick: async () => { if (await autosave()) toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
       el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında'),
-      el('button.sk-btn', { onclick: async () => { if (await choice('Ana menü', '<p>Sefer kaydedilip ana menüye dönülecek. Başka bir karakterle sürdürebilir ya da yeni bir sefere çıkabilirsin.</p>', [{ label: 'Kaydet ve ana menüye dön', primary: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { await autosave(); location.reload(); } } }, 'Ana menüye dön')),
+      el('button.sk-btn', { onclick: async () => { if (await choice('Ana menü', '<p>Sefer kaydedilip ana menüye dönülecek. Başka bir karakterle sürdürebilir ya da yeni bir sefere çıkabilirsin.</p>', [{ label: 'Kaydet ve ana menüye dön', primary: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { if (await autosave()) location.reload(); } } }, 'Ana menüye dön')),
     el('p.muted', { style: { fontSize: '.85rem', marginTop: '.6rem' } }, T('Yol: {name}. Bu karakterin tek kaydı var; savaşlardan, esaretten ve büyük kararlardan sonra kendiliğinden yazılır.', { name: T(DIFFICULTY[ctx.g.player.difficulty ?? 1].name) })),
   );
 }
@@ -838,10 +876,15 @@ function openSettings() {
 // keyboard
 addEventListener('keydown', e => {
   const g = ctx.g; if (!g?.player) return;
-  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.target?.matches?.('input,textarea,select,[contenteditable="true"]') || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === ' ' && e.target?.matches?.('button:focus-visible') && !ctx.scenic) return;
   if (document.querySelector('.battle-root, .sk-creator')) return;
   const k = e.key.toLowerCase();
-  if (e.key === 'F5') { e.preventDefault(); autosave().then(() => toast('Oyun kaydedildi.', 'good')); return; }
+  if (ctx.scenic) {
+    if (k === 'h' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); setScenic(false); }
+    return;
+  }
+  if (e.key === 'F5') { e.preventDefault(); autosave().then(ok => { if (ok) toast('Oyun kaydedildi.', 'good'); }); return; }
   // Tester's shortcut, only with ?dev=1 in the address: F9 grants the nearest town and some gold.
   if (e.key === 'F9' && /[?&]dev=1/.test(location.search)) {
     e.preventDefault();
@@ -893,6 +936,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape') openSettings();
   else if (k === 'f') centerOnParty();
   else if (k === 'm') toggleMapMode();
+  else if (k === 'h' && !e.ctrlKey && !e.metaKey) setScenic(true);
 });
 addEventListener('pointerdown', () => audio.init(), { once: true });
 

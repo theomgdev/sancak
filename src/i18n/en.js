@@ -1,6 +1,9 @@
 // English. Keys are the Turkish text exactly as it appears in the code; values are the English.
 // Keep the same {placeholders}. Tone: plain, a little old-fashioned, never cod-medieval.
 export default {
+  "Karakter (C)": "Character (C)",
+  "Seyir görünümü (H)": "Scenic view (H)",
+  "Haritaya dönmek için dokun veya Esc tuşuna bas": "Tap or press Esc to return to the map",
   "Gölgeleri kapat": "Disable shadows",
   "Gölgeleri aç": "Enable shadows",
   "Kırık Kemer": "Broken Arch",

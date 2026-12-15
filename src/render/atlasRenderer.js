@@ -521,7 +521,8 @@ export class AtlasRenderer {
       const r = { x0: it.sx - w / 2, x1: it.sx + w / 2, y0: it.sy - h, y1: it.sy };
       const must = it.cls.includes('is-player') || it.cls.includes('is-hover');
       const hit = placed.some(o => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
-      if (hit && !must) { it.visible = false; continue; }
+      const occluded = this.hudBounds && (r.y0 < this.hudBounds.top || r.y1 > this.hudBounds.bottom);
+      if ((hit || occluded) && !must) { it.visible = false; continue; }
       placed.push(r);
     }
     this.labels.sync(items);
