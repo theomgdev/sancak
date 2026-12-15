@@ -542,12 +542,14 @@ export function heirsOf(g, dead = playerHero(g)) {
   return c.members.map(id => g.heroes[id])
     .filter(x => x && x.alive && x.id !== dead.id && !x.prisonerOf && g.age(x) >= 16 && (kin(x) < 3 || !x.companionOf || x.spouse))
     .map(x => ({ h: x, kin: kin(x), word: word(x), age: Math.floor(g.age(x)) }))
-    .sort((a, b) => a.kin - b.kin || b.age - a.age);
+    .sort((a, b) => Number(b.h.id === g.player.successor) - Number(a.h.id === g.player.successor) || a.kin - b.kin || b.age - a.age);
 }
 
 export function succeed(g, sim, heir) {
   const dead = playerHero(g), c = playerClan(g), p = playerParty(g);
-  if (!heir || !c || !p) return false;
+  if (!heir || !c || !p || dead?.alive || !heirsOf(g, dead).some(x => x.h === heir)) return false;
+  delete g.player.successor;
+  delete heir.education;
   // the heir steps out of whatever role they held
   g.player.companions = g.player.companions.filter(id => id !== heir.id);
   for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === heir.id || g.player.roles[r] === dead?.id) g.player.roles[r] = null;

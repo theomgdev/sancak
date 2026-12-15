@@ -12,7 +12,8 @@ import {
 import { taxIncome, BUILDINGS as FIEF_B } from '../sim/fief.js';
 import * as CN from '../sim/council.js';
 const { LAWS, lawsOf } = CN;
-import { TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
+import { SCHOOLS, canStudy, teach, eligibleMatch, suitors, arrange, designate } from '../sim/dynasty.js';
+import { heirsOf, TIER_RENOWN, incomeBreakdown, wageBreakdown, partyLimit } from '../sim/player.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { lineageTree } from './lineage.js';
 import { TROOPS } from '../data/troops.js';
@@ -71,7 +72,7 @@ export function fiefUpkeep(s) {
 }
 
 export function openClan(ctx) { return withUI(() => clanNow(ctx)); }
-function clanNow(ctx) {
+function clanNow(ctx, initial = 0) {
   const g = ctx.g;
   if (!g.player || !g.clans[g.player.clan]) return noPlayerPanel('Hanedan', 'Henüz bir hanedanın yok. Adını tarihe yazdırmak için önce bir yol seç.');
   const c = g.clans[g.player.clan];
@@ -99,11 +100,59 @@ function clanNow(ctx) {
     { label: 'Üyeler', render: () => clanMembers(ctx, c, members) },
     { label: `Topraklar (${fiefs.length})`, render: () => clanFiefs(ctx, c, fiefs) },
     { label: 'Hazine', render: () => clanFinance(ctx, c) },
+    { label: 'Hane ve veraset', render: () => household(ctx, c, p) },
     { label: 'Soyağacı', render: () => E('div.rl-pane', {}, lineageTree(ctx, c, UI)) },
     { label: 'Hanedan arması', render: () => clanArms(ctx, c, h) },
-  ]);
+  ], initial);
   p.body.append(top, t.el);
   return p;
+}
+
+function household(ctx, c, panel) {
+  const { g } = ctx, root = E('div.rl-pane');
+  const heirList = heirsOf(g);
+  const redraw = () => {
+    ctx.refresh?.();
+    panel.close();
+    clanNow(ctx, 3);
+  };
+  const skill = s => TXr(SKILL_INDEX[s].name);
+  const course = x => TXr(x.name) + ' · ' + x.skills.map(skill).join(' / ');
+  async function train(h) {
+    const id = await UI.choice(h.name, 'Bir yıllık tahsil 120 altın. Her mevsim iki hüner de üçer puan artar. Ustanın öğreteceği 90 puanla sınırlı.',
+      [...Object.entries(SCHOOLS).map(([value, x]) => ({ label: course(x), value, disabled: g.player.gold < 120, tip: '120 altın gerekir.' })),
+       { label: 'Vazgeç', value: null }], { portrait: heroPortrait(g, h) });
+    if (id && teach(g, h, id)) redraw();
+  }
+  async function propose(h) {
+    const list = suitors(g, h);
+    const target = await UI.choice(h.name, list.length ? 'İki hane de razı. Nikâhtan sonra eş senin hanene katılır.' : 'Şimdilik uygun bir kısmet yok. Hanedanın itibarı ve dostları arttıkça yeniden sor.',
+      [...list.map(({ h: b, terms: t }) => ({ label: Tt('{name} ({age}) · {clan} · Başlık {fee} / Çeyiz {dowry}', { name: b.name, age: Math.floor(g.age(b)), clan: t.c.name, fee: t.fee, dowry: t.dowry }),
+        value: b, disabled: g.player.gold < t.fee, tip: 'Önce başlığın tamamı gerekir.' })), { label: 'Vazgeç', value: null }]);
+    if (!target) return;
+    const { terms } = list.find(x => x.h === target);
+    const ok = await UI.choice(target.name, E('p', {}, Tt('{a} ile {b} evlensin mi? Kesenden çeyizle birlikte net {net} altın eksilecek.', { a: h.name, b: target.name, net: terms.fee - terms.dowry })),
+      [{ label: 'Nikâh kıyılsın', value: true, primary: true }, { label: 'Vazgeç', value: false }], { portrait: heroPortrait(g, target, 120) });
+    if (ok && arrange(g, h, target)) redraw();
+  }
+  root.append(E('p.rl-note', {}, 'On altı yaşını dolduran hür aile üyeleri sancağı devralabilir. Veliaht ilk sıraya geçer. Son söz yine senindir.'));
+  const members = [g.heroes[g.player.heroId], ...heirList.map(x => x.h)];
+  for (const id of c.members) {
+    const h = g.heroes[id];
+    if (h?.alive && !members.includes(h) && !h.companionOf) members.push(h);
+  }
+  for (const h of members) {
+    const heir = heirList.find(x => x.h === h), ed = h.education;
+    const status = h.isPlayer ? 'Hanedan reisi' : h.prisonerOf ? 'Esir düştü' : h.id === g.player.successor ? 'Veliaht' : heir?.word || 'Hanedanından';
+    root.append(E('div.rl-kin', {}, heroPortrait(g, h, 64),
+      E('div', {}, E('b', {}, h.name + ' · ' + Math.floor(g.age(h))), E('div.gold', {}, status),
+        ed ? E('small', {}, course(SCHOOLS[ed.school]) + ' · ' + Tt('{n} mevsim kaldı', { n: ed.left })) : null),
+      E('div.rl-kin__actions', {},
+        heir && h.id !== g.player.successor ? E('button.sk-btn.small', { onclick: () => { if (designate(g, h)) redraw(); } }, 'Veliaht ilan et') : null,
+        canStudy(g, h) ? E('button.sk-btn.small', { onclick: () => train(h) }, 'Usta tut') : null,
+        eligibleMatch(g, h) ? E('button.sk-btn.small', { onclick: () => propose(h) }, 'Görücü gönder') : null)));
+  }
+  return root;
 }
 
 function memberCard(ctx, h) {

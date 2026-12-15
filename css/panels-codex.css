@@ -684,3 +684,6 @@
 .cx-mem__l { font-size: .86rem; line-height: 1.45; }
 .cx-mem__l.pos { color: #3f6b2a; }
 .cx-mem__l.neg { color: #8a2f1f; }
+
+.rl-kin { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:9px; border-bottom:1px solid #b8903e55; }
+.rl-kin__actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }

@@ -1,6 +1,27 @@
 // English. Keys are the Turkish text exactly as it appears in the code; values are the English.
 // Keep the same {placeholders}. Tone: plain, a little old-fashioned, never cod-medieval.
 export default {
+  "Hane ve veraset": "Household and succession",
+  "Divan kalemi": "Council chambers",
+  "Kervan yolu": "Caravan road",
+  "At meydanı": "Riding grounds",
+  "Darüşşifa": "House of healing",
+  "{name} için {fee} altın başlık verildi. Çeyiz sandığından {dowry} altın çıktı.": "The wedding gift for {name} cost {fee} gold. The dowry chest held {dowry} gold.",
+  "{name} bir yıllık tahsilini tamamladı.": "{name} has completed a year of study.",
+  "Bir yıllık tahsil 120 altın. Her mevsim iki hüner de üçer puan artar. Ustanın öğreteceği 90 puanla sınırlı.": "A year of tuition costs 120 gold. Both skills gain three points each season, up to 90.",
+  "120 altın gerekir.": "Requires 120 gold.",
+  "İki hane de razı. Nikâhtan sonra eş senin hanene katılır.": "Both households consent. The spouse will join your house.",
+  "Şimdilik uygun bir kısmet yok. Hanedanın itibarı ve dostları arttıkça yeniden sor.": "No suitable match yet. Try again as your house gains standing and friends.",
+  "{name} ({age}) · {clan} · Başlık {fee} / Çeyiz {dowry}": "{name} ({age}) · {clan} · Gift {fee} / Dowry {dowry}",
+  "Önce başlığın tamamı gerekir.": "You must provide the full wedding gift first.",
+  "{a} ile {b} evlensin mi? Kesenden çeyizle birlikte net {net} altın eksilecek.": "Shall {a} and {b} wed? After the dowry, the cost is {net} gold.",
+  "Nikâh kıyılsın": "Let them wed",
+  "On altı yaşını dolduran hür aile üyeleri sancağı devralabilir. Veliaht ilk sıraya geçer. Son söz yine senindir.": "Free family members of sixteen or more can inherit the banner. Your chosen heir stands first. The final word remains yours.",
+  "Veliaht": "Chosen heir",
+  "{n} mevsim kaldı": "{n} seasons left",
+  "Veliaht ilan et": "Name heir",
+  "Usta tut": "Hire tutor",
+  "Görücü gönder": "Send a matchmaker",
   // title
   'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan': 'Sword, trade and dynasty in a world without end',
   'Devam et: {name}': 'Continue: {name}',

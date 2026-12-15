@@ -1,3 +1,4 @@
+import { marry, mayWed } from '../sim/dynasty.js';
 // Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
 import { t as Tt, tx } from '../i18n/index.js';
 import { el, choice, toast, fmt, esc } from './ui.js';
@@ -268,7 +269,7 @@ export function ransomFor(g, h) { const c = g.clans[h.clan]; const mul = 1 + Mat
 
 // ------------------------------------------------------------------ courtship
 function canCourt(g, me, h) {
-  if (!h.alive || h.spouse || me.spouse || h.female === me.female) return false;
+  if (!mayWed(g, me, h)) return false;
   const a = g.age(h); if (a < 18 || a > 45) return false;
   if (h.clan === g.player.clan) return false;
   const c = g.clans[h.clan]; if (c && c.leader === h.id && isRuler(g, h)) return false;
@@ -310,24 +311,10 @@ async function courtship(ctx, h) {
   let pay = Math.max(200, price);
   if (r === 'b') { const disc = Math.min(0.6, (me.skills.charm || 0) / 400 + (perkEffects(g).persuasion || 0) * 0.5); pay = Math.round(pay * (1 - disc)); giveSkillXp(g, 'charm', 40); const r2 = await choice(head?.name || h.name, Tt('<p><i>“Peki, {p1} altın.”</i></p>', { p1: fmt(pay) }), [{ label: 'Anlaştık', value: 'y', primary: true, disabled: g.player.gold < pay }, { label: 'Vazgeç', value: 'n' }]); if (r2 !== 'y') return; }
   else if (r !== 'y') return;
+  if (!canCourt(g, me, h) || g.player.gold < pay) return;
   g.player.gold -= pay;
+  if (c) c.gold += pay;
   marry(g, me, h);
   toast(Tt('{p1} ile evlendin!', { p1: h.name }), 'family', null, { big: true });
 }
-export function marry(g, me, h) {
-  const oc = g.clans[h.clan];
-  if (oc) {
-    oc.members = oc.members.filter(m => m !== h.id);
-    if (oc.leader === h.id) {
-      const alive = oc.members.map(id => g.heroes[id]).filter(x => x && x.alive);
-      const heir = alive.find(x => g.age(x) >= 18) || alive[0] || null;
-      oc.leader = heir ? heir.id : null;
-    }
-  }
-  h.clan = g.player.clan; playerClan(g).members.push(h.id); me.spouse = h.id; h.spouse = me.id;
-  if (h.party) { const p = g.parties[h.party]; if (p) g.removeParty(p); h.party = null; }
-  h.companionOf = g.player.clan; g.player.companions.push(h.id); h.party = g.player.partyId; h.relation = 60;
-  if (oc && oc.leader) { const head = g.heroes[oc.leader]; if (head) changeRelation(g, head, 15); }
-  g.chronicle(Tt('{p1} ile {p2} evlendi. Düğün şenlikleri günlerce sürdü.', { p1: me.name, p2: h.name }));
-  addRenown(g, 20);
-}
+export { marry } from '../sim/dynasty.js';

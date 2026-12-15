@@ -288,6 +288,7 @@ function startGame(g) {
   ctx.map.focus(p.x, p.y, true); ctx.map.setZoom(150); ctx.map.follow(p.id);
   settDirty = true; ctx.paused = true; ctx.speed = 1;
   hud.build();
+  if (playerHero(g)?.alive === false) playerDied();
   audio.music('map', playerHero(g).culture);
   audio.ambience('map');
 }
@@ -467,11 +468,11 @@ function playerDied() {
       el('div', {}, el('p.sk-heir__epi', {}, Tt('{p1}, {p2} reisi, {p3} yaşında toprağa verildi.', { p1: dead.name, p2: TXm(c.name), p3: yrs })),
         el('p.muted', {}, Tt('{p1} gün süren bir yol · {p2} savaş, {p3} zafer · {p4} ün · {p5} toprak', { p1: st.days || 0, p2: st.battles || 0, p3: st.won || 0, p4: fmt(c.renown), p5: c.fiefs?.length || 0 })),
         el('p', {}, 'Ama bir hanedan tek bir canla ölmez. Sancağı kim devralacak?'))),
-    el('div.sk-heir__list', {}, ...heirs.slice(0, 6).map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
+    el('div.sk-heir__list', {}, ...heirs.map(({ h, word, age }) => el('button.sk-heir__card', { onclick: () => {
       if (!succeed(g, ctx.sim, h)) return;
       P.close(); recomputePower(g, h); ctx.map && ctx.map.follow && ctx.map.follow(g.player.partyId);
       toast(Tt('{p1} artık {p2} reisi.', { p1: h.name, p2: TXm(c.name) }), 'family', null, { big: true }); hud.refresh(); autosave();
-    } }, heroPortrait(h, 96), el('b', {}, h.name), el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
+    } }, heroPortrait(h, 96), el('b', {}, h.name), h.id === g.player.successor ? el('strong.gold', {}, 'Veliaht') : null, el('span', {}, Tt('{p1} · {p2} yaşında', { p1: word, p2: age })), el('div.sk-heir__sks', {}, ...skillsOf(h))))));
 }
 
 // ---------------------------------------------------------------------------------------------

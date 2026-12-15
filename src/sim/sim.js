@@ -1,6 +1,7 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { lenderDay } from './lender.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
+import { educationDay } from './dynasty.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
@@ -873,6 +874,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
+    if (g.player) educationDay(g);
     this.plagueDaily();
     if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); settlersDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
@@ -1192,11 +1194,15 @@ export class Sim {
       // births
       if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
         const sp = g.heroes[h.spouse];
-        if (sp && sp.alive && this.rng.chance(0.08 / 28)) h.pregnantUntil = g.day + 40;
+        if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(0.08 / 28)) {
+          h.pregnantUntil = g.day + 40;
+          h.childFather = sp.id;
+        }
       }
       if (h.pregnantUntil >= 0 && g.day >= h.pregnantUntil) {
         h.pregnantUntil = -1;
-        const father = g.heroes[h.spouse];
+        const father = g.heroes[h.childFather || h.spouse];
+        delete h.childFather;
         const female = this.rng.chance(0.5);
         const kid = g.makeHero(this.rng.fork(h.id + g.day), { culture: father?.culture || h.culture, female, age: 0, clan: father?.clan || h.clan, father: father?.id, mother: h.id });
         kid.genes = inheritGenes(this.rng, h.genes, father?.genes || h.genes, female);
