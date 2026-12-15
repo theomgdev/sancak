@@ -31,3 +31,16 @@ test('gratitude can be called in once', () => {
   assert.equal(f.gold, 1200);
   assert.ok(!canCallFavour(g, h));
 });
+test('a burned village is remembered by its name, in both tongues, old saves included', async () => {
+  const { MEMORY_KINDS, memoryLine } = await import('../src/sim/memory.js');
+  const { setLang } = await import('../src/i18n/index.js');
+  const k = MEMORY_KINDS.raided;
+  assert.equal(k.say('Kırkpınar'), 'Kırkpınar köyümü yaktın. Dumanını hâlâ görüyorum.');
+  assert.equal(k.say('Kırkpınar köyümü'), k.say('Kırkpınar'));   // an old save's place string
+  assert.equal(k.line('Kırkpınar'), 'Kırkpınar köyünü yaktın');
+  setLang('en');
+  try {
+    assert.equal(k.say('Kırkpınar köyümü'), 'You burned my village of Kırkpınar. I can still see the smoke.');
+    assert.doesNotMatch(memoryLine({ kind: 'raided', place: 'Kırkpınar köyümü', n: 1 }), /köy/);
+  } finally { setLang('tr'); }
+});

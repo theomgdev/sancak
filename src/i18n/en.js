@@ -7729,6 +7729,19 @@ export default {
   "Kollarını açmış, kapışmaya can atıyor.": "Arms spread wide, eager to grapple.",
   "Ellerini öne uzatmış, tutuş arıyor.": "Hands out front, hunting for a grip.",
   "Belini geride tutuyor, ellerini savuşturuyor.": "Hips held back, slapping your hands away.",
+  "<p>Bugün yeterince ter döktün. Kollar ağırlaştı, acemiler de dağılıyor. Yarın yine gel.</p>": "<p>You've sweated enough for today. Your arms are heavy and the recruits are drifting off. Come back tomorrow.</p>",
+  "<p>Yaraların henüz kapanmadı. Usta seni kuma sokmuyor: “Önce iyileş, sonra dövüşürsün.”</p>": "<p>Your wounds haven't closed yet. The master won't let you onto the sand: “Heal first, then fight.”</p>",
+  "<p>Kum serili meydanda birkaç acemi tahta kılıçlarla idman yapıyor. Bir tur dövüşmek ister misin?</p><p class=\"muted\">Günde bir kez.</p>": "<p>On the sanded yard a few recruits drill with wooden swords. Care for a bout?</p><p class=\"muted\">Once a day.</p>",
+  "Sabah girdiğin yoldan yine {p1} içine süzüldün.": "You slip into {p1} again by the way that worked this morning.",
+  "Muhafızlar bugün yüzünü gördü. Yarın yeniden dene.": "The guards saw your face today. Try again tomorrow.",
+  "<p>Zarı avucunda bir an fazla tuttun. Karşındaki bileğini yakalıyor: <i>“Hile!”</i> Masa ayağa kalkıyor; {p1} altın masada kalıyor, sen de kapının önünde.</p><p class=\"muted\">Bugün bu masaya yaklaşamazsın.</p>": "<p>You held the dice a moment too long. The player across grabs your wrist: <i>“Cheat!”</i> The whole table stands; {p1} gold stays on the board and you end up outside the door.</p><p class=\"muted\">You can't come near this table again today.</p>",
+  "<p class=\"muted\">Masadakiler birer birer kalkıyor. Bugün kimse seninle zar atmak istemiyor.</p>": "<p class=\"muted\">One by one the players get up. Nobody wants to throw dice with you today.</p>",
+  "<p>Zarcılar seni görünce kesesini koynuna sokuyor. <i>“Senin elin kirli. Bugün buraya oturma.”</i></p>": "<p>The dice players tuck their purses away when they see you. <i>“Your hands are dirty. Don't sit here today.”</i></p>",
+  "<p>Masadakiler seni görünce bakışlarını kaçırıyor. Bugün yeterince kazandın; kimse seninle zar atmak istemiyor.</p>": "<p>The players look away when they see you. You've won enough today; nobody wants to throw dice with you.</p>",
+  "{p1} köyümü yaktın. Dumanını hâlâ görüyorum.": "You burned my village of {p1}. I can still see the smoke.",
+  "Köyümü yaktın. Dumanını hâlâ görüyorum.": "You burned my village. I can still see the smoke.",
+  "{p1} köyünü yaktın": "You burned their village of {p1}",
+  "Köyünü yaktın": "You burned their village",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

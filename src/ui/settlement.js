@@ -122,8 +122,12 @@ async function gate(ctx, s) {
   if ((war || crime > 40) && !ownMine) {
     const rog = me.skills.roguery || 0;
     const dressed = attireSneak(g, me);
-    const opts = [{ label: Tt('Gizlice sız (Hilekârlık {p1})', { p1: rog }), value: 'sneak', tip: Tt('Kılığın şansını {p1}{p2} etkiliyor.{p3}', { p1: dressed >= 0 ? '+' : '', p2: dressed, p3: dressed < 0 ? ' Bu giysilerle kalabalığa karışmak zor.' : '' }) }];
-    if (!(g.player.disguisedUntil > g.day * 24 + g.hour)) for (const d of DISGUISES) opts.push({ label: Tt('{p1} giy ve kapıdan geç ({p2} altın)', { p1: d.name, p2: DISGUISE_COST }), value: 'disguise:' + d.id, disabled: g.player.gold < DISGUISE_COST, tip: Tt('{p1} Bir gün boyunca kimse sana dönüp bakmaz; pazarda da ucuza bakarlar. Bölüğün dışarıda bekler.', { p1: d.line }) });
+    // one try at a gate a day: the guards remember a face they turned away, and a way in that worked still works
+    const gate = (g.player.gateTry ||= {}), tried = gate[s.id]?.day === g.day ? gate[s.id] : null;
+    if (tried?.ok) { toast(Tt('Sabah girdiğin yoldan yine {p1} içine süzüldün.', { p1: s.name })); return true; }
+    const seen = tried ? Tt('Muhafızlar bugün yüzünü gördü. Yarın yeniden dene.') : '';
+    const opts = [{ label: Tt('Gizlice sız (Hilekârlık {p1})', { p1: rog }), value: 'sneak', disabled: !!tried, tip: seen || Tt('Kılığın şansını {p1}{p2} etkiliyor.{p3}', { p1: dressed >= 0 ? '+' : '', p2: dressed, p3: dressed < 0 ? ' Bu giysilerle kalabalığa karışmak zor.' : '' }) }];
+    if (!(g.player.disguisedUntil > g.day * 24 + g.hour)) for (const d of DISGUISES) opts.push({ label: Tt('{p1} giy ve kapıdan geç ({p2} altın)', { p1: d.name, p2: DISGUISE_COST }), value: 'disguise:' + d.id, disabled: !!tried || g.player.gold < DISGUISE_COST, tip: seen || Tt('{p1} Bir gün boyunca kimse sana dönüp bakmaz; pazarda da ucuza bakarlar. Bölüğün dışarıda bekler.', { p1: d.line }) });
     if (war && healthyCount(p) >= 10) opts.unshift({ label: Tt('{p1} kuşatmasını başlat', { p1: s.name }), value: 'siege', primary: true });
     opts.push({ label: 'Uzaklaş', value: 'leave' });
     const v = await choice(s.name, Tt('<p>{p1} kapıları sana kapalı. Burçlardaki okçular yayını gerdi{p2}.</p>', { p1: s.name, p2: war ? '; bu topraklarla savaştasın' : '; adın burada suçlu olarak biliniyor' }), opts, { portrait: shield(g, s.owner, 120) });
@@ -131,10 +135,11 @@ async function gate(ctx, s) {
     if (typeof v === 'string' && v.startsWith('disguise:')) {
       const d = DISGUISES.find(x => 'disguise:' + x.id === v); wearDisguise(g);
       const r = new RNG(hash(g.day, hashStr(s.id), 7)); giveSkillXp(g, 'roguery', 30);
-      if (r.int(0, 100) < 60 + rog * 0.3) { toast(Tt('{p1} içinde başını önüne eğip kapıdan geçtin. Kimse ikinci kez bakmadı.', { p1: d.name })); return true; }
+      const ok = r.int(0, 100) < 60 + rog * 0.3; gate[s.id] = { day: g.day, ok };
+      if (ok) { toast(Tt('{p1} içinde başını önüne eğip kapıdan geçtin. Kimse ikinci kez bakmadı.', { p1: d.name })); return true; }
       toast('Muhafız cüppenin altındaki kılıcı gördü! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false;
     }
-    if (v === 'sneak') { const r = new RNG(hash(g.day, hashStr(s.id))); giveSkillXp(g, 'roguery', 40); if (r.int(0, 100) < 30 + rog * 0.5 + dressed) { toast('Kalabalığa karışıp içeri süzüldün. Dikkatli ol.'); return true; } toast('Muhafızlar seni fark etti! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false; }
+    if (v === 'sneak') { const r = new RNG(hash(g.day, hashStr(s.id))); giveSkillXp(g, 'roguery', 40); const ok = r.int(0, 100) < 30 + rog * 0.5 + dressed; gate[s.id] = { day: g.day, ok }; if (ok) { toast('Kalabalığa karışıp içeri süzüldün. Dikkatli ol.'); return true; } toast('Muhafızlar seni fark etti! Kaçmak zorunda kaldın.', 'war'); me.hp = Math.max(10, me.hp - 15); return false; }
     return false;
   }
   return true;
@@ -593,8 +598,18 @@ async function bard(ctx, s) {
   if (g.player.gold >= 10) { g.player.gold -= 10; }
   await choice('Ozan', Tt('<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">{p1}</blockquote>{p2}', { p1: song, p2: pick.note || '' }), [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
 }
+// The table a day: a winner the town has had enough of, or a cheat it caught, finds no one to play with until tomorrow.
+const DICE_CAP = 250;
+function diceDay(g, s) {
+  const d = g.player.dice;
+  if (d && d.day === g.day && d.at === s.id) return d;
+  return (g.player.dice = { day: g.day, at: s.id, net: 0, rolls: 0, banned: false });
+}
 async function gamble(ctx, s) {
   const g = ctx.g;
+  const d = diceDay(g, s);
+  if (d.banned) return choice('Zar masası', '<p>Zarcılar seni görünce kesesini koynuna sokuyor. <i>“Senin elin kirli. Bugün buraya oturma.”</i></p>', [{ label: 'Peki', primary: true }]);
+  if (d.net >= DICE_CAP) return choice('Zar masası', '<p>Masadakiler seni görünce bakışlarını kaçırıyor. Bugün yeterince kazandın; kimse seninle zar atmak istemiyor.</p>', [{ label: 'Peki', primary: true }]);
   const stakes = [10, 50, 200].filter(x => x <= g.player.gold);
   if (!stakes.length) return choice('Zar masası', '<p><i>“Kesen boşsa masaya oturma, yolcu.”</i></p>', [{ label: 'Peki', primary: true }]);
   const v = await choice('Zar masası', '<p>Kemik zarlar tahta masada takırdıyor. Kural basit: üç zar at, yüksek atan kazanır. Hilekârlığın masanın kaderini değiştirebilir…</p>', [...stakes.map(x => ({ label: Tt('{p1} altınına oyna', { p1: x }), value: x })), { label: 'Kalk', value: 0 }]);
@@ -602,11 +617,19 @@ async function gamble(ctx, s) {
   const me = playerHero(g); const rng = new RNG(hash(Date.now() & 0xffff, g.day));
   const roll = () => rng.int(1, 6) + rng.int(1, 6) + rng.int(1, 6);
   let a = roll(), b = roll();
-  if (a <= b && rng.int(0, 300) < (me.skills.roguery || 0)) { a = Math.max(a, b + 1); }
-  giveSkillXp(g, 'roguery', 12);
+  const rog = me.skills.roguery || 0;
+  // a loaded throw: skill makes it likelier, and a sharp-eyed table catches some of them
+  let caught = false;
+  if (a <= b && rng.int(0, 300) < rog) { if (rng.int(0, 100) < Math.max(4, 30 - rog * 0.2)) caught = true; else a = Math.max(a, b + 1); }
+  if (d.rolls++ < 8) giveSkillXp(g, 'roguery', 12);
+  if (caught) {
+    d.banned = true; g.player.gold -= v; d.net -= v;
+    return choice('Zar masası', Tt('<p>Zarı avucunda bir an fazla tuttun. Karşındaki bileğini yakalıyor: <i>“Hile!”</i> Masa ayağa kalkıyor; {p1} altın masada kalıyor, sen de kapının önünde.</p><p class="muted">Bugün bu masaya yaklaşamazsın.</p>', { p1: v }), [{ label: 'Lanet olsun', primary: true }]);
+  }
   const win = a > b;
-  g.player.gold += win ? v : -v;
-  await choice('Zar masası', Tt('<p>Sen: <b>{p1}</b> · Rakip: <b>{p2}</b></p><p>{p3}</p>', { p1: a, p2: b, p3: win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v }) }), [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
+  g.player.gold += win ? v : -v; d.net += win ? v : -v;
+  const dry = d.net >= DICE_CAP;
+  await choice('Zar masası', Tt('<p>Sen: <b>{p1}</b> · Rakip: <b>{p2}</b></p><p>{p3}</p>', { p1: a, p2: b, p3: win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v }) }) + (dry ? Tt('<p class="muted">Masadakiler birer birer kalkıyor. Bugün kimse seninle zar atmak istemiyor.</p>') : ''), dry ? [{ label: 'Kalk', value: 'x', primary: true }] : [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
 }
 async function broker(ctx, s) {
   const g = ctx.g, p = playerParty(g);
@@ -646,9 +669,12 @@ async function arena(ctx, s) {
     if (g.player.lastTournament === s.id + ':' + Math.floor((g.day + (s.tournamentDay || 0)) / 21)) return choice('Münadi', '<p><i>“Bu turnuvada zaten yarıştın, yiğit. Bir dahakine!”</i></p>', [{ label: 'Peki', primary: true }]);
     const m = await import('./tournament.js'); return m.runTournament(ctx, s);
   }
-  const v = await choice('Er Meydanı', '<p>Kum serili meydanda birkaç acemi tahta kılıçlarla idman yapıyor. Bir tur dövüşmek ister misin?</p>', [{ label: 'İdman dövüşü (yetenek kazanırsın)', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
-  if (v !== 'y') return;
   const me = playerHero(g);
+  if (g.player.lastDrill === g.day) return choice('Er Meydanı', '<p>Bugün yeterince ter döktün. Kollar ağırlaştı, acemiler de dağılıyor. Yarın yine gel.</p>', [{ label: 'Peki', primary: true }]);
+  if (me.hp < 40) return choice('Er Meydanı', '<p>Yaraların henüz kapanmadı. Usta seni kuma sokmuyor: “Önce iyileş, sonra dövüşürsün.”</p>', [{ label: 'Peki', primary: true }]);
+  const v = await choice('Er Meydanı', '<p>Kum serili meydanda birkaç acemi tahta kılıçlarla idman yapıyor. Bir tur dövüşmek ister misin?</p><p class="muted">Günde bir kez.</p>', [{ label: 'İdman dövüşü (yetenek kazanırsın)', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
+  if (v !== 'y') return;
+  g.player.lastDrill = g.day;
   const wsk = ['oneHanded', 'twoHanded', 'polearm'].sort((a, b) => me.skills[b] - me.skills[a])[0];
   giveSkillXp(g, wsk, 120); giveSkillXp(g, 'athletics', 60); me.hp = Math.max(30, me.hp - 10);
   await choice('Er Meydanı', Tt('<p>Ter içinde kaldın, birkaç morluk kazandın. {p1} ve Atletizm yeteneklerin gelişti.</p>', { p1: skillTR(wsk) }), [{ label: 'Tamam', primary: true }]);
@@ -672,7 +698,7 @@ async function raidVillage(ctx, s) {
   addTrait(g, 'mercy', -5); await companionsJudge(ctx, 'raid');
   g.chronicle(Tt('{p1}, {p2} köyünü yağmaladı.', { p1: playerHero(g).name, p2: s.name }));
   if (spawnColumn(g, s)) toast(Tt('Yanmış evlerden kalanlar bohçalarını sırtlanıp yola düşüyor.'), 'info');
-  const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) { changeRelation(g, r, -10); remember(g, r, 'raided', s.name + ' köyümü'); } }
+  const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) { changeRelation(g, r, -10); remember(g, r, 'raided', s.name); } }
   await choice(Tt('{p1} yağmalandı', { p1: s.name }), Tt('<p>Ambarlar boşaltıldı, ahırlar yandı. {p1} altın ve {p2} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>', { p1: fmt(gold), p2: Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || Tt('birkaç parça eşya') }), [{ label: 'Devam', primary: true }]);
   ctx.refresh();
 }

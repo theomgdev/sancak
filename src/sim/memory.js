@@ -5,7 +5,7 @@
 import { t as Tt } from '../i18n/index.js';
 
 export const MEMORY_KINDS = {
-  raided: { w: -3, say: p => Tt('{p1} yaktın. Dumanını hâlâ görüyorum.', { p1: p || 'Köyümü' }), line: p => Tt('{p1} yaktın', { p1: p || 'Köyünü' }) },
+  raided: { w: -3, say: p => (p = villageName(p)) ? Tt('{p1} köyümü yaktın. Dumanını hâlâ görüyorum.', { p1: p }) : Tt('Köyümü yaktın. Dumanını hâlâ görüyorum.'), line: p => (p = villageName(p)) ? Tt('{p1} köyünü yaktın', { p1: p }) : Tt('Köyünü yaktın') },
   captured: { w: -2, say: () => 'Beni zincire vurduğun günü unutmadım.', line: () => 'Onu esir aldın' },
   defeated: { w: -1, say: () => 'Meydanda beni yendin. Bir daha olmayacak.', line: () => 'Onu savaşta yendin' },
   blackmail: { w: -3, say: () => 'Bana şantaj yapan adamla aynı sofraya oturuyorum. Ne günlere kaldık.', line: () => 'Ona şantaj yaptın' },
@@ -36,6 +36,8 @@ export function weightOf(g, h, m) {
   return k.w * (m.n || 1) * left;
 }
 
+// old saves kept the place as 'X köyümü'; the name alone is what we want now
+const villageName = p => (p || '').replace(/ köyümü$/, '');
 export function remember(g, h, kind, place) {
   if (!h || h.isPlayer || !MEMORY_KINDS[kind]) return;
   const list = (h.memories ||= []);
