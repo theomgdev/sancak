@@ -7,13 +7,18 @@ import { HEIGHT_SCALE, TerrainManager, SpatialIndex, makeFieldFn } from './terra
 import { VegetationManager } from './vegetation.js';
 import { SettlementLayer, settlementRadius } from './settlementMeshes.js';
 import { PartyLayer } from './parties.js';
+import { Streets } from './streets.js';
+import { SunShadows } from './sunShadows.js';
 import { SkyDome, WeatherSystem, skyState } from './sky.js';
 import { BridgeLayer } from './bridgeMeshes.js';
 import { PathOverlay, RoadsOverlay, RingFX, ParticleField, LabelLayer } from './overlays.js';
 import { featuresNear } from '../world/features.js';
 import { CameraRig, MIN_DIST, MAX_DIST } from './cameraRig.js';
 import { createCommonUniforms, createTerrainMaterial, createWaterMaterial } from './shaders.js';
-import { getAtlasTexture, disposeTextures } from './textures.js';
+import { Swifts } from './swifts.js';
+import { Lanes } from './lanes.js';
+import { Meadow } from './meadow.js';
+import { getAtlasTexture, disposeTextures, groundTexture } from './textures.js';
 import { hash01 } from '../core/rng.js';
 import { t as Tt } from '../i18n/index.js';
 
@@ -65,8 +70,11 @@ export class MapRenderer {
     // --- shared uniforms & materials
     this.U = createCommonUniforms();
     this.U.uHS.value = this.hs;
+    this.setShadows(opts.shadows ?? true);
     this.atlas = getAtlasTexture();
     this.terrainMat = createTerrainMaterial(this.U);
+    this.terrainMat.uniforms.uGround.value = groundTexture(world.seed);
+    this.streets = new Streets(this.terrainMat);
     this.waterMat = createWaterMaterial(this.U);
 
     // ground height in three.js Y (water surface at 0)
@@ -87,9 +95,12 @@ export class MapRenderer {
     this.settIndex = new SpatialIndex(128);
     this.fieldFn = makeFieldFn(this.settIndex);
     this.terrain.setAux(null, this.fieldFn, 'field');
+    this.lanes = new Lanes(this.terrainMat,(x,z)=>world.height(x,z));
     this.roads = new RoadsOverlay(this.scene, this.U, this.groundY);
     this.veg = new VegetationManager(world, this.scene, this.U, { heightScale: this.hs, density: opts.vegetationDensity ?? 1 });
     this.veg.setExclude(this._makeVegExclude());
+    if (!this.reducedMotion) this.swifts = new Swifts(this.scene);
+    this.meadow = new Meadow(this.scene, this.U, world.seed, this.reducedMotion);
     this.settlements = new SettlementLayer(this.scene, this.U, this.atlas, (x, y) => this.world.height(x, y), this.hs);
     this.bridges = new BridgeLayer(this.scene, this.U, this.atlas, world, this.hs);
     this.parties = new PartyLayer(this.scene, this.U, this.atlas, this.groundY);
@@ -160,7 +171,9 @@ export class MapRenderer {
   setBridges(ids, patrons) { try { this.bridges.setOut(ids, patrons); } catch (err) { console.warn('[MapRenderer] bridges', err); } }
   setSettlements(list) {
     const arr = Array.isArray(list) ? list.filter((s) => s && s.id != null && Number.isFinite(+s.x) && Number.isFinite(+s.y)) : [];
+    this.lanes.setSites(arr);
     this._settlementList = arr;
+    this.meadow.key = null;
     const rects = this.settlements.setList(arr);
     try { this.bridges.setSites(arr); } catch (err) { console.warn('[MapRenderer] bridges', err); }
     // spatial index for fields & vegetation exclusion
@@ -172,7 +185,7 @@ export class MapRenderer {
 
   setParties(list) { this._partyList = Array.isArray(list) ? list : []; this.parties.setList(this._partyList); }
   setPath(points) { this.path.set(points); }
-  setRoads(polylines) { this.roads.set(polylines); this.veg.setExclude(this._makeVegExclude()); }
+  setRoads(polylines) { this.meadow.key = null; this.roads.set(polylines); this.veg.setExclude(this._makeVegExclude()); }
 
   setRealmTint(fn, strength = 0.6) {
     this._tintStrength = clamp(Number.isFinite(+strength) ? +strength : 0.6, 0, 1);
@@ -217,8 +230,12 @@ export class MapRenderer {
     cam.getWorldDirection(this._camDir);
     this.terrain.update(camPos, target, range, this.rig.targetY, deadline, this._camDir);
     const windAngle = Math.atan2(this.U.uWind.value.y, this.U.uWind.value.x);
-    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, target);
+    this.settlements.update(Math.max(deadline, now() + 0.5), camPos, windAngle, { x: target.x, y: target.y, zoom: dist });
+    this.lanes.update(target, dist);
+    this.streets.update(this.settlements, target, dist);
+    this.swifts?.update(this.time, this.streets, dist, this.U);
     this.veg.update(cam, target, dist, deadline);
+    this.meadow.update(this.terrain,target,dist,this.settIndex,this.roads);
     this.parties.update(dt, dist);
     this.bridges.update(camPos);
     if (this.roads.mesh) this.roads.update(dist);
@@ -257,8 +274,18 @@ export class MapRenderer {
     this.stats.frameMs = now() - t0;
   }
 
+  setShadows(enabled) {
+    this.shadows?.dispose();
+    this.shadows = enabled && this.renderer ? new SunShadows(this.U, this.canvas.clientWidth <= 800 ? 1024 : 2048) : null;
+  }
+
   render() {
     if (!this.renderer || this._disposed) return;
+    if (this.shadows) {
+      const rev = this.settlements.emitterVersion + ':' + this.bridges.version + ':' +
+        this.terrain.revision + ':' + this.veg.meshes[0].instanceMatrix.version;
+      this.shadows.update(this.renderer, this.scene, this.rig, this.time, rev);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -290,9 +317,15 @@ export class MapRenderer {
     this._disposed = true;
     if (this._onResize && typeof window !== 'undefined') window.removeEventListener('resize', this._onResize);
     this.rig.detach();
+    this.shadows?.dispose();
     this.terrain.dispose(); this.veg.dispose(); this.settlements.dispose(); this.parties.dispose(); this.bridges.dispose();
     this.path.dispose(); this.roads.dispose(); this.rings.dispose(); this.particles.dispose();
     this.weather.dispose(); this.sky.dispose(); this.labels.dispose();
+    this.streets.dispose();
+    this.lanes.dispose();
+    this.meadow.dispose();
+    this.swifts?.dispose();
+    this.terrainMat.uniforms.uGround.value.dispose();
     this.terrainMat.dispose(); this.waterMat.dispose();
     if (this.renderer) {
       const gl = this.renderer.getContext && this.renderer.getContext();
@@ -313,7 +346,7 @@ export class MapRenderer {
       const near = idx.query(x, y, 20);
       for (const s of near) { if (Math.hypot(x - s.x, y - s.y) < s.r + 1.0) return true; }
       if (field) { const f = field(x, y); if (f > 0.3 && hash01(Math.floor(x * 3), Math.floor(y * 3), seed, 77) > 0.05) return true; }
-      if (roads && roads.distance(x, y) < 1.5) return true;
+      if (this.lanes.contains(x,y) || (roads && roads.distance(x, y) < 1.5)) return true;
       if (world.bridgeOn && world.height(x, y) < 8.5 && world.bridgeOn(x, y, 2.6)) return true; // keep the bridgeheads clear
       return false;
     };
@@ -476,9 +509,9 @@ export class MapRenderer {
     const placed = [];
     const items = [];
     const padX = 4, padY = 3;
-    const minY = 74, maxY = Math.max(minY + 40, h - 76), minX = 28, maxX = Math.max(minX + 40, w - 28);
+    const minY = (this.hudBounds?.top ?? 74) + 23, maxY = (this.hudBounds?.bottom ?? h - 66) - 5, minX = 28, maxX = Math.max(minX + 40, w - 28);
     for (const it of raw) {
-      if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < minX || it.sx > maxX)) continue;
+      if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < Math.max(minX,it.bw*.5) || it.sx > Math.min(maxX,w-it.bw*.5))) continue;
       const x0 = it.sx - it.bw * 0.5 - padX, x1 = it.sx + it.bw * 0.5 + padX;
       const y0 = it.sy - it.bh - padY, y1 = it.sy + padY;
       let hit = false;

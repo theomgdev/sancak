@@ -33,6 +33,7 @@ export class Game {
     this.quests = [];
     this.listeners = {};
     this.rng = new RNG(hash(seed, 4242));
+    this.simRng = new RNG(hash(seed, 999));
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { for (const fn of this.listeners[ev] || []) try { fn(data); } catch (e) { console.error(e); } }
@@ -118,6 +119,7 @@ export class Game {
     for (const s of [...towns, ...castles, ...villages, ...hideouts]) {
       const st = this.makeSettlement(s, rng, k);
       this.settlements[st.id] = st;
+      this._sgrid = null;
       if (st.kind === 'town' || st.kind === 'castle') fiefs.push(st);
     }
     // bind villages to nearest fief of same realm
@@ -267,6 +269,10 @@ export class Game {
   setOwner(settlement, clan, initial = false) {
     const prev = settlement.owner && this.clans[settlement.owner];
     if (prev) prev.fiefs = prev.fiefs.filter(f => f !== settlement.id);
+    if (settlement.revolt && settlement.revolt.owner !== clan.id) {
+      delete settlement.revolt;
+      settlement.truceUntil = this.day + 42;
+    }
     settlement.owner = clan.id; clan.fiefs.push(settlement.id);
     for (const vid of settlement.villages || []) {
       const v = this.settlements[vid]; if (!v) continue;
@@ -387,8 +393,8 @@ export class Game {
   settlementsNear(x, y, r, kinds = null) {
     const out = [];
     const C = 128;
-    if (!this._sgrid || this._sgridN !== Object.keys(this.settlements).length) {
-      this._sgrid = new Map(); this._sgridN = Object.keys(this.settlements).length;
+    if (!this._sgrid) {
+      this._sgrid = new Map();
       for (const s of Object.values(this.settlements)) { const k = Math.floor(s.x / C) + ',' + Math.floor(s.y / C); let a = this._sgrid.get(k); if (!a) this._sgrid.set(k, a = []); a.push(s); }
     }
     const i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((y - r) / C), j1 = Math.floor((y + r) / C);

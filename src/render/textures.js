@@ -275,3 +275,49 @@ export function disposeTextures() {
   _colorBannerCache.clear();
   if (_soft) { _soft.dispose(); _soft = null; }
 }
+
+
+// A seamless relief tile. Scatter short curved stalks in clumps and press
+// pebbles into a second channel. Pack the two derivatives for raking light.
+// Averaging the signed slopes through the mip chain prevents distant shimmer.
+export function groundTexture(seed) {
+  const size = 256, rng = new RNG(seed ^ 0x59637);
+  const h = new Float32Array(size*size), stones = new Float32Array(h.length);
+  const at = (x,y) => (x & 255) + ((y & 255) << 8);
+  for (let i=0; i<h.length; i++) h[i] = rng.float(-.16,.16);
+  for (let k=0; k<2300; k++) {
+    const x = rng.int(0,255), y = rng.int(0,255), a = rng.float(-1.7,1.7);
+    for (let j=0; j<4; j++) {
+      const r = rng.float(2,8), angle = a + j*.54, z = rng.float(.12,.52);
+      for (let t=0; t<=r; t++) {
+        const u = x + Math.cos(angle)*t + t*t*.038, v = y + Math.sin(angle)*t;
+        h[at(Math.round(u),Math.round(v))] += z * (.45 + t/r);
+      }
+    }
+  }
+  for (let k=0; k<570; k++) {
+    const x = rng.int(0,255), y = rng.int(0,255), r = rng.float(.9,3.6);
+    for (let i=-4;i<=4;i++) for (let j=-4;j<=4;j++) {
+      const d = 1 - (i*i + 1.6*j*j)/(r*r);
+      if (d > 0) {
+        stones[at(x+i,y+j)] = Math.sqrt(d);
+        h[at(x+i,y+j)] += d * .8;
+      }
+    }
+  }
+  const data = new Uint8ClampedArray(h.length*4);
+  for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+    const i = at(x,y);
+    data[i*4] = 128 + 125 * (h[at(x-1,y)] - h[at(x+1,y)]);
+    data[i*4+1] = 128 + 125 * (h[at(x,y-1)] - h[at(x,y+1)]);
+    data[i*4+2] = 100 + 125 * h[i];
+    data[i*4+3] = 255 * stones[i];
+  }
+  const tex = new THREE.DataTexture(new Uint8Array(data.buffer),size,size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}

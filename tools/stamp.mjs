@@ -15,5 +15,7 @@ const tag = '<script type="importmap">' + JSON.stringify({ imports }) + '</scrip
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const re = /<script type="importmap">[\s\S]*?<\/script>/;
 const out = re.test(html) ? html.replace(re, tag) : html.replace(/(<script type="module")/, tag + '\n$1');
-writeFileSync(join(root, 'index.html'), out);
+const stamped = out.replace(/((?:css\/[\w-]+\.css|src\/main\.js))\?v=[\da-f]+/g, (_, path) =>
+  path + '?v=' + parseInt(createHash('sha1').update(readFileSync(join(root, path))).digest('hex').slice(0, 10), 16));
+writeFileSync(join(root, 'index.html'), stamped);
 console.log('import map: ' + files.length + ' modules');

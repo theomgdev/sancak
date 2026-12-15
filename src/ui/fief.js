@@ -213,7 +213,7 @@ function garrisonTab(ctx, s, changed) {
         } else {
           t.count -= n; s.garrison = s.garrison.filter(x => x.count > 0);
           addTroops(p, t.id, n, 0, moveXp);
-          if (troopCount(p) > partyLimit(g)) toast('Bölük sınırı aşıldı; hız ve moral düşebilir.', 'war');
+          if (troopCount(p) > partyLimit(g, ctx.sim).total) toast('Bölük sınırı aşıldı; hız ve moral düşebilir.', 'war');
         }
         changed();
       };
@@ -226,7 +226,7 @@ function garrisonTab(ctx, s, changed) {
     }
     return box;
   };
-  cols.append(list(Tt('Bölüğün ({p1} sağlam)', { p1: fmt(healthyCount(p)) }) + ` · ${fmt(troopCount(p))}/${fmt(partyLimit(g))}`, p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${garCap})`, s.garrison, 'take'));
+  cols.append(list(Tt('Bölüğün ({p1} sağlam)', { p1: fmt(healthyCount(p)) }) + ` · ${fmt(troopCount(p))}/${fmt(partyLimit(g, ctx.sim).total)}`, p.troops.filter(t => TROOPS[t.id]), 'drop'), list(`${s.name} garnizonu (${fmt(F.garrisonCount(s))} / ${garCap})`, s.garrison, 'take'));
   root.append(cols);
   let wage = 0; for (const t of s.garrison) wage += t.count * (TROOPS[t.id]?.wage || 1) * 0.5;
   root.append(el('p.muted', {}, Tt('Garnizonun günlük ücreti: {p1} altın (sahra ücretinin yarısı). Kışla her gün yeni asker yazar; talim meydanı onları yükseltir.', { p1: fmt(wage) })));

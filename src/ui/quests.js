@@ -140,7 +140,7 @@ export async function offerQuest(ctx, giver) {
   let roomShort = 0;
   if (q.kind === 'train_militia') {
     extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
-    const room = Math.max(0, partyLimit(g) - troopCount(playerParty(g)));
+    const room = Math.max(0, partyLimit(g, ctx.sim).total - troopCount(playerParty(g)));
     if (room < q.count) { roomShort = q.count - room; extra.push(Tt('Bölüğünde {p1} kişilik boş yer gerek.', { p1: q.count })); }
   }
   const acceptOpts = roomShort

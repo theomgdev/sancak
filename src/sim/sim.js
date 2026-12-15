@@ -1,10 +1,12 @@
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { lenderDay } from './lender.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
+import { revoltDay } from './unrest.js';
+import { educationDay } from './dynasty.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
-import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
+import { hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX, VILLAGE_TYPE_INDEX, seasonPriceMul } from '../data/goods.js';
 import { autoResolve, battleWeather } from './combat.js';
@@ -38,7 +40,7 @@ import { perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
 export class Sim {
   constructor(game) {
     this.g = game; this.pf = new PathFinder(game.world);
-    this.rng = new RNG(hash(game.seed, 999));
+    this.rng = game.simRng;
     this.hourAcc = 0; this.aiCursor = 0;
     this.paused = false;
     for (const s of Object.values(game.settlements || {})) if (s.kind !== 'village') ensureFief(s);
@@ -182,6 +184,10 @@ export class Sim {
       if (!s) return;
       if (p.kind === 'player') { this.interrupt = { type: 'arrive', settlement: s.id }; return; }
       this.aiArriveSettlement(p, s);
+    }
+    if (t.type === 'legend' && p.kind === 'player') {
+      p.target = null;
+      this.interrupt = { type: 'legend', id: t.id };
     }
     if (t.type === 'point' && p.kind === 'player') { p.target = null; }
   }
@@ -873,6 +879,7 @@ export class Sim {
     this.lordsDaily();
     this.politics();
     this.life();
+    if (g.player) educationDay(g);
     this.plagueDaily();
     if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); settlersDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
@@ -961,6 +968,7 @@ export class Sim {
         fiefDay(this, s, { foodShort: 0 });
         const c = g.clans[s.owner]; if (c) { if (c.id !== g.player?.clan) c.gold += taxIncome(g, s).total; c.influence += 0.5; }
       }
+      if (g.player && (s.kind === 'town' || s.kind === 'castle')) revoltDay(this, s);
       if (s.kind === 'village') { const c = g.clans[s.owner]; if (c) c.gold += Math.round(s.hearth * 0.05); }
     }
   }
@@ -1101,7 +1109,11 @@ export class Sim {
     // prisoners held by AI parties: escape over time
     for (const h of Object.values(g.heroes)) {
       if (!h.prisonerOf || h.prisonerOf === 'player') continue;
-      if (!g.parties[h.prisonerOf] || this.rng.chance(0.04)) { h.prisonerOf = null; }
+      const captor = g.parties[h.prisonerOf];
+      if (!captor || this.rng.chance(0.04)) {
+        if (captor?.heroPrisoners) captor.heroPrisoners = captor.heroPrisoners.filter(id => id !== h.id);
+        h.prisonerOf = null;
+      }
     }
   }
   upgradeStack(p, t) {
@@ -1192,11 +1204,15 @@ export class Sim {
       // births
       if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
         const sp = g.heroes[h.spouse];
-        if (sp && sp.alive && this.rng.chance(0.08 / 28)) h.pregnantUntil = g.day + 40;
+        if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(0.08 / 28)) {
+          h.pregnantUntil = g.day + 40;
+          h.childFather = sp.id;
+        }
       }
       if (h.pregnantUntil >= 0 && g.day >= h.pregnantUntil) {
         h.pregnantUntil = -1;
-        const father = g.heroes[h.spouse];
+        const father = g.heroes[h.childFather || h.spouse];
+        delete h.childFather;
         const female = this.rng.chance(0.5);
         const kid = g.makeHero(this.rng.fork(h.id + g.day), { culture: father?.culture || h.culture, female, age: 0, clan: father?.clan || h.clan, father: father?.id, mother: h.id });
         kid.genes = inheritGenes(this.rng, h.genes, father?.genes || h.genes, female);
@@ -1238,12 +1254,20 @@ export class Sim {
   }
   killHero(h, cause) {
     const g = this.g;
+    if (!h.alive) return;
+    if (h.id === g.player?.successor) delete g.player.successor;
+    if (h.prisonerOf === 'player') g.player.prisonerHeroes = g.player.prisonerHeroes.filter(id=>id!==h.id);
+    const captor = g.parties[h.prisonerOf];
+    if (captor?.heroPrisoners) captor.heroPrisoners = captor.heroPrisoners.filter(id=>id!==h.id);
+    h.prisonerOf = null;
     h.alive = false; h.deathDay = g.day; h.deathCause = cause;
     if (h.party) { const p = g.parties[h.party]; if (p && p.kind === 'lord') this.disband(p); }
     if (h.spouse) { const s = g.heroes[h.spouse]; if (s) s.spouse = null; }
     const c = g.clans[h.clan];
     let logged = false;
-    if (c && c.leader === h.id) {
+    // The player names an heir after death. An AI coronation here would
+    // announce a different ruler before the succession screen opens.
+    if (c && c.leader === h.id && h.id !== g.player?.heroId) {
       const living = c.members.map(id => g.heroes[id]).filter(x => x && x.alive).sort((a, b) => g.age(b) - g.age(a));
       const adults = living.filter(x => g.age(x) >= 16);
       const pool = adults.length ? adults : living; // QA-033: fall back to oldest living minor heir if no adult exists

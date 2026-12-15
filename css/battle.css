@@ -291,6 +291,20 @@
   .battle-root .bt-cdesc { font-size: 11.5px; }
   .battle-root .bt-chronicle { width: 250px; }
 }
+@media (min-width: 901px) {
+  .battle-root .bt-bottom { grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; }
+  .battle-root .bt-tactics { flex-wrap: nowrap; align-items: stretch; gap: clamp(4px, .6vw, 10px); }
+  .battle-root .bt-card { min-width: 0; overflow-wrap: anywhere; }
+  .battle-root .bt-rec { max-width: calc(100% - 31px); font-size: 9px; line-height: 1.05; }
+  .battle-root .is-rec .bt-icon { margin-top: 9px; height: 21px; }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .battle-root .bt-bottom { padding-inline: 9px; }
+  .battle-root .bt-card { padding-inline: 10px; }
+  .battle-root .bt-cname { font-size: 15px; letter-spacing: .02em; }
+  .battle-root .bt-actions { min-width: 0; width: 166px; }
+  .battle-root .bt-actions button { min-width: 0; padding-inline: 8px; font-size: 14px; }
+}
 @media (max-width: 900px) {
   .battle-root .bt-top { grid-template-columns: 1fr 1fr; }
   .battle-root .bt-mid { grid-column: 1 / -1; grid-row: 2; }

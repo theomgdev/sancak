@@ -5,11 +5,11 @@
 import * as THREE from '../vendor/three.module.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const MIN_DIST = 25, MAX_DIST = 1500;
+export const MIN_DIST = 16, MAX_DIST = 1500;
 
 // Pitch (radians above horizontal) for a zoom distance: tilted when close, steep when far.
 export function pitchForDist(d) {
-  const t = clamp(Math.log(d / MIN_DIST) / Math.log(MAX_DIST / MIN_DIST), 0, 1);
+  const t = clamp(Math.log(d / 25) / Math.log(MAX_DIST / 25), 0, 1);
   return 0.58 + (1.18 - 0.58) * Math.pow(t, 0.8);
 }
 

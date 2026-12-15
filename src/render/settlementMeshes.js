@@ -2,6 +2,7 @@
 // buildSettlementArrays() is pure (Node-testable): it returns merged vertex arrays plus
 // particle emitters (chimney smoke, fires, torch glows) and banner anchors in local space.
 
+import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { RNG, hashStr, hash } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
@@ -62,6 +63,17 @@ function windowsOn(b, P, w, h, d, count = 2) {
   }
   b.setAnim(0, -1, 0, 0);
 }
+function timberFront(b,P,w,h,d) {
+  b.setRect(ATLAS.timber).setColor(mulColor(P.wood,.68));
+  b.box(0,h-.08,0,w+.07,.105,d+.07);
+  for (const side of [-1,1]) {
+    b.box(w*.48*side,0,d*.5,.065,h,.05);
+    b.box(w*.48*side,0,-d*.5,.065,h,.05);
+  }
+  b.setRect(ATLAS.ashlar).setColor(P.stone);
+  b.box(0,-.08,0,w+.06,.22,d+.06,1.3);
+}
+
 function door(b, P, h, d) { b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.7)); b.box(0, 0, d / 2 + 0.01, 0.24, Math.min(0.42, h * 0.7), 0.04, 2); }
 
 function wallMat(P, matName) {
@@ -87,6 +99,7 @@ const HOUSES = {
     b.setRect(roofRect(S.roof)).setColor(rc);
     const steep = S.roof === 'thatch' ? 0.85 : 0.62;
     b.gable(0, h, 0, w, d, d * steep, S.roof === 'thatch' ? 0.18 : 0.12, 1.4);
+    timberFront(b,P,w,h,d);
     windowsOn(b, P, w, h, d, w > 1.1 ? 2 : 1); door(b, P, h, d);
     if (rng.chance(0.55)) { b.setRect(ATLAS.stone).setColor(P.stone); const cx = w * 0.28; b.box(cx, h, d * 0.12, 0.18, d * steep * 0.9, 0.18, 2); out.smoke(cx, h + d * steep * 0.9 + 0.05, d * 0.12); }
     return h + d * steep;
@@ -95,6 +108,7 @@ const HOUSES = {
     const h = 0.7 + rng.next() * 0.5;
     b.setRect(ATLAS.plaster).setColor(mixColor(P.plaster, L('#e8c9a0'), rng.next() * 0.6)); b.box(0, -below, 0, w, h + below, d, 1.2);
     b.setRect(ATLAS.tile).setColor(rng.pick(P.roofs.tile)); b.hip(0, h, 0, w, d, d * 0.38, 0.14, 1.5);
+    timberFront(b,P,w,h,d);
     windowsOn(b, P, w, h, d, 2); door(b, P, h, d);
     if (rng.chance(0.3)) out.smoke(w * 0.25, h + d * 0.3, 0);
     return h + d * 0.38;
@@ -118,11 +132,21 @@ const HOUSES = {
   yurt(b, P, S, rng, w, d, below, out) {
     const r = 0.42 + w * 0.22, h = 0.42;
     const felt = rng.pick(P.roofs.felt);
-    b.setRect(ATLAS.felt).setColor(felt); b.cylinder(0, -below, 0, r, r, h + below, 10, false, false, 1.5);
+    b.setRect(ATLAS.felt).setColor(mulColor(felt,.89+w*.08)); b.cylinder(0, -below, 0, r, r, h + below, 10, false, false, 1.5);
     b.setColor(mulColor(felt, 0.94)); b.cone(0, h, 0, r * 1.04, r * 0.62, 10, 1.5);
     b.setRect(null).setColor(rng.pick(P.accent)); b.cylinder(0, h * 0.62, 0, r * 1.01, r * 1.01, 0.07, 10, false);
+    b.setColor(P.accent[1]); b.cylinder(0,h*.13,0,r*1.016,r*1.016,.047,10,false);
+    // Roof cords lie on the felt. A woven door flap faces the street.
+    b.setColor(mulColor(P.wood,.7));
+    for (let i=0; i<10; i++) {
+      b.push().rotateY(i*TAU/10);
+      b.tri([r*1.05,h,-.012],[.08,h+r*.59,0],[r*1.05,h,.012]);
+      b.pop();
+    }
     b.setColor(mulColor(P.wood, 0.8)); b.cylinder(0, h + r * 0.55, 0, 0.1, 0.1, 0.08, 6, true);
     b.setRect(ATLAS.wood).setColor(rng.pick(P.accent)); b.box(0, 0, r - 0.02, 0.22, 0.32, 0.06, 2);
+    b.setRect(ATLAS.cloth).setColor(P.accent[1]).box(0,.27,r+.03,.29,.07,.065);
+    b.setRect(null).setColor(P.window).setAnim(1).box(0,.05,r+.014,.14,.23,.025).setAnim();
     out.smoke(0, h + r * 0.62, 0);
     return h + r * 0.62;
   },
@@ -142,7 +166,9 @@ const HOUSES = {
     const r = 0.45 + w * 0.2, h = 0.5;
     b.setRect(ATLAS.stone).setColor(mulColor(P.stone, 0.9 + rng.next() * 0.2)); b.cylinder(0, -below, 0, r, r, h + below, 9, false, false, 1.4);
     b.setRect(ATLAS.thatch).setColor(rng.pick(P.roofs.thatch)); b.cone(0, h - 0.04, 0, r * 1.2, r * 1.25, 9, 1.4);
+    b.setRect(ATLAS.timber).setColor(P.wood).cylinder(0,h-.1,0,r*1.09,r*1.09,.085,9,false);
     door(b, P, h, r * 2 - 0.05);
+    b.setRect(null).setColor(P.window).setAnim(1).box(r*.72,h*.32,r*.68,.14,.18,.07).setAnim();
     out.smoke(0, h + r * 1.2, 0);
     return h + r * 1.25;
   },
@@ -189,6 +215,14 @@ function tower(b, P, S, x, z, gy, h, r, below, out, roofed = true) {
   const base = gy - below;
   if (S.tower === 'woodbox') {
     b.setRect(ATLAS.logs).setColor(mulColor(P.wood, 0.9)); b.box(x, base, z, r * 1.6, h + below, r * 1.6, 1.4);
+    b.setRect(ATLAS.wood).setColor(mulColor(P.wood,.62));
+    for (const y of [.22,h*.65,h-.33]) b.box(x,gy+y,z,r*1.74,.12,r*1.74);
+    for (let k=0;k<4;k++) {
+      b.push().translate(x,gy,z).rotateY(k*TAU/4);
+      b.setRect(null).setColor(P.dark).setAnim(1).box(0,h*.7,r*.81,r*.49,.31,.06).setAnim();
+      b.setRect(ATLAS.timber).setColor(P.wood).box(-r*.78,0,r*.78,.13,h,.13);
+      b.pop();
+    }
     b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.75)); b.box(x, gy + h, z, r * 1.9, 0.12, r * 1.9, 1.5);
     b.setRect(roofRect(S.roof === 'felt' ? 'thatch' : S.roof)).setColor(P.roofs[S.roof === 'felt' ? 'thatch' : S.roof][0]);
     b.hip(x, gy + h + 0.4, z, r * 2.0, r * 2.0, r * 1.2, 0.05, 1.5);
@@ -210,9 +244,18 @@ function tower(b, P, S, x, z, gy, h, r, below, out, roofed = true) {
   }
   b.cylinder(x, base, z, r * 1.05, r, h + below, 10, true, false, 0.9);
   b.cylinder(x, gy + h - 0.05, z, r * 1.12, r * 1.12, 0.22, 10, true, false, 1);
+  b.setRect(ATLAS.ashlar).setColor(mulColor(cc,.78));
+  b.cylinder(x,gy-.28,z,r*1.22,r*1.04,.84,10);
+  b.cylinder(x,gy+h*.55,z,r*1.09,r*1.06,.13,10);
+  for (let i=0;i<6;i++) {
+    b.push().translate(x,gy,z).rotateY(i*TAU/6);
+    b.setRect(null).setColor(P.dark).setAnim(1).box(0,h*.71,r,.105,.37,r*.13).setAnim();
+    b.pop();
+  }
   if (roofed) {
     b.setRect(roofRect(S.roof === 'thatch' ? 'slate' : S.roof)).setColor(S.roof === 'thatch' ? P.roofs.slate[0] : (P.roofs[S.roof] || P.roofs.slate)[0]);
     b.cone(x, gy + h + 0.17, z, r * 1.22, r * 2.2, 10, 1.5);
+    b.setRect(ATLAS.copper).setColor(L('#bb964a')).cylinder(x,gy+h+.1+r*2.16,z,.073,.024,.27,6);
   }
   out.glow(x, gy + h + 0.2, z, 0.9);
   return gy + h + (roofed ? r * 2.4 : 0.3);
@@ -244,7 +287,10 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.setRect(null).setColor(L('#e6dcc4'));
       for (let k = -2; k <= 2; k++) b.cylinder(x + k * 0.55 * s, gy, z + 1.3 * s, 0.07, 0.07, 1.4 * s, 6, true); // colonnade
       b.setRect(ATLAS.tile).setColor(P.roofs.tile[1]); b.box(x, gy + 1.4 * s, z + 1.3 * s, 2.8 * s, 0.1, 0.5 * s, 1.5);
+      b.push().translate(x,gy,z);
       windowsOn(b, P, 3.0 * s, 1.9 * s, 2.4 * s, 4);
+      door(b,P,1.9*s,2.4*s);
+      b.pop();
       bx = x + 1.0 * s; bz = z - 0.5 * s; top = gy + 4.1 * s; break;
     }
     case 'citadel': {
@@ -272,9 +318,29 @@ function keep(b, P, S, rng, x, z, gy, scale, below, out) {
       b.setRect(null).setColor(P.accent[0]); b.cylinder(x, gy + 0.55 * s, z, r * 1.01, r * 1.01, 0.14, 14, false);
       b.setColor(P.accent[1]); b.cylinder(x, gy + 0.25 * s, z, r * 1.01, r * 1.01, 0.08, 14, false);
       b.setRect(ATLAS.copper).setColor(L(S.dome || '#c9a14a')); b.dome(x, gy + 0.9 * s + r * 0.68, z, 0.28 * s, 8, 3, 1);
-      // watchtower beside
-      b.setRect(ATLAS.wood).setColor(P.wood); b.box(x + 2.0 * s, gy - below, z - 0.6 * s, 0.7 * s, 3.2 * s + below, 0.7 * s, 1.5);
-      b.box(x + 2.0 * s, gy + 3.2 * s, z - 0.6 * s, 1.0 * s, 0.1, 1.0 * s, 1.5);
+      // Timber frame with a shaded lookout and lashed cross braces.
+      b.push().translate(x+2*s,gy,z-.6*s);
+      b.setRect(ATLAS.wood).setColor(P.wood);
+      for (const ax of [-1,1]) for (const az of [-1,1]) b.box(ax*.348*s,-below,az*.348*s,.106*s,3.32*s+below,.106*s);
+      for (const y of [.13,1.43,2.76]) b.box(0,y*s,0,.87*s,.13*s,.87*s);
+      b.box(0,2.7*s,0,1.05*s,.11*s,1.05*s);
+      b.setColor(mulColor(P.wood,.72));
+      for(let k=0;k<4;k++) {
+        b.push().rotateY(k*Math.PI/2);
+        for(const h of [.8,2.13]) for(const dir of [-1,1]) {
+          b.push().translate(0,h*s,(.37+dir*.023)*s).rotateZ(dir*.49);
+          b.box(0,-.71*s,0,.061*s,1.42*s,.055*s);
+          b.pop();
+        }
+        b.box(0,2.83*s,.45*s,1*s,.18*s,.064*s);
+        b.pop();
+      }
+      b.setRect(null).setColor(P.accent[0]).box(0,3.21*s,0,1.03*s,.09*s,1.03*s);
+      b.pop();
+      b.setRect(ATLAS.wood).setColor(P.wood).box(x,gy,z+1.48*s,.57*s,.84*s,.11*s);
+      b.setRect(null).setColor(L('#291811')).box(x,gy,z+1.54*s,.42*s,.76*s,.025*s);
+      b.setRect(ATLAS.felt).setColor(P.accent[0]).box(x,gy+.8*s,z+1.66*s,.77*s,.055*s,.47*s);
+      out.glow(x,gy+.62*s,z+1.65*s,.88);
       b.setRect(ATLAS.felt).setColor(L('#d8c9a8')); b.cone(x + 2.0 * s, gy + 3.3 * s, z - 0.6 * s, 0.7 * s, 0.6 * s, 6, 1);
       out.smoke(x, gy + 0.9 * s + r * 0.7, z);
       bx = x + 2.0 * s; bz = z - 0.6 * s; top = gy + 3.9 * s; break;
@@ -479,12 +545,53 @@ function stakes(b, P, x, z, ground, ang, w, d) {
   b.push().translate(x, ground(x, z) + 0.18, z).rotateY(ang); b.box(0, 0, -d / 2, w, 0.012, 0.012); b.box(0, 0, d / 2, w, 0.012, 0.012); b.pop();
 }
 
+// Beyond the readable scale retain the skyline, palette and gate massing.
+// Never populate the entire infinite map with full-detail window geometry.
+export function settlementDetail(kind, distance, previous) {
+  const town = kind === 'town', castle = kind === 'castle';
+  const full = town ? 335 : castle ? 245 : 190;
+  const far = town ? 2650 : castle ? 1520 : 880;
+  if (distance > far * (previous ? 1.15 : 1)) return 0;
+  return distance < full * (previous === 2 ? 1.24 : 1) ? 2 : 1;
+}
+
+function skyline(b, P, S, kind, radius, rng, ground) {
+  const fort = kind === 'town' || kind === 'castle';
+  if (fort) {
+    b.setRect(S.wall === 'palisade' ? ATLAS.logs : ATLAS.ashlar);
+    b.setColor(S.wall === 'palisade' ? P.wood : P.stone);
+    b.cylinder(0,-.55,0,radius,radius,1.75,12);
+  }
+  const count = fort ? 14 : 5, w = fort ? radius*.32 : 1.25;
+  for (let i=0; i<count; i++) {
+    const a = i*2.4, r = Math.sqrt(i/count) * radius * .82;
+    const x = r*Math.cos(a), z = r*Math.sin(a);
+    const y = fort ? 1.1 : ground(x,z), h = i===0 && fort ? 2.4 : rng.float(.6,1.15);
+    b.setRect(ATLAS.stone).setColor(S.house === 'yurt' ? P.roofs.felt[0] : P.stone);
+    b.cylinder(x,y-.4,z,w*.4,w*.4,h+.4,5,false);
+    b.setRect(roofRect(S.roof)).setColor(rng.pick(P.roofs[S.roof]));
+    b.cone(x,y+h,z,w*.5,S.roof === 'flat' ? .12 : w*.38,5);
+  }
+}
+
+const siteSeed = desc => hashStr(String(desc.id ?? `${desc.x},${desc.y}`)) ^ hash(Math.round(desc.x || 0), Math.round(desc.y || 0));
+function townOutline(rng, radius) {
+  const first = rng.next()*TAU, sides = Math.round(11 + radius*.9);
+  return { first, sides, gate: first + Math.PI/sides };
+}
+// Road planners can align with the actual gate before any roofs are built.
+export function townBearing(desc) {
+  const rng = new RNG(siteSeed(desc));
+  palette(CULTURES[desc.culture] ? desc.culture : 'west', rng);
+  return townOutline(rng, settlementRadius('town',desc.size)).gate;
+}
+
 export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const kind = desc.kind || 'village';
   const culture = CULTURES[desc.culture] ? desc.culture : 'west';
   const S = STYLES[culture];
   const size = clamp(Number.isFinite(desc.size) ? desc.size : 0.5, 0, 1);
-  const seed = hashStr(String(desc.id ?? `${desc.x},${desc.y}`)) ^ hash(Math.round(desc.x || 0), Math.round(desc.y || 0));
+  const seed = siteSeed(desc);
   const rng = new RNG(seed);
   const P = palette(culture, rng);
   const sx = Number(desc.x) || 0, sy = Number(desc.y) || 0;
@@ -514,15 +621,42 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     if ([[0, 0], [-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].some(([ox, oz]) => unbuildable(lx + ox * ca + oz * sa, lz - ox * sa + oz * ca))) return 0;
     for (const [ox, oz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) gmin = Math.min(gmin, ground(lx + ox * ca + oz * sa, lz - ox * sa + oz * ca));
     const below = gc - gmin + 0.25;
+    const shape = hash(seed, Math.round(lx*13), Math.round(lz*13));
+    const loft = kind==='town' && (style==='hip' || style==='gable' || style==='flat') && shape%4===0;
+    const lift = loft ? .53 : 0;
+    const localY = y => gc + lift + y;
     const localOut = {
-      smoke: (x, y, z) => out.smoke(lx + x * ca + z * sa, gc + y, lz - x * sa + z * ca),
-      glow: (x, y, z, s) => out.glow(lx + x * ca + z * sa, gc + y, lz - x * sa + z * ca, s),
-      fire: (x, y, z, s) => out.fire(lx + x * ca + z * sa, gc + y, lz - x * sa + z * ca, s),
-      ember: (x, y, z) => out.ember(lx + x * ca + z * sa, gc + y, lz - x * sa + z * ca),
+      smoke: (x, y, z) => (kind !== 'town' || shape%5 < 2) && out.smoke(lx + x * ca + z * sa, localY(y), lz - x * sa + z * ca),
+      glow: (x, y, z, s) => out.glow(lx + x * ca + z * sa, localY(y), lz - x * sa + z * ca, s),
+      fire: (x, y, z, s) => out.fire(lx + x * ca + z * sa, localY(y), lz - x * sa + z * ca, s),
+      ember: (x, y, z) => out.ember(lx + x * ca + z * sa, localY(y), lz - x * sa + z * ca),
     };
     b.push().translate(lx, gc, lz).rotateY(ang);
-    const top = (HOUSES[style] || HOUSES.gable)(b, P, S, rng, w, d, below, localOut);
+    if (loft) {
+      b.setRect(ATLAS.ashlar).setColor(P.stone).box(0,-below,0,w*.92,below+lift,d*.92);
+      door(b,P,.54,d*.92);
+      b.translate(0,lift,0);
+    }
+    const houseStyle = style === 'round' && shape%5===0 ? 'gable' : style;
+    const top = lift + (HOUSES[houseStyle] || HOUSES.gable)(b, P, S, rng, w, d, loft ? .04 : below, localOut);
     b.pop();
+    if ((shape % 8) < 2) {
+      // Fruit trees and cypresses in the courtyards, clear of the door.
+      const x = lx - ca*w*.5 - sa*d*.56, z = lz + sa*w*.5 - ca*d*.56, y = ground(x,z);
+      if (!unbuildable(x,z)) {
+        const tall = shape%2 === 1;
+        b.setColor(P.wood).setRect(ATLAS.wood).cylinder(x,y-.25,z,.055,.04,1,5,false);
+        b.setRect(null).setColor(L(tall?'#274535':'#5f762b')).blob(x,y+(tall?1.17:.89),z,tall ? .21 : .42,tall ? .97 : .51,tall ? .22 : .39,1,shape%29);
+        if (!tall) {
+          b.setColor(L('#536929')).blob(x+.21,y+.78,z+.17,.29,.32,.25,0);
+          b.setColor(L('#7a8932')).blob(x-.12,y+1.13,z+.09,.35,.29,.28,0);
+          for (let i=0;i<5;i++) {
+            const a=i*2.4;
+            b.setColor(L(i%2?'#c86524':'#cda336')).blob(x+.411*Math.cos(a),y+.85+i*.025,z+.38*Math.sin(a),.055,.055,.055,0);
+          }
+        }
+      }
+    }
     houses.push({ x: lx, z: lz, y: gc, top: gc + top, r: Math.max(w, d) * 0.6 });
     return top;
   };
@@ -530,17 +664,19 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const occupied = [];
   const free = (x, z, r) => occupied.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + r) ** 2);
   const occupy = (x, z, r) => occupied.push({ x, z, r });
-  let top = 1, radius = settlementRadius(kind, size);
+  let top = 1, radius = settlementRadius(kind, size), gate = null;
   const banner = (x, z, gy, h, w = 0.9, fh = 0.6) => {
     b.setRect(null).setColor(L('#3a2c1e')); b.cylinder(x, gy, z, 0.045, 0.035, h, 5, true);
     b.setColor(L('#c9a14a')); b.blob(x, gy + h + 0.03, z, 0.07, 0.07, 0.07, 0);
     banners.push({ x: x + 0.04, y: gy + h - 0.05, z, w, h: fh });
   };
 
-  if (kind === 'town') {
+  if (desc.coarse && (kind === 'town' || kind === 'castle' || kind === 'village')) {
+    skyline(b, P, S, kind, radius, rng, ground);
+    top = kind === 'village' ? 1.8 : 4.5;
+  } else if (kind === 'town') {
     const R = radius;
-    const gateA = rng.next() * TAU;
-    const nSeg = Math.round(11 + R * 0.9);
+    const {first: gateA, sides: nSeg, gate: bearing} = townOutline(rng,R);
     const wallH = 1.6 + size * 0.7;
     const pts = [];
     for (let k = 0; k < nSeg; k++) { const a = gateA + (k / nSeg) * TAU; const r = R * (0.93 + rng.next() * 0.12); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
@@ -574,12 +710,23 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     const plazaR = 1.6 + size * 1.2;
     b.setRect(ATLAS.cobble).setColor(P.cobble); b.cylinder(0, -0.5, 0, plazaR, plazaR, 0.56, 14, true, false, 0.8);
     occupy(0, 0, plazaR + 0.2);
-    // market stalls
-    for (let k = 0; k < 5 + Math.round(size * 4); k++) {
-      const a = rng.next() * TAU, r = plazaR * (0.5 + rng.next() * 0.35), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const g = ground(x, z);
-      b.setRect(ATLAS.wood).setColor(P.wood); b.box(x, g, z, 0.5, 0.3, 0.35, 2);
-      b.setRect(ATLAS.cloth).setColor(rng.pick(P.accent)); b.push().translate(x, g + 0.5, z).rotateY(a); b.gable(0, 0, 0, 0.6, 0.45, 0.16, 0.02, 2); b.pop();
+    // Stalls share the plaza rim with a clear centre for the fountain.
+    const stalls = 5 + Math.round(size * 4);
+    for (let k = 0; k < stalls; k++) {
+      const a = gateA + (k+.5+rng.float(-.09,.09))*TAU/stalls;
+      const r = plazaR * rng.float(.61,.8), x = Math.cos(a)*r, z = Math.sin(a)*r;
+      b.push().translate(x,.07,z).rotateY(-a-Math.PI/2);
+      b.setRect(ATLAS.wood).setColor(P.wood).box(0,0,0,.64,.23,.38,2);
+      for (const side of [-1,1]) b.box(side*.31,0,-.1,.05,.59,.06);
+      const fabric = rng.pick(P.accent);
+      for (let j=-2; j<=2; j++) {
+        b.setRect(ATLAS.cloth).setColor(j%2 ? P.plaster : fabric);
+        b.push().translate(j*.15,.53,0).rotateX(.23).box(0,0,0,.15,.04,.63); b.pop();
+        b.box(j*.15,.38,.3,.15,.11,.025);
+        b.setRect(null).setColor(L(k%2?'#b85327':'#d3a148')).blob(j*.112,.26,.09,.076,.069,.07,0);
+      }
+      b.pop();
+      if (k%2===0) out.glow(x,.59,z,.43);
     }
     if (S.house === 'flat' || S.house === 'hip') { well(b, P, 0, 0, ground(0, 0), 0.6); }
     // keep (back side, opposite the gate)
@@ -599,7 +746,8 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     // houses in rings, leaving a street from the gate to the plaza
     const want = Math.round(28 + size * 70);
     let placed = 0;
-    const gx = Math.cos(gateA + Math.PI / nSeg), gz = Math.sin(gateA + Math.PI / nSeg);
+    gate = bearing;
+    const gx = Math.cos(gate), gz = Math.sin(gate);
     for (let ring = plazaR + 1.0; ring < R - 1.0 && placed < want; ring += 1.35) {
       const n = Math.floor(TAU * ring / 1.35);
       const off = rng.next() * TAU;
@@ -759,6 +907,45 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     // small owner banner on a pole by the well
     banner(0.7, 0.3, ground(0.7, 0.3), 1.3, 0.55, 0.38);
     radius = R + 2;
+  } else if (kind === 'shrine') {
+    // Octagonal kümbet on a stepped plinth, turquoise eaves and a brass finial.
+    b.setRect(ATLAS.ashlar).setColor(L('#cbb288'));
+    for (let i=0; i<3; i++) b.cylinder(0,-.54+i*.15,0,1.8-i*.15,1.8-i*.15,.65,8);
+    b.cylinder(0,.4,0,1.22,1.22,1.63,8,true,false,1,.3927);
+    b.setRect(null).setColor(L('#33251d')).box(0,.4,1.14,.52,.98,.05);
+    b.setRect(ATLAS.copper).setColor(L('#328679'));
+    b.cylinder(0,1.8,0,1.3,1.3,.19,8);
+    b.cone(0,2,0,1.5,1.46,8);
+    b.setRect(null).setColor(L('#e5bb57')).blob(0,3.49,0,.105,.18,.105,0);
+    for (const x of [-1.8,1.8]) {
+      b.setColor(L('#234532')).blob(x,ground(x,-1)+1.3,-1,.33,1.72,.33,1);
+    }
+    out.glow(0,1,1.23,.45);
+    top = 3.7;
+  } else if (kind === 'ruin') {
+    b.setRect(ATLAS.ashlar);
+    for (let k=0; k<7; k++) {
+      const x = (k%3-1)*1.45, z = (Math.floor(k/3)-1)*1.5;
+      const n = k<2 ? 6 : rng.int(1,5);
+      for (let i=0; i<n; i++) {
+        b.setColor(L(i%2 ? '#af9167' : '#c7ac86')).box(x,ground(x,z)-.3+i*.43,z,.6,.45,.62);
+      }
+    }
+    b.setColor(L('#d4bc92')).box(-.72,2.28,-1.5,2.26,.35,.8);
+    for (let i=0; i<16; i++) {
+      const x = rng.float(-2,2), z = rng.float(-1,2);
+      b.push().translate(x,ground(x,z)-.1,z).rotateY(i).box(0,0,0,.47,.27,.3); b.pop();
+    }
+    top = 2.8;
+  } else if (kind === 'cave') {
+    b.setRect(ATLAS.stone);
+    for (let i=0; i<13; i++) {
+      const a = i * Math.PI/12;
+      b.setColor(L(i%3 ? '#756c5c' : '#968976')).blob(Math.cos(a)*1.58, Math.sin(a)*1.84, -.35, .91,1.14,1.5,1);
+    }
+    b.setRect(null).setColor(L('#241e18')).blob(0,.32,0,1.18,1.27,.5,1);
+    campfire(b,P,0,1.55,ground(0,1.55),out);
+    top = 3;
   } else { // hideout
     const g = ground(0, 0);
     const cloth = [L('#6b5a40'), L('#5a4a36'), L('#7a6a4a'), L('#4a3c2c')];
@@ -807,7 +994,8 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
       out.ember(h.x, h.top, h.z);
     }
   }
-  return { arrays: b.arrays(), emitters, banners, radius, top, baseY, triCount: b.triCount, houses: houses.length };
+  const plan = houses.length ? { radius: settlementRadius(kind,size), gate, houses, lamps: emitters } : null;
+  return { arrays: b.arrays(), emitters, banners, radius, top, baseY, triCount: b.triCount, houses: houses.length, plan };
 }
 
 // Runs the generator to completion (pure, synchronous).
@@ -854,13 +1042,13 @@ export class SettlementLayer {
       if (!e) {
         e = { id, desc: d, sig: null, group: new THREE.Group(), mesh: null, mat: null, banners: [], pending: null, emitters: [], radius: settlementRadius(d.kind, d.size), top: 2, baseY: 0, bannerKey: null };
         e.group.name = 'settlement:' + id;
-        this.group.add(e.group);
         this.entries.set(id, e);
       }
       const prev = e.desc;
       e.desc = d;
-      if (e.sig !== sig && (!e.pending || e.pending.sig !== sig)) {
-        e.pending = { sig, gen: settlementGen(d, this.heightFn, this.hs), desc: d };
+      if (e.desired !== sig) {
+        e.desired = sig;
+        e.pending = null;
         const r = settlementRadius(d.kind, d.size) + 40;
         rects.push([+d.x - r, +d.y - r, +d.x + r, +d.y + r]);
         if (prev && prev !== d && (prev.x !== d.x || prev.y !== d.y)) { const pr = settlementRadius(prev.kind, prev.size) + 40; rects.push([prev.x - pr, prev.y - pr, prev.x + pr, prev.y + pr]); }
@@ -895,19 +1083,22 @@ export class SettlementLayer {
   }
   _finish(e, res) {
     const d = e.pending.desc;
+    if (!e.group.parent) this.group.add(e.group);
     if (e.mesh) { e.group.remove(e.mesh); e.mesh.geometry.dispose(); }
-    for (const bm of e.banners) { e.group.remove(bm); bm.geometry && bm.geometry.dispose(); }
+    for (const bm of e.banners) e.group.remove(bm); // shared bannerGeometry cache
     e.banners = [];
     const geo = arraysToGeometry(res.arrays);
     if (!e.mat) e.mat = createObjectMaterial(this.U, this.atlas);
     e.mat.uniforms.uBurn.value = d.raided ? 0.65 : 0;
     e.mesh = new THREE.Mesh(geo, e.mat);
+    e.mesh.layers.enable(SUN_LAYER);
     e.mesh.userData.settlementId = e.id;
     e.group.add(e.mesh);
     e.group.position.set(+d.x, res.baseY, +d.y);
     e.group.updateMatrixWorld(true);
     e.radius = res.radius; e.top = res.top; e.baseY = res.baseY;
     e.emitters = res.emitters;
+    e.plan = res.plan;
     if (res.banners.length) {
       if (!e.bannerMat) { const tex = this._bannerTex(d); e.bannerMat = createBannerMaterial(this.U, tex, hexToLinear(d.ownerColor || '#7a1f1f'), 1); }
       for (const a of res.banners) {
@@ -917,6 +1108,7 @@ export class SettlementLayer {
       }
       this._updateBannerMaterial(e);
     }
+    e.detail = e.pending.detail;
     e.sig = e.pending.sig;
     e.pending = null;
     this.emitterVersion++;
@@ -926,8 +1118,26 @@ export class SettlementLayer {
     const fx = focusPos ? focusPos.x : camPos.x;
     const fz = focusPos ? focusPos.y : camPos.z;
     const pend = [];
-    for (const e of this.entries.values()) if (e.pending) {
+    const zoom = focusPos?.zoom ?? Math.hypot(camPos.x-fx,camPos.z-fz,camPos.y);
+    for (const e of this.entries.values()) {
       const dist = Math.hypot(e.desc.x - fx, e.desc.y - fz);
+      const detail = settlementDetail(e.desc.kind, Math.max(dist, zoom*.8), e.detail);
+      if (!detail) {
+        e.pending = null;
+        if (e.mesh) {
+          this._dispose(e);
+          e.group.clear();
+          e.mesh = e.mat = e.bannerMat = e.sig = null;
+          e.emitters = []; e.detail = 0; e.plan = null;
+          this.emitterVersion++;
+        }
+        continue;
+      }
+      if (e.detail === detail && e.sig === e.desired) { e.pending = null; continue; }
+      if (!e.pending || e.pending.detail !== detail) {
+        const d = detail === 1 ? { ...e.desc, coarse: true } : e.desc;
+        e.pending = { sig: e.desired, gen: settlementGen(d, this.heightFn, this.hs), desc: d, detail };
+      }
       const bias = e.desc.kind === 'town' ? 0.72 : e.desc.kind === 'castle' ? 0.85 : 1.0;
       pend.push([dist * bias, e]);
     }
@@ -941,7 +1151,7 @@ export class SettlementLayer {
         do { r = e.pending.gen.next(); } while (!r.done && now() < deadline);
       } catch (err) {
         console.warn('[MapRenderer] settlement build failed', e.id, err);
-        e.sig = e.pending.sig; e.pending = null; continue;
+        e.detail = e.pending.detail; e.sig = e.pending.sig; e.pending = null; continue;
       }
       if (r && r.done) this._finish(e, r.value);
       else break;
@@ -989,7 +1199,6 @@ export class SettlementLayer {
   pendingCount() { let n = 0; for (const e of this.entries.values()) if (e.pending) n++; return n; }
   _dispose(e) {
     if (e.mesh) e.mesh.geometry.dispose();
-    for (const bm of e.banners) bm.geometry && bm.geometry.dispose();
     e.banners = [];
     if (e.mat) e.mat.dispose();
     if (e.bannerMat) e.bannerMat.dispose();

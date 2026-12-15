@@ -1,7 +1,7 @@
 // Coarse-grid A* over the infinite terrain, with a cached speed field.
 const CELL = 8;
 export class PathFinder {
-  constructor(world) { this.world = world; this.cache = new Map(); this.hcache = new Map(); this.bcache = new Map(); }
+  constructor(world) { this.world = world; this.cache = new Map(); this.banks = new Set(); this.hcache = new Map(); this.bcache = new Map(); }
   // biome on the same coarse grid, cached
   biomeAt(x, y) {
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), k = ci * 1000003 + cj;
@@ -23,25 +23,32 @@ export class PathFinder {
     return (h1 - h0) / CELL;
   }
   cellSpeed(ci, cj) {
-    if (this._bv !== this.world.bridgeVersion) { this._bv = this.world.bridgeVersion; this.cache.clear(); } // a bridge fell or was mended
+    if (this._bv !== this.world.bridgeVersion) { this._bv = this.world.bridgeVersion; this.cache.clear(); this.banks.clear(); } // a bridge fell or was mended
     const k = ci * 1000003 + cj;
     let v = this.cache.get(k);
     if (v === undefined) {
       const x = (ci + 0.5) * CELL, y = (cj + 0.5) * CELL;
       v = this.world.speedAt(x, y);
-      if (this.cache.size > 400000) this.cache.clear();
+      if (this.cache.size > 400000) { this.cache.clear(); this.banks.clear(); }
+      if (this.world.riverValue?.(x, y) < 0.044) this.banks.add(k);
       this.cache.set(k, v);
     }
     return v;
   }
-  speedAt(x, y) { return this.cellSpeed(Math.floor(x / CELL), Math.floor(y / CELL)); }
+  speedAt(x, y) {
+    const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+    const v = this.cellSpeed(i, j);
+    // A narrow crossing can share a routing cell with dry ground. Sample
+    // movement on the actual deck or river while keeping A* on its cheap grid.
+    return this.banks.has(i * 1000003 + j) ? this.world.speedAt(x, y) : v;
+  }
   // Straight segment clear of water?
   clearLine(x0, y0, x1, y1) {
     if (this.speedAt(x1, y1) < 0.3) return false;
     const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / CELL);
     for (let i = 1; i <= n; i++) {
       const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-      if (this.speedAt(x, y) < 0.3) return false;
+      if (this.cellSpeed(Math.floor(x / CELL), Math.floor(y / CELL)) < 0.3) return false;
     }
     return true;
   }
@@ -64,11 +71,15 @@ export class PathFinder {
     let n = 0, bestK = key(sx, sy), bestH = h(sx, sy);
     const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     while (open.size && n++ < maxNodes) {
-      const [, ci, cj] = open.pop();
+      const [score, ci, cj] = open.pop();
       const ck = key(ci, cj);
       if (ci === gx && cj === gy) { bestK = ck; break; }
       const gc = g.get(ck);
-      const hh = h(ci, cj); if (hh < bestH) { bestH = hh; bestK = ck; }
+      const hh = h(ci, cj);
+      // A better route can enqueue the same cell twice. Do not expand
+      // superseded entries, but retain the same bounded search horizon.
+      if (score > gc + hh) continue;
+      if (hh < bestH) { bestH = hh; bestK = ck; }
       for (const [di, dj, c] of NB) {
         const ni = ci + di, nj = cj + dj;
         const sp = this.cellSpeed(ni, nj); if (sp <= 0) continue;
@@ -86,8 +97,8 @@ export class PathFinder {
     // string pulling
     const out = []; let cx = x0, cy = y0, i = 0;
     while (i < pts.length) {
-      let j = pts.length - 1;
-      while (j > i && !(j - i < 24 && this.clearLine(cx, cy, pts[j][0], pts[j][1]))) j--;
+      let j = Math.min(pts.length - 1, i + 23);
+      while (j > i && !this.clearLine(cx, cy, pts[j][0], pts[j][1])) j--;
       out.push(pts[j]); cx = pts[j][0]; cy = pts[j][1]; i = j + 1;
     }
     const fallback = this.cellSpeed(gx, gy) > 0 ? goalPt : [x0, y0];

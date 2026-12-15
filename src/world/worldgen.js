@@ -62,6 +62,8 @@ export class World {
     this.bridgesOut = new Set(); this.bridgeVersion = 0; // sites whose bridge a flood has carried away (set from the game)
     this._realmCache = new Map();
     this._siteCache = new Map();
+    // Direct-mapped tile cache. Tags prevent distant cells colliding on long voyages.
+    this._riverGradients = new Float64Array(256 * 256 * 3);
   }
 
   // --- terrain -----------------------------------------------------------
@@ -76,13 +78,32 @@ export class World {
     let h = cont * 30 + det * 7 + mmask * ridge * ridge * 55;
     return h;
   }
-  riverValue(x, y) {
+  signedRiver(x, y) {
     const wx = x + this.nW.fbm(x / 600 - 50, y / 600 + 50, 3) * 140;
     const wy = y + this.nW.fbm(x / 600 + 77, y / 600 + 13, 3) * 140;
-    return Math.abs(this.nR.fbm(wx / 1700, wy / 1700, 3));
+    return this.nR.fbm(wx / 1700, wy / 1700, 3);
   }
-  height(x, y) {
-    const h = this.naturalHeight(x, y);
+  riverValue(x, y) { return Math.abs(this.signedRiver(x, y)); }
+  // Approximate world-space river distance from the local rate of change.
+  // Bilinear interpolation keeps the width continuous across cache cells.
+  riverGradient(i, j) {
+    const key = ((i & 255) + ((j & 255) << 8)) * 3, cache = this._riverGradients;
+    if (cache[key] === i && cache[key+1] === j && cache[key+2]) return cache[key+2];
+    const x = i * 24, y = j * 24;
+    const dx = this.signedRiver(x+14,y) - this.signedRiver(x-14,y);
+    const dy = this.signedRiver(x,y+14) - this.signedRiver(x,y-14);
+    const value = Math.hypot(dx,dy) / 28;
+    cache[key] = i; cache[key+1] = j; cache[key+2] = value;
+    return value;
+  }
+  riverRate(x, y) {
+    const u = x/24, v = y/24, i = Math.floor(u), j = Math.floor(v);
+    const a = this.riverGradient(i,j)*(1-u+i) + this.riverGradient(i+1,j)*(u-i);
+    const b = this.riverGradient(i,j+1)*(1-u+i) + this.riverGradient(i+1,j+1)*(u-i);
+    return Math.max(.0015, a*(1-v+j) + b*(v-j));
+  }
+  height(x, y, sampleStep = 0) {
+    const h = this.naturalHeight(x, y, false, sampleStep);
     // only land the river has cut into; the water itself stays where it is
     if (h <= 0.3 || !this._carved) return h;
     return this.levelled(x, y, h);
@@ -103,18 +124,36 @@ export class World {
   // the land as the rivers leave it; settlement sites are chosen on this
   // Carving fades out as the river climbs into high ground (a hard cut-off left sheer walls there).
   // `siting` keeps the old hard cut-off, so towns, bridges and saved games stay where they were.
-  naturalHeight(x, y, siting = false) {
-    let h = this.rawHeight(x, y);
+  naturalHeight(x, y, siting = false, sampleStep = 0) {
+    const raw = this.rawHeight(x, y);
+    let h = raw;
     this._carved = false;
-    if (h > 0 && h < (siting ? 34 : 48)) {
+    if (h > 0 && h < (siting ? 34 : 100)) {
       const r = this.riverValue(x, y);
-      const width = 0.010;
-      if (r < width * 2.2) {
+      // A stream narrower than one terrain quad otherwise breaks into
+      // isolated pools at diagonal crossings. Filter the rendered bed over
+      // the sample footprint only. Routes and site tests use the true bank.
+      const width = sampleStep && r < .12 && raw < 48
+        ? Math.max(.010, this.riverRate(x,y) * Math.min(6,sampleStep) * 1.55)
+        : .010;
+      if (r < width * 2.2 && h < 48) {
         this._carved = true;
         const t = smooth(width * 2.2, width * 0.5, r) * (siting ? 1 : smooth(48, 28, h)); // 0 outside, 1 at center
         const bed = -1.6;
         h = h * (1 - t * 0.98) + bed * t;
         if (r < width * 2.2 && r >= width) h = Math.max(h, 0.4 * (1 - t) + h * t);
+      }
+      // Preserve the wet channel exactly. Let the two banks climb over a broad
+      // apron, tapering into high passes above the headwaters. The legacy
+      // sampling pass above remains the sole authority for site placement.
+      if (!siting && h > 0 && raw > 2 && r < .38) {
+        const span = Math.min(.38, .022 + this.riverRate(x,y) * (9 + Math.min(raw,42)*1.85));
+        if (r < span) {
+          this._carved = true;
+          const shoulder = smooth(0.008, span, r);
+          const cut = smooth(2, 14, raw) * smooth(100, 36, raw);
+          h *= 1 - 0.94 * cut * (1 - shoulder);
+        }
       }
     }
     return h;
@@ -332,6 +371,7 @@ export class World {
       site = { x, y, b, h };
     }
     if (site) {
+      site.h = this.naturalHeight(site.x, site.y);
       site.kind = kind; site.id = kind === 'hideout' ? `HD${ci}_${cj}` : `${kind[0].toUpperCase()}${ci}_${cj}`; // hideouts moved to a denser grid: new prefix so ids never clash with older saves
       site.ci = ci; site.cj = cj;
       const realm = this.realmAt(site.x, site.y);

@@ -1,10 +1,18 @@
 # Sancak
 
-[English](README.md) · **Türkçe**
+[**Tarayıcıda oyna**](https://theomgdev.github.io/sancak/) · [Dünya nasıl kuruluyor?](https://theomgdev.github.io/tr/projeler/sancak/) · [English](README.md)
 
-**Tarayıcıda çalışan, sonu olmayan bir ortaçağ sandbox RPG'si.** Bir bölük topla, şehirler arasında ticaret yap, bir hükümdara yemin et ya da kendi krallığını kur, evlen, varis yetiştir; çevrende yaşayan, kendiliğinden üretilen krallıklar, hanedanlar ve beylerle dolu bir dünyayı izle.
+[![Sancak açılış ekranında dağlar, taş köprü ve kale](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)
 
-▶ **Oyna:** https://theomgdev.github.io/sancak/ (masaüstünde Chrome, Edge ya da Firefox önerilir)
+Bir avuç yol arkadaşıyla şehir kapısındasın. Heybendeki yünü öteki pazara götürebilir, ayaklanan bir şehrin beyine arka çıkabilir ya da bir harabenin peşine düşebilirsin. Gün gelir, aldığın kararların sonucunu sancağı devralan varisin görür.
+
+Sancak, Anadolu’dan esinlenen tek oyunculu bir ortaçağ rol yapma oyunu. JavaScript ve WebGL ile tarayıcıda çalışır. WebGL yoksa resimli atlas açılır. Üyelik ve kurulum gerekmez. Sefer kayıtları oynadığın tarayıcının profilinde kalır.
+
+| Nehir kıyısında Gelanburg | Geceleri Dotekkent |
+| --- | --- |
+| ![Gelanburg’un taş köprüsü](docs/gallery/gelanburg.jpg) | ![Dotekkent’in ışıklı ahşap surları](docs/gallery/dotekkent.jpg) |
+
+**H** ile zamanı durdurup manzarayı seyret. **M** atlası açar, **F** bölüğünü bulur. Ayrıntıları görmek için masaüstü tarayıcı önerilir.
 
 ## Neler var
 

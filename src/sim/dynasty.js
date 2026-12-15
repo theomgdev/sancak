@@ -1,0 +1,142 @@
+import { t as Tt } from '../i18n/index.js';
+import { DAYS_PER_SEASON, addTroops } from './game.js';
+import { playerClan, playerHero, changeRelation, addRenown, heirsOf } from './player.js';
+
+export const SCHOOLS = {
+  court: { name: 'Divan kalemi', skills: ['steward', 'charm'] },
+  caravan: { name: 'Kervan yolu', skills: ['trade', 'scouting'] },
+  saddle: { name: 'At meydanı', skills: ['riding', 'leadership'] },
+  hospice: { name: 'Darüşşifa', skills: ['medicine', 'engineering'] },
+};
+const member = (g, h) => h?.alive && h.clan === g.player.clan && g.heroes[h.id] === h &&
+  playerClan(g).members.includes(h.id) && !h.prisonerOf && (!h.companionOf || h.spouse || h.isLord);
+
+export function eligibleMatch(g, h) {
+  return member(g, h) && !h.spouse && g.age(h) >= 18 && !h.companionOf;
+}
+
+function lineage(g, h) {
+  const ids = new Set([h.id]);
+  for (const id of [h.father, h.mother]) if (id) {
+    ids.add(id);
+    for (const ancestor of [g.heroes[id]?.father, g.heroes[id]?.mother]) if (ancestor) ids.add(ancestor);
+  }
+  return ids;
+}
+
+export function mayWed(g, a, b) {
+  if (!eligibleMatch(g, a) || !b?.alive || g.heroes[b.id] !== b || b.spouse || b.prisonerOf ||
+      !!a.female === !!b.female || g.age(b) < 18 || b.clan === a.clan || !g.clans[b.clan]) return false;
+  const kin = lineage(g, a);
+  return ![...lineage(g, b)].some(id => kin.has(id));
+}
+
+// The bride's or groom's family contributes a chest out of its treasury.
+// Recompute terms on acceptance. A suitor cannot take a clan, post or army away.
+export function matchTerms(g, a, b) {
+  if (!mayWed(g, a, b) || b.governorOf || b.caravan || b.companionOf ||
+      Math.abs(g.age(a) - g.age(b)) > 18) return null;
+  const c = g.clans[b.clan], head = g.heroes[c.leader], mine = playerClan(g);
+  const p = g.parties[b.party];
+  if (b.party && (!p || p.kind !== 'lord' || p.leader !== b.id || p.army || p.besieging || p.target?.type === 'party' ||
+      g.settlements[p.home]?.owner !== c.id || !g.settlements[p.home].garrison)) return null;
+  if (!head?.alive || head === b || !c.members.includes(b.id) || !c.kingdom || g.atWar(c.kingdom, mine.kingdom) ||
+      g.player.hostileKingdoms?.includes(c.kingdom) || g.player.rebelFrom === c.kingdom ||
+      head.relation < -5 || b.relation < -5 || c.tier > mine.tier + 2) return null;
+  const fee = Math.round(900 + c.tier * 450 - Math.min(400, (head.relation || 0) * 5 + mine.renown * .12));
+  const dowry = Math.max(0, Math.floor(Math.min(fee * .4, (c.gold || 0) * .09, 120 + c.tier * 70 + (b.relation || 0) * 2)));
+  return { fee, dowry, head, c };
+}
+
+export function suitors(g, a) {
+  if (!eligibleMatch(g, a)) return [];
+  const pp = g.parties[g.player.partyId];
+  return Object.values(g.heroes).filter(h => !h.spouse && !!a.female !== !!h.female)
+    .map(h => ({ h, terms: matchTerms(g, a, h) })).filter(x => x.terms)
+    .map(x => {
+      const k = g.kingdoms[x.terms.c.kingdom];
+      const d = Math.hypot(k.x - pp.x, k.y - pp.y);
+      return { ...x, rank: d / 150 + Math.abs(g.age(x.h) - g.age(a)) - (x.terms.head.relation || 0) * 0.2 };
+    }).sort((a, b) => a.rank - b.rank).slice(0, 6);
+}
+
+export function arrange(g, a, b) {
+  const offer = matchTerms(g, a, b);
+  if (!offer || g.player.gold < offer.fee) return false;
+  const { fee, dowry, c } = offer;
+  g.player.gold -= fee - dowry;
+  c.gold += fee - dowry;
+  marry(g, a, b);
+  g.chronicle(Tt('{name} için {fee} altın başlık verildi. Çeyiz sandığından {dowry} altın çıktı.', { name: b.name, fee, dowry }));
+  return true;
+}
+
+export function marry(g, me, h) {
+  const oc = g.clans[h.clan];
+  if (oc) {
+    oc.members = oc.members.filter(m => m !== h.id);
+    if (oc.leader === h.id) {
+      const alive = oc.members.map(id => g.heroes[id]).filter(x => x && x.alive);
+      const heir = alive.find(x => g.age(x) >= 18) || alive[0] || null;
+      oc.leader = heir ? heir.id : null;
+    }
+  }
+  h.clan = g.player.clan; playerClan(g).members.push(h.id); me.spouse = h.id; h.spouse = me.id;
+  if (h.party) {
+    const p = g.parties[h.party], home = g.settlements[p?.home];
+    if (p && p.leader === h.id) {
+      if (home?.owner === oc?.id && home?.garrison) {
+        for (const t of p.troops) addTroops({ troops: home.garrison }, t.id, t.count, t.wounded || 0, t.xp);
+        oc.gold += p.gold || 0;
+      }
+      g.removeParty(p);
+    }
+    h.party = null;
+  }
+  h.location = null; h.relation = Math.max(60, h.relation || 0);
+  if (me.id === g.player.heroId) {
+    h.companionOf = g.player.clan; g.player.companions.push(h.id); h.party = g.player.partyId;
+  }
+  if (oc && oc.leader) { const head = g.heroes[oc.leader]; if (head) changeRelation(g, head, 15); }
+  g.chronicle(Tt('{p1} ile {p2} evlendi. Düğün şenlikleri günlerce sürdü.', { p1: me.name, p2: h.name }));
+  addRenown(g, me.isPlayer ? 20 : 5);
+}
+
+export function designate(g, h) {
+  if (!heirsOf(g).some(x => x.h === h)) return false;
+  g.player.successor = h.id;
+  return true;
+}
+
+export function canStudy(g, h) {
+  return member(g, h) && h !== playerHero(g) && !h.education &&
+    (g.age(h) < 16 || (g.player.successor === h.id && (h.lessons || 0) < 4));
+}
+
+export function teach(g, h, school) {
+  if (!canStudy(g, h) || !Object.hasOwn(SCHOOLS, school) || g.player.gold < 120) return false;
+  g.player.gold -= 120;
+  h.education = { school, next: g.day + DAYS_PER_SEASON, left: 4 };
+  return true;
+}
+
+export function educationDay(g) {
+  const c = playerClan(g);
+  if (!c) return;
+  for (const id of c.members) {
+    const h = g.heroes[id], ed = h?.education;
+    if (!ed || !h.alive || ed.next > g.day || h.isPlayer) continue;
+    if (h.prisonerOf) { ed.next++; continue; }
+    const course = SCHOOLS[ed.school];
+    for (const skill of course.skills) {
+      const old = h.skills[skill] || 0;
+      h.skills[skill] = Math.max(old, Math.min(90, old + 3));
+    }
+    ed.next += DAYS_PER_SEASON;
+    if (--ed.left === 0) {
+      h.lessons = (h.lessons || 0) + 1;
+      delete h.education;
+      g.notify(Tt('{name} bir yıllık tahsilini tamamladı.', { name: h.name }), 'family', { type: 'hero', id });
+    }
+  }
+}

@@ -70,6 +70,8 @@ function moveTip(ev) {
   let x = ev.clientX + 16, y = ev.clientY + 14;
   if (x + w > innerWidth - 8) x = ev.clientX - w - 12;
   if (y + h > innerHeight - 8) y = ev.clientY - h - 10;
+  x = Math.max(8, Math.min(x, innerWidth - w - 8));
+  y = Math.max(8, Math.min(y, innerHeight - h - 8));
   tipEl.style.transform = `translate(${x}px,${y}px)`;
 }
 export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; clearInterval(tipWatch); tipWatch = 0; }

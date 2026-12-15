@@ -84,9 +84,11 @@ export function propose(g, sim, k, clan, d, { free = false } = {}) {
 export function playerVote(g, k, yes, level = 0) {
   const d = k.pending; if (!d) return false;
   const c = g.clans[g.player.clan]; const L = VOTE_LEVELS[level];
-  if ((c.influence || 0) < L.cost) return false;
-  const prev = d.votes[c.id]; if (prev?.spent) c.influence += prev.spent;
-  c.influence -= L.cost;
+  if (!c || c.kingdom !== k.id || !k.clans.includes(c.id) || g.player.mercenaryOf ||
+      g.day >= d.until || !L || typeof yes !== 'boolean') return false;
+  const available = (c.influence || 0) + (d.votes[c.id]?.spent || 0);
+  if (available < L.cost) return false;
+  c.influence = available - L.cost;
   d.votes[c.id] = { yes, w: L.w * (1 + Math.log10(1 + (c.tier || 1))), spent: L.cost, player: true };
   return true;
 }
@@ -99,7 +101,11 @@ export function resolve(g, sim, k, overrule = null) {
   const t = tally(d);
   let passes = t.passes;
   const ruler = g.clans[k.ruler];
-  if (overrule != null && ruler) { passes = overrule; ruler.influence -= overruleCost(g, k); }
+  if (overrule != null) {
+    const cost = overruleCost(g, k);
+    if (!ruler || ruler.id !== g.player?.clan || ruler.influence < cost) return null;
+    passes = overrule; ruler.influence -= cost;
+  }
   else if (ruler && ruler.id !== g.player?.clan) {
     // an AI ruler may overrule a council that goes against strong conviction
     const st = stance(g, sim, k, ruler, d);
@@ -152,7 +158,8 @@ export function councilDay(g, sim, k) {
   if (!k.alive) return;
   if (typeof k.policies?.[0] !== 'string' && k.policies?.length) k.policies = lawsOf(k);
   if (!k.policies) k.policies = [];
-  if (!k.policies.length && !k._seededLaws) { k._seededLaws = true; const h = hashStr(k.id); const a = LAW_IDS[h % LAW_IDS.length], b = LAW_IDS[(h >> 5) % LAW_IDS.length]; k.policies = [a]; if (b !== a && !conflictsWith(a).includes(b)) k.policies.push(b); }
+  if (!k.policies.length && !k.seededLaws && !k.councilLog?.length) { const h = hashStr(k.id); const a = LAW_IDS[h % LAW_IDS.length], b = LAW_IDS[(h >>> 5) % LAW_IDS.length]; k.policies = [a]; if (b !== a && !conflictsWith(a).includes(b)) k.policies.push(b); }
+  k.seededLaws = true;
   // influence trickle from laws
   const ri = lawMod(g, k, 'rulerInfluence'), ci = lawMod(g, k, 'clanInfluence');
   for (const cid of k.clans) { const c = g.clans[cid]; if (!c) continue; c.influence = (c.influence || 0) + (cid === k.ruler ? ri : ci * Math.min(3, (c.fiefs || []).length)); }

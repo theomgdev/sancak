@@ -396,3 +396,20 @@ kbd { font-family: var(--text); font-size: .72rem; padding: 0 .35em; border: 1px
 .sk-saga__path { margin: 4px 0 6px 18px; padding: 0; font-size: 12.5px; color: var(--vellum-dim); }
 .sk-saga__path li { margin: 1px 0; }
 .sk-saga-end { margin-top: 10px; color: var(--gold-hi); font-style: italic; letter-spacing: .02em; }
+
+
+/* A phone cannot display three ledgers side by side. Keep the counters in
+   view while each stock list and its pricing bench get a full line. */
+@media (max-width: 860px) {
+  .tr-body .sk-tabhost { overflow-y: auto; overflow-x: hidden; }
+  .tr-body .sk-tabhost > * { flex: none; }
+  .tr-barter, .tr-icols { display: flex; flex-direction: column; flex: none; }
+  .tr-col { max-height: 37vh; min-height: 156px; }
+  .tr-col.theirs { order: -2; }
+  .tr-bench { order: -1; overflow: visible; }
+  .tr-foot { flex-wrap: wrap; gap: .25rem .8rem; font-size: .86rem; margin-top: 5px; padding: .35rem .6rem; }
+  .tr-foot__cell.load { flex: auto; }
+  .tr-foot__cell.food { flex-wrap: wrap; }
+  .tr-row, .tr-row.item { gap: 4px; font-size: .85rem; }
+  .tr-row.item { grid-template-columns: 32px minmax(4em,1fr) 2em 3em 4em auto; }
+}

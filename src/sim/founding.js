@@ -233,6 +233,7 @@ export function completeFounding(g) {
     founded: { day: g.day, by: me?.id || null, ground: ground.id, people: site.people },
   };
   g.settlements[id] = s;
+  g._sgrid = null;
   c.fiefs.push(id);
   if (lord) lord.villages.push(id);
   s.notables.push(g.makeNotable(new RNG(s.seed), s.culture, 'headman', s));

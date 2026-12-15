@@ -94,16 +94,28 @@ export function peaceTerms(g, sim, k, o) {
   const pm = sim.kingdomPower(k), po = sim.kingdomPower(o);
   const theirWeariness = o.exhaustion[k.id] || 0;
   const ratio = po / Math.max(1, pm);
-  if (theirWeariness > 22 || ratio < 0.85) return { accept: true, tribute: 0, ratio, weariness: theirWeariness };
+  if (theirWeariness > 22 || ratio < 0.85) {
+    // Only a worn-down opponent pays. Peace on its own is always an option.
+    const reserve = Math.max(0, (g.clans[o.ruler]?.gold || 0) - 1000);
+    const demand = ratio < 0.85 && theirWeariness >= 8
+      ? 50 * Math.floor(Math.min(reserve * .25, 4000, (1 - ratio) * 2400 + theirWeariness * 25) / 50) : 0;
+    return { accept: true, tribute: 0, demand, ratio, weariness: theirWeariness };
+  }
   const tribute = Math.round(clamp((ratio - 0.7) * 2500 + (k.exhaustion[o.id] || 0) * 20, 300, 30000) / 50) * 50;
   return { accept: ratio < 3.5, tribute, ratio, weariness: theirWeariness };
 }
 export function playerMakePeace(g, sim, k, o, tribute) {
   const c = playerClan(g);
-  const pay = Math.max(0, tribute || 0);
-  if ((c.influence || 0) < PEACE_INFLUENCE || g.player.gold < pay) return false;
-  c.influence = (c.influence || 0) - PEACE_INFLUENCE;
-  if (pay) g.player.gold -= pay;
+  if (playerRulesKingdom(g) !== k || !o?.alive || !k.wars.includes(o.id)) return false;
+  const t = peaceTerms(g, sim, k, o), pay = tribute ?? 0, enemy = g.clans[o.ruler];
+  if (!enemy || !t.accept || (pay !== t.tribute && !(t.demand && pay === -t.demand)) ||
+      (c.influence || 0) < PEACE_INFLUENCE || g.player.gold < pay) return false;
+  c.influence -= PEACE_INFLUENCE;
+  g.player.gold -= pay;
+  enemy.gold += pay;
+  if (pay) g.chronicle(Tt('{a}, {b} hazinesine {gold} altın haraç ödedi.', {
+    a: pay > 0 ? k.name : o.name, b: pay > 0 ? o.name : k.name, gold: Math.abs(pay),
+  }));
   sim.makePeace(k, o);
   return true;
 }

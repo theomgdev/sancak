@@ -1,6 +1,7 @@
 // Chunked, LOD'd, incrementally built terrain + water for the campaign map.
 // Pure parts (node selection, sampling jobs, array assembly) are exported for Node tests.
 
+import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { BIOMES } from '../world/worldgen.js';
 import { hexToLinear, srgbToLinear } from './meshBuilder.js';
@@ -85,11 +86,7 @@ export function biomeColor(b, h, temp, moist, out) {
 
 // Signed river field (for consistent flow direction). Falls back to abs value.
 function signedRiver(world, x, y) {
-  if (world.nW && world.nR && world.nW.fbm && world.nR.fbm) {
-    const wx = x + world.nW.fbm(x / 600 - 50, y / 600 + 50, 3) * 140;
-    const wy = y + world.nW.fbm(x / 600 + 77, y / 600 + 13, 3) * 140;
-    return world.nR.fbm(wx / 1700, wy / 1700, 3);
-  }
+  if (world.signedRiver) return world.signedRiver(x, y);
   return world.riverValue ? world.riverValue(x, y) : 0;
 }
 
@@ -130,13 +127,13 @@ export class TerrainJob {
       for (let gx = 0; gx < N; gx++) {
         const x = x0 + (gx - 1) * step;
         const k = gy * N + gx;
-        let h = world.height(x, y);
+        let h = world.height(x, y, step);
         if (!Number.isFinite(h)) h = 0;
         const b = world.biome(x, y, h);
         const cl = world.climate(x, y);
         this.h[k] = h;
         this.temp[k] = cl.temp;
-        this.river[k] = b === 'river' ? 1 : 0;
+        this.river[k] = b === 'river' || (b === 'sea' && h > -1.7 && world.rawHeight?.(x, y) > 0) ? 1 : 0;
         biomeColor(b, h, cl.temp, cl.moist, c3);
         this.col[k * 3] = c3[0]; this.col[k * 3 + 1] = c3[1]; this.col[k * 3 + 2] = c3[2];
       }
@@ -291,7 +288,8 @@ export function assembleWater(job) {
     const k00 = idx(gx, gy), k10 = idx(gx + 1, gy), k01 = idx(gx, gy + 1), k11 = idx(gx + 1, gy + 1);
     if (Math.min(h[k00], h[k10], h[k01], h[k11]) >= 0.05) continue;
     const a = gy * V + gx, b = a + 1, c = a + V, d = c + 1;
-    tmp.push(a, c, d, a, d, b);
+    if ((gx + gy) & 1) tmp.push(a, c, b, b, c, d);
+    else tmp.push(a, c, d, a, d, b);
   }
   if (!tmp.length) return null;
   const index = V * V < 65535 ? new Uint16Array(tmp) : new Uint32Array(tmp);
@@ -485,6 +483,7 @@ export class TerrainManager {
     mesh.position.set(res.x0, 0, res.y0);
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     mesh.visible = false;
+    mesh.layers.enable(SUN_LAYER);
     mesh.userData.terrainKey = s.key;
     this.group.add(mesh);
     let water = null;
@@ -516,6 +515,7 @@ export class TerrainManager {
     }
     for (const k of this.displayed) if (!final.has(k)) { const n = this.nodes.get(k); if (n) { n.mesh.visible = false; if (n.water) n.water.visible = false; } }
     for (const k of final) { const n = this.nodes.get(k); if (n) { n.mesh.visible = true; if (n.water) n.water.visible = true; n.lastUsed = this.frame; } }
+    if (this.displayed.size !== final.size || [...final].some(k => !this.displayed.has(k))) this.revision = (this.revision || 0) + 1;
     this.displayed = final;
     this.coverageOk = this.selected.every((s) => final.has(s.key));
   }
