@@ -1,0 +1,30 @@
+# Local dependencies for the optional Node.js development server
+node_modules/
+package-lock.json
+.npm/
+.pnpm-store/
+
+# Logs, caches and test output
+*.log
+.cache/
+.eslintcache
+.nyc_output/
+coverage/
+playwright-report/
+test-results/
+
+# Local configuration. Keep shareable examples visible.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Editor and operating system files
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
