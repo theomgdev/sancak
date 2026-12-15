@@ -33,7 +33,7 @@ def check(browser, lang, width, height, reduced, quick=False, fallback=False):
     errors, results = [], {}
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error"
-            or m.text.startswith("[interior]") else None)
+            or m.text.startswith(("[interior]", "portrait failed")) else None)
     page.add_init_script(f"localStorage.setItem('sancak.lang', '{lang}')")
     page.set_default_timeout(30000)
 
@@ -232,6 +232,38 @@ def check(browser, lang, width, height, reduced, quick=False, fallback=False):
     page.reload()
     if room != studio_frame():
         errors.append("Shared studio frame changed on reload")
+    page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?"
+              "view=portrait&step=62&culture=north&seed=25&bare=1")
+    page.locator("canvas").screenshot(path=folder / "portrait-turn.png")
+    turned = studio_frame()
+    page.locator("#angle").fill("0")
+    if studio_frame() == turned:
+        errors.append("Portrait angle control did not change the side views")
+    # Just outside the cap, changing the skin pigment must not affect the
+    # pixels. Sample both temples across the old protruding scalp contour.
+    errors.extend(page.evaluate("""async () => {
+      const {randomFaceForCreator, portraitGeometry, renderPortrait} = await import('../src/gfx/portrait.js');
+      const problems = [];
+      const opts = {age:80, female:false, bareHead:true, size:400, culture:'north'};
+      for (const yaw of [-.35,0,.35]) {
+        const g = {...randomFaceForCreator(25,'north',false), yaw, tilt:0};
+        const {ccx,ccy,crx,cry} = portraitGeometry(g,opts);
+        const paint = skin => renderPortrait({...g,skin},opts).getContext('2d').getImageData(0,0,400,400).data;
+        const a = paint(.43), b = paint(.99);
+        const forehead = 4*(400*Math.floor(4*(ccy-5))+Math.floor(4*ccx));
+        if (Math.abs(a[forehead]-b[forehead]) < 10) problems.push('No skin contrast at yaw '+yaw);
+        let leaks = 0;
+        for (const offset of [1.35,1.7,2.05]) for (const s of [-1,1]) for (let i=0; i<36; i++) {
+          const angle = .48 + i*.015;
+          const x = Math.floor(4*(ccx+s*(crx+offset)*Math.sin(angle)));
+          const y = Math.floor(4*(ccy-(cry+offset)*Math.cos(angle)));
+          const off = 4*(400*y+x);
+          if (Math.abs(a[off]-b[off]) > 8) leaks++;
+        }
+        if (leaks) problems.push('Exposed scalp at yaw '+yaw+' in '+leaks+' samples');
+      }
+      return problems;
+    }"""))
     # Revisit the reported tavern frame. Test actual alpha at the perimeter of
     # each head tile, including the highest hats and the longest veils.
     page.goto(f"http://127.0.0.1:{server.server_port}/tools/studio.html?"

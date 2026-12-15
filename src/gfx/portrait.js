@@ -329,7 +329,8 @@ export function skinColor(L, hue = 0) {
 
 // ---------------------------------------------------------------------------------------------
 // Geometry (all coordinates in a 100×100 space)
-function geometry(g, o) {
+// Pure landmark model, shared by the painter and pose checks.
+export function portraitGeometry(g, o) {
   const age = o.age, female = o.female;
   const child = 1 - smooth(3, 16, age);
   const old = smooth(34, 80, age);
@@ -355,52 +356,61 @@ function geometry(g, o) {
   const cheekY = eyeY + H * 0.1;
   const cheekW = hw * (1.0 + g.cheek * 0.05);
   const fx = (u, z) => { if (z === undefined) z = Math.sqrt(Math.max(0, 1 - u * u)); return cx + hw * (u * cosT + z * sinT); };
-  const fore = (u) => { const ph = Math.asin(clamp(u, -0.99, 0.99)); return clamp(Math.cos(ph + yaw) / Math.cos(ph), 0.45, 1.25); };
-  const ccx = cx + hw * sinT * 0.22, ccy = T + H * 0.43, crx = hw * 1.0, cry = H * 0.43;
+  // Rotate points in head space, not the finished drawing. Each pair of
+  // landmarks lies on the same curved surface, at a different depth from
+  // the crown. Widths are distances between projected endpoints.
+  const surface = (u, depth = 1) => fx(u, depth * Math.sqrt(Math.max(0, 1 - u*u)));
+  const ccx = fx(0, .1), ccy = T + H * .43, crx = hw, cry = H * .43;
+  const cheekX = s => ccx + s * (cheekW - Math.max(0,s*sinT) * hw * .08);
+  const jawX = s => fx(s * jawW / hw, .42);
 
-  // face silhouette (clockwise from crown)
+  // Lower half joins the shared cranial ellipse at the temples.
   const midCheek = (s) => {
     const y = lerp(cheekY, jawY, 0.5);
-    const xc = lerp(s > 0 ? cx + cheekW + hw * sinT * 0.12 : cx - cheekW + hw * sinT * 0.12, fx(s * jawW / hw, 0.5), 0.45);
+    const xc = lerp(cheekX(s), jawX(s), .45);
     return [xc + s * (g.cheekFull - 0.45) * 1.4 * (1 - old * 0.6) + s * child * 0.8, y];
   };
   const sil = [
-    [ccx, T],
-    [ccx + crx * 0.74, T + H * 0.075],
-    [ccx + crx * 0.99, T + H * 0.27],
-    [cx + cheekW + hw * sinT * 0.12, cheekY - H * 0.03],
+    [ccx + crx, ccy],
+    [cheekX(1), cheekY - H * 0.03],
     midCheek(1),
-    [fx(jawW / hw, 0.55), jawY],
-    [fx(chinW / hw, 0.92), C - H * 0.035],
-    [fx(0.08, 1.02), C - H * 0.002],
-    [fx(-0.08, 1.02), C - H * 0.002],
-    [fx(-chinW / hw, 0.92), C - H * 0.035],
-    [fx(-jawW / hw, 0.55), jawY],
+    [jawX(1), jawY],
+    [surface(chinW / hw, .89), C - H * .048],
+    [fx(.09,.91), C],
+    [fx(-.09,.91), C],
+    [surface(-chinW / hw, .89), C - H * .048],
+    [jawX(-1), jawY],
     midCheek(-1),
-    [cx - cheekW + hw * sinT * 0.12, cheekY - H * 0.03],
-    [ccx - crx * 0.99, T + H * 0.27],
-    [ccx - crx * 0.74, T + H * 0.075],
+    [cheekX(-1), cheekY - H * .03],
+    [ccx - crx, ccy],
   ];
   // eyes
   const eu = 0.38 + g.eyeGap * 0.09;
   const ew0 = hw * (0.19 + g.eyeSize * 0.05) * (1 + child * 0.18) * (1 - elder * 0.06);
   const eh0 = ew0 * (0.5 - g.eyeShape * 0.15 + child * 0.1 + (female ? 0.04 : 0));
-  const eyes = [-1, 1].map(s => ({ s, x: fx(s * eu, 0.8), y: eyeY, w: ew0 * fore(s * eu), h: eh0, tilt: (g.eyeTilt - 0.5) * 0.5 * ew0 }));
+  const eyes = [-1, 1].map(s => {
+    const xi = surface(s*(eu-ew0/hw), .93), xo = surface(s*(eu+ew0/hw), .93);
+    const w = Math.abs(xo-xi)*.5;
+    return { s, x:(xi+xo)*.5, y:eyeY, w, h:eh0, tilt:(g.eyeTilt-.5)*.45*ew0,
+      iris: surface(s*eu,.98), scale:w/ew0 };
+  });
   // nose
   const nw = hw * (0.14 + g.noseW * 0.07) * (1 - child * 0.22) * (1 + elder * 0.08);
   const pTip = 0.24 + g.noseLen * 0.1 - child * 0.08 + elder * 0.02;
   const hump = (g.noseBridge - 0.5) * (1 - child);
   const noseTop = browY + H * 0.02;
-  const ridge = (t) => cx + hw * sinT * (1.04 + pTip * Math.pow(t, 1.25) + hump * 0.14 * Math.sin(Math.PI * clamp(t * 1.1, 0, 1)));
+  const ridge = t => fx(0, .97 + pTip * Math.pow(t, 1.25) + hump * .14 * Math.sin(Math.PI * clamp(t * 1.1, 0, 1)));
+  const ala = s => fx(s*nw/hw, 1.015);
   // mouth
   const mw = hw * (0.25 + g.mouthW * 0.1) * (1 - child * 0.25);
-  const mcx = fx(0, 1.07);
-  const ncx = cx + hw * sinT * 0.3;
+  const mcx = fx(0, 1.035);
+  const halfLip = s => s * (fx(s*mw/hw, 1.035 - .44*mw/hw) - mcx);
+  const ncx = fx(0,.12);
   const neckW = hw * (female ? 0.42 + g.neckW * 0.06 : 0.55 + g.neckW * 0.14) * lerp(1, 0.78, child);
   const shY = C + lerp(21, 16, child), shW = lerp(female ? 37 : 41, 27, child) * (0.95 + g.faceW * 0.1);
   return {
     g, o, age, female, child, old, elder, yaw, sinT, cosT, cx, H, T, C, hw, browY, eyeY, tipY, mouthY, hairlineY, jawY, jawW, chinW,
-    cheekY, cheekW, fx, fore, ccx, ccy, crx, cry, sil, eyes, nw, pTip, hump, noseTop, ridge, mw, mcx, ncx, neckW, shY, shW,
+    cheekY, cheekW, fx, surface, jawX, ccx, ccy, crx, cry, sil, eyes, nw, pTip, hump, noseTop, ridge, ala, mw, mcx, halfLip, ncx, neckW, shY, shW,
     baseY: C + 8.5 - child * 1.5,
   };
 }
@@ -515,7 +525,7 @@ function attireKind(o, G) {
 // ---------------------------------------------------------------------------------------------
 // Main painter
 function paintPortrait(ctx, g, o) {
-  const G = geometry(g, o), P = palette(g, o, G);
+  const G = portraitGeometry(g, o), P = palette(g, o, G);
   const rng = new RNG(hash(g.seed, 77));
   G.head = o.bareHead ? 'none' : chooseHeadwear(g, o, G);
   G.kind = attireKind(o, G);
@@ -541,7 +551,6 @@ function paintPortrait(ctx, g, o) {
     drawFrontHair(ctx, G, P, rng.fork('fh'));
     drawHeadwear(ctx, G, P, rng.fork('hw'));
   });
-  drawForeground(ctx, G, P, rng.fork('fg'));
   if (o.dead) drawDeath(ctx, G, P);
   finishing(ctx, G, P, o);
   ctx.restore();
@@ -615,7 +624,11 @@ function drawFrame(ctx, kind, P, o) {
 
 // ---------------------------------------------------------------------------------------------
 // Neck & attire
-function facePath(ctx, G) { spline(ctx, G.sil, true); }
+function facePath(ctx, G) {
+  spline(ctx, G.sil, false);
+  ctx.ellipse(G.ccx, G.ccy, G.crx, G.cry, 0, Math.PI, TAU);
+  ctx.closePath();
+}
 
 function drawNeck(ctx, G, P) {
   const { ncx, neckW: nw, C, jawY, baseY } = G;
@@ -634,6 +647,7 @@ function drawNeck(ctx, G, P) {
   // shadow cast by the jaw
   ctx.fillStyle = linGrad(ctx, 0, C - 4, 0, C + 6, [[0, rgba(P.skinD, 0.55)], [0.6, rgba(P.skinD, 0.18)], [1, rgba(P.skinD, 0)]]);
   ctx.fillRect(ncx - nw * 3, top, nw * 6, C + 6 - top);
+  blob(ctx, G.fx(0,.72), C-1, nw*1.36, 5.7, P.skinD,.46);
   blob(ctx, ncx + nw * 0.7, C + 2, nw * 1.2, 5, P.skinD, 0.3);
   if (!G.female && G.child < 0.4) { // throat & cords
     blob(ctx, ncx - nw * 0.05, C + 3.6, 1.3, 2, P.skinL, 0.35);
@@ -1130,9 +1144,9 @@ function drawEars(ctx, G, P) {
   if (G.hairMode === 'covered' && G.head !== 'scarf') return;
   const eh = H * 0.24 * (0.88 + g.earSize * 0.25) * (1 + old * 0.1);
   for (const s of [-1, 1]) {
-    const far = s > 0;
-    const out = (2.6 + g.earOut * 2.2) * (far ? 0.65 : 1.05);
-    const x0 = ccx + s * crx * (far ? 0.97 : 0.9) + (far ? 0 : sinT * 2);
+    const far = s * sinT;
+    const out = (2.6 + g.earOut * 2.2) * (.88 - .85 * far);
+    const x0 = ccx + s * crx * (.93 - .18 * far);
     const y0 = browY + H * 0.03, y1 = y0 + eh;
     const p = (c) => {
       c.moveTo(x0 - s * 0.5, y0 + 1);
@@ -1144,7 +1158,7 @@ function drawEars(ctx, G, P) {
     ctx.save(); ctx.beginPath(); p(ctx);
     ctx.fillStyle = mix(P.skin, P.blush, 0.18 + g.blush * 0.15);
     ctx.fill(); ctx.clip();
-    if (far) { ctx.fillStyle = rgba(P.skinS, 0.45); ctx.fillRect(x0 - 5, y0 - 3, 12, eh + 6); }
+    if (far > 0) { ctx.fillStyle = rgba(P.skinS, far); ctx.fillRect(x0 - 5, y0 - 3, 12, eh + 6); }
     // helix rim and concha
     strokeLine(ctx, [[x0 + s * out * 0.15, y0 + 1.4], [x0 + s * out * 0.65, y0 + eh * 0.2], [x0 + s * out * 0.62, y0 + eh * 0.55], [x0 + s * out * 0.3, y1 - 2.2]], P.skinD, 0.45, 0.55);
     blob(ctx, x0 + s * out * 0.3, y0 + eh * 0.45, out * 0.32, eh * 0.2, P.skinD, 0.5);
@@ -1159,17 +1173,26 @@ function drawEars(ctx, G, P) {
 // Face
 function drawFace(ctx, G, P, rng) {
   const { g, o } = G;
-  const { cx, hw, H, T, C, eyeY, browY, tipY, mouthY, sinT, fx } = G;
+  const { cx, hw, H, T, C, eyeY, browY, mouthY, sinT, fx } = G;
   // base fill
   ctx.save();
   ctx.beginPath(); facePath(ctx, G);
   ctx.fillStyle = radGrad(ctx, cx - hw * 0.35, eyeY - H * 0.12, hw * 0.1, hw * 2.1, [[0, P.skinL], [0.35, P.skin], [0.8, mix(P.skin, P.skinS, 0.45)], [1, P.skinS]]);
   ctx.fill();
   ctx.clip();
-  // far-side shadow plane (multiply keeps the warmth of the skin)
+  // Keep the key light in the room while the cheek planes turn underneath.
   ctx.save(); ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = linGrad(ctx, fx(0.2, 0.98), 0, cx + hw * 1.08, 0, [[0, rgba(P.skinS, 0)], [0.4, rgba(P.skinS, 0.45)], [1, rgba(P.skinS, 0.9)]]);
+  ctx.fillStyle = linGrad(ctx, fx(-.23,.65), eyeY, cx+hw*1.05, eyeY+H*.11, [[0,rgba(P.skinS,0)],[.56,rgba(P.skinS,.33)],[1,rgba(P.skinS,.73)]]);
   ctx.fillRect(0, 0, 100, 100);
+  ctx.fillStyle = linGrad(ctx,G.ccx-hw,0,G.ccx+hw,0,
+    [[0,rgba(P.skinS,.43)],[.21,rgba(P.skinS,0)],[.77,rgba(P.skinS,0)],[1,rgba(P.skinS,.36)]]);
+  ctx.fillRect(0,0,100,100);
+  for (const E of G.eyes) {
+    const x = G.surface(E.s*.69);
+    blob(ctx,x,G.cheekY+H*.13,hw*.31*E.scale,H*.14,P.skinS,.21,-E.s*.48);
+    blob(ctx,E.x,E.y-E.h*.72,E.w*1.55,E.h*2.12,P.skinS,.42);
+    blob(ctx,E.x+E.s*E.w*1.37,browY,E.w*.91,E.h*3,P.skinS,.24);
+  }
   // under-cheekbone planes and the jaw side on both sides
   blob(ctx, fx(0.62, 0.7), G.cheekY + H * 0.09, hw * 0.3, H * 0.12, P.skinS, 0.45, 0.2);
   blob(ctx, fx(-0.7, 0.6), G.cheekY + H * 0.1, hw * 0.22, H * 0.1, P.skinS, 0.28, -0.2);
@@ -1191,13 +1214,16 @@ function drawFace(ctx, G, P, rng) {
   // brow ridge light
   for (const E of G.eyes) blob(ctx, E.x - 0.5, browY - H * 0.02, E.w * 1.3, H * 0.03, P.skinL, E.s < 0 ? 0.35 : 0.15);
   // cheekbones
-  const nearE = G.eyes[0], farE = G.eyes[1];
-  blob(ctx, nearE.x - 1, eyeY + H * 0.115, hw * 0.33, H * 0.07, P.skinL, 0.35, -0.2);
-  blob(ctx, farE.x + 2.2, eyeY + H * 0.17, hw * 0.25, H * 0.08, P.skinD, 0.12 + g.cheek * 0.12 + G.old * 0.15, 0.3);
-  blob(ctx, nearE.x - 2.5, eyeY + H * 0.19, hw * 0.2, H * 0.06, P.skinS, 0.06 + G.old * 0.14, -0.3);
+  for (const E of G.eyes) {
+    blob(ctx,G.surface(E.s*.54),eyeY+H*.107,hw*.34*E.scale,H*.082,P.skinL,E.s < 0 ? .62 : .4,-E.s*.31);
+    blob(ctx,E.x+E.s*E.w*.58,eyeY+H*.18,hw*.235*E.scale,H*.08,P.skinD,
+      .07+g.cheek*.1+G.old*.13,-E.s*.32);
+  }
+  blob(ctx,G.mcx,mouthY+.8,hw*.55,H*.13,P.skinL,.21);
+  blob(ctx,fx(0,.95),C-H*.072,hw*.35,H*.051,P.skinL,.53);
   // blush
   const bl = (0.12 + g.blush * 0.22) * (1 + G.child * 0.6) * (o.female ? 1.25 : 1) * (1 - G.elder * 0.4);
-  for (const E of G.eyes) blob(ctx, E.x + E.s * 0.6, eyeY + H * 0.15, hw * 0.3 * (E.s > 0 ? 0.8 : 1), H * 0.07, P.blush, bl);
+  for (const E of G.eyes) blob(ctx, E.x + E.s*.85, eyeY+H*.14, hw*.39*E.scale, H*.094, P.blush, bl+.1);
   if (o.mood === 'happy') for (const E of G.eyes) blob(ctx, E.x + E.s * 0.2, eyeY + H * 0.125, hw * 0.2, H * 0.045, P.skinL, 0.35);
   if (o.mood === 'angry') blob(ctx, cx + sinT * 4, eyeY + H * 0.1, hw * 0.8, H * 0.15, P.blush, 0.12);
   // temples
@@ -1217,91 +1243,96 @@ function drawFace(ctx, G, P, rng) {
   inkOutline(ctx, c => facePath(c, G), 0.32, 0.45);
   ctx.save(); ctx.beginPath(); facePath(ctx, G); ctx.clip();
   drawAging(ctx, G, P, rng);
+  drawFreckles(ctx, G, P);
   drawNose(ctx, G, P);
   for (const E of G.eyes) drawEye(ctx, G, P, E);
   for (const E of G.eyes) drawBrow(ctx, G, P, E, rng);
   drawMouth(ctx, G, P);
-  drawMarks(ctx, G, P, rng);
+  drawMarks(ctx, G, P);
   ctx.restore();
-  void mouthY; void tipY;
 }
 
 function drawAging(ctx, G, P, rng) {
-  const { g, o, old, elder, H, hw, cx, browY, eyeY, tipY, mouthY, T, sinT, mcx, mw } = G;
+  const { o, old, elder, H, hw, browY, tipY, mouthY, T, mcx } = G;
   const happy = o.mood === 'happy' ? 1 : 0, angry = o.mood === 'angry' ? 1 : 0;
   const line = (pts, a, w = 0.42) => { if (a < 0.02) return; strokeLine(ctx, pts, P.skinD, a, w); strokeLine(ctx, pts.map(([x, y]) => [x - 0.15, y + w * 0.9]), P.skinL, a * 0.7, w * 0.8); };
   // nasolabial folds
   const nf = clamp(0.1 + old * 0.4 + happy * 0.25 - G.child * 0.3, 0, 0.6);
   for (const s of [-1, 1]) {
-    const k = s < 0 ? 1.12 : 0.8;
-    const x0 = G.ridge(1) + s * G.nw * 1.15 * k, x1 = mcx + s * mw * k * 1.15;
-    line([[x0, tipY - 0.6], [lerp(x0, x1, 0.5) + s * 1.3, (tipY + mouthY) / 2 + 0.4], [x1 + s * 0.6, mouthY + 1.2 + old * 1.5]], nf * (s > 0 ? 1 : 0.8), 0.45 + old * 0.2);
+    const x0 = G.ala(s) + s * .33, x1 = mcx + s * G.halfLip(s) * 1.15;
+    line([[x0, tipY-.45], [lerp(x0,x1,.5) + s*.95, (tipY+mouthY)/2], [x1+s*.65,mouthY+old]], nf*.69, .32+old*.14);
   }
   if (old < 0.08 && !angry) return;
   // forehead lines
   const n = old > 0.55 ? 3 : old > 0.25 ? 2 : 1;
   for (let i = 0; i < n; i++) {
     const y = browY - H * (0.055 + i * 0.04), w = hw * (0.55 - i * 0.06);
-    line([[cx - w + sinT * 3, y + 0.8], [cx + sinT * 3 - w * 0.3, y - 0.3], [cx + sinT * 3 + w * 0.3, y - 0.1], [cx + w + sinT * 3, y + 0.9]], old * 0.32);
+    const at = u => G.surface(u*w/hw, .89-i*.045);
+    line([[at(-1),y+.85],[at(-.36),y-.17],[at(.31),y-.1],[at(1),y+.9]], old*.25,.34);
   }
   // glabella furrow
   const fur = clamp(old * 0.35 + angry * 0.4, 0, 0.6);
-  line([[cx + sinT * 3.8 - 0.8, browY + 1], [cx + sinT * 3.8 - 0.6, browY - 2.4]], fur, 0.35);
-  line([[cx + sinT * 3.8 + 0.9, browY + 1], [cx + sinT * 3.8 + 0.8, browY - 2.2]], fur * 0.8, 0.35);
+  line([[G.ridge(0)-.8,browY+1],[G.fx(0,.93)-.6,browY-2.4]],fur,.35);
+  line([[G.ridge(0)+.9,browY+1],[G.fx(0,.93)+.8,browY-2.2]],fur*.8,.35);
   // crow's feet & eye bags
   for (const E of G.eyes) {
     const xo = E.x + E.s * E.w * 1.1;
     for (let i = -1; i <= 1; i++) line([[xo, E.y + i * 0.9], [xo + E.s * 2.4, E.y + i * 1.9 - 0.2]], old * 0.3 + happy * 0.08, 0.3);
-    line([[E.x - E.s * E.w * 0.7, E.y + E.h * 1.6], [E.x, E.y + E.h * 2.3 + old * 0.4], [E.x + E.s * E.w * 0.8, E.y + E.h * 1.7]], old * 0.38, 0.38);
+    line([[E.x-E.s*E.w*.81,E.y+E.h*1.42],[E.x,E.y+E.h*1.86+old*.2],
+      [E.x+E.s*E.w*.82,E.y+E.h*1.39]],old*.24,.31);
   }
   // marionette lines, jowls
-  for (const s of [-1, 1]) line([[mcx + s * mw * 1.1, mouthY + 1.5], [mcx + s * mw * 1.25, mouthY + 4], [mcx + s * mw * 1.15, mouthY + 6.5]], elder * 0.35, 0.4);
+  for (const s of [-1,1]) {
+    const dx = s*G.halfLip(s);
+    line([[mcx+dx*1.1,mouthY+1.5],[mcx+dx*1.25,mouthY+4],[mcx+dx*1.15,mouthY+6.5]],elder*.29,.36);
+  }
   // age spots
   if (elder > 0.3) {
     const r = rng.fork('spots');
-    for (let i = 0; i < 5; i++) blob(ctx, cx + r.float(-hw * 0.7, hw * 0.6), T + H * r.float(0.12, 0.35), r.float(0.4, 0.9), r.float(0.3, 0.7), '#7a4a2a', elder * 0.3);
+    for (let i = 0; i < 5; i++) blob(ctx, G.surface(r.float(-.7,.6),.87), T + H * r.float(0.12, 0.35), r.float(0.4, 0.9), r.float(0.3, 0.7), '#7a4a2a', elder * 0.3);
   }
 }
 
 function drawNose(ctx, G, P) {
-  const { noseTop, tipY, nw, ridge, H, g } = G;
-  const tipX = ridge(1);
-  const yAt = (t) => lerp(noseTop, tipY, t);
-  // shadow plane on the far side of the nose
-  const sh = (c) => {
-    c.moveTo(ridge(0.05), yAt(0.05));
-    for (let i = 1; i <= 8; i++) { const t = i / 8; c.lineTo(ridge(t) + 0.15, yAt(t)); }
-    c.lineTo(tipX + nw * 0.95, tipY + 0.4);
-    for (let i = 8; i >= 0; i--) { const t = i / 8; c.lineTo(ridge(t) + 0.8 + t * nw * 0.8, yAt(t) + 0.2); }
-    c.closePath();
-  };
-  ctx.beginPath(); sh(ctx);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = linGrad(ctx, ridge(0.6), 0, ridge(0.6) + nw * 1.5, 0, [[0, rgba(P.skinS, 0.65)], [0.5, rgba(P.skinS, 0.35)], [1, rgba(P.skinS, 0)]]);
-  ctx.fill();
-  // near side wall: a soft shadow running from the inner eye corner down beside the bridge
-  for (let i = 0; i < 4; i++) { const t = 0.2 + i * 0.2; blob(ctx, ridge(t) - nw * (0.55 + t * 0.35), yAt(t), nw * 0.38, H * 0.05, P.skinS, 0.3); }
-  ctx.restore();
-  // ridge highlight
-  strokeLine(ctx, [[ridge(0.12) - 0.4, yAt(0.12)], [ridge(0.5) - 0.45, yAt(0.5)], [ridge(0.85) - 0.5, yAt(0.85)]], P.skinL, 0.4, 0.8);
-  // profile line on the far side (lower nose)
-  strokeLine(ctx, [[ridge(0.35) + 0.6, yAt(0.35)], [ridge(0.7) + 0.7, yAt(0.7)], [tipX + nw * 0.55, tipY + 0.1], [tipX + nw * 0.85, tipY + 0.9]], P.skinD, 0.3, 0.45);
-  // tip
-  const tipR = nw * (0.42 + g.noseTip * 0.25);
-  blob(ctx, tipX - 0.2, tipY - 0.3, tipR * 1.1, tipR * 0.95, mix(P.skin, P.blush, 0.25), 0.4);
-  blob(ctx, tipX - tipR * 0.35, tipY - tipR * 0.45, tipR * 0.5, tipR * 0.38, P.skinL, 0.85);
-  // under-nose shadow
-  blob(ctx, tipX + 0.9, tipY + 1.9, nw * 1.05, 1.35, P.skinD, 0.5);
-  // alae (wings)
-  const up = (g.noseUp - 0.3);
-  strokeLine(ctx, [[tipX - nw * 0.62, tipY - 1.6], [tipX - nw * 1.0, tipY - 0.2], [tipX - nw * 0.75, tipY + 0.9], [tipX - nw * 0.35, tipY + 0.9]], P.skinD, 0.5, 0.5);
-  strokeLine(ctx, [[tipX + nw * 0.55, tipY - 1.2], [tipX + nw * 0.8, tipY + 0.1], [tipX + nw * 0.55, tipY + 0.85]], P.skinD, 0.42, 0.45);
-  blob(ctx, tipX - nw * 0.78, tipY - 0.4, nw * 0.25, 0.9, P.skinL, 0.3);
-  // nostrils
-  const nf = G.o.mood === 'angry' ? 1.25 : 1;
-  ctx.fillStyle = rgba(P.skinD, 0.85);
-  ctx.beginPath(); ctx.ellipse(tipX - nw * 0.42, tipY + 0.85 - up * 0.3, nw * 0.24 * nf, 0.42 + up * 0.5, -0.25, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(tipX + nw * 0.33, tipY + 0.8 - up * 0.3, nw * 0.16 * nf, 0.36 + up * 0.4, 0.3, 0, TAU); ctx.fill();
+  const { noseTop, tipY, nw, ridge, ala, sinT, g } = G;
+  const tipX = ridge(1), root = ridge(0);
+  const yAt = t => lerp(noseTop, tipY, t);
+  const tipR = nw * (.44 + g.noseTip * .24);
+  // The light stays on the upper left. The nearer wing changes with yaw.
+  const left = ala(-1), right = ala(1);
+  const base = (left+right)*.5;
+  const blush = mix(P.skin, P.blush, .25);
+  blob(ctx, base + .55,tipY + 1.37,nw*1.2,1.55,P.skinD,.44);
+  blob(ctx, base + nw*.54,tipY-.85,nw*1.07,nw*1.6,P.skinS,.44);
+  for (const s of [-1,1]) {
+    const side = ala(s), visibility = clamp(1-s*sinT*1.75,.25,1);
+    const edge = lerp(side,tipX,.18);
+    const mid = lerp(root,edge,.54);
+    const shadow = s > 0 ? .51 : .20;
+    // Model the plane between bridge and cheek with soft, overlapping washes.
+    for (let i=0; i<6; i++) {
+      const t = (i+1)/7, width = lerp(.34,.84,t);
+      const x = lerp(ridge(t),lerp(root+s*nw*.66,side,t),.56);
+      blob(ctx,x,yAt(t),nw*width,(tipY-noseTop)*.25,P.skinD,shadow*.47);
+    }
+    strokeLine(ctx,[[root+s*nw*.36,noseTop+.5],[mid,yAt(.56)],[edge,tipY-1.25]], P.skinD,shadow*.43,.33);
+    blob(ctx,edge,tipY,nw*.46,1.3,blush,.75);
+    blob(ctx,edge-.25,tipY-.35,nw*.31,.78,P.skinL,.38*visibility);
+    strokeLine(ctx,[[side-s*.45,tipY-1.23],[side,tipY-.21],[edge,tipY+.69],
+      [lerp(edge,base,.41),tipY+1.06]],P.skinD,.55*visibility,.33);
+    const nx = lerp(base,side,.53), ny = tipY + .81 - (g.noseUp-.3)*.36;
+    const rx = nw * (G.o.mood === 'angry' ? .27 : .23) * visibility;
+    ctx.fillStyle=rgba(mix(P.skinD,'#321c1b',.56),.92);
+    ctx.beginPath(); ctx.ellipse(nx,ny,rx,.3+g.noseUp*.24,s*.31,0,TAU); ctx.fill();
+  }
+  // The tip stands proud of both wings and masks the far nostril as it turns.
+  blob(ctx,tipX,tipY-.25,tipR*1.25,tipR*1.08,blush,1,0,.42);
+  strokeLine(ctx,[[ridge(.12)-.28,yAt(.12)],[ridge(.53)-.4,yAt(.53)],
+    [ridge(.89)-.47,yAt(.89)]],P.skinL,.52,.72);
+  strokeLine(ctx,[[ridge(.16)+.6,yAt(.16)],[ridge(.64)+.81,yAt(.64)],
+    [tipX+tipR*.86,tipY-.23],[tipX+tipR*.58,tipY+.45]],P.skinD,.26,.33);
+  blob(ctx,tipX-tipR*.3,tipY-tipR*.36,tipR*.68,tipR*.57,P.skinL,.85);
+  strokeLine(ctx,[[tipX-.57,tipY+.7],[tipX,tipY+.96],[tipX+.57,tipY+.7]],P.skinD,.46,.35);
 }
 
 function drawEye(ctx, G, P, E) {
@@ -1315,11 +1346,17 @@ function drawEye(ctx, G, P, E) {
   if (o.mood === 'sad') up *= 0.82;
   up *= 1 - old * 0.18 - (g.lid - 0.4) * 0.15;
   const closed = o.dead;
-  const upperPath = (c) => { c.moveTo(xi, yi); c.bezierCurveTo(lerp(xi, xo, 0.22), y - up * 1.3 + (o.mood === 'angry' ? h * 0.4 : 0), lerp(xi, xo, 0.68), y - up * 1.25 + (o.mood === 'sad' ? h * 0.35 : 0), xo, yo); };
+  const innerY = y-up*1.05+(o.mood === 'angry' ? h*.4 : 0);
+  const outerY = y-up*1.18+(o.mood === 'sad' ? h*.35 : 0);
+  const upperPath = c => {
+    c.moveTo(xi,yi);
+    c.bezierCurveTo(lerp(xi,xo,.21),innerY,lerp(xi,xo,.66),outerY,xo,yo);
+  };
   const almond = (c) => { upperPath(c); c.bezierCurveTo(lerp(xi, xo, 0.7), y + lo * 1.05, lerp(xi, xo, 0.3), y + lo * 1.15, xi, yi); c.closePath(); };
   // lid crease
   const mono = g.lid > 0.62 ? 1 : 0;
-  strokeLine(ctx, [[lerp(xi, xo, 0.1), yi - up * (mono ? 0.7 : 1.0)], [lerp(xi, xo, 0.5), y - up * (mono ? 1.6 : 2.15)], [lerp(xi, xo, 0.95), yo - up * (mono ? 0.6 : 0.9)]], P.skinD, mono ? 0.12 : 0.32, 0.42);
+  strokeLine(ctx, [[lerp(xi,xo,.06),yi-up*.47],[lerp(xi,xo,.28),y-up*1.31],
+    [lerp(xi,xo,.63),y-up*1.43],[lerp(xi,xo,.98),yo-up*.48]],P.skinD,mono ? .12 : .39,.3);
   blob(ctx, x, y - up * 1.2, w * 1.0, h * 0.9, P.skinL, s < 0 ? 0.25 : 0.12); // lid highlight
   if (closed) {
     strokeLine(ctx, [[xi, yi], [lerp(xi, xo, 0.3), y + lo * 0.55], [lerp(xi, xo, 0.7), y + lo * 0.5], [xo, yo]], P.lash, 0.85, 0.5);
@@ -1334,7 +1371,8 @@ function drawEye(ctx, G, P, E) {
   blob(ctx, xi, yi, w * 0.4, h, '#b0605a', 0.25); // caruncle
   // iris
   // Keep the pupil centred between the actual lids as expressions change.
-  const ir = h * 1.10 * (1 + G.child * 0.08), ix = x - w * .04, iy = y + (lo - up) * .31 - tilt * .12;
+  const ir = h * 1.02 * (1 + G.child * .08), ix = E.iris, iy = y + (lo - up) * .31 - tilt * .12;
+  ctx.save(); ctx.translate(ix,iy); ctx.scale(G.cosT,1); ctx.translate(-ix,-iy);
   ctx.fillStyle = radGrad(ctx, ix, iy, 0, ir, [[0, shade(P.eye, 0.25)], [0.4, mix(P.eye, '#c8a058', 0.15)], [0.75, P.eye], [1, shade(P.eye, -0.65)]]);
   ctx.beginPath(); ctx.arc(ix, iy, ir, 0, TAU); ctx.fill();
   // iris fibres
@@ -1342,6 +1380,7 @@ function drawEye(ctx, G, P, E) {
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; ctx.moveTo(ix + Math.cos(a) * ir * 0.45, iy + Math.sin(a) * ir * 0.45); ctx.lineTo(ix + Math.cos(a) * ir * 0.85, iy + Math.sin(a) * ir * 0.85); }
   ctx.stroke();
   ctx.fillStyle = '#0b0705'; ctx.beginPath(); ctx.arc(ix, iy, ir * 0.42, 0, TAU); ctx.fill();
+  ctx.restore();
   // upper lid shadow over the eye
   ctx.fillStyle = linGrad(ctx, 0, y - up * 1.2, 0, y + h * 0.2, [[0, rgba(P.skinD, 0.55)], [0.55, rgba(P.skinD, 0.12)], [1, rgba(P.skinD, 0)]]);
   ctx.fillRect(x - w * 1.2, y - up * 1.5, w * 2.4, up * 1.5 + h * 0.5);
@@ -1351,36 +1390,39 @@ function drawEye(ctx, G, P, E) {
   ctx.restore();
   // lid line (lash line), heavier toward the outer corner
   ctx.beginPath(); upperPath(ctx);
-  ctx.strokeStyle = rgba(P.lash, 0.9); ctx.lineWidth = o.female ? 0.62 : 0.5; ctx.lineCap = 'round'; ctx.stroke();
-  strokeLine(ctx, [[lerp(xi, xo, 0.55), y - up * 1.02], [lerp(xi, xo, 0.85), y - up * 0.8 - tilt * 0.6], [xo + s * 0.15, yo - 0.05]], P.lash, 0.9, o.female ? 0.75 : 0.55);
-  if (o.female || G.child > 0.5) for (let i = 0; i < 3; i++) { const t = 0.72 + i * 0.12; const px = lerp(xi, xo, t), py = lerp(y - up * 0.95, yo, (t - 0.72) / 0.28); strokeLine(ctx, [[px, py], [px + s * 0.55, py - 0.55 - i * 0.1]], P.lash, 0.7, 0.22); }
+  const weight = o.female ? .66 : .38;
+  ctx.quadraticCurveTo(xo+s*.25,yo-.01,xo+s*(o.female ? .68 : .33),yo-.26);
+  ctx.bezierCurveTo(lerp(xi,xo,.72),outerY-weight,lerp(xi,xo,.2),innerY-weight*.67,xi,yi);
+  ctx.fillStyle = rgba(P.lash,.94); ctx.fill();
+  ctx.beginPath(); upperPath(ctx); ctx.strokeStyle = rgba(P.lash,.76); ctx.lineWidth = .22; ctx.stroke();
   // lower lid
-  strokeLine(ctx, [[lerp(xi, xo, 0.2), y + lo * 0.95], [lerp(xi, xo, 0.6), y + lo * 1.02], [xo, yo + 0.2]], P.skinD, 0.35, 0.3);
+  strokeLine(ctx, [[lerp(xi,xo,.12), y+lo*.59],[lerp(xi,xo,.53),y+lo*.89],
+    [lerp(xi,xo,.83),y+lo*.58],[xo,yo+.12]],P.skinD,.54,.28);
   strokeLine(ctx, [[lerp(xi, xo, 0.25), y + lo * 1.12], [lerp(xi, xo, 0.65), y + lo * 1.18]], P.skinL, 0.35, 0.35);
 }
 
 function drawBrow(ctx, G, P, E, rng) {
-  const { g, o, browY, H, sinT } = G;
+  const { g, o, browY } = G;
   const s = E.s;
   const len = E.w * 1.32;
   const bx = E.x + s * E.w * 0.12;
-  const th = (0.75 + g.browThick * 1.15) * (o.female ? 0.68 : 1) * (1 - G.child * 0.2) * (1 - G.elder * 0.15);
+  const th = (.68 + g.browThick * 1.05) * (o.female ? .73 : 1) * (1 - G.child * .2) * (1 - G.elder * .15);
   let innerDy = 0, all = 0;
   if (o.mood === 'angry') innerDy = 1.5; if (o.mood === 'sad') innerDy = -1.3; if (o.mood === 'happy') all = -0.4;
-  const arch = 0.7 + g.browArch * 1.3;
+  const arch = .48 + g.browArch * .92;
   const by = browY + all - (g.brow - 0.5) * 0.3;
-  const inner = [bx - s * len * 0.85, by + 0.6 + innerDy];
-  const peak = [bx + s * len * 0.3, by - arch + innerDy * 0.2];
-  const tail = [bx + s * len * 1.0, by + 0.8 - E.tilt * 0.35];
+  const inner = [bx - s*len*.88, by+.08+innerDy];
+  const peak = [bx + s*len*.2, by-arch+innerDy*.22];
+  const tail = [bx + s*len, by+.71-E.tilt*.35];
   const p = (c) => {
     c.moveTo(inner[0], inner[1] + th * 0.5);
-    c.quadraticCurveTo(inner[0] + s * len * 0.2, inner[1] - th * 0.75, peak[0], peak[1] - th * 0.4);
-    c.quadraticCurveTo(lerp(peak[0], tail[0], 0.5), lerp(peak[1], tail[1], 0.4) - th * 0.2, tail[0], tail[1]);
-    c.quadraticCurveTo(lerp(peak[0], tail[0], 0.55), lerp(peak[1], tail[1], 0.55) + th * 0.25, peak[0], peak[1] + th * 0.5);
-    c.quadraticCurveTo(inner[0] + s * len * 0.25, inner[1] + th * 0.4, inner[0], inner[1] + th * 0.5);
+    c.bezierCurveTo(inner[0],inner[1]-th*.57,bx-s*len*.39,peak[1]-th*.41,peak[0],peak[1]-th*.41);
+    c.quadraticCurveTo(bx+s*len*.62,peak[1]-th*.41,...tail);
+    c.quadraticCurveTo(bx+s*len*.65,peak[1]+th*.42,peak[0],peak[1]+th*.42);
+    c.bezierCurveTo(bx-s*len*.33,peak[1]+th*.42,inner[0]+s*len*.25,inner[1]+th*.68,inner[0],inner[1]+th*.5);
     c.closePath();
   };
-  ctx.beginPath(); p(ctx); ctx.fillStyle = rgba(mix(P.brow, P.skin, .15), .8); ctx.fill();
+  ctx.beginPath(); p(ctx); ctx.fillStyle = rgba(mix(P.brow,P.lash,.21),.8); ctx.fill();
   // hairs
   const r = rng.fork(s > 0 ? 'bR' : 'bL');
   ctx.strokeStyle = rgba(shade(P.brow, -0.2), 0.6); ctx.lineWidth = 0.22; ctx.lineCap = 'round'; ctx.beginPath();
@@ -1389,17 +1431,16 @@ function drawBrow(ctx, G, P, E, rng) {
     const t = i / (n - 1);
     const a = t < 0.5 ? [lerp(inner[0], peak[0], t * 2), lerp(inner[1], peak[1], t * 2)] : [lerp(peak[0], tail[0], (t - 0.5) * 2), lerp(peak[1], tail[1], (t - 0.5) * 2)];
     const ang = t < .2 ? -Math.PI / 2 + s * .55 : Math.atan2(t < .5 ? peak[1] - inner[1] : tail[1] - peak[1], s * len) - s * .22;
-    const L = th * (1.05 - t * .65) * r.float(.8, 1.2);
+    const L = th * (.76 - t * .36) * r.float(.8, 1.2);
     const ox = a[0] + r.float(-0.3, 0.3), oy = a[1] + th * r.float(0.1, 0.45);
     ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(ang) * L, oy + Math.sin(ang) * L);
   }
   ctx.stroke();
-  void H; void sinT;
 }
 
 function drawMouth(ctx, G, P) {
-  const { g, o, mcx, mouthY: my, mw, sinT, old, elder } = G;
-  const wl = mw * (1 + sinT * 0.5), wr = mw * (1 - sinT * 0.7);
+  const { g, o, mcx, mouthY: my, elder } = G;
+  const wl = G.halfLip(-1), wr = G.halfLip(1);
   let curve = (g.mouthCurve - 0.5) * 0.6;
   if (o.mood === 'happy') curve = 1.0; else if (o.mood === 'sad') curve = -0.85; else if (o.mood === 'angry') curve = -0.45;
   if (o.dead) curve = -0.2;
@@ -1433,32 +1474,34 @@ function drawMouth(ctx, G, P) {
   ctx.strokeStyle = rgba(shade(P.lipD, -0.55), 0.85); ctx.lineWidth = 0.45; ctx.lineCap = 'round'; ctx.stroke();
   // corners
   for (const [p, s] of [[L, -1], [R, 1]]) { blob(ctx, p[0] + s * 0.2, p[1] + 0.1, 0.9, 0.7, P.skinD, 0.45); if (curve > 0.4) strokeLine(ctx, [[p[0] + s * 0.1, p[1]], [p[0] + s * 0.8, p[1] - 0.2 + curve * 0.4]], P.skinD, 0.35, 0.35); }
-  void old;
 }
 
-function drawMarks(ctx, G, P, rng) {
-  const { g, cx, hw, H, T, eyeY, browY, mouthY, sinT, mcx } = G;
+function drawFreckles(ctx, G, P) {
+  const { g, H, eyeY } = G;
   if (g.freckles > 0.02) {
     const r = new RNG(hash(g.seed, 404)); const n = Math.round(g.freckles * 70);
     const fc = mix(P.skin, '#7a3a1e', 0.55);
     for (let i = 0; i < n; i++) {
       const ang = r.float(0, TAU), rad = Math.sqrt(r.next());
-      const x = cx + sinT * 5 + Math.cos(ang) * rad * hw * 0.75, y = eyeY + H * 0.12 + Math.sin(ang) * rad * H * 0.1;
-      ctx.fillStyle = rgba(fc, r.float(0.2, 0.55)); ctx.beginPath(); ctx.arc(x, y, r.float(0.18, 0.42), 0, TAU); ctx.fill();
+      const u = Math.cos(ang)*rad*.75, x = G.surface(u), y = eyeY+H*.12+Math.sin(ang)*rad*H*.1;
+      ctx.fillStyle = rgba(fc,r.float(.18,.47)); ctx.beginPath(); ctx.arc(x,y,r.float(.1,.29),0,TAU); ctx.fill();
     }
   }
+}
+function drawMarks(ctx, G, P) {
+  const { g, H, T, eyeY, browY, mouthY, mcx } = G;
   if (g.mole) {
-    const x = cx + g.mole.x * hw * 0.75 + sinT * 3, y = T + H * (0.35 + g.mole.y * 0.55);
+    const x = G.surface(g.mole.x*.75), y = T + H * (0.35 + g.mole.y * 0.55);
     ctx.fillStyle = rgba('#3a2216', 0.75); ctx.beginPath(); ctx.arc(x, y, 0.45, 0, TAU); ctx.fill();
   }
   if (g.scar && G.age >= 14) {
     const sc = g.scar, s = sc.s, L = (3 + sc.l * 6);
-    let x = cx + s * hw * 0.5 + sinT * 3, y = eyeY + H * 0.14, a = sc.a;
+    let x = G.surface(s*.5), y = eyeY + H * 0.14, a = sc.a;
     if (sc.k === 'brow') { const E = G.eyes[s > 0 ? 1 : 0]; x = E.x + s * 0.5; y = browY - 0.5; a = 1.3 + sc.a * 0.3; }
     else if (sc.k === 'eye') { const E = G.eyes[s > 0 ? 1 : 0]; x = E.x + s * E.w * 0.4; y = E.y; a = 1.45 + sc.a * 0.2; }
     else if (sc.k === 'lip') { x = mcx + s * 1.4; y = mouthY; a = 1.4 + sc.a * 0.3; }
-    else if (sc.k === 'chin') { x = mcx + s * 1.5; y = G.C - H * 0.06; a = sc.a; }
-    else if (sc.k === 'forehead') { x = cx + s * hw * 0.3; y = T + H * 0.26; a = sc.a * 0.6; }
+    else if (sc.k === 'chin') { x = G.fx(0,.91) + s * 1.5; y = G.C - H * 0.06; a = sc.a; }
+    else if (sc.k === 'forehead') { x = G.surface(s*.3,.88); y = T + H * 0.26; a = sc.a * 0.6; }
     const dx = Math.cos(a) * L / 2, dy = Math.sin(a) * L / 2;
     const pts = [[x - dx, y - dy], [x + dx * 0.1 + dy * 0.08, y + dy * 0.1 - dx * 0.08], [x + dx, y + dy]];
     if (sc.k === 'brow' || sc.k === 'eye') strokeLine(ctx, pts, P.skin, 0.95, 1.1);
@@ -1466,7 +1509,6 @@ function drawMarks(ctx, G, P, rng) {
     strokeLine(ctx, pts, mix(P.skinL, '#e8b0a8', 0.4), 0.9, 0.55);
     for (let i = 1; i < 4; i++) { const t = i / 4, px = lerp(x - dx, x + dx, t), py = lerp(y - dy, y + dy, t); strokeLine(ctx, [[px - dy * 0.12, py + dx * 0.12], [px + dy * 0.12, py - dx * 0.12]], P.skinD, 0.25, 0.25); }
   }
-  void rng;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1474,22 +1516,24 @@ function drawMarks(ctx, G, P, rng) {
 // One contour drives both the beard silhouette and the strand roots.
 // A parabolic approximation used to leave tufts floating below the jaw.
 function beardContour(G, len, side) {
-  const { fx, jawW, hw, chinW, jawY, C } = G;
+  const { fx, hw, chinW, jawY, C } = G;
   return [
     [fx(0, 1.02), C + len],
     [fx(side * .15, 1) + side, C + len],
     [fx(side * chinW / hw * 1.3, .9) + side, C + len * .5],
-    [fx(side * jawW / hw, .5) + side * .6, jawY + len * .2],
+    [G.jawX(side) + side * .9, jawY + len * .2],
   ];
 }
 
 function beardRegion(ctx, G, len, withMoustacheGap) {
-  const { fx, jawY, jawW, hw, C, H, eyeY, tipY, mouthY, mcx, mw, sinT, ccx, crx } = G;
+  const { fx, jawY, C, H, eyeY, tipY, mouthY, mcx, ccx, crx } = G;
   const topY = eyeY + H * 0.04;
   ctx.beginPath();
-  const Lx = ccx - crx * 0.96, Rx = ccx + crx * 0.97;
+  const Lx = ccx - crx * .98, Rx = ccx + crx * .98;
+  const wl = G.halfLip(-1), wr = G.halfLip(1);
+  const cheekL = G.sil[G.sil.length-3][0], cheekR = G.sil[2][0];
   ctx.moveTo(Lx, topY);
-  ctx.bezierCurveTo(Lx - 0.3, jawY - 6, fx(-jawW / hw, 0.5) - 1, jawY - 2, fx(-jawW / hw, 0.5) - 0.6, jawY + len * 0.2);
+  ctx.bezierCurveTo(Lx-.75,topY+4,cheekL-1.35,jawY-3,G.jawX(-1)-.9,jawY+len*.2);
   const left = beardContour(G, len, -1), right = beardContour(G, len, 1);
   if (G.g.beard === 'forked' && len > 4) {
     // Draw a single outline. Overlapping contours left even-odd holes in the fork.
@@ -1502,16 +1546,16 @@ function beardRegion(ctx, G, len, withMoustacheGap) {
     ctx.bezierCurveTo(...left[2], ...left[1], ...left[0]);
     ctx.bezierCurveTo(...right[1], ...right[2], ...right[3]);
   }
-  ctx.bezierCurveTo(fx(jawW / hw, 0.5) + 1, jawY - 2, Rx + 0.3, jawY - 6, Rx, topY);
+  ctx.bezierCurveTo(cheekR+1.35,jawY-3,Rx+.75,topY+4,Rx,topY);
   // inner (cheek) edge back over the face
   const cheekLineY = tipY + H * 0.02;
-  ctx.bezierCurveTo(Rx - 2.5, topY + 3, mcx + mw * 1.6, cheekLineY - 1, mcx + mw * 1.25, tipY + H * 0.045);
-  if (withMoustacheGap) { ctx.lineTo(mcx + mw * 1.05, mouthY - 0.2); ctx.lineTo(mcx - mw * 1.05, mouthY - 0.2); }
-  else { ctx.quadraticCurveTo(mcx + 1, tipY + H * 0.025, mcx, tipY + H * 0.03); ctx.quadraticCurveTo(mcx - 1, tipY + H * 0.025, mcx - mw * 1.25, tipY + H * 0.045); }
-  ctx.lineTo(mcx - mw * 1.25, tipY + H * 0.045);
-  ctx.bezierCurveTo(mcx - mw * 1.6, cheekLineY - 1, Lx + 2.5, topY + 3, Lx, topY);
+  ctx.bezierCurveTo(Rx-1,cheekLineY-1,mcx+wr*1.7,cheekLineY-2,mcx+wr*1.24,tipY+H*.045);
+  if (withMoustacheGap) {
+    ctx.lineTo(mcx+wr*1.07,mouthY-.21); ctx.lineTo(mcx-wl*1.07,mouthY-.21);
+  } else ctx.quadraticCurveTo(mcx,tipY+H*.022,mcx-wl*1.24,tipY+H*.045);
+  ctx.lineTo(mcx-wl*1.24,tipY+H*.045);
+  ctx.bezierCurveTo(mcx-wl*1.7,cheekLineY-2,Lx+1,cheekLineY-1,Lx,topY);
   ctx.closePath();
-  void sinT;
 }
 
 function hairStrands(ctx, list, col, a, w) {
@@ -1522,7 +1566,7 @@ function hairStrands(ctx, list, col, a, w) {
 }
 
 function drawBeard(ctx, G, P, rng) {
-  const { g, o, C, H, mcx, mw, mouthY, tipY, sinT, fx, hw, jawY } = G;
+  const { g, o, C, H, mcx, mw, mouthY, tipY, fx, hw } = G;
   if (o.female || G.child > 0.35 || g.beard === 'none') return;
   const youth = smooth(14, 22, G.age);
   let style = g.beard;
@@ -1546,7 +1590,9 @@ function drawBeard(ctx, G, P, rng) {
     const path = (c) => {
       beardRegion(c, G, len, true);
       // opening around the lower lip
-      c.moveTo(mcx - mw * 0.85, mouthY + 0.2); c.bezierCurveTo(mcx - mw * 0.6, mouthY + 3.2, mcx + mw * 0.6, mouthY + 3.2, mcx + mw * 0.85, mouthY + 0.2); c.closePath();
+      const wl = G.halfLip(-1), wr = G.halfLip(1);
+      c.moveTo(mcx-wl*.99,mouthY+.15);
+      c.bezierCurveTo(mcx-wl*.69,mouthY+3.5,mcx+wr*.69,mouthY+3.5,mcx+wr*.99,mouthY+.15); c.closePath();
     };
     ctx.save(); ctx.beginPath(); path(ctx);
     const fadeTop = G.eyeY + H * 0.05, fadeBot = tipY + H * 0.05;
@@ -1556,23 +1602,40 @@ function drawBeard(ctx, G, P, rng) {
     ctx.fillStyle = radGrad(ctx, mcx - hw * 0.4, mouthY - 2, 1, hw * 1.3 + len, [[0, rgba(hl, 0.55)], [0.5, rgba(hc, 0)], [1, rgba(hd, 0.6)]]);
     ctx.fillRect(0, 0, 100, 105);
     const strands = [[], [], [], []];
-    const n = Math.round(300 + len * 20);
+    // Layer longer locks over the underpaint, curling towards the chin.
+    const n = Math.round(480 + len * 22);
     for (let i = 0; i < n; i++) {
       const x = r.float(fx(-1, 0) - 2, fx(1, 0) + 2), y = r.float(fadeTop, C + len + 1);
       const toC = (x - fx(0, 1)) / hw; const dir = -toC * 0.5;
-      const L = r.float(1.2, 2.8) + len * 0.08;
+      const L = r.float(1.7, 4.3) + len * .13;
       const curl = g.hairCurl * r.float(-1.2, 1.2);
       const k = y < fadeBot ? 3 : r.int(0, 2);
       strands[k].push([x, y, x + dir * L * 0.5 + curl, y + L * 0.6, x + dir * L, y + L]);
     }
-    hairStrands(ctx, strands[0], hd, 0.6 * dens, 0.3);
+    hairStrands(ctx, strands[0], hd, .67*dens, .32);
     hairStrands(ctx, strands[1], hc, 0.65 * dens, 0.35);
-    hairStrands(ctx, strands[2], hl, 0.5 * dens, 0.25);
+    hairStrands(ctx, strands[2], hl, .74*dens, .27);
     hairStrands(ctx, strands[3], hd, 0.3 * dens, 0.22);
-    ctx.fillStyle = linGrad(ctx, fx(0, 1) - hw, 0, fx(0, 1) + hw, 0, [[0, rgba(hl, 0.12)], [0.5, rgba(hd, 0)], [1, rgba(hd, 0.4)]]);
+    ctx.fillStyle = linGrad(ctx, G.ccx-hw, 0, G.ccx+hw, 0,
+      [[0,rgba(hd,.38)],[.28,rgba(hl,.16)],[.61,rgba(hd,.08)],[1,rgba(hd,.64)]]);
     ctx.fillRect(0, 0, 100, 100);
+    ctx.fillStyle = linGrad(ctx,0,mouthY,0,C+len,[[0,rgba(hd,.12)],[.46,rgba(hl,.09)],[1,rgba(hd,.59)]]);
+    ctx.fillRect(0,0,100,100);
     blob(ctx, mcx + 0.5, mouthY + 3.5, mw * 0.9, 1.4, hd, 0.4); // shadow under lower lip
     ctx.restore();
+    // Break up the edge along the cheek with fine hairs rooted on its curve.
+    const whiskers = [];
+    for (const s of [-1,1]) {
+      const x = G.ccx+s*G.crx*.98, y = G.eyeY+H*.04;
+      const w = G.halfLip(s), lineY = tipY+H*.02;
+      for (let i=0; i<45; i++) {
+        const t = (i+r.next())/45, u=1-t;
+        const bx = u**3*x + 3*u*u*t*(x-s) + 3*u*t*t*(mcx+s*w*1.7) + t**3*(mcx+s*w*1.24);
+        const by = u**3*y + 3*u*u*t*(lineY-1) + 3*u*t*t*(lineY-2) + t**3*(tipY+H*.045);
+        whiskers.push([bx+s*.35,by+r.float(.8,2),bx,by,bx-s*r.float(.08,.46),by-r.float(0,.72)]);
+      }
+    }
+    hairStrands(ctx,whiskers,hc,.48*dens,.22);
     // wispy edge on the bottom
     const tips = [];
     if (len > 1 && style !== 'forked') {
@@ -1599,7 +1662,7 @@ function drawBeard(ctx, G, P, rng) {
     const thick = (1.1 + g.beardDensity * 0.9) * youth;
     const top = Math.max(tipY + H * .03, mouthY - 3.4);
     const wing = (s) => (c) => {
-      const w = s < 0 ? mw * (1 + sinT * 0.5) : mw * (1 - sinT * 0.7);
+      const w = G.halfLip(s);
       c.moveTo(mcx, top + .45);
       c.bezierCurveTo(mcx + s * w * 0.53, top - .85, mcx + s * w * 1.15, mouthY - thick, mcx + s * (w + 1.3), mouthY + droop * 0.5);
       if (droop > 3) c.quadraticCurveTo(mcx + s * (w + 1.6), mouthY + droop, mcx + s * (w + 0.8), mouthY + droop + 1.2);
@@ -1611,7 +1674,7 @@ function drawBeard(ctx, G, P, rng) {
       ctx.save(); ctx.beginPath(); p(ctx);
       ctx.fillStyle = linGrad(ctx, 0, top, 0, mouthY + droop, [[0, rgba(hc, 0.9 * dens)], [1, rgba(hd, 0.95 * dens)]]); ctx.fill(); ctx.clip();
       const st = [];
-      for (let i = 0; i < 40; i++) { const t = r.next(); const x = mcx + s * t * mw * 1.1, y = top + r.float(0, 2.5) + t * 1.5; st.push([x, y, x + s * 1.2, y + 0.6 + t * droop * 0.3, x + s * 2, y + 1.6 + t * droop * 0.4]); }
+      for (let i = 0; i < 40; i++) { const t = r.next(); const x = mcx + s * t * G.halfLip(s) * 1.1, y = top + r.float(0, 2.5) + t * 1.5; st.push([x, y, x + s * 1.2, y + 0.6 + t * droop * 0.3, x + s * 2, y + 1.6 + t * droop * 0.4]); }
       hairStrands(ctx, st, hl, 0.5, 0.25); hairStrands(ctx, st.map(a => a.map((v, j) => v + (j % 2 ? 0.4 : 0.2))), hd, 0.5, 0.25);
       if (s > 0) { ctx.fillStyle = rgba(hd, 0.35); ctx.fillRect(mcx, top - 2, 10, 12); }
       ctx.restore();
@@ -1625,7 +1688,6 @@ function drawBeard(ctx, G, P, rng) {
       ctx.restore();
     }
   }
-  void hw;
 }
 
 // braid along a polyline
@@ -1635,13 +1697,17 @@ function braid(ctx, pts, w, P, rng, tie) {
   const at = (d) => { let i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; } const t = clamp(d / (seg[i] || 1), 0, 1); const a = pts[i], b = pts[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), Math.atan2(b[1] - a[1], b[0] - a[0])]; };
   // A continuous plait core joins the tapering knots right up to the tie.
   strokeLine(ctx, pts, P.hairD, .95, w * .52);
-  const step = w * .66; let k = 0;
+  const step = w * .55; let k = 0;
   for (let d = 0; d < tot - w * 0.4; d += step, k++) {
     const [x, y, ang] = at(d); const taper = 1 - (d / tot) * 0.35; const side = (k % 2 ? 1 : -1) * w * 0.22 * taper;
     ctx.save(); ctx.translate(x - Math.sin(ang) * side, y + Math.cos(ang) * side); ctx.rotate(ang + (k % 2 ? 0.5 : -0.5));
     ctx.fillStyle = radGrad(ctx, -w * 0.15, -w * 0.2, 0, w * 0.7 * taper, [[0, P.hairL], [0.6, P.hair], [1, P.hairD]]);
-    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.62 * taper, w * 0.4 * taper, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(P.hairD, 0.6); ctx.lineWidth = 0.22; ctx.stroke();
+    const a=w*taper;
+    ctx.beginPath(); ctx.moveTo(-a*.69,0);
+    ctx.bezierCurveTo(-a*.18,-a*.56,a*.4,-a*.47,a*.71,0);
+    ctx.bezierCurveTo(a*.22,a*.47,-a*.3,a*.5,-a*.69,0); ctx.fill();
+    ctx.strokeStyle = rgba(P.hairD,.57); ctx.lineWidth = .16; ctx.stroke();
+    strokeLine(ctx,[[-a*.5,0],[0,-a*.18],[a*.38,-a*.09]],P.hairL,.52,.15);
     ctx.restore();
   }
   const [ex, ey, ea] = at(tot);
@@ -1669,10 +1735,10 @@ function hairParams(G) {
   if (curly) vol = Math.max(vol, 3);
   const longF = ['long', 'wavy', 'curlyF'].includes(st);
   const sideY = { short: G.eyeY + G.H * 0.02, cropped: G.browY + G.H * 0.02, swept: G.eyeY + G.H * 0.03, curly: G.eyeY + G.H * 0.05, bowl: G.eyeY + G.H * 0.03, shaggy: G.eyeY + G.H * 0.08 }[st] ?? G.eyeY + G.H * 0.04;
-  return { st, curly, recede, vol: vol * (1 - G.elder * 0.25), longF, sideY };
+  return { st, curly, recede, vol: vol * (1 - G.elder * 0.25), longF, sideY, part:G.fx(0,.72) };
 }
 function capPath(ctx, G, hp, opts = {}) {
-  const { ccx, ccy, crx, cry, hairlineY, H, T, browY, sinT } = G;
+  const { ccx, ccy, crx, cry, hairlineY, H, browY } = G;
   const vol = hp.vol, rx = crx + vol, ry = cry + vol;
   const sideY = opts.sideY ?? hp.sideY;
   const aR = Math.asin(clamp((sideY - ccy) / ry, -1, 1)), aL = Math.PI - aR;
@@ -1685,7 +1751,7 @@ function capPath(ctx, G, hp, opts = {}) {
   const faceX = (y, s) => ccx + s * crx * Math.sqrt(Math.max(0, 1 - ((y - ccy) / cry) ** 2)) - s * 0.4;
   ctx.quadraticCurveTo(faceX(sideY, 1) + vol * .6, sideY + 2.2, faceX(sideY, 1) - 0.8, sideY - 1.6);
   ctx.quadraticCurveTo(faceX(tY + 3, 1) - 0.6, (sideY + tY) / 2, faceX(tY, 1) - 1.6, tY);
-  const mx = ccx + sinT * 3.5;
+  const mx = hp.part;
   if (fringe === 'bowl') {
     const fy = browY - H * 0.035;
     ctx.lineTo(faceX(fy, 1) - 0.8, fy); ctx.quadraticCurveTo(mx, fy + 0.8, faceX(fy, -1) + 0.8, fy);
@@ -1705,7 +1771,6 @@ function capPath(ctx, G, hp, opts = {}) {
   ctx.quadraticCurveTo(faceX(tY + 3, -1) + 0.6, (sideY + tY) / 2, faceX(sideY, -1) + 0.8, sideY - 1.6);
   ctx.quadraticCurveTo(faceX(sideY, -1) - vol * .6, sideY + 2.2, ccx + Math.cos(aL) * rx, sideY);
   ctx.closePath();
-  void T;
 }
 
 function hairFill(ctx, G, P) {
@@ -1722,7 +1787,7 @@ function lock(ctx, x0, y0, qx, qy, x1, y1, w0, w1, base, hi, dark, hiAmt = 0.6, 
     let dx = 2 * u * (qx - x0) + 2 * t * (x1 - qx), dy = 2 * u * (qy - y0) + 2 * t * (y1 - qy);
     const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     if (wave) { const o = Math.sin(t * Math.PI * 2.2 + phase) * wave * Math.min(1, t * 3); x += -dy * o; y += dx * o; }
-    const w = lerp(w0, w1, Math.pow(t, 0.85)) / 2 * Math.min(1, 0.12 + t * 4); // the root grows out of the mass: no flat-cut end
+    const w = lerp(w0,w1,Math.pow(t,.85))*.5 * Math.min(1,.12+t*4,.08+(1-t)*6);
     Lp.push([x - dy * w, y + dx * w]); Rp.push([x + dy * w, y - dx * w]);
   }
   ctx.beginPath(); ctx.moveTo(Lp[0][0], Lp[0][1]);
@@ -1741,15 +1806,16 @@ function lockTones(P, rng, lit) {
 }
 
 function capLocks(ctx, G, P, hp, rng, fringe, sideY) {
-  const { ccx, ccy, crx, cry, T, H, hairlineY, browY, sinT } = G;
+  const { ccx, ccy, crx, cry, T, H, hairlineY, browY } = G;
   const vol = hp.vol, rx = crx + vol, ry = cry + vol, rec = hp.recede;
   const tY = hairlineY + H * 0.05 + rec * H * 0.16, cY = hairlineY - 0.3 + rec * H * 0.09;
-  const mx = ccx + sinT * 3.5;
+  const mx = hp.part;
   const faceX = (y, s) => ccx + s * crx * Math.sqrt(Math.max(0, 1 - ((y - ccy) / cry) ** 2)) - s * 0.4;
   const topAt = (x) => ccy - ry * Math.sqrt(Math.max(0, 1 - ((x - ccx) / rx) ** 2));
   const tl = faceX(tY, -1) + 1.6, tr = faceX(tY, 1) - 1.6;
   const hairY = (x) => {
-    const u = clamp((x - tl) / (tr - tl), 0, 1), par = 1 - (2 * u - 1) ** 2;
+    const u = x<mx ? .5*clamp((x-tl)/(mx-tl),0,1) : .5+.5*clamp((x-mx)/(tr-mx),0,1);
+    const par = 1 - (2 * u - 1) ** 2;
     if (fringe === 'bowl') return browY - H * 0.035 + par * 0.6;
     if (fringe === 'swept' || fringe === 'shaggy') return lerp(tY, cY + H * 0.09 * (1 - u) + 0.5, par) + (1 - u) * 1.5;
     if (fringe === 'part') return tY - (tY - (cY - 1)) * par + (1 - Math.abs(2 * u - 1)) * -0.5;
@@ -1795,18 +1861,16 @@ function capLocks(ctx, G, P, hp, rng, fringe, sideY) {
 }
 
 function strandsInCap(ctx, G, P, hp, rng, area) {
-  const { ccx, ccy, crx, cry, T, H, sinT } = G;
-  const px = ccx + sinT * 3.5 + (hp.st === 'swept' ? crx * 0.35 : 0);
+  const { ccx, ccy, crx, cry, T, H } = G;
+  const px = hp.part + (hp.st === 'swept' ? crx * 0.35 : 0);
   const py = T - hp.vol * 0.5 + 1.5;
   const groups = [[], [], [], []];
   const n = Math.round(area * 0.9);
   for (let i = 0; i < n; i++) {
-    const a = rng.float(-Math.PI * 1.05, 0.05) - Math.PI * 0.0; // from left-down through top to right-down
-    const ang = Math.PI + (a + Math.PI) * 1.0; void ang;
     const t = rng.next();
     const theta = lerp(Math.PI * 0.95, Math.PI * 2.05, t); // around the skull
     const rr = rng.float(0.92, 1.12);
-    const ex = ccx + Math.cos(theta) * (crx + hp.vol) * rr, ey = ccy + Math.abs(Math.sin(theta)) * 0 + Math.sin(theta) * (cry + hp.vol) * rr;
+    const ex = ccx + Math.cos(theta) * (crx + hp.vol) * rr, ey = ccy + Math.sin(theta) * (cry + hp.vol) * rr;
     const tx = ex, ty = Math.max(ey, hp.sideY - rng.float(0, 8));
     const sx = lerp(px, ex, rng.float(0, 0.25)), sy = lerp(py, ey, rng.float(0, 0.2));
     const nx = (sx + tx) / 2 + (tx - px) * 0.25, ny = (sy + ty) / 2 - Math.abs(tx - px) * 0.25 - 1;
@@ -1862,12 +1926,14 @@ function drawBackHair(ctx, G, P, rng) {
     if (G.hairMode === 'top' && G.head === 'turban') return;
     const vol = hp.vol + 1.5, endY = female ? C + 26 : C + 14;
     const p = (c) => {
-      c.moveTo(ccx, T - vol + 1);
-      c.bezierCurveTo(ccx + crx + vol + 2, T - vol, ccx + crx + vol + 3, eyeY, ccx + crx + vol + 2, C);
+      // Start under the crown so the back layer only emerges by the ears.
+      const root = T - hp.vol + 2;
+      c.moveTo(ccx, root);
+      c.bezierCurveTo(ccx + crx + vol, root, ccx + crx + vol + 3, eyeY, ccx + crx + vol + 2, C);
       c.bezierCurveTo(ccx + crx + vol + 2, C + 10, ccx + crx + 6, endY - 4, ccx + crx + 3, endY);
       c.lineTo(ccx - crx - 4, endY);
       c.bezierCurveTo(ccx - crx - 7, endY - 4, ccx - crx - vol - 3, C + 10, ccx - crx - vol - 3, C);
-      c.bezierCurveTo(ccx - crx - vol - 4, eyeY, ccx - crx - vol - 2, T - vol, ccx, T - vol + 1);
+      c.bezierCurveTo(ccx - crx - vol - 4, eyeY, ccx - crx - vol, root, ccx, root);
       c.closePath();
     };
     ctx.beginPath(); p(ctx);
@@ -1894,8 +1960,8 @@ function drawSideHair(ctx, G, P, rng) {
   if (hp.longF || (!female && st === 'long')) {
     const endY = female ? C + 22 : C + 10;
     for (const s of [-1, 1]) {
-      const far = s > 0;
-      const ox = ccx + s * (crx + hp.vol + (far ? 0.6 : 1.4));
+      const far = s * G.sinT;
+      const ox = ccx + s * (crx + hp.vol + 1 - 1.2*far);
       const p = (c) => {
         c.moveTo(ccx + s * crx * 0.55, hairlineY);
         c.bezierCurveTo(ox, hairlineY + 1, ox + s * 0.6, eyeY, ox, C - 4);
@@ -1905,7 +1971,7 @@ function drawSideHair(ctx, G, P, rng) {
         c.bezierCurveTo(ox - s * 5.5, eyeY + 4, ccx + s * crx * 0.8, eyeY - 2, ccx + s * crx * 0.55, hairlineY);
         c.closePath();
       };
-      ctx.beginPath(); p(ctx); ctx.fillStyle = mix(P.hair, P.hairD, far ? 0.75 : 0.5); ctx.fill();
+      ctx.beginPath(); p(ctx); ctx.fillStyle = mix(P.hair, P.hairD, .5 + .6*Math.max(0,far)); ctx.fill();
       const wavy = st === 'wavy' || hp.curly;
       const n = 7;
       for (let i = 0; i < n; i++) {
@@ -1913,16 +1979,21 @@ function drawSideHair(ctx, G, P, rng) {
         const x0 = ccx + s * lerp(crx * 0.6, crx + hp.vol * 0.6, k), y0 = hairlineY + rng.float(-1, 2) + (1 - k) * 2 + k * k * Math.max(0, eyeY - hairlineY) * 0.7;
         const x1 = ox - s * lerp(4.5, 0, k) + rng.float(-0.8, 0.8), y1 = endY - rng.float(0, 4) - (1 - k) * 3;
         const qx = ox + s * (0.6 + k * 0.8), qy = lerp(y0, y1, 0.35);
-        const t = lockTones(P, rng, far ? 0.15 : 0.55 + k * 0.3);
+        const t = lockTones(P, rng, s > 0 ? 0.15 : 0.55 + k * 0.3);
         lock(ctx, x0, y0, qx, qy, x1, y1, rng.float(2.6, 3.8), rng.float(0.5, 1.4), t.base, t.hi, t.dark, t.amt, wavy ? 1.2 : 0, rng.float(0, 6));
       }
-      if (far) { ctx.save(); ctx.beginPath(); p(ctx); ctx.clip(); ctx.fillStyle = rgba(P.hairD, 0.3); ctx.fillRect(0, 0, 100, 100); ctx.restore(); }
+      if (far > 0) { ctx.save(); ctx.beginPath(); p(ctx); ctx.clip(); ctx.fillStyle = rgba(P.hairD, far*.8); ctx.fillRect(0, 0, 100, 100); ctx.restore(); }
     }
   }
   // braids hanging in front of the shoulders
   const tie = P.c1;
   if (st === 'twinbraids' || st === 'braids') {
-    for (const s of [-1, 1]) { const x = ccx + s * (crx + 0.5); braid(ctx, [[x, eyeY + 1], [x + s * 1.5, C + 2], [x + s * 1.2, C + (female ? 22 : 16)]], female ? 2.6 : 2.4, P, rng.fork('b' + s), tie); }
+    for (const s of [-1, 1]) {
+      const far = Math.max(0,s*G.sinT);
+      const x = ccx + s*(crx + .5 - far*1.6);
+      braid(ctx, [[x,eyeY], [x+s*1.5,C+2], [x+s*1.2,C+(female ? 22 : 16)]],
+        (female ? 2.6 : 2.4)*(1-.52*far), P, rng.fork('b'+s), tie);
+    }
   } else if (st === 'braid') {
     const x = ccx - crx - 0.5; braid(ctx, [[x, eyeY], [x - 1.2, C + 4], [x + 2.5, C + 24]], 3.2, P, rng.fork('b1'), tie);
   } else if (st === 'queue') {
@@ -1956,6 +2027,13 @@ function drawFrontHair(ctx, G, P, rng) {
   const fringe = G.female && ['long', 'wavy', 'braid', 'twinbraids', 'bun', 'crownbraid'].includes(st) ? 'part' : st === 'long' && !G.female ? 'part' : st === 'braids' || st === 'queue' ? 'plain' : st;
   const sideY = st === 'bun' || st === 'crownbraid' ? G.browY + 1 : hp.longF ? G.eyeY : hp.sideY;
   const path = (c) => capPath(c, G, hp, { fringe, sideY });
+  // Cast onto skin before painting hair, following the actual recession and part.
+  ctx.save(); ctx.beginPath(); facePath(ctx,G); ctx.clip();
+  for (const offset of [1.55,.82,.36]) {
+    ctx.save(); ctx.translate(.22*offset,offset); ctx.beginPath(); path(ctx);
+    ctx.fillStyle = rgba(P.skinD,.12); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
   if (!hp.curly) {
     // base mass, then tapered locks (allowed to spill a little past the hairline for a soft edge)
     ctx.beginPath(); path(ctx); ctx.fillStyle = mix(P.hair, P.hairD, 0.55); ctx.fill();
@@ -1968,16 +2046,24 @@ function drawFrontHair(ctx, G, P, rng) {
   if (hp.curly) { curlyEdge(ctx, G, hp, new RNG(hash(G.g.seed, 9))); hairFill(ctx, G, P); }
   ctx.clip();
   if (hp.curly) {
-    // curl texture
+    // Keep the sweep from crown to temples visible under the curls.
+    ctx.save(); ctx.globalAlpha = .45;
+    capLocks(ctx, G, P, hp, rng.fork('locks'), fringe, sideY);
+    ctx.restore();
     const r = rng.fork('curls'); const tones = [P.hairD, shade(P.hair, -0.15), P.hairL];
     for (let i = 0; i < 60; i++) {
       const x = r.float(ccx - crx - 4, ccx + crx + 4), y = r.float(T - 4, hp.sideY), rr = r.float(1.3, 2.4);
-      ctx.fillStyle = radGrad(ctx, x - rr * 0.35, y - rr * 0.4, 0, rr * 1.1, [[0, rgba(P.hairL, 0.5)], [0.5, rgba(P.hair, 0.25)], [1, rgba(P.hairD, 0.45)]]);
+      ctx.fillStyle = radGrad(ctx, x - rr * 0.35, y - rr * 0.4, 0, rr * 1.1, [[0, rgba(P.hairL,.35)], [.42, rgba(P.hair,.22)], [.72, rgba(P.hairD,.32)], [1, rgba(P.hairD,0)]]);
       ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
     }
     for (let ti = 0; ti < 3; ti++) {
       ctx.strokeStyle = rgba(tones[ti], ti === 2 ? 0.45 : 0.6); ctx.lineWidth = 0.35; ctx.beginPath();
-      for (let i = 0; i < 70; i++) { const x = r.float(ccx - crx - 4, ccx + crx + 4), y = r.float(T - 4, hp.sideY); const rr = r.float(0.7, 1.4); const a = r.float(0, TAU); ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); ctx.arc(x, y, rr, a, a + Math.PI * 1.3); }
+      for (let i = 0; i < 70; i++) {
+        const x = r.float(ccx-crx-4,ccx+crx+4), y = r.float(T-4,hp.sideY);
+        const rr = r.float(.7,1.6), a = r.float(0,TAU);
+        ctx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);
+        ctx.arc(x,y,rr,a,a+Math.PI*r.float(.55,1.1));
+      }
       ctx.stroke();
     }
     blob(ctx, ccx - crx * 0.4, T + H * 0.06, crx * 0.5, H * 0.08, P.hairL, 0.3);
@@ -1985,14 +2071,9 @@ function drawFrontHair(ctx, G, P, rng) {
   // shade the far side and the crown edge
   ctx.fillStyle = linGrad(ctx, ccx - crx, 0, ccx + crx + hp.vol, 0, [[0, rgba(P.hairD, 0)], [0.6, rgba(P.hairD, 0.15)], [1, rgba(P.hairD, 0.55)]]);
   ctx.fillRect(0, 0, 100, 70);
-  if (fringe === 'part') strokeLine(ctx, [[ccx + G.sinT * 3.5, hairlineY - 1], [ccx + G.sinT * 3, T + 2], [ccx + 1, T - 1]], P.hairD, 0.5, 0.45);
+  if (fringe === 'part') strokeLine(ctx, [[hp.part,hairlineY-1],[lerp(hp.part,ccx,.4),T+2],[ccx,T-1]],P.hairD,.5,.45);
   ctx.restore();
-  // soft shadow the hair casts on the forehead
-  ctx.save(); ctx.beginPath(); facePath(ctx, G); ctx.clip();
-  ctx.fillStyle = linGrad(ctx, 0, hairlineY - 1, 0, hairlineY + 4, [[0, rgba(P.skinD, 0.3)], [1, rgba(P.skinD, 0)]]);
-  ctx.beginPath(); path(ctx); ctx.rect(0, 0, 100, hairlineY + 5); ctx.fill('evenodd');
-  ctx.restore();
-  if (hp.curly) inkOutline(ctx, path, 0.3, 0.45);
+  if (hp.curly) inkOutline(ctx, path, .17, .28);
   if (st === 'crownbraid') {
     const pts = []; for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.08 + i * 0.105); pts.push([ccx + Math.cos(a) * (crx + 0.8), ccy + Math.sin(a) * (cry * 0.82)]); }
     braid(ctx, pts, 3.2, P, rng.fork('cb'), null);
@@ -2277,14 +2358,6 @@ function crown(ctx, G, P, rng) {
 }
 
 // ---------------------------------------------------------------------------------------------
-function drawForeground(ctx, G, P, rng) {
-  // subtle rim light on the near side of the head, a painter's touch
-  ctx.save(); ctx.beginPath(); facePath(ctx, G); ctx.clip();
-  ctx.strokeStyle = rgba('#fff3dc', 0.25); ctx.lineWidth = 1.6;
-  ctx.beginPath(); const s = G.sil; spline(ctx, [s[12], s[13], s[14], s[0]], false); ctx.stroke();
-  ctx.restore();
-  void rng;
-}
 
 function drawDeath(ctx, G, P) {
   ctx.save();

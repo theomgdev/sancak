@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { previewAges } from '../src/ui/creator.js';
-import { randomFaceForCreator, renderPortrait, setCanvasFactory } from '../src/gfx/portrait.js';
+import { portraitGeometry, randomFaceForCreator, renderPortrait, setCanvasFactory } from '../src/gfx/portrait.js';
 import { CULTURE_IDS } from '../src/data/cultures.js';
 
 test('creator previews stay chronological even at the 38–40 year boundary', () => {
@@ -16,7 +16,7 @@ test('creator previews stay chronological even at the 38–40 year boundary', ()
 // Record invalid arguments outside the renderer because it can catch drawing errors.
 const issues = [];
 function instrument(width, height) {
-  const canvas = { width, height, depth: 0, calls: 0 };
+  const canvas = { width, height, depth: 0, calls: 0, arcs: [] };
   const grad = { addColorStop(pos) { if (!(pos >= 0 && pos <= 1)) issues.push('stop'); } };
   const context = new Proxy({
     canvas,
@@ -29,6 +29,7 @@ function instrument(width, height) {
       canvas.calls++;
       if (args.some(v => v == null || (typeof v === 'number' && !Number.isFinite(v)))) issues.push(key);
       if (key === 'ellipse' && (args[2] < 0 || args[3] < 0)) issues.push(key);
+      if (key === 'ellipse' && args[3] > 10) canvas.arcs.push(args);
       if (key === 'arc' && args[2] < 0) issues.push(key);
       return grad;
     };
@@ -37,6 +38,49 @@ function instrument(width, height) {
   return canvas;
 }
 setCanvasFactory(instrument);
+
+test('north 25 and thin hairstyles use the same cranial arc underneath the hair', () => {
+  for (const style of ['braids','queue','cropped','short','long','curly']) {
+    for (const yaw of [-.35,0,.35]) {
+      const g = {...randomFaceForCreator(25,'north',false), yaw, hairStyle:style};
+      const opts = {age:80, female:false, bareHead:true, size:340};
+      const G = portraitGeometry(g,opts);
+      const cv = renderPortrait(g,opts);
+      const crown = cv.arcs.filter(([x,y]) => x===G.ccx && y===G.ccy);
+      assert.ok(crown.some(([,,w,h,,start,end]) => w===G.crx && h===G.cry &&
+        start===Math.PI && end===2*Math.PI), 'skin follows the ellipse');
+      assert.ok(crown.some(([,,w,h,,start,end]) => w>G.crx && h>G.cry &&
+        start>2 && start<4 && end>5.5), style+' covers both temples');
+    }
+  }
+});
+
+test('opposite turns mirror landmarks and keep both irises inside their lids', () => {
+  const close = (a,b) => assert.ok(Math.abs(a-b)<1e-7, a+' versus '+b);
+  for (const culture of CULTURE_IDS) for (const female of [true,false]) {
+    for (const age of [4,22,48,80]) for (const yaw of [.05,.19,.35]) {
+      const g = randomFaceForCreator(25+age,culture,female);
+      const pose = angle => portraitGeometry({...g,yaw:angle},{age,female});
+      const l=pose(-yaw), r=pose(yaw);
+      for (const key of ['mcx','ccx','ncx']) close(l[key]+r[key],100);
+      for (const s of [-1,1]) {
+        close(l.ala(s)+r.ala(-s),100);
+        close(l.halfLip(s),r.halfLip(-s));
+        close(l.jawX(s)+r.jawX(-s),100);
+      }
+      for (const t of [0,.5,1]) close(l.ridge(t)+r.ridge(t),100);
+      for (const [i,e] of l.eyes.entries()) {
+        const mirror = r.eyes[1-i];
+        close(e.x+mirror.x,100);
+        close(e.iris+mirror.iris,100);
+        close(e.w,mirror.w);
+        assert.ok(Math.abs(e.iris-e.x) < e.w*.5);
+      }
+      assert.ok(r.eyes[0].w>r.eyes[1].w && r.halfLip(-1)>r.halfLip(1));
+      assert.ok(r.ridge(1)>r.mcx && r.mcx>r.ccx);
+    }
+  }
+});
 
 test('editing hair cannot return a cached portrait with headwear or change the saved face', () => {
   const g = randomFaceForCreator(2, 'desert', true);

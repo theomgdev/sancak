@@ -120,8 +120,14 @@ function redraw() {
   const genes = randomFaceForCreator(seed,culture,female);
   if (!age) return arena(culture,seed,genes,female,step);
   g.fillStyle = '#211e18'; g.fillRect(0,0,1920,1080);
-  for (const [i,yaw] of [-.35,0,.35].entries()) {
-    const face = renderPortrait({...genes,yaw},{culture, female, size:620, age:18+step, frame:true, bareHead:i===1});
+  const degrees = +$('angle').value;
+  $('degrees').value = degrees+'°';
+  $('angle').setAttribute('aria-valuetext', degrees+' derece');
+  // Preserve the original maximum yaw for previously shared studio links.
+  const angle = degrees === 20 ? .35 : degrees * Math.PI / 180;
+  for (const [i,yaw] of [-angle,0,angle].entries()) {
+    const face = renderPortrait({...genes,yaw},{culture, female, size:620, age:18+step, frame:true,
+      bareHead:i===1 || $('bare').checked});
     g.drawImage(face,10+i*640,230,620,620);
   }
 }
