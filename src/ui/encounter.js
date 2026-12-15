@@ -1,7 +1,7 @@
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { t as Tt, tx as TXe } from '../i18n/index.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
-import { el, choice, panel, toast, fmt, canvasCopy, clear } from './ui.js';
+import { el, choice, panel, toast, fmt, canvasCopy, clear, esc } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dogAfterBattle } from '../sim/hunt.js';
 import { bountyOf, payBounty } from '../sim/bounty.js';
@@ -25,6 +25,7 @@ import { demandOutcome } from '../sim/demand.js';
 import { difficultyOf } from '../sim/difficulty.js';
 import { isWayfarer } from '../sim/wayfarers.js';
 import { openWayfarer } from './wayfarer.js';
+import { canTakeSettlers, addSettlers, settlersScatter } from '../sim/founding.js';
 
 export function shieldOf(g, clanId, size = 96) {
   const c = g.clans[clanId]; if (!c?.banner) return null;
@@ -86,6 +87,7 @@ export async function openEncounter(ctx, partyId, forced) {
     opts.push({ label: Tt('Ekmeğini paylaş ({p1} birim erzak)', { p1: need }), value: 'rf_feed', disabled: have < need, tip: have < need ? 'Heybende bu kadar erzak yok.' : 'İki günlük açlıklarını giderir. Merhametin ve adın büyür; yandığı köyün halkı unutmaz.' });
     const fiefs = settleTargets(g, p);
     if (fiefs.length) opts.push({ label: Tt('Tımarına yerleştir: {p1}', { p1: fiefs[0].name }), value: 'rf_settle', tip: fiefs[0].kind === 'village' ? 'Köyüne yeni haneler katılır.' : 'Şehrinin refahı artar.' });
+    if (canTakeSettlers(g)) opts.push({ label: Tt('Yeni bir köy için seninle gelsinler ({p1} kişi)', { p1: troopCount(q) }), value: 'rf_follow', tip: 'Kurmak istediğin köyün ilk ocakları olurlar. Seninle yürür, ekmeğinden yer ve yürüyüşü biraz yavaşlatırlar.' });
     const vol = volunteers(g, q), room = partyLimit(g, ctx.sim).total - troopCount(p);
     if (vol.n > 0) opts.push({ label: Tt('Gençlerinden gönüllü al ({p1} kişi)', { p1: Math.min(vol.n, Math.max(0, room)) }), value: 'rf_recruit', disabled: room <= 0, tip: room <= 0 ? 'Bölüğünde yer yok.' : 'Acemi ama öfkeli adamlar. Ailelerinden ayrılırlar.' });
     opts.push({ label: 'Üstlerinde ne varsa al', value: 'rf_rob', danger: true, tip: 'Şerefin ve merhametin düşer, diyarda suç kaydın kabarır, yoldaşların bunu görür.' });
@@ -440,9 +442,11 @@ export async function playerCaptured(ctx, q, opts = {}) {
   const days = capRng.int(2, 5);
   p.troops = p.troops.filter(() => false);
   p.prisoners = [];
+  const scattered = settlersScatter(g);
   for (const pid of g.player.prisonerHeroes) { const x = g.heroes[pid]; if (x) x.prisonerOf = null; }
   g.player.prisonerHeroes = [];
   await choice('Esir düştün', opts.text ? Tt('{p1}<p>Kesendeki {p2} altın gitti. {p3} gün sonra bir fırsatını bulup kaçtın.</p>', { p1: opts.text, p2: fmt(goldLost), p3: days }) : Tt('<p>{p1} seni yere serdi. Adamların dağıldı ya da zincire vuruldu. Kesendeki {p2} altın gitti.</p><p>{p3} gün boyunca bir arabanın arkasında sürüklendin. Sonunda bir gece, nöbetçi uyuklarken iplerini kemirip kaçtın.</p>', { p1: partyName(g, q), p2: fmt(goldLost), p3: days }), [{ label: 'Yeniden başla', primary: true }]);
+  if (scattered) toast(Tt('Seninle yürüyen {p1} göçmen baskında dağıldı; kimi köylerine döndü, kimi yollarda kayboldu.', { p1: scattered }), 'war');
   for (let i = 0; i < days; i++) ctx.sim.advance(24);
   const near = g.settlementsNear(p.x, p.y, 200, ['town', 'castle']).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   if (near) { const spot = g.findDrySpot(near.x, near.y, 3, 12, capRng); p.x = spot.x; p.y = spot.y; }
@@ -534,7 +538,12 @@ async function refugeeDeed(ctx, q, v, name, art) {
   } else if (v === 'rf_settle') {
     const s = settleTargets(g, p)[0]; if (!s) return;
     const n = settleColumn(g, q, s); addTrait(g, 'mercy', 1);
-    say = `<p>Kafileyi ${s.name} yoluna çeviriyorsun. Kâhyana mektup yazıyorsun: ${fmt(n)} kişiye toprak, tohum ve bir kış ekmeği.</p><p class="pos">${s.kind === 'village' ? `${s.name}: +${fmt(n * 3)} hane` : `${s.name}: refah artar`}</p>`;
+    say = Tt('<p>Kafileyi {p1} yoluna çeviriyorsun. Kâhyana mektup yazıyorsun: {p2} kişiye toprak, tohum ve bir kış ekmeği.</p>', { p1: esc(s.name), p2: fmt(n) })
+      + `<p class="pos">${s.kind === 'village' ? Tt('{p1}: +{p2} hane', { p1: esc(s.name), p2: fmt(n * 3) }) : Tt('{p1}: refah artar', { p1: esc(s.name) })}</p>`;
+  } else if (v === 'rf_follow') {
+    if (!canTakeSettlers(g)) return;
+    const n = troopCount(q); addSettlers(g, n, q.culture || home?.culture); g.removeParty(q); addTrait(g, 'mercy', 1);
+    say = Tt('<p>Yaşlılar başlarını sallıyor, çocuklar arabalara bindiriliyor. <i>“Yanmış toprağa dönmektense yeni bir toprağa gidelim.”</i> {p1} kişi bohçasını sırtlayıp ardına düşüyor.</p><p class="pos">+{p1} göçmen · yeni köyün ilk ocakları</p>', { p1: fmt(n) });
   } else if (v === 'rf_recruit') {
     const room = partyLimit(g, ctx.sim).total - troopCount(p);
     const k = takeVolunteers(g, q, p, room); if (!k) return;

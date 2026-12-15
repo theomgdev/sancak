@@ -28,6 +28,8 @@ import { openQuests, questsDaily, questsOnArrive, offerQuest, questsOnVictory, c
 import { companionsJudge } from './ui/livelihood.js';
 import { openHunt } from './ui/hunt.js';
 import { openHere } from './ui/here.js';
+import { openFounding } from './ui/founding.js';
+import { SITE_ID, siteOf, siteProgress } from './sim/founding.js';
 import { strainsOf, strainSeen, strainLine } from './sim/strain.js';
 import { runCampEvent } from './ui/camp.js';
 import { isWayfarer, sortOf, wayfarerLine, COLOR as WAYFARER_COLOR } from './sim/wayfarers.js';
@@ -334,6 +336,15 @@ function onMapClick(pick, ev, right = false) {
   const p = playerParty(g);
   if (!pick) return;
   if (pick.type === 'entity') {
+    if (pick.id === SITE_ID && siteOf(g)) {
+      const site = siteOf(g);
+      if (Math.hypot(site.x - p.x, site.y - p.y) <= 4) { openFounding(ctx); return; }
+      ctx.sim.setDestination(p, site.x, site.y, { type: 'point' });
+      ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null);
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      audio.sfx('click');
+      return;
+    }
     const s = g.settlements[pick.id];
     if (s) {
       if (right) { ctx.openEncyclopedia({ type: 'settlement', id: s.id }); return; }
@@ -372,9 +383,10 @@ function onMapHover(pick, ev) {
   ev = ev || lastPtr;
   const g = ctx.g;
   if (!g?.player || !pick || pick.type !== 'entity' || anyPanel()) { hoverTip.classList.remove('on'); return; }
-  const s = g.settlements[pick.id], q = g.parties[pick.id];
+  const s = g.settlements[pick.id], q = g.parties[pick.id], site = pick.id === SITE_ID ? siteOf(g) : null;
   clear(hoverTip);
-  if (s) hoverTip.append(settlementTip(s));
+  if (site) hoverTip.append(el('h4', {}, site.name), el('div.muted', {}, Tt('Kurulmakta olan köy · %{p1}', { p1: Math.round(siteProgress(site) * 100) })), el('div', {}, Tt('{p1} kişi işin başında. Sen kamp kurup başında durdukça duvarlar yükselir.', { p1: site.people })));
+  else if (s) hoverTip.append(settlementTip(s));
   else if (q) hoverTip.append(partyTip(q));
   else { hoverTip.classList.remove('on'); return; }
   hoverTip.classList.add('on');
@@ -534,6 +546,7 @@ function handleInterrupt(intr) {
   ctx.paused = true;
   if (intr.type === 'arrive') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
   else if (intr.type === 'encounter') encounter(intr.party, true);
+  else if (intr.type === 'founded') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
 }
 
 const bannerCache = new Map();
@@ -557,6 +570,10 @@ function syncMap(g) {
       list.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, name: s.name, culture: s.culture, size: s.kind === 'town' ? s.prosperity / 5000 : s.kind === 'village' ? s.hearth / 400 : 1,
         ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: !!s.siege, raided: g.day < s.raidedUntil, hidden: false });
     }
+    // the village you are founding: stakes, timber and the first frames, growing as the work goes on
+    const site = siteOf(g);
+    if (site) { const c = g.clans[g.player.clan]; list.push({ id: SITE_ID, kind: 'village', x: site.x, y: site.y, name: site.name, culture: site.culture, size: 0.15, building: Math.floor(siteProgress(site) * 4) / 4,
+      ownerColor: c?.color || '#6a5a40', bannerCanvas: c ? clanBannerCanvas(c.id) : null, underSiege: false, raided: false, hidden: false }); }
     m.setSettlements(list);
   }
   // fallen bridges and the ones the player paid to mend

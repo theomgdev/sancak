@@ -1,0 +1,54 @@
+/* Sancak — the founding screen (src/ui/founding.js): the painted spot on the left, the ledger of what it asks on
+   the right. Same hard-cut, engraved look as the market and party sheets. */
+.fd-panel .sk-panel__sheet { width: min(1180px, 97vw); height: auto; max-height: 94vh; }
+.fd-wrap { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 1.2rem; align-items: start; }
+.fd-art { display: flex; flex-direction: column; gap: .8rem; position: sticky; top: 0; }
+.fd-art__cv { width: 100%; aspect-ratio: 420 / 250; display: block; background: #13110d;
+  box-shadow: 0 0 0 1px rgba(184,144,62,.45), 0 0 0 4px #13110d, 0 0 0 5px rgba(184,144,62,.18), 0 10px 24px rgba(0,0,0,.5);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.fd-ground h3 { font-family: var(--display); color: var(--gold-hi); font-size: 1.25rem; letter-spacing: .04em; margin: 0 0 .2rem; }
+.fd-ground p { margin: 0 0 .5rem; color: var(--vellum-2); line-height: 1.4; }
+.fd-facts { display: flex; gap: .5rem; flex-wrap: wrap; }
+.fd-facts span { display: flex; flex-direction: column; min-width: 6.5rem; padding: .35rem .6rem; background: rgba(19,17,13,.7); box-shadow: inset 0 0 0 1px rgba(184,144,62,.25); }
+.fd-facts small { font-family: var(--display); font-variant: small-caps; letter-spacing: .06em; color: var(--vellum-dim); font-size: .78rem; }
+.fd-facts b { color: var(--vellum); font-weight: 600; }
+.fd-main { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.fd-main section h4 { font-family: var(--display); font-variant: small-caps; letter-spacing: .08em; color: var(--gold); font-size: .95rem; margin: 0 0 .4rem;
+  padding-bottom: .2rem; border-bottom: 1px solid rgba(184,144,62,.22); }
+.fd-need { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .25rem .8rem; }
+.fd-row { display: flex; align-items: center; gap: .45rem; padding: .2rem .1rem; min-height: 1.9rem; }
+.fd-row .tr-ico { flex: 0 0 auto; }
+.fd-row__l { flex: 1 1 auto; min-width: 0; }
+.fd-row__n { font-variant-numeric: tabular-nums; color: var(--vellum-dim); white-space: nowrap; }
+.fd-row.miss .fd-row__l, .fd-row.miss .fd-row__n { color: #d9907a; }
+.fd-mark { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; font-size: .8rem; flex: 0 0 auto; }
+.fd-mark.ok { color: #8fc2a4; box-shadow: inset 0 0 0 1px rgba(143,194,164,.5); }
+.fd-mark.no { color: #d06a52; box-shadow: inset 0 0 0 1px rgba(208,106,82,.55); }
+.fd-limit { margin: .4rem 0 0; font-size: .9rem; }
+.fd-who p { margin: 0 0 .45rem; }
+.fd-opt { display: flex; gap: .55rem; align-items: flex-start; margin: .2rem 0 .5rem; cursor: pointer; }
+.fd-opt input { margin-top: .3rem; accent-color: var(--gold); }
+.fd-opt small { display: block; color: var(--vellum-dim); }
+.fd-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; }
+.fd-kind { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left; padding: .55rem .7rem; cursor: pointer;
+  background: #1a1712; color: var(--vellum); border: 0; font: inherit; box-shadow: inset 0 0 0 1px rgba(184,144,62,.22); }
+.fd-kind:hover { box-shadow: inset 0 0 0 1px rgba(224,189,106,.55); }
+.fd-kind.on { background: #241e14; box-shadow: inset 0 0 0 1px var(--gold-hi), inset 0 0 0 3px #241e14, inset 0 0 0 4px rgba(224,189,106,.35); }
+.fd-kind__ic { display: flex; gap: .2rem; }
+.fd-kind small { color: var(--vellum-dim); }
+.fd-chips { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .45rem; }
+.fd-chip { font: inherit; padding: .2rem .7rem; background: #1a1712; color: var(--vellum-2); border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(184,144,62,.3); }
+.fd-chip:hover { color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(224,189,106,.6); }
+.fd-name__in { width: min(100%, 22rem); font: inherit; font-size: 1.1rem; padding: .35rem .6rem; color: var(--vellum); background: #13110d; border: 0;
+  box-shadow: inset 0 0 0 1px rgba(184,144,62,.45); }
+.fd-name__in:focus { outline: none; box-shadow: inset 0 0 0 1px var(--gold-hi); }
+.fd-name__err { display: block; min-height: 1.2em; color: #d9907a; margin-top: .25rem; }
+.fd-foot { display: flex; gap: .6rem; flex-wrap: wrap; padding-top: .4rem; border-top: 1px solid rgba(184,144,62,.18); }
+.fd-go { min-width: 11rem; }
+.fd-site__name { font-family: var(--display); color: var(--gold-hi); font-size: 1.6rem; letter-spacing: .04em; margin: 0 0 .4rem; }
+.fd-prog { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .5rem; }
+.fd-prog span { color: var(--vellum-dim); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .fd-wrap { grid-template-columns: 1fr; }
+  .fd-art { position: static; }
+}

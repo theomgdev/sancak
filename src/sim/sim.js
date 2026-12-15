@@ -24,6 +24,7 @@ import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
 import { bridgeDay, syncBridgesOut } from './bridges.js';
 import { sagaDay } from './sagas.js';
+import { settlersDay, foundedGrowth, foundingHour } from './founding.js';
 import { taleDay } from './tales.js';
 import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
 import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
@@ -92,6 +93,7 @@ export class Sim {
     if (p.chief && g.chiefs?.[p.chief]?.temper === 'cunning') mul('Kurnaz reis', 1.12);
     if (p.kind === 'hunter') mul('Ödül avcıları', HUNTER_SPEED);
     if (p.kind === 'player' && g.player.escort) mul('Kervanla birlikte', 0.85);
+    if (p.kind === 'player' && g.player.settlers?.n) mul('Göçmen aileler', 0.88);
     if (p.kind === 'player') {
       const scoutSpd = roleSkill(g, 'scout', 'scouting') / 1500;
       const perkSpd = perkEffects(g).partySpeed || 0;
@@ -204,6 +206,8 @@ export class Sim {
     this.raids();
     // food
     for (const p of parties) if ((p.kind === 'lord' && this.isActive(p)) || (p.kind === 'player' && !g.player?.enlisted)) this.eat(p, 1 / 24); // far lords are frozen: they neither think nor eat
+    // the walls of a village you are founding go up only while you camp at the stakes
+    if (g.player?.founding && !this.interrupt) { const v = foundingHour(g, this); if (v) { g.player.waiting = false; this.interrupt = { type: 'founded', settlement: v.id }; } }
     g.emit('hour');
   }
   // crossing a bridge beside a town or castle costs a few coins, once per bridge, unless it is yours or the realm is at war with you
@@ -251,7 +255,7 @@ export class Sim {
   }
 
   eat(p, days) {
-    const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5;
+    const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5 + (p.kind === 'player' ? (this.g.player.settlers?.n || 0) * 0.5 : 0);
     let pFoodMul = 1;
     if (p.kind === 'player') {
       const qmSave = Math.min(0.25, roleSkill(this.g, 'quartermaster', 'steward') / 1000);
@@ -438,7 +442,7 @@ export class Sim {
     const v = this.g.settlements[p.home];
     if (!v) { this.g.removeParty(p); return; }
     if (p.mode === 'return') { this.setDestination(p, v.x, v.y, { type: 'settlement', id: v.id }); return; }
-    const t = this.g.settlements[v.boundTo];
+    const t = this.g.settlements[v.boundTo] || this.marketTownFor(v);
     if (t) { this.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); p.mode = 'deliver'; }
   }
   thinkLord(p) {
@@ -870,7 +874,7 @@ export class Sim {
     this.politics();
     this.life();
     this.plagueDaily();
-    if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
+    if (g.player) { bridgeDay(g, this.rng); taleDay(g); sagaDay(g); settlersDay(g); armyDay(g); informantReports(g); this.spoilDay(); this.chiefsNews(); this.bountyNews(); for (const n of lenderDay(g)) g.notify(n.text, n.kind === 'quiet' ? 'info' : n.kind, n.ref || null, !!n.big); g.deliverNews(); }
     this.recruitRefresh();
     g.emit('day');
   }
@@ -912,7 +916,7 @@ export class Sim {
           const amt = pr.rate * Math.pow(s.hearth / 300, 0.85) * (cat === 'food' ? sf : 1);
           s.store[pr.good] = (s.store[pr.good] || 0) + amt;
         }
-        s.hearth = Math.min(900, s.hearth + 0.4);
+        s.hearth = Math.min(900, s.hearth + 0.4 * foundedGrowth(s));
         s.security = clamp((s.security || 50) + 0.3, 0, 100);
         // Far from the player no villager parties are simulated: their trips to market happen off-screen.
         if (!pp || Math.abs(s.x - pp.x) >= 1300 || Math.abs(s.y - pp.y) >= 1300) {
@@ -971,7 +975,7 @@ export class Sim {
       if (s.kind === 'town' && bandits < 170 && this.rng.chance(deserterChance(g, s) * (nearPlayer ? 4 : 1))) { const p = this.spawnDeserters(s); if (p) { banditList.push(p); bandits++; } }
       if (s.kind === 'village' && g.day >= s.raidedUntil) {
         const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
-        if (val > 400 && s.boundTo && villagers < 140 && this.rng.chance(0.5)) {
+        if (val > 400 && (s.boundTo || s.founded) && villagers < 140 && this.rng.chance(0.5)) {
           const p = g.makeParty('villager', s.x + 1, s.y + 1, { home: s.id, name: Tt('{p1} Köylüleri', { p1: s.name }) });
           addTroops(p, PEASANTS[2] || PEASANTS[0], this.rng.int(6, 16));
           for (const [gid, n] of Object.entries(s.store)) { const m = Math.floor(n); if (m > 0) p.cargo[gid] = m; }

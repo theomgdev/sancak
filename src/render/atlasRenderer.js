@@ -407,6 +407,14 @@ export class AtlasRenderer {
       g.fillStyle = '#e8dcbc'; g.fillRect(-r, -r * 0.7, r * 2, r * 1.4); g.strokeRect(-r, -r * 0.7, r * 2, r * 1.4);
       for (const sx of [-1, 1]) { g.fillRect(sx * r - r * 0.3, -r * 1.05, r * 0.6, r * 1.75); g.strokeRect(sx * r - r * 0.3, -r * 1.05, r * 0.6, r * 1.75); }
       g.fillStyle = col; g.fillRect(-r * 0.5, -r * 0.45, r, r * 0.9); g.strokeRect(-r * 0.5, -r * 0.45, r, r * 0.9);
+    } else if (st.kind === 'village' && Number.isFinite(st.building)) {
+      // a village being founded: one finished house per quarter of the work, the rest as open frames
+      for (const [i, [dx, dy]] of [[-0.7, 0.2], [0.6, 0.35], [0, -0.5], [0.05, 0.75]].entries()) {
+        g.beginPath(); g.moveTo(dx * r - r * 0.4, dy * r + r * 0.28); g.lineTo(dx * r - r * 0.4, dy * r - r * 0.08); g.lineTo(dx * r, dy * r - r * 0.45); g.lineTo(dx * r + r * 0.4, dy * r - r * 0.08); g.lineTo(dx * r + r * 0.4, dy * r + r * 0.28); g.closePath();
+        if (i < Math.round(st.building * 4)) { g.fillStyle = '#e8dcbc'; g.fill(); }
+        g.stroke();
+      }
+      g.fillStyle = col; g.beginPath(); g.moveTo(r * 0.9, -r * 0.9); g.lineTo(r * 0.9, r * 0.2); g.stroke(); g.fillRect(r * 0.9, -r * 0.9, r * 0.45, r * 0.3);
     } else if (st.kind === 'village') {
       g.fillStyle = '#e8dcbc'; for (const [dx, dy] of [[-0.7, 0.2], [0.6, 0.35], [0, -0.5]]) {
         g.beginPath(); g.moveTo(dx * r - r * 0.45, dy * r + r * 0.3); g.lineTo(dx * r - r * 0.45, dy * r - r * 0.1); g.lineTo(dx * r, dy * r - r * 0.5); g.lineTo(dx * r + r * 0.45, dy * r - r * 0.1); g.lineTo(dx * r + r * 0.45, dy * r + r * 0.3); g.closePath(); g.fill(); g.stroke();

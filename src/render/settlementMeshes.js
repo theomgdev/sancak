@@ -438,6 +438,47 @@ function siegeTower(b, P, x, z, gy, ang) {
 // desc: {id, kind, x, y, culture, size, underSiege, raided, ownerColor}
 // heightFn(wx, wy) -> height units. Returns {arrays, emitters, banners, radius, top, baseY}
 const MAX_DROP = 4; // world units below the town centre
+// ---- a village being founded: stakes, timber, frames, the first finished roofs ----
+// A timber frame on the ground, `stage` 0..1: corner posts, then the sills and plates, then the rafters.
+function houseFrame(b, P, x, z, gy, ang, w, d, stage, below) {
+  b.push().translate(x, gy, z).rotateY(ang);
+  b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 0.95));
+  // a sill beam laid on the ground first, sunk into a slope rather than floating over it
+  b.box(0, -below, -d / 2, w, below + 0.07, 0.08); b.box(0, -below, d / 2, w, below + 0.07, 0.08);
+  b.box(-w / 2, -below, 0, 0.08, below + 0.07, d); b.box(w / 2, -below, 0, 0.08, below + 0.07, d);
+  const ph = 0.62;
+  if (stage > 0.15) for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) b.box(ox * w / 2, 0, oz * d / 2, 0.07, ph, 0.07);
+  if (stage > 0.4) { b.box(0, ph - 0.06, -d / 2, w + 0.06, 0.07, 0.08); b.box(0, ph - 0.06, d / 2, w + 0.06, 0.07, 0.08); b.box(-w / 2, ph - 0.06, 0, 0.08, 0.07, d); b.box(w / 2, ph - 0.06, 0, 0.08, 0.07, d); }
+  if (stage > 0.65) {
+    const rise = 0.42, len = Math.hypot(d / 2, rise), a = Math.atan2(rise, d / 2);
+    b.box(0, ph + rise - 0.03, 0, w + 0.14, 0.06, 0.06);
+    for (const xk of [-w / 2, 0, w / 2]) {
+      b.push().translate(xk, ph + rise / 2, d / 4).rotateX(a); b.box(0, -0.025, 0, 0.05, 0.05, len); b.pop();
+      b.push().translate(xk, ph + rise / 2, -d / 4).rotateX(-a); b.box(0, -0.025, 0, 0.05, 0.05, len); b.pop();
+    }
+    // half the roof thatched on one side
+    if (stage > 0.85) { b.setRect(ATLAS.thatch).setColor(P.roofs.thatch[0]); b.push().translate(0, ph + rise / 2 + 0.03, d / 4).rotateX(a); b.box(0, 0, 0, w * 0.6, 0.04, len); b.pop(); }
+  }
+  b.pop();
+}
+// a stack of logs, sunk into the ground where it slopes
+function logPile(b, P, x, z, gy, ang, n = 3) {
+  b.setRect(ATLAS.logs).setColor(mulColor(P.wood, 0.78));
+  b.push().translate(x, gy, z).rotateY(ang);
+  for (let row = 0; row < n; row++) for (let k = 0; k < n - row; k++) b.cylinder(-0.15 * (n - row - 1) + k * 0.3, -0.06 + row * 0.24, 0, 0.12, 0.12, 0.9, 6, true, true, 1.2, Math.PI / 2 * 0);
+  b.pop();
+}
+function stakes(b, P, x, z, ground, ang, w, d) {
+  b.setRect(ATLAS.wood).setColor(mulColor(P.wood, 1.1));
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  for (const [ox, oz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) {
+    const px = x + ox * ca + oz * sa, pz = z - ox * sa + oz * ca;
+    b.box(px, ground(px, pz) - 0.15, pz, 0.04, 0.4, 0.04);
+  }
+  b.setRect(null).setColor(L('#d8cfb4'));
+  b.push().translate(x, ground(x, z) + 0.18, z).rotateY(ang); b.box(0, 0, -d / 2, w, 0.012, 0.012); b.box(0, 0, d / 2, w, 0.012, 0.012); b.pop();
+}
+
 export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
   const kind = desc.kind || 'village';
   const culture = CULTURES[desc.culture] ? desc.culture : 'west';
@@ -650,6 +691,43 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
       if (k === 0) out.smoke(x, g0 + 1.2, z);
     }
     radius = R + 3;
+  } else if (kind === 'village' && Number.isFinite(desc.building)) {
+    // the village being founded: tents for the people, a cookfire, timber and stone, and the houses rising
+    const prog = clamp(desc.building, 0, 1), R = radius + 0.5;
+    const plots = [];
+    for (let tries = 0; plots.length < 6 && tries < 160; tries++) {
+      const a = rng.next() * TAU, r = 1.8 + Math.sqrt(rng.next()) * (R - 1.8);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, w = 0.8 + rng.next() * 0.35, d = 0.72 + rng.next() * 0.25;
+      if (!free(x, z, Math.max(w, d) * 0.65 + 0.3) || unbuildable(x, z)) continue;
+      occupy(x, z, Math.max(w, d) * 0.65 + 0.3); plots.push({ x, z, w, d, ang: rng.next() * TAU });
+    }
+    const done = Math.floor(prog * plots.length);
+    plots.forEach((pl, i) => {
+      if (i < done) { top = Math.max(top, placeHouse(S.house, pl.x, pl.z, pl.ang, pl.w, pl.d) + ground(pl.x, pl.z)); return; }
+      const gc = ground(pl.x, pl.z);
+      let gmin = gc; for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) gmin = Math.min(gmin, ground(pl.x + ox * pl.w / 2, pl.z + oz * pl.d / 2));
+      if (i === done) { houseFrame(b, P, pl.x, pl.z, gc, pl.ang, pl.w, pl.d, prog * plots.length - done + 0.2, gc - gmin + 0.05); top = Math.max(top, gc + 1.1); }
+      else stakes(b, P, pl.x, pl.z, ground, pl.ang, pl.w, pl.d);
+    });
+    if (prog >= 0.5) { well(b, P, 0, 0, ground(0, 0), 0.6); occupy(0, 0, 0.8); }
+    else { campfire(b, P, 0, 0, ground(0, 0), out); occupy(0, 0, 0.9); }
+    // timber and the stone for the hearths, less of it as the work goes on
+    for (let k = 0; k < 3 - Math.floor(prog * 2); k++) {
+      const a = rng.next() * TAU, r = R + 0.8 + rng.next() * 1.2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!free(x, z, 0.7) || unbuildable(x, z)) continue; occupy(x, z, 0.7); logPile(b, P, x, z, ground(x, z), rng.next() * TAU, 3);
+    }
+    b.setRect(ATLAS.stone).setColor(P.stone);
+    for (let k = 0; k < 6; k++) { const a = rng.next() * TAU, r = R + 1 + rng.next() * 1.5, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!unbuildable(x, z)) b.blob(x, ground(x, z) + 0.04, z, 0.13, 0.09, 0.12, 0); }
+    // the people's tents, fewer as the roofs go up
+    const cloth = [L('#cdbf9c'), L('#a89a7a'), L('#8f7a5a'), L('#d8cba9')];
+    for (let k = 0; k < 5 - Math.floor(prog * 4); k++) {
+      const a = rng.next() * TAU, r = R + 2.2 + rng.next() * 1.6, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!free(x, z, 0.6) || unbuildable(x, z)) continue; occupy(x, z, 0.6);
+      top = Math.max(top, tent(b, P, x, z, ground(x, z), 0.42 + rng.next() * 0.15, rng.pick(cloth), -a, rng.chance(0.5)));
+    }
+    // the founder's banner where the first stake went in
+    banner(0.9, 0.2, ground(0.9, 0.2), 1.5, 0.6, 0.42);
+    radius = R + 3;
   } else if (kind === 'village') {
     const R = radius;
     // centre: well (or yurt-ring for steppe)
@@ -751,7 +829,7 @@ export function bannerGeometry(w, h) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function geomSig(d) {
-  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0].join('|');
+  return [d.kind, d.culture, Math.round((+d.size || 0) * 8), Number.isFinite(d.building) ? 'b' + d.building : '', (+d.x || 0).toFixed(1), (+d.y || 0).toFixed(1), d.underSiege ? 1 : 0, d.raided ? 1 : 0].join('|');
 }
 
 export class SettlementLayer {

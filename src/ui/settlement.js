@@ -44,6 +44,7 @@ import { faithOf, loreKeeping, festivalAt, isMarketDay, joinedFeast, priestOf } 
 import { bathName, bathKeeper, benchMate, isClean } from '../sim/bath.js';
 import { priestTalk, priestPortrait, altar, infirmary, almsBox, library, feast, feastCalendar, soak, barberChair, bathBench } from './temple.js';
 import { bribeCost, bribeOdds, desertOdds, guardTroop, canTryGuard, tryBribe, tryDesert } from '../sim/guard.js';
+import { canTakeSettlers, familiesFrom, takeFamilies } from '../sim/founding.js';
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
 const SEASON_KEY = ['spring', 'summer', 'autumn', 'winter'];
@@ -221,6 +222,17 @@ function inside(ctx, s) {
         if (!war) { addCrime(g, s, 45); addTrait(g, 'honor', -8); }
         close(); await raidVillage(ctx, s);
       }, { tip: 'Ambarları boşalt, ahırları sür. Köy uzun süre toparlanamaz.' });
+      if (s.kind === 'village' && s.owner === g.player.clan && canTakeSettlers(g)) {
+        const n = familiesFrom(g, s), cool = s.familiesDay != null ? Math.max(0, 60 - (g.day - s.familiesDay)) : 0;
+        act('Göçmen aile iste', async () => {
+          const ok = await choice('Göçmen aile iste', Tt('<p>Köy meydanında kâhyan kalabalığa sesleniyor: yeni bir yerde toprak, ilk kışın ekmeği, efendisinin koruması. {p1} kişi el kaldırıyor.</p><p class="muted">Köy {p2} hane kaybeder ve halk biraz kırılır. Göçmenler seninle yürür, ekmeğinden yer ve yürüyüşü yavaşlatır.</p>', { p1: n, p2: n * 3 }),
+            [{ label: Tt('{p1} kişiyi yanına al', { p1: n }), value: 1, primary: true }, { label: 'Vazgeç', value: 0 }], { cls: 'sk-enc' });
+          if (!ok) return;
+          const k = takeFamilies(g, s); if (!k) return;
+          toast(Tt('{p1} göçmen bohçalarını sırtlayıp sana katıldı.', { p1: k }), 'good');
+          drawRail(); drawHead(); ctx.refresh?.();
+        }, { disabled: !n, tip: n ? 'Yeni bir köy kurmak için bu köyden gönüllü aileler al.' : (s.hearth || 0) < 300 ? 'Köy 300 haneye ulaşmadan aile veremez.' : Tt('Köy yakın zamanda aile verdi; {p1} gün sonra yine sorabilirsin.', { p1: cool }) });
+      }
       if (s.kind === 'village') { const hh = holdingAt(g, s); act(hh ? HOLDINGS[hh.kind].name : 'Toprak edin', async () => { await holdingCard(g, s); drawRail(); drawHead(); }, { tip: hh ? 'Buradaki mülkün: getirisi, onarımı, satışı' : 'Küçük bir çiftlik, değirmen ya da arı kovanı: az ama düzenli gelir' }); }
       if (s.kind === 'village' && !hasDog(g)) act('Köpek edin', async () => {
         const ok = await choice('Çoban köpeği', Tt('<p>Köyün sürülerini bekleyen köpeklerin yavrusu büyümüş; çoban, {p1} altına birini vermeye razı. Gece yabancıyı nöbetçiden önce duyar, avda izi bulur, ateşin başında ayak ucunda yatar.</p><p class="muted">Bölüğün morali biraz artar, gece biraz daha uzağı sezersin, haydutlar köpekli ordugâha daha zor yanaşır. Kaybedilen bir savaşta geri dönmeyebilir.</p>', { p1: DOG_PRICE }), [{ label: Tt('Köpeği al ({p1} altın)', { p1: DOG_PRICE }), value: 1, primary: true, disabled: g.player.gold < DOG_PRICE }, { label: 'Vazgeç', value: 0 }]);
