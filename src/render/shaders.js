@@ -135,24 +135,29 @@ vec3 seasonPick(vec3 sp, vec3 su, vec3 au, vec3 wi) {
   return sp * uSeason.x + su * uSeason.y + au * uSeason.z + wi * uSeason.w;
 }
 vec3 fieldColor(vec2 xz, out float edge) {
-  float a = 0.47;
-  mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
-  vec2 warp = vec2(vnoise(xz * 0.035 + vec2(3.1, 7.4)), vnoise(xz * 0.035 + vec2(11.7, 2.3))) - 0.5;
-  vec2 p = (R * (xz + warp * 3.8)) / vec2(10.5, 7.5);
-  vec2 c = floor(p); vec2 f = fract(p);
-  float h = hash12(c);
-  if (h > 0.55) { float sx = f.x * 2.0; c.x += floor(sx) * 0.5 + 0.25; f.x = fract(sx); h = hash12(c + 7.3); }
-  edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  // Following a warped contour keeps field boundaries continuous. Stagger
+  // strips along that contour so no four corners meet in a chessboard.
+  vec2 warp = vec2(vnoise(xz * 0.064), vnoise(xz * 0.042 + 12.7)) - 0.5;
+  vec2 p = mat2(0.89,-0.456,0.456,0.89) * (xz + warp * 6.4);
+  float row = floor(p.y / 5.6);
+  float bias = hash12(vec2(row, 4.1));
+  p.x = (p.x + bias * 19.0 + p.y * (bias - 0.5)) / (9.0 + bias * 7.0);
+  p.y /= 5.6;
+  vec2 f = fract(p);
+  float h = hash12(floor(p));
+  vec2 border = min(f, 1.0 - f) * vec2(2.1, 1.0);
+  edge = min(border.x, border.y);
   float k = floor(h * 5.0);
   vec3 sp, su, au, wi;
   if (k < 1.0)      { sp = vec3(0.47, 0.60, 0.26); su = vec3(0.86, 0.70, 0.34); au = vec3(0.66, 0.55, 0.33); wi = vec3(0.36, 0.30, 0.24); }
   else if (k < 2.0) { sp = vec3(0.40, 0.56, 0.23); su = vec3(0.78, 0.72, 0.42); au = vec3(0.40, 0.29, 0.19); wi = vec3(0.40, 0.34, 0.27); }
   else if (k < 3.0) { sp = vec3(0.45, 0.33, 0.21); su = vec3(0.44, 0.54, 0.23); au = vec3(0.31, 0.23, 0.15); wi = vec3(0.33, 0.27, 0.21); }
-  else if (k < 4.0) { sp = vec3(0.80, 0.74, 0.28); su = vec3(0.50, 0.58, 0.50); au = vec3(0.48, 0.48, 0.26); wi = vec3(0.42, 0.38, 0.30); }
+  else if (k < 4.0) { sp = vec3(0.66, 0.62, 0.32); su = vec3(0.50, 0.58, 0.50); au = vec3(0.48, 0.48, 0.26); wi = vec3(0.42, 0.38, 0.30); }
   else              { sp = vec3(0.52, 0.57, 0.33); su = vec3(0.70, 0.64, 0.36); au = vec3(0.56, 0.50, 0.30); wi = vec3(0.38, 0.35, 0.28); }
   vec3 col = s2l(seasonPick(sp, su, au, wi));
-  float furrow = 0.89 + 0.11 * sin(f.y * 6.2831 * 5.0 + h * 10.0);
-  return col * mix(1.0, furrow, 1.0 - uSeason.w * 0.6);
+  float furrow = sin((f.y + 0.04 * h * f.x) * 69.115 + h * 10.0);
+  float detail = 1.0 - smoothstep(55.0, 220.0, distance(cameraPosition, vW));
+  return col * (0.94 + detail * furrow * 0.105 * (1.0 - uSeason.w));
 }
 
 void main() {
@@ -196,9 +201,12 @@ void main() {
   if (fm > 0.01) {
     float edge;
     vec3 fc = fieldColor(xz, edge);
-    float hedge = 1.0 - smoothstep(0.03, 0.07, edge);
-    fc = mix(fc, s2l(vec3(0.20, 0.30, 0.13)) * (0.8 + 0.4 * d2), hedge * 0.85 * (1.0 - uSeason.w * 0.5));
-    float m = smoothstep(0.18, 0.72, fm + (d1 - 0.5) * 0.35) * (1.0 - smoothstep(0.12, 0.3, slope)) * 0.82;
+    // A grassy headland with a broken inner hedge instead of a hard,
+    // light rectangular patch on the edge of the settlement mask.
+    float verge = smoothstep(0.015, 0.112, edge + 0.055 * (d3 - 0.5));
+    vec3 hedge = col * vec3(0.48, 0.62, 0.42) * (0.68 + 0.55 * d2);
+    fc = mix(mix(col, hedge, smoothstep(0.2, 0.65, d2)), fc * (0.73 + 0.33*d2 + 0.21*d3), verge);
+    float m = smoothstep(0.24, 0.84, fm + (d1 - 0.5) * 0.64 + (d2 - 0.5) * 0.14) * (1.0 - smoothstep(0.12, 0.3, slope)) * 0.82;
     col = mix(col, fc, m);
   }
 

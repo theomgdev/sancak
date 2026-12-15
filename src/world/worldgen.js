@@ -104,17 +104,30 @@ export class World {
   // Carving fades out as the river climbs into high ground (a hard cut-off left sheer walls there).
   // `siting` keeps the old hard cut-off, so towns, bridges and saved games stay where they were.
   naturalHeight(x, y, siting = false) {
-    let h = this.rawHeight(x, y);
+    const raw = this.rawHeight(x, y);
+    let h = raw;
     this._carved = false;
-    if (h > 0 && h < (siting ? 34 : 48)) {
+    if (h > 0 && h < (siting ? 34 : 100)) {
       const r = this.riverValue(x, y);
       const width = 0.010;
-      if (r < width * 2.2) {
+      if (r < width * 2.2 && h < 48) {
         this._carved = true;
         const t = smooth(width * 2.2, width * 0.5, r) * (siting ? 1 : smooth(48, 28, h)); // 0 outside, 1 at center
         const bed = -1.6;
         h = h * (1 - t * 0.98) + bed * t;
         if (r < width * 2.2 && r >= width) h = Math.max(h, 0.4 * (1 - t) + h * t);
+      }
+      // Preserve the wet channel exactly. Let the two banks climb over a broad
+      // apron, tapering into high passes above the headwaters. The legacy
+      // sampling pass above remains the sole authority for site placement.
+      if (!siting && h > 0 && raw > 2) {
+        const span = 0.033 + Math.min(raw, 36) * 0.0018;
+        if (r < span) {
+          this._carved = true;
+          const shoulder = smooth(0.008, span, r);
+          const cut = smooth(2, 21, raw) * smooth(100, 36, raw);
+          h *= 1 - 0.91 * cut * (1 - shoulder);
+        }
       }
     }
     return h;
@@ -332,6 +345,7 @@ export class World {
       site = { x, y, b, h };
     }
     if (site) {
+      site.h = this.naturalHeight(site.x, site.y);
       site.kind = kind; site.id = kind === 'hideout' ? `HD${ci}_${cj}` : `${kind[0].toUpperCase()}${ci}_${cj}`; // hideouts moved to a denser grid: new prefix so ids never clash with older saves
       site.ci = ci; site.cj = cj;
       const realm = this.realmAt(site.x, site.y);

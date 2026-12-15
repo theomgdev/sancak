@@ -4,7 +4,7 @@ import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
-import { RNG, hash, hashStr, clamp, dist } from '../core/rng.js';
+import { hash, hashStr, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor, BANDIT_TYPES, CARAVAN, PEASANTS, MILITIA } from '../data/troops.js';
 import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX, VILLAGE_TYPE_INDEX, seasonPriceMul } from '../data/goods.js';
 import { autoResolve, battleWeather } from './combat.js';
@@ -38,7 +38,7 @@ import { perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
 export class Sim {
   constructor(game) {
     this.g = game; this.pf = new PathFinder(game.world);
-    this.rng = new RNG(hash(game.seed, 999));
+    this.rng = game.simRng;
     this.hourAcc = 0; this.aiCursor = 0;
     this.paused = false;
     for (const s of Object.values(game.settlements || {})) if (s.kind !== 'village') ensureFief(s);

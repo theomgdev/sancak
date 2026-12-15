@@ -33,6 +33,7 @@ export class Game {
     this.quests = [];
     this.listeners = {};
     this.rng = new RNG(hash(seed, 4242));
+    this.simRng = new RNG(hash(seed, 999));
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { for (const fn of this.listeners[ev] || []) try { fn(data); } catch (e) { console.error(e); } }

@@ -156,6 +156,7 @@ export function serialize(g) {
   }
   o.activeRealms = [...g.activeRealms];
   o.rng = g.rng.s;
+  o.simRng = g.simRng.s;
   return JSON.stringify(o, (k, v) => {
     if (k === 'path' && Array.isArray(v)) return null;
     if (k.startsWith('_')) return undefined;
@@ -183,7 +184,8 @@ export function deserialize(json) {
     }
   }
   g.activeRealms = new Set(o.activeRealms || []);
-  if (o.rng) g.rng.s = o.rng;
+  if (Number.isInteger(o.rng)) g.rng.s = o.rng >>> 0;
+  if (Number.isInteger(o.simRng)) g.simRng.s = o.simRng >>> 0;
   for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; // smithed weapons
   for (const k of ['heroes', 'settlements']) for (const x of Object.values(g[k] || {})) proper(x?.name); for (const x of Object.values(g.kingdoms || {})) proper(x?.short); // saved names stay names in every language
   return g;
