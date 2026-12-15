@@ -1,169 +1,336 @@
-// Tournaments: a 16-entrant bracket of duels with tactics, wagers, a cheering crowd and real prizes.
+// Tournaments: sixteen fighters, four rounds, a painted arena. Each bout is fought exchange by exchange: you read
+// your opponent's tell, choose how to meet him, spend your breath and your one trick, and play to a crowd that
+// remembers who fought boldly. Between bouts the bookmaker takes wagers on any pair but one: no man may bet
+// against himself. The rules live in sim/tourney.js; the arena is drawn by scenes/tourneyScene.js.
 import { t as Tt } from '../i18n/index.js';
-import { el, panel, toast, fmt, clear, choice } from './ui.js';
+import { el, toast, fmt, clear, choice } from './ui.js';
 import { remember } from '../sim/memory.js';
 import { dedicationOptions, dedicate } from '../sim/dedicate.js';
-import { playerHero, playerClan, addRenown, giveSkillXp, addItem, changeRelation, perkEffects } from '../sim/player.js';
-import { RNG, hash, hashStr } from '../core/rng.js';
+import { playerHero, addRenown, giveSkillXp, addItem, changeRelation } from '../sim/player.js';
+import { hash, hashStr } from '../core/rng.js';
 import { TOURNAMENT_LINES, fill, pickLine } from '../data/flavor.js';
-import { makeName } from '../data/cultures.js';
-import { ITEMS, ITEM_IDS } from '../data/items.js';
+import { ITEMS } from '../data/items.js';
+import { renderPortrait, makeGenes } from '../gfx/portrait.js';
+import { renderShield } from '../gfx/heraldry.js';
+import { RNG } from '../core/rng.js';
+import { CULTURES } from '../data/cultures.js';
+import {
+  createTourney, pairs, newBout, intent, exchange, advance, oddsPair, stakeSteps, canMove, honesty, autoBout,
+  STANCES, STANCE_IDS, SPECIAL_COST, EXHAUSTED, MAX_EXCHANGES, ROUND_NAMES, renownFor, favourWord, moveName, isSpecial, playerIn, meOf,
+} from '../sim/tourney.js';
 
-const TACTICS = [
-  { id: 'aggr', name: 'Saldırgan', beats: 'cau', desc: 'Ağır darbeler; dikkatli rakibi ezer, dengeli rakibe açık verir.' },
-  { id: 'bal', name: 'Dengeli', beats: 'aggr', desc: 'Kalkan ve kılıç; saldırganı yorar, dikkatliye karşı sabırsız.' },
-  { id: 'cau', name: 'Dikkatli', beats: 'bal', desc: 'Bekle ve karşıla; dengeliyi tuzağa düşürür, saldırgan karşısında ezilir.' },
-];
+export const MIN_HP = 40;
 
-// Each realm fights its own game in the sand; the matching skills count for more than raw strength.
-const DISCIPLINES = {
-  steppe: { name: 'Atlı okçuluk ve kılıç', skills: ['riding', 'bow'] },
-  west: { name: 'Mızrak ve kalkan', skills: ['riding', 'polearm'] },
-  north: { name: 'Balta ve kalkan', skills: ['oneHanded', 'athletics'] },
-  desert: { name: 'Pala dövüşü', skills: ['oneHanded', 'athletics'] },
-  empire: { name: 'Kılıç ve kalkan', skills: ['oneHanded', 'tactics'] },
-  forest: { name: 'Mızrak ve kalkan', skills: ['polearm', 'athletics'] },
-  highland: { name: 'İki elli kılıç', skills: ['twoHanded', 'athletics'] },
-};
-// what a fighter does before he moves: an honest tell most of the time, a feint now and then
-const TELLS = {
-  aggr: ['Omuzlarını kasıyor, ağırlığını öne veriyor.', 'Kılıcını yukarıda tutuyor, sabırsız.'],
-  bal: ['Kalkanı göğüs hizasında, adımları ölçülü.', 'Seninle aynı hızda dönüyor, açık vermiyor.'],
-  cau: ['Geri geri çekiliyor, seni gözlüyor.', 'Kalkanının ardına gömülmüş, bekliyor.'],
-};
-function temperament(e, rng) {
-  const t = e.hero?.traits || {};
-  const w = { aggr: 1 + Math.max(0, t.valor || 0) * 0.8, bal: 1, cau: 1 + Math.max(0, t.calculating || 0) * 0.8 + Math.max(0, -(t.valor || 0)) * 0.5 };
-  if (!e.hero) { const k = rng.pick(['aggr', 'bal', 'cau']); w[k] += 1.2; }
-  return w;
+// a fighter's face, from his own blood if he is a lord, from the fighter's own luck otherwise
+function faceOf(e, size = 64) {
+  try {
+    const genes = e.hero?.genes || makeGenes(new RNG(e.look || 1), { culture: e.culture, female: !!e.female });
+    const src = renderPortrait(genes, { age: e.hero ? undefined : 28, female: e.hero ? e.hero.female : !!e.female, culture: e.culture, size, attire: { tier: e.tier || 3, colors: [e.color, ...(CULTURES[e.culture]?.colors || []).slice(1)] }, frame: true });
+    const c = document.createElement('canvas'); c.width = size; c.height = size; c.getContext('2d').drawImage(src, 0, 0, size, size); return c;
+  } catch (er) { return el('div.tn-noface'); }
 }
-function pickWeighted(rng, w) { const tot = w.aggr + w.bal + w.cau; let r = rng.next() * tot; for (const k of ['aggr', 'bal', 'cau']) { r -= w[k]; if (r <= 0) return k; } return 'bal'; }
+function shieldOf(g, e, size = 30) {
+  const clan = e.hero && g.clans[e.hero.clan];
+  if (!clan?.banner) return el('i.tn-lozenge', { style: { background: e.color } });
+  try { const src = renderShield(clan.banner, size); const c = document.createElement('canvas'); c.width = size; c.height = Math.round(size * 1.18); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; } catch (er) { return el('i.tn-lozenge', { style: { background: e.color } }); }
+}
+const leaning = e => { const w = e.w || {}; const k = STANCE_IDS.slice().sort((a, b) => (w[b] || 0) - (w[a] || 0))[0]; return ({ aggr: 'Üstüne yürür', bal: 'Ölçülü dövüşür', cau: 'Bekleyip karşılar' })[k]; };
+const guileWord = e => (e.guile || 0) >= 0.1 ? 'Çok çalım atar' : (e.guile || 0) >= 0.05 ? 'Arada çalım atar' : 'Niyetini saklamaz';
 
 export function runTournament(ctx, s) {
   const g = ctx.g, me = playerHero(g);
-  const period = Math.floor((g.day + (s.tournamentDay || 0)) / 21);
-  g.player.lastTournament = s.id + ':' + period;
-  const rng = new RNG(hash(hashStr(s.id), period, 5));
-  const lords = Object.values(g.parties).filter(p => p.inSettlement === s.id && p.leader).map(p => g.heroes[p.leader]).filter(h => h && h.id !== me.id).slice(0, 6);
-  const entrants = [{ id: 'me', name: me.name, power: me.power, hero: me, isMe: true }];
-  for (const h of lords) entrants.push({ id: h.id, name: h.name, power: h.power || 80, hero: h });
-  while (entrants.length < 16) { const tier = rng.int(1, 5); entrants.push({ id: 'x' + entrants.length, name: makeName(rng, rng.chance(0.7) ? s.culture : rng.pick(['steppe', 'north', 'west', 'desert', 'empire', 'forest', 'highland']), rng.chance(0.2)), power: 40 + tier * 22 + rng.int(-10, 15), tier }); }
-  rng.shuffle(entrants);
-  const disc = DISCIPLINES[s.culture] || DISCIPLINES.empire;
-  const skillPow = h => h ? Math.round((h.power || 80) * (0.75 + disc.skills.reduce((a, k) => a + (h.skills?.[k] || 0), 0) / disc.skills.length / 400) * (h.id === me.id ? 1 + Math.max(0, perkEffects(g).tournamentPower || 0) : 1)) : null;
-  for (const e of entrants) if (e.hero) e.power = skillPow(e.hero);
-  const prizeGold = Math.round(200 + s.prosperity * 0.06);
-  const pool = ITEM_IDS.filter(id => ['1h', '2h', 'polearm', 'body', 'head', 'horse', 'shield'].includes(ITEMS[id].type) && ITEMS[id].tier >= 4 && (!ITEMS[id].culture || ITEMS[id].culture === s.culture));
-  const prizeItem = rng.pick(pool.length ? pool : ITEM_IDS);
+  if ((me.hp ?? 100) < MIN_HP) return choice('Münadi', '<p><i>“Bu yaralarla meydana çıkamazsın, yiğit. Kum seni bekler; önce iyileş.”</i></p>', [{ label: 'Peki', primary: true }]);
+  const T = createTourney(g, s);
+  g.player.lastTournament = s.id + ':' + T.period;
+  const prize = ITEMS[T.prizeItem];
+  const ownerClan = g.clans[s.owner] || null;
   return new Promise(resolve => {
-    const pn = panel(Tt('{p1} Turnuvası', { p1: s.name }), { wide: true, cls: 'sk-tourney', onClose: resolve, sub: Tt('{p1} · Ödül: {p2} altın ve {p3}', { p1: disc.name, p2: fmt(prizeGold), p3: ITEMS[prizeItem].name }) });
-    const bracket = el('div.sk-br'), log = el('div.sk-tlog'), controls = el('div.sk-tctl');
-    pn.body.append(el('div.sk-tourney__wrap', {}, bracket, el('div.sk-tourney__right', {}, el('div.sk-tourney__prize', {}, el('b', {}, ITEMS[prizeItem].name), el('div.muted', {}, ITEMS[prizeItem].desc || '')), log, controls)));
-    let round = 0, alive = entrants.slice(), bet = 0, betOn = null, purse = 0;
-    const rounds = [alive.slice()];
-    const say = (t, cls = '') => { log.prepend(el('div.sk-tlog__l', { class: cls }, t)); ctx.audio?.sfx && ctx.audio.sfx('cheer'); };
-    say(pickLine(rng, TOURNAMENT_LINES.open, { town: s.name, gold: fmt(prizeGold) }), 'big');
-    function drawBracket() {
-      clear(bracket);
-      rounds.forEach((r, i) => bracket.append(el('div.sk-br__col', {}, el('div.sk-br__h', {}, ['Son 16', 'Çeyrek final', 'Yarı final', 'Final', 'Şampiyon'][i]),
-        r.map(e => el('div.sk-br__e', { class: (e.isMe ? 'me ' : '') + (rounds[i + 1] && !rounds[i + 1].includes(e) ? 'out' : '') }, e.name)))));
-    }
-    function duel(a, b, ta, tb) {
-      // returns winner; best of exchanges with HP
-      let ha = 100, hb = 100; const lines = [];
-      const edge = (x, y) => x && y ? (TACTICS.find(t => t.id === x).beats === y ? 1.35 : TACTICS.find(t => t.id === y).beats === x ? 0.75 : 1) : 1;
-      const ka = edge(ta, tb), kb = edge(tb, ta);
-      for (let i = 0; i < 12 && ha > 0 && hb > 0; i++) {
-        const da = Math.max(4, Math.round(rng.float(8, 22) * (a.power / 90) * ka)); const db = Math.max(4, Math.round(rng.float(8, 22) * (b.power / 90) * kb));
-        if (rng.chance(0.5 + (a.power - b.power) / 400)) { hb -= da; if (rng.chance(0.4)) lines.push(fill(rng.pick(TOURNAMENT_LINES.hit), { a: b.name })); }
-        else { ha -= db; if (rng.chance(0.4)) lines.push(fill(rng.pick(TOURNAMENT_LINES.hit), { a: a.name })); }
+    import('../scenes/tourneyScene.js').then(({ openTourneyScene }) => {
+      const host = el('div.sk-tourneyhost'); document.body.append(host);
+      try { ctx.audio?.ambience?.('market'); } catch (e) { /* optional */ }
+      const sc = openTourneyScene(host, {
+        culture: s.culture, hour: g.hour, color: ownerClan?.color || CULTURES[s.culture]?.colors?.[0], seed: hash(hashStr(s.id), T.period), audio: ctx.audio,
+        title: Tt('{p1} Turnuvası', { p1: s.name }),
+        subtitle: Tt('{p1} · Ödül: {p2} altın ve {p3}', { p1: Tt(T.disc.name), p2: fmt(T.prizeGold), p3: Tt(prize.name) }),
+      });
+      if (!sc) { host.remove(); return resolve(); }
+      const E = sc.el, rng = T.rng;
+      let st = 'lobby', bout = null, opp = null, stake = 0, betOn = null, betOdds = 0, wonEx = 0, closing = false, finished = false;
+      let busy = false;
+
+      // ---------------- pieces of the screen
+      const say = (t, cls = '') => { E.log.prepend(el('div.tn-l', { class: cls }, t)); while (E.log.children.length > 80) E.log.lastChild.remove(); };
+      function drawBracket(focus = []) {
+        clear(E.bracket);
+        T.rounds.forEach((ids, i) => {
+          const col = el('div.tn-col', {}, el('div.tn-colh', {}, ROUND_NAMES[i]));
+          for (let k = 0; k < ids.length; k += 2) {
+            const pair = el('div.tn-pair', { class: focus.some(f => ids.slice(k, k + 2).includes(f)) ? 'now' : '' });
+            for (const id of ids.slice(k, k + 2)) {
+              const e = T.entrants.find(x => x.id === id), out = T.rounds[i + 1] && !T.rounds[i + 1].includes(id);
+              pair.append(el('div.tn-ent', { class: (e.isMe ? 'me ' : '') + (out ? 'out ' : '') + (e.hero ? 'lord' : ''), style: { '--c': e.color } }, el('i'), el('span', {}, e.name)));
+            }
+            col.append(pair);
+          }
+          E.bracket.append(col);
+        });
+        E.round.textContent = T.done ? Tt('Şampiyon belli oldu') : Tt(ROUND_NAMES[T.round]);
       }
-      const w = ha > hb ? a : b, l = w === a ? b : a;
-      return { w, l, lines, hp: [Math.max(0, ha), Math.max(0, hb)] };
-    }
-    function nextRound() {
-      clear(controls);
-      if (alive.length === 1) return finish(alive[0]);
-      if (!alive.some(e => e.isMe)) {
-        // player out: simulate rest quickly
-        const next = []; for (let i = 0; i < alive.length; i += 2) { const r = duel(alive[i], alive[i + 1]); next.push(r.w); }
-        alive = next; rounds.push(alive.slice()); round++; drawBracket();
-        if (betOn && !alive.includes(betOn)) { betOn = null; }
-        return setTimeout(nextRound, 350);
+      function plate(side, e, b, i) {
+        clear(side); if (!e) { side.hidden = true; return; }
+        side.hidden = false; side.style.setProperty('--side', e.color);
+        side.classList.toggle('is-me', !!e.isMe);
+        const hp = b ? b.hp[i] : 100, br = b ? b.st[i] : 100, used = b ? b.used[i] : false;
+        side.append(el('div.tn-face', {}, faceOf(e, 64)),
+          el('div.tn-pbody', {},
+            el('div.tn-name', {}, shieldOf(g, e, 22), el('span', {}, e.name), e.isMe ? el('em', {}, 'Sen') : null),
+            el('div.tn-meta', {}, Tt('Güç {p1}', { p1: e.power }) + (e.hero && !e.isMe ? ' · ' + Tt('soylu') : '')),
+            el('div.tn-bar.hp', { title: Tt('Dayanma gücü') }, el('label', {}, 'Can'), el('div', {}, el('span', { style: { width: hp + '%' } })), el('b', {}, String(Math.round(hp)))),
+            el('div.tn-bar.st', { title: Tt('Nefes') }, el('label', {}, 'Nefes'), el('div', {}, el('span', { style: { width: br + '%' }, class: br < EXHAUSTED ? 'low' : br < SPECIAL_COST ? 'mid' : '' })), el('b', {}, String(Math.round(br)))),
+            el('div.tn-trick', { class: used ? 'used' : br >= SPECIAL_COST ? 'ready' : '' }, Tt(T.disc.special.name) + ' · ' + Tt(used ? 'kullanıldı' : br >= SPECIAL_COST ? 'hazır' : 'nefes yetmiyor'))));
       }
-      say(round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1}. tur başlıyor!', { p1: round + 1 }), 'big');
-      const idx = alive.findIndex(e => e.isMe); const opp = alive[idx % 2 === 0 ? idx + 1 : idx - 1];
-      const meE = alive.find(e => e.isMe); meE.power = skillPow(playerHero(g));
-      const odds = Math.max(1.1, Math.min(6, opp.power / Math.max(20, meE.power) * 2));
-      controls.append(el('div.sk-tctl__opp', {}, Tt('Rakibin:') + ' ', el('b', {}, opp.name), el('span.muted', {}, (' ' + Tt('· {p1} gücü {p2} (sen {p3})', { p1: Tt(disc.name).toLocaleLowerCase(), p2: opp.power, p3: meE.power })))),
-        el('div.sk-tctl__bet', {}, Tt('Kendine bahis (oran {p1}×):', { p1: odds.toFixed(1) }) + ' ',
-          [0, 50, 150, 400].filter(x => x <= g.player.gold).map(x => el('button.sk-btn.small' + (bet === x ? '.primary' : ''), { onclick: e => { bet = x; controls.querySelectorAll('.sk-tctl__bet button').forEach(b => b.classList.remove('primary')); e.target.classList.add('primary'); } }, x ? fmt(x) : 'Yok'))),
-        el('button.sk-btn.primary', { onclick: () => startDuel(meE, opp, odds) }, 'Meydana çık'));
-    }
-    // A duel is a few exchanges. Before each, watch your opponent; then choose how to meet him.
-    function startDuel(meE, opp, odds) {
-      const stake = Math.min(bet, g.player.gold); g.player.gold -= stake;
-      const d = { hp: [100, 100], ex: 0, w: temperament(opp, rng) };
-      say(fill(rng.pick(TOURNAMENT_LINES.round), { round: round + 1, a: meE.name, b: opp.name }));
-      const read = Math.min(0.9, 0.55 + (playerHero(g).skills?.tactics || 0) / 600);
-      function exchange() {
-        clear(controls);
-        const next = pickWeighted(rng, d.w);
-        const shown = rng.chance(read) ? next : rng.pick(['aggr', 'bal', 'cau']);
-        const bar = (n, v) => el('div.sk-duel__hp', {}, el('span', {}, n), el('i', {}, el('b', { style: { width: Math.max(0, v) + '%' } })), el('em', {}, String(Math.max(0, Math.round(v)))));
-        controls.append(el('div.sk-duel', {}, bar(meE.name, d.hp[0]), bar(opp.name, d.hp[1])),
-          el('div.sk-tctl__opp', {}, el('span.muted', {}, Tt('{p1}. hamle', { p1: d.ex + 1 }) + ' · '), el('i', {}, `${opp.name}: ${Tt(rng.pick(TELLS[shown]))}`)),
-          el('div.sk-tctl__tac', {}, TACTICS.map(t => el('button.sk-btn', { tip: t.desc, onclick: () => resolve(t.id, next) }, t.name))));
+      function favour() {
+        clear(E.favour);
+        E.favour.append(el('div.tn-favh', {}, el('span', {}, 'Seyirci'), el('b', {}, favourWord(T.favour))),
+          el('div.tn-favbar', {}, el('i', { style: { left: T.favour + '%' } })),
+          el('div.tn-favnote.muted', {}, 'Cesur hamleler sevilir; hep geri çekilen yuhalanır. Kalabalık seni severse hakemler de sever.'));
+        sc.excite(0.25 + T.favour / 200);
       }
-      function resolve(tac, oppTac) {
-        const A = TACTICS.find(t => t.id === tac), B = TACTICS.find(t => t.id === oppTac);
-        const edge = A.beats === oppTac ? 1.45 : B.beats === tac ? 0.65 : 1;
-        const ratio = meE.power / Math.max(20, opp.power);
-        const mine = Math.round(rng.float(16, 30) * Math.pow(ratio, 0.6) * edge), theirs = Math.round(rng.float(16, 30) * Math.pow(1 / ratio, 0.6) / edge);
-        d.hp[1] -= mine; d.hp[0] -= theirs; d.ex++;
-        say(Tt('{p1} {p2} karşıladı. {p3}', { p1: opp.name, p2: Tt(B.name).toLocaleLowerCase(), p3: Tt(edge > 1 ? 'Açığını yakaladın!' : edge < 1 ? 'Seni okudu!' : 'Kılıçlar birbirine kilitlendi.') }), edge > 1 ? 'good' : edge < 1 ? 'bad' : 'muted');
-        if (rng.chance(0.5)) say(fill(rng.pick(TOURNAMENT_LINES.hit), { a: mine >= theirs ? opp.name : meE.name }));
-        // an opponent who keeps getting caught changes his habits
-        if (edge > 1) d.w[oppTac] *= 0.7;
-        if (d.hp[0] > 0 && d.hp[1] > 0 && d.ex < 5) return exchange();
-        done(d.hp[0] > d.hp[1]);
+      const ctl = (...kids) => { clear(E.ctl); E.ctl.append(...kids.filter(Boolean)); };
+      const btn = (label, onclick, cls = '', key = '') => el('button.tn-btn' + (cls ? '.' + cls : ''), { type: 'button', onclick: () => { if (!busy) onclick(); } }, el('span', {}, label), key ? el('kbd', {}, key) : null);
+
+      // ---------------- the wager: any pair but against yourself
+      function betBlock() {
+        const list = [];
+        for (const [a, b] of pairs(T)) {
+          if (a.isMe || b.isMe) { const o = a.isMe ? b : a, [om] = oddsPair(T, meOf(T), o); list.push({ who: meOf(T), vs: o, odds: om }); continue; }
+          const [oa, ob] = oddsPair(T, a, b); list.push({ who: a, vs: b, odds: oa }, { who: b, vs: a, odds: ob });
+        }
+        if (!betOn || !list.some(x => x.who === betOn.who)) betOn = list[0] || null;
+        const steps = stakeSteps(T, g.player.gold);
+        if (!list.length || steps.length < 2) return null;
+        const sel = el('select.tn-sel', { onchange: e => { betOn = list[+e.target.value]; betOdds = betOn.odds; } },
+          list.map((x, i) => el('option', { value: i, selected: x === betOn }, `${x.who.isMe ? Tt('Kendine') : x.who.name} (${Tt('karşısında')} ${x.vs.name}) · ${x.odds.toFixed(1)}×`)));
+        betOdds = betOn.odds;
+        const stakeRow = el('div.tn-stakes', {}, steps.map(v => el('button.tn-chip' + (v === stake ? '.on' : ''), { type: 'button', onclick: ev => { stake = v; ev.currentTarget.parentNode.querySelectorAll('.tn-chip').forEach(x => x.classList.toggle('on', x === ev.currentTarget)); } }, v ? fmt(v) : Tt('Yok'))));
+        if (!steps.includes(stake)) stake = 0;
+        return el('div.tn-bet', {}, el('label', {}, 'Bahis'), sel, stakeRow, el('div.tn-betnote.muted', {}, Tt('Bahisçi her eşleşmeyi sınar ve payını alır. Kendi aleyhine bahis yok.')));
       }
-      function done(won) {
-        clear(controls);
-        say(won ? fill(rng.pick(TOURNAMENT_LINES.win), { a: meE.name }) : fill(rng.pick(TOURNAMENT_LINES.down), { a: meE.name }), won ? 'good' : 'bad');
-        giveSkillXp(g, ['oneHanded', 'twoHanded', 'polearm'].sort((a, b) => me.skills[b] - me.skills[a])[0], 90); giveSkillXp(g, 'athletics', 40); giveSkillXp(g, 'tactics', 25);
-        if (stake) { if (won) { const pay = Math.round(stake * odds); g.player.gold += pay; purse += pay - stake; say(Tt('Bahsini kazandın: +{p1} altın', { p1: fmt(pay) }), 'good'); } else { purse -= stake; say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(stake) }), 'bad'); } }
+      function takeStake() {
+        if (!stake || !betOn) { stake = 0; return null; }
+        const amt = Math.min(stake, g.player.gold); g.player.gold -= amt; T.purse -= amt;
+        say(Tt('{p1} altın {p2} üstüne, oran {p3}×', { p1: fmt(amt), p2: betOn.who.isMe ? Tt('kendi') : betOn.who.name, p3: betOn.odds.toFixed(1) }), 'muted');
+        const b = { who: betOn.who, amt, odds: betOn.odds }; stake = 0; return b;
+      }
+      function settle(b, winners) {
+        if (!b) return;
+        if (winners.includes(b.who)) { const pay = Math.round(b.amt * b.odds); g.player.gold += pay; T.purse += pay; say(Tt('Bahsini kazandın: +{p1} altın', { p1: fmt(pay) }), 'good'); ctx.audio?.sfx?.('coins'); }
+        else say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(b.amt) }), 'bad');
+      }
+
+      // ---------------- the round lobby
+      function lobby() {
+        st = 'lobby'; drawBracket(); favour();
+        if (T.done) return finish();
+        const mine = pairs(T).find(([a, b]) => a.isMe || b.isMe);
+        if (mine) {
+          opp = mine[0].isMe ? mine[1] : mine[0];
+          sc.say(T.round === 3 ? pickLine(rng, TOURNAMENT_LINES.final, {}) : Tt('{p1} başlıyor', { p1: Tt(ROUND_NAMES[T.round]) }));
+          drawBracket([meOf(T).id, opp.id]);
+          plate(E.left, meOf(T), null, 0); plate(E.right, opp, null, 1);
+          sc.setFighters(meOf(T), opp, T.disc, { walk: false });
+          ctl(el('div.tn-opp', {}, el('b', {}, opp.name), el('span', {}, ` · ${Tt('Güç {p1}', { p1: opp.power })} (${Tt('sen')} ${meOf(T).power}) · ${Tt(leaning(opp))} · ${Tt(guileWord(opp))}`)),
+            betBlock(),
+            el('div.tn-acts', {}, btn('Meydana çık', startBout, 'primary', 'Enter')));
+        } else {
+          // out of it: watch from the stands, wager on the others
+          const ps = pairs(T); const head = ps.slice().sort((x, y) => (y[0].power + y[1].power) - (x[0].power + x[1].power))[0];
+          sc.say(Tt('{p1}: tribünden izliyorsun', { p1: Tt(ROUND_NAMES[T.round]) }));
+          plate(E.left, head[0], null, 0); plate(E.right, head[1], null, 1);
+          sc.setFighters(head[0], head[1], T.disc, { walk: false });
+          ctl(el('div.tn-opp', {}, Tt('Elendin; ama meydan seni hâlâ eğlendirebilir.')), betBlock(),
+            el('div.tn-acts', {}, btn('Turu izle', watchRound, 'primary', 'Enter'), btn('Sona atla', skipToEnd)));
+        }
+      }
+
+      // ---------------- the player's bout
+      async function startBout() {
+        const myBet = takeStake();
+        st = 'bout'; busy = true;
+        const m = meOf(T); bout = newBout(T, m, opp); wonEx = 0;
+        say(fill(rng.pick(TOURNAMENT_LINES.round), { round: T.round + 1, a: opp.name, b: m.name }), 'big'); // a comes in from the right
+        ctl(el('div.tn-wait', {}, 'Meydana çıkıyorsunuz…'));
+        await sc.setFighters(m, opp, T.disc, { walk: true });
+        busy = false; bout.bet = myBet; nextExchange();
+        if (leaveAsked) leave();
+      }
+      function nextExchange() {
+        if (closing) return;
+        const it = bout.pending || (bout.pending = intent(T, bout, 1, honesty(T, opp)));
+        plate(E.left, meOf(T), bout, 0); plate(E.right, opp, bout, 1);
+        const moves = [...STANCE_IDS, 'special'];
+        const ring = el('div.tn-ring', {}, Tt('Saldırgan dikkatliyi, dikkatli dengeliyi, dengeli saldırganı yener.'));
+        ctl(el('div.tn-tell', {}, el('span.tn-ex', {}, Tt('{p1}. hamle / {p2}', { p1: bout.ex + 1, p2: MAX_EXCHANGES })), el('b', {}, opp.name + ':'), el('i', {}, ' “' + Tt(it.tell) + '”')),
+          el('div.tn-moves', {}, moves.map((k, i) => {
+            const ok = canMove(bout, 0, k), sp = isSpecial(k);
+            const cost = sp ? SPECIAL_COST : STANCES[k].cost;
+            const why = ok ? '' : sp ? (bout.used[0] ? Tt('Bu dövüşte kullandın') : Tt('Nefesin yetmiyor')) : Tt('Nefesin tükendi');
+            return el('button.tn-move' + (sp ? '.special' : ''), { type: 'button', disabled: !ok, title: sp ? Tt(T.disc.special.desc) : Tt(STANCES[k].desc), onclick: () => ok && choose(k) },
+              el('kbd', {}, String(i + 1)), el('b', {}, sp ? Tt(T.disc.special.name) : Tt(STANCES[k].name)),
+              el('small', {}, why || (cost > 0 ? Tt('Nefes −{p1}', { p1: cost }) : Tt('Nefes +{p1}', { p1: -cost }))));
+          })), ring);
+      }
+      async function choose(k) {
+        if (busy || st !== 'bout' || !bout || bout.over) return;
+        busy = true;
+        const it = bout.pending, m = meOf(T); bout.pending = null;
+        const r = exchange(T, bout, k, it.move, { playerSide: 0 });
+        if (r.outcome === 'a') wonEx++;
+        const phrase = r.outcome === 'a' ? (isSpecial(k) ? Tt('{p1} tuttu!', { p1: Tt(T.disc.special.name) }) : Tt('Açığını yakaladın!')) : r.outcome === 'b' ? (isSpecial(it.move) ? Tt('{p1} seni hazırlıksız yakaladı!', { p1: Tt(T.disc.special.name) }) : Tt('Seni okudu!')) : Tt('Silahlar birbirine kilitlendi.');
+        say(`${Tt(moveName(T, r.moveA))} · ${Tt(moveName(T, r.moveB))}: ${phrase} (${Tt('vurdun {p1}, yedin {p2}', { p1: r.dA, p2: r.dB })})`, r.outcome === 'a' ? 'good' : r.outcome === 'b' ? 'bad' : 'muted');
+        if (r.favourDelta <= -6) say(Tt('Kalabalık ıslık çalıyor: geri çekilenden hoşlanmazlar.'), 'bad');
+        else if (r.favourDelta >= 7) say(Tt('Kalabalık ayağa kalktı!'), 'good');
+        if (it.honest === false && r.outcome === 'b') say(Tt('{p1} sana çalım attı.', { p1: opp.name }), 'muted');
+        ctl(el('div.tn-wait', {}, Tt(phrase)));
+        sc.say(phrase);
+        await sc.playExchange(r, T.disc);
+        favour(); plate(E.left, m, bout, 0); plate(E.right, opp, bout, 1);
+        busy = false;
+        if (closing) return;
+        if (bout.over) endBout(bout.winner === 0, r.how); else nextExchange();
+        if (leaveAsked) leave();
+      }
+      function endBout(won, how) {
+        const m = meOf(T), b = bout; bout = null; st = 'after';
+        const taken = 100 - b.hp[0];
+        me.hp = Math.max(20, (me.hp ?? 100) - Math.round(taken * 0.15));
+        if (won) say(fill(rng.pick(TOURNAMENT_LINES.win), { a: m.name }), 'good big'); else if (how === 'down') say(fill(rng.pick(TOURNAMENT_LINES.down), { a: m.name }), 'bad big');
+        if (how === 'judges') say(Tt('Hakemler kararını verdi: {p1}', { p1: won ? m.name : opp.name }), 'muted');
+        for (const k of T.disc.skills) giveSkillXp(g, k, 50 + (won ? 30 : 0));
+        giveSkillXp(g, 'tactics', 15 + wonEx * 8);
         if (opp.hero && !won) changeRelation(g, opp.hero, 1);
         if (opp.hero && won && (opp.hero.traits?.valor || 0) > 0) { changeRelation(g, opp.hero, 2); remember(g, opp.hero, 'bested'); } // a brave man respects the one who beat him
-        const winner = won ? meE : opp;
-        const next = []; for (let i = 0; i < alive.length; i += 2) { const a = alive[i], b = alive[i + 1]; if (a.isMe || b.isMe) next.push(winner); else next.push(duel(a, b).w); }
-        alive = next; rounds.push(alive.slice()); round++; bet = 0; drawBracket();
-        if (!won) { me.hp = Math.max(25, me.hp - 15); addRenown(g, round); controls.append(el('button.sk-btn', { onclick: () => nextRound() }, 'Turnuvayı izle')); }
-        else controls.append(el('button.sk-btn.primary', { onclick: () => nextRound() }, round >= 4 ? 'Ödül töreni' : 'Sonraki tur'));
-      }
-      exchange();
-    }
-    function finish(champ) {
-      clear(controls);
-      if (champ.isMe) {
-        g.player.gold += prizeGold; addItem(g, prizeItem); addRenown(g, 25);
-        g.player.stats.tournaments = (g.player.stats.tournaments || 0) + 1;
-        g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı!', { p1: me.name, p2: s.name }));
-        say(Tt('Şampiyon: {p1}! {p2} altın ve {p3} senin!', { p1: me.name, p2: fmt(prizeGold), p3: ITEMS[prizeItem].name }), 'big good');
-        for (const h of lords) changeRelation(g, h, 2);
-        toast(Tt('{p1} turnuvasının şampiyonu oldun!', { p1: s.name }), 'good');
-        const opts = dedicationOptions(g, s, lords);
+        const winners = [won ? m : opp];
+        settle(b.bet, winners);
+        const res = advance(T, winners);
+        for (const x of res) if (!(x.a.isMe || x.b.isMe)) say(Tt('{p1}, {p2} karşısında galip.', { p1: x.w.name, p2: (x.w === x.a ? x.b : x.a).name }), 'muted');
         drawBracket();
-        choice('Zaferini kime adarsın?', '<p>Kalabalık susup bekliyor. Şampiyon, zaferini birine adayabilir.</p>', opts.map((o, i) => ({ label: o.label, value: i, primary: i === 0 })), { locked: true }).then(i => {
-          const o = opts[i] ?? opts[opts.length - 1];
-          say(dedicate(g, s, o, lords), 'good');
-          controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
-        });
-        return;
-      } else { say(Tt('Şampiyon: {p1}!', { p1: champ.name }), 'big'); g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı.', { p1: champ.name, p2: s.name })); }
-      drawBracket();
-      controls.append(el('button.sk-btn.primary', { onclick: () => pn.close() }, 'Meydandan ayrıl'));
-    }
-    drawBracket(); nextRound();
+        if (!won) {
+          const rn = renownFor(T, false); if (rn) addRenown(g, rn);
+          say(pickLine(rng, TOURNAMENT_LINES.playerLose, { player: m.name }), 'muted');
+          ctl(el('div.tn-opp', {}, Tt('Elendin. Can kaybın: {p1}', { p1: Math.round(taken * 0.15) })), el('div.tn-acts', {}, btn('Turnuvayı izle', lobby, 'primary', 'Enter'), btn('Meydandan ayrıl', () => leave())));
+        } else ctl(el('div.tn-acts', {}, btn(T.done ? 'Ödül töreni' : 'Sonraki tur', lobby, 'primary', 'Enter')));
+      }
+
+      // ---------------- watching from the stands
+      async function watchRound() {
+        const myBet = takeStake();
+        busy = true;
+        const ps = pairs(T);
+        const watched = myBet ? ps.find(p => p.includes(myBet.who)) : ps.slice().sort((x, y) => (y[0].power + y[1].power) - (x[0].power + x[1].power))[0];
+        const [a, b] = watched;
+        plate(E.left, a, null, 0); plate(E.right, b, null, 1); drawBracket([a.id, b.id]);
+        say(fill(rng.pick(TOURNAMENT_LINES.round), { round: T.round + 1, a: b.name, b: a.name }), 'big');
+        let fast = false;
+        // this one button works while the bout plays: it only hurries the picture
+        const hurry = el('button.tn-btn', { type: 'button', onclick: () => { fast = true; hurry.disabled = true; } }, el('span', {}, 'Hızlandır'));
+        ctl(el('div.tn-wait', {}, Tt('{p1} ile {p2} meydanda', { p1: a.name, p2: b.name })), el('div.tn-acts', {}, hurry));
+        await sc.setFighters(a, b, T.disc, { walk: true });
+        const bt = newBout(T, a, b);
+        while (!bt.over && !closing) {
+          const ia = intent(T, bt, 0), ib = intent(T, bt, 1);
+          const r = exchange(T, bt, ia.move, ib.move);
+          if (!fast) { await sc.playExchange(r, T.disc); plate(E.left, a, bt, 0); plate(E.right, b, bt, 1); }
+        }
+        if (closing) return;
+        const w = bt.winner === 0 ? a : b;
+        say(fill(rng.pick(TOURNAMENT_LINES.win), { a: w.name }), 'big');
+        settle(myBet, [w]);
+        const res = advance(T, [w]);
+        for (const x of res) if (x.w !== w) say(Tt('{p1}, {p2} karşısında galip.', { p1: x.w.name, p2: (x.w === x.a ? x.b : x.a).name }), 'muted');
+        busy = false; lobby();
+      }
+      function skipToEnd() { while (!T.done) advance(T); lobby(); }
+
+      // ---------------- the end
+      function finish() {
+        if (finished) return; finished = true; st = 'done';
+        const champ = T.champion, m = meOf(T);
+        drawBracket(); favour();
+        plate(E.left, champ, null, 0); plate(E.right, null);
+        sc.setFighters(champ, null, T.disc, { walk: false });
+        sc.say(fill(rng.pick(TOURNAMENT_LINES.champion), { town: s.name, a: champ.name }));
+        const box = E.results; clear(box); box.hidden = false;
+        const rows = [];
+        if (champ.isMe) {
+          g.player.gold += T.prizeGold; addItem(g, T.prizeItem);
+          const rn = renownFor(T, true); addRenown(g, rn);
+          g.player.stats.tournaments = (g.player.stats.tournaments || 0) + 1;
+          g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı!', { p1: me.name, p2: s.name }));
+          for (const h of T.lords) changeRelation(g, h, 2);
+          sc.celebrate();
+          say(pickLine(rng, TOURNAMENT_LINES.playerWin, { player: m.name }), 'big good');
+          toast(Tt('{p1} turnuvasının şampiyonu oldun!', { p1: s.name }), 'good');
+          rows.push(['Ödül', `${fmt(T.prizeGold)} ${Tt('altın')} · ${Tt(prize.name)}`], ['Şan', '+' + rn]);
+        } else {
+          g.chronicle(Tt('{p1}, {p2} turnuvasını kazandı.', { p1: champ.name, p2: s.name }));
+          const outAt = T.rounds.findIndex((ids, i) => i > 0 && !ids.includes('me'));
+          rows.push(['Şampiyon', champ.name], ['Sen', Tt('{p1} turunda elendin', { p1: Tt(ROUND_NAMES[Math.max(0, outAt - 1)]) })]);
+        }
+        if (T.purse) rows.push(['Bahis', (T.purse > 0 ? '+' : '−') + fmt(Math.abs(T.purse)) + ' ' + Tt('altın')]);
+        rows.push(['Seyirci', Tt(favourWord(T.favour))]);
+        box.append(el('div.tn-card', {},
+          el('h2', {}, champ.isMe ? Tt('Şampiyon: {p1}', { p1: champ.name }) : Tt('{p1} Turnuvası bitti', { p1: s.name })),
+          el('dl', {}, rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
+          champ.isMe ? el('div.tn-ded') : null,
+          el('div.tn-acts', {}, btn('Meydandan ayrıl', () => leave(), 'primary', 'Enter'))));
+        ctl();
+        if (champ.isMe) {
+          // the champion may dedicate the victory: in the arena, before the crowd
+          const opts = dedicationOptions(g, s, T.lords), ded = box.querySelector('.tn-ded'), acts = box.querySelector('.tn-acts');
+          acts.hidden = true;
+          ded.append(el('p', {}, 'Kalabalık susup bekliyor. Zaferini kime adarsın?'),
+            el('div.tn-dedopts', {}, opts.map(o => el('button.tn-btn', { type: 'button', onclick: () => { clear(ded); ded.append(el('p.good', {}, dedicate(g, s, o, T.lords))); acts.hidden = false; sc.celebrate(); } }, el('span', {}, o.label)))));
+        }
+      }
+
+      // ---------------- leaving: mid-bout counts as a lost bout, a wager on the sand is lost with it
+      let leaveAsked = false;
+      function leave(force = false) {
+        if (finished || force || !playerIn(T)) return shut();
+        // mid-blow: ask as soon as the exchange has played out
+        if (busy) { leaveAsked = true; return; }
+        leaveAsked = false;
+        // still in it: ask once, in the arena
+        closing = false;
+        const back = st;
+        ctl(el('div.tn-opp', {}, st === 'bout' ? Tt('Dövüşün ortasında çekilirsen yenilmiş sayılırsın; bahsin de gider.') : Tt('Turnuvadan çekilirsen ödülden vazgeçersin.')),
+          el('div.tn-acts', {}, btn('Çekil', () => shut(), 'danger'), btn('Kal', () => { if (back === 'bout' && bout) nextExchange(); else lobby(); }, 'primary')));
+      }
+      let shutDone = false;
+      function shut() {
+        if (shutDone) return;
+        shutDone = closing = true;
+        if (bout && !bout.over) { me.hp = Math.max(20, (me.hp ?? 100) - Math.round((100 - bout.hp[0]) * 0.15)); if (bout.bet) say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(bout.bet.amt) }), 'bad'); }
+        removeEventListener('keydown', onKey);
+        sc.close(); setTimeout(() => host.remove(), 300);
+        try { ctx.audio?.ambience?.('town'); } catch (e) { /* optional */ }
+        resolve();
+      }
+      E.close.onclick = () => leave();
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); return leave(); }
+        if (busy) return;
+        if (st === 'bout' && bout && !bout.over && /^[1-4]$/.test(e.key)) { const k = [...STANCE_IDS, 'special'][+e.key - 1]; if (canMove(bout, 0, k)) choose(k); return; }
+        if (e.key === 'Enter') { const b = (E.results.hidden ? E.ctl : E.results).querySelector('.tn-btn.primary'); if (b && !b.closest('[hidden]')) { e.preventDefault(); b.click(); } }
+      }
+      addEventListener('keydown', onKey);
+      say(pickLine(rng, TOURNAMENT_LINES.open, { town: s.name, gold: fmt(T.prizeGold) }), 'big');
+      say(Tt('Bugünün dövüşü: {p1}. {p2}', { p1: Tt(T.disc.name), p2: Tt(T.disc.special.desc) }), 'muted');
+      lobby();
+    });
   });
 }
+// for tests: a whole tournament settled at once, no screen
+export function quickTourney(g, s) { const T = createTourney(g, s, { luck: 1 }); while (!T.done) advance(T); return T; }
+export { autoBout };
