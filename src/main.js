@@ -209,6 +209,7 @@ async function newGame(auto = false, difficulty = 1) {
       g.notify(Tt('{p1}, {p2} kapılarında yolculuğuna başlıyor.', { p1: h.name, p2: town.name }), 'good');
       g.chronicle(Tt('{p1} adında genç bir maceraperest, {p2} yakınlarında ilk sancağını dikti.', { p1: h.name, p2: town.name }));
       startGame(g);
+      autosave();
       hideLoading();
       if (!auto) setTimeout(() => intro(town), 400);
     },
@@ -491,10 +492,10 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: esc(dead.name), p2: yrs, p3: esc(TXm(c.name)), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140) }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
+    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: esc(dead.name), p2: yrs, p3: esc(TXm(c.name)), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140), locked: true }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
     return;
   }
-  const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', onClose: () => { if (playerHero(ctx.g) === dead) setTimeout(playerDied, 50); } });
+  const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', locked: true });
   const skillsOf = h => Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => el('span.sk-heir__sk', {}, `${SKILL_INDEX[k]?.name || k} ${Math.round(v)}`));
   P.body.append(
     el('div.sk-heir__dead', {}, el('div.sk-heir__pt', {}, heroPortrait(dead, 120)),

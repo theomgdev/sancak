@@ -269,6 +269,10 @@ export class Game {
   setOwner(settlement, clan, initial = false) {
     const prev = settlement.owner && this.clans[settlement.owner];
     if (prev) prev.fiefs = prev.fiefs.filter(f => f !== settlement.id);
+    if (settlement.revolt && settlement.revolt.owner !== clan.id) {
+      delete settlement.revolt;
+      settlement.truceUntil = this.day + 42;
+    }
     settlement.owner = clan.id; clan.fiefs.push(settlement.id);
     for (const vid of settlement.villages || []) {
       const v = this.settlements[vid]; if (!v) continue;

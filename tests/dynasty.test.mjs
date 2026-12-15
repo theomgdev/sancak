@@ -45,11 +45,16 @@ test('a designated heir studies through a save, never earns lessons twice, and k
   assert.equal(heir.skills.charm, kid.skills.charm + 12);
   assert.ok(designate(g, heir));
   assert.equal(heirsOf(g)[0].h, heir);
+  const ally=Object.values(g.parties).find(q=>q.kind==='lord' && q.leader);
+  g.player.army=[ally.id]; ally.army=ally.follow=g.player.partyId;
   sim.killHero(playerHero(g), 'test');
+  assert.equal(playerClan(g).leader, g.player.heroId);
   heir.prisonerOf = 'p1';
   assert.equal(succeed(g, sim, heir), false);
   heir.prisonerOf = null;
   assert.ok(succeed(g, sim, heir));
   assert.equal(playerHero(g).skills.charm, kid.skills.charm + 12);
   assert.ok(!g.player.successor);
+  assert.equal(ally.army,null);
+  assert.equal(ally.follow,null);
 });

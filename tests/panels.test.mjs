@@ -61,6 +61,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 const all = () => document.body.querySelectorAll('*');
 function poke(where) {
   for (const n of all()) {
+    if (/\bNaN\b/.test(n.textContent || '')) errors.push(where + ' displays NaN');
     if (!n._tip) continue;
     try { const v = typeof n._tip === 'function' ? n._tip() : n._tip; assert.notEqual(v, undefined); }
     catch (e) { errors.push(`${where} tooltip: ${e.stack}`); }

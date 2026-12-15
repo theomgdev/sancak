@@ -1109,7 +1109,11 @@ export class Sim {
     // prisoners held by AI parties: escape over time
     for (const h of Object.values(g.heroes)) {
       if (!h.prisonerOf || h.prisonerOf === 'player') continue;
-      if (!g.parties[h.prisonerOf] || this.rng.chance(0.04)) { h.prisonerOf = null; }
+      const captor = g.parties[h.prisonerOf];
+      if (!captor || this.rng.chance(0.04)) {
+        if (captor?.heroPrisoners) captor.heroPrisoners = captor.heroPrisoners.filter(id => id !== h.id);
+        h.prisonerOf = null;
+      }
     }
   }
   upgradeStack(p, t) {
@@ -1250,12 +1254,20 @@ export class Sim {
   }
   killHero(h, cause) {
     const g = this.g;
+    if (!h.alive) return;
+    if (h.id === g.player?.successor) delete g.player.successor;
+    if (h.prisonerOf === 'player') g.player.prisonerHeroes = g.player.prisonerHeroes.filter(id=>id!==h.id);
+    const captor = g.parties[h.prisonerOf];
+    if (captor?.heroPrisoners) captor.heroPrisoners = captor.heroPrisoners.filter(id=>id!==h.id);
+    h.prisonerOf = null;
     h.alive = false; h.deathDay = g.day; h.deathCause = cause;
     if (h.party) { const p = g.parties[h.party]; if (p && p.kind === 'lord') this.disband(p); }
     if (h.spouse) { const s = g.heroes[h.spouse]; if (s) s.spouse = null; }
     const c = g.clans[h.clan];
     let logged = false;
-    if (c && c.leader === h.id) {
+    // The player names an heir after death. An AI coronation here would
+    // announce a different ruler before the succession screen opens.
+    if (c && c.leader === h.id && h.id !== g.player?.heroId) {
       const living = c.members.map(id => g.heroes[id]).filter(x => x && x.alive).sort((a, b) => g.age(b) - g.age(a));
       const adults = living.filter(x => g.age(x) >= 16);
       const pool = adults.length ? adults : living; // QA-033: fall back to oldest living minor heir if no adult exists

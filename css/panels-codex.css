@@ -687,3 +687,6 @@
 
 .rl-kin { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:9px; border-bottom:1px solid #b8903e55; }
 .rl-kin__actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+
+
+@media (max-width:860px) { .ar-stats { grid-template-columns: repeat(auto-fit,minmax(100px,1fr)); } }

@@ -8,6 +8,7 @@ import { attirePriceMul } from './attire.js';
 import { marketDayMul } from './faith.js';
 import { isPitched, CAMP_HEAL, CAMP_MORALE } from './camp.js';
 import { hasDog, DOG_MORALE } from './hunt.js';
+import { disband as disperseArmy } from './army.js';
 import { taxIncome } from './fief.js';
 import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
@@ -569,7 +570,7 @@ export function succeed(g, sim, heir) {
   // the dead leader's arms go to the heir's saddlebags
   if (dead?.equip) { for (const id of Object.values(dead.equip)) if (id) addItem(g, id, 1); dead.equip = {}; }
   g.player.heroId = heir.id; c.leader = heir.id; p.leader = heir.id;
-  g.player.army = []; // the host was sworn to the dead
+  if (g.player.army?.length) disperseArmy(g); // the host was sworn to the dead
   g.player.heirs = (g.player.heirs || 0) + 1;
   g.chronicle(Tt('{p1} öldü. {p2} sancağını {p3} devraldı.', { p1: dead?.name || 'Hanedan reisi', p2: c.name, p3: heir.name }));
   return true;
