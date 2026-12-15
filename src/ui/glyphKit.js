@@ -1,0 +1,71 @@
+// Sancak — ink-and-wash glyph kit shared by goods, items and troop badges.
+// Every glyph paints on a 32×32 unit grid with a soft drop shadow; cached as data URLs.
+// Pure canvas calls, no DOM imports, so tests can paint glyphs into a recording context.
+export const HAS_DOM = () => typeof document !== 'undefined' && typeof window !== 'undefined';
+export const INK = '#15130f';
+const urlCache = new Map();
+function dpr() { return HAS_DOM() ? Math.min(3, Math.max(1, window.devicePixelRatio || 1)) : 1; }
+export function glyphURL(key, size, paint) {
+  if (!HAS_DOM()) return '';
+  const r = dpr(), k = key + '@' + size + 'x' + r;
+  let u = urlCache.get(k); if (u) return u;
+  const c = document.createElement('canvas'); c.width = c.height = Math.round(size * r);
+  const x = c.getContext('2d');
+  x.scale(c.width / 32, c.height / 32);
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowOffsetY = 0.9 * size / 32 * r; x.shadowOffsetX = 0.4 * size / 32 * r;
+  try { paint(x); } catch (e) { /* never break a row for a glyph */ }
+  u = c.toDataURL(); urlCache.set(k, u);
+  if (urlCache.size > 600) urlCache.delete(urlCache.keys().next().value);
+  return u;
+}
+export function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const f = v => Math.round(Math.max(0, Math.min(255, k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1);
+}
+export function P(c, fill, stroke = INK, lw = 1.3) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { const s = c.shadowColor; c.shadowColor = 'transparent'; c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); c.shadowColor = s; }
+}
+export function E(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
+export function Pl(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+export function L(c, pts, col = INK, lw = 1.3) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); const s = c.shadowColor; c.shadowColor = 'transparent'; c.strokeStyle = col; c.lineWidth = lw; c.stroke(); c.shadowColor = s; }
+export function R(c, x, y, w, h) { c.beginPath(); c.rect(x, y, w, h); }
+export function noShadow(c, f) { const s = c.shadowColor; c.shadowColor = 'transparent'; f(); c.shadowColor = s; }
+
+export function sack(c, col, tie = '#7a1f1f') {
+  c.beginPath(); c.moveTo(11, 11); c.bezierCurveTo(3, 16, 4, 29, 16, 29); c.bezierCurveTo(28, 29, 29, 16, 21, 11); c.closePath(); P(c, col);
+  Pl(c, [[11, 11], [21, 11], [20, 6], [12, 6]]); P(c, shade(col, -0.12));
+  L(c, [[11, 11], [21, 11]], tie, 2);
+  noShadow(c, () => { L(c, [[10, 20], [12, 24]], shade(col, -0.3), 0.8); L(c, [[20, 17], [22, 23]], shade(col, -0.3), 0.8); });
+}
+export function jar(c, body, content, lid = '#8a6a3a') {
+  c.beginPath(); c.moveTo(11, 9); c.bezierCurveTo(5, 12, 5, 27, 11, 29); c.lineTo(21, 29); c.bezierCurveTo(27, 27, 27, 12, 21, 9); c.closePath(); P(c, body);
+  R(c, 11, 5, 10, 4); P(c, lid);
+  noShadow(c, () => { R(c, 8, 15, 16, 6); c.fillStyle = content; c.fill(); L(c, [[9, 13], [10, 25]], 'rgba(255,240,210,.35)', 1.2); });
+}
+export function bolt(c, col, pat) {
+  R(c, 6, 11, 17, 13); P(c, col);
+  E(c, 23, 17.5, 3, 6.5); P(c, shade(col, -0.2));
+  E(c, 23, 17.5, 1, 2.4); P(c, shade(col, -0.45), null);
+  c.beginPath(); c.moveTo(6, 24); c.lineTo(6, 29); c.lineTo(13, 27); c.lineTo(15, 24); c.closePath(); P(c, shade(col, 0.1));
+  noShadow(c, () => { if (pat) for (let x = 9; x < 22; x += 4) L(c, [[x, 11], [x, 24]], pat, 0.9); });
+}
+export function rock(c, col, vein, sparkle) {
+  Pl(c, [[5, 22], [8, 12], [15, 7], [24, 9], [28, 18], [24, 27], [11, 28]]); P(c, col);
+  noShadow(c, () => {
+    L(c, [[9, 16], [16, 18], [20, 14]], vein, 1.6); L(c, [[12, 24], [19, 22], [25, 19]], vein, 1.2);
+    if (sparkle) for (const [x, y] of [[14, 12], [22, 15], [17, 25]]) { E(c, x, y, 1, 1); c.fillStyle = sparkle; c.fill(); }
+    L(c, [[8, 12], [15, 7], [24, 9]], 'rgba(255,255,255,.25)', 1);
+  });
+}
+export function horseHead(c, col, mane = '#2a1c12', armor = null) {
+  c.beginPath(); c.moveTo(10, 29); c.bezierCurveTo(9, 22, 11, 15, 14, 11); c.lineTo(13, 4); c.lineTo(17, 8);
+  c.bezierCurveTo(22, 9, 27, 15, 28, 21); c.bezierCurveTo(28, 24, 25, 25, 23, 23); c.bezierCurveTo(21, 21, 19, 21, 18, 23); c.lineTo(20, 29); c.closePath(); P(c, col);
+  noShadow(c, () => {
+    c.beginPath(); c.moveTo(14, 11); c.bezierCurveTo(10, 15, 8, 22, 9, 29); c.lineTo(11, 29); c.bezierCurveTo(11, 22, 12, 16, 15, 12); c.closePath(); c.fillStyle = mane; c.fill();
+    E(c, 20, 13.5, 1, 1); c.fillStyle = INK; c.fill(); E(c, 26, 21, 0.8, 0.8); c.fill();
+    if (armor) { Pl(c, [[16, 9], [23, 11], [27, 18], [22, 18], [17, 13]]); c.fillStyle = armor; c.fill(); L(c, [[16, 9], [23, 11], [27, 18]], INK, 0.8); }
+  });
+}
