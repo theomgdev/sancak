@@ -1010,10 +1010,23 @@ const BEDS = {
 };
 const expI = (r, rate) => Math.max(0.02, -Math.log(1 - r.next()) / rate);
 
+// Real-time weather phrasing. The simulation can be paused for minutes at the
+// same hour. The wind still brings showers in waves, even on a paused map.
+export function shower(t, storm = false) {
+  const swell = .5 + .32 * Math.cos(t * .315) + .18 * Math.cos(t * .113 + 1.2);
+  const veil = smoothstep(.22, .8, swell);
+  return storm ? .25 + .7 * veil : .045 + .81 * veil;
+}
+export function listeningDistance(zoom, kind) {
+  if (kind !== 'map') return 1;
+  const z = fin(zoom, 160);
+  return 1 + .12 * (1 - smoothstep(32, 160, z)) - .58 * smoothstep(160, 770, z);
+}
+
 class Ambience {
   constructor(eng) {
     this.eng = eng; this.r = new RNG(0xa3b1); this.kind = null; this.biome = 'plains'; this.weather = 'clear'; this.hour = 12;
-    this.beds = {}; this.em = {}; this.crickets = []; this.p = null; this.nextCtl = 0; this.gust = 0.5; this.waveNext = 0;
+    this.beds = {}; this.em = {}; this.crickets = []; this.p = null; this.nextCtl = 0; this.gust = 0.5; this.zoom = 160; this.rainStart = null; this.waveNext = 0;
   }
   set(kind) { this.kind = AMB_KINDS.includes(kind) ? kind : null; this.p = null; }
   params() {
@@ -1048,8 +1061,8 @@ class Ambience {
       case 'hall': P.room = 0.22; P.fire = 0.38; R.crackle = 1.2; P.murmur = 0.09; P.murmurLP = 1400; R.step = 0.07; R.door = 0.006; break;
       case 'battle': P.murmur = 0.55; P.murmurLP = 1300; P.murmurRate = 0.82; R.clash = 1.5; R.shout = 0.32; R.arrow = 0.35; R.gallop = 0.04; R.shield = 0.4; R.bird = 0; R.cricket = 0; R.crow = 0.015; R.owl = 0; P.wind = Math.max(P.wind, 0.25); break;
     }
-    if (raining) { P.rain = indoor ? 0.3 : 0.55; P.rainLP = indoor ? 650 : 7000; R.drip = indoor ? 0.4 : 2.5; R.thunder = 0.012; R.bird = (R.bird || 0) * 0.15; R.cricket = (R.cricket || 0) * 0.2; P.wind *= 1.2; R.gull = (R.gull || 0) * 0.4; }
-    if (raining && W === 'storm') { P.rain = indoor ? 0.4 : 0.8; R.thunder = indoor ? 0.03 : 0.05; P.wind *= 1.5; R.drip *= 1.4; R.bird = 0; }
+    if (raining) { P.rain = indoor ? 0.14 : 0.46; P.rainLP = indoor ? 650 : 7000; R.drip = indoor ? 0.4 : 2.5; R.thunder = 0.012; R.bird = (R.bird || 0) * 0.15; R.cricket = (R.cricket || 0) * 0.2; P.wind *= 1.2; R.gull = (R.gull || 0) * 0.4; }
+    if (raining && W === 'storm') { P.rain = indoor ? 0.21 : 0.63; R.thunder = indoor ? 0.03 : 0.05; P.wind *= 1.5; R.drip *= 1.4; R.bird = 0; }
     if (W === 'cloudy' && !indoor) { P.wind *= 1.15; R.bird = (R.bird || 0) * 0.7; }
     if (snowing && !indoor) { P.wind = Math.max(P.wind, 0.3) * 1.5; P.whistle += 0.3; R.bird = (R.bird || 0) * 0.1; R.cricket = 0; R.frog = 0; P.lp = 3200; }
     if (W === 'fog' && !indoor) { P.wind *= 0.6; R.bird = (R.bird || 0) * 0.4; P.lp = 3600; R.crow = (R.crow || 0) + 0.03; }
@@ -1068,9 +1081,9 @@ class Ambience {
         src.start(Math.max(0, t), this.r.next() * Math.max(0.1, (buf._loopEnd || buf.duration) - 0.1));
         b = this.beds[name] = { src, g, fs, idle: 0 };
       }
-      b.idle = 0; if (!manual) setP(b.g.gain, target, t, 1.2); if (upd) upd(b);
+      b.idle = 0; if (!manual) setP(b.g.gain, target, t, name === 'rain' ? .48 : 1.2); if (upd) upd(b);
     } else if (b) {
-      setP(b.g.gain, 0, t, 1.2); b.idle += 0.5;
+      setP(b.g.gain, 0, t, name === 'rain' ? .18 : 1.2); b.idle += 0.5;
       if (b.idle > 8) { try { b.src.stop(t + 0.1); } catch (e2) { } b.src.onended = () => { try { b.src.disconnect(); b.g.disconnect(); b.fs.forEach(f => f.disconnect()); } catch (e3) { } }; delete this.beds[name]; }
     }
     return b;
@@ -1082,7 +1095,10 @@ class Ambience {
     this._bed('wind', Z.wind * g, t, b => setP(b.fs[0].frequency, Z.windF * (0.75 + 0.5 * this.gust), t, 0.8));
     this._bed('whistle', Z.whistle * g * g, t, b => setP(b.fs[0].frequency, 900 + 900 * this.gust + r.float(-80, 80), t, 1));
     this._bed('leaves', Z.leaves * g * g, t);
-    this._bed('rain', Z.rain * r.float(0.9, 1.1), t, b => setP(b.fs[1].frequency, Z.rainLP, t, 0.5));
+    if (!Z.rain) this.rainStart = null;
+    else if (this.rainStart == null) this.rainStart = t;
+    const rain = shower(t - (this.rainStart ?? t), this.weather === 'storm');
+    this._bed('rain', Z.rain * rain * r.float(.92, 1.04), t, b => setP(b.fs[1].frequency, Z.rainLP * (.5 + .5 * rain), t, .36));
     this._bed('murmur', Z.murmur * r.float(0.85, 1.15), t, b => { setP(b.fs[0].frequency, Z.murmurLP, t, 0.5); setP(b.src.playbackRate, Z.murmurRate || 1, t, 0.5); });
     this._bed('room', Z.room, t);
     this._bed('fire', Z.fire * r.float(0.7, 1.2), t, b => setP(b.fs[0].frequency, r.float(200, 450), t, 0.12));
@@ -1093,10 +1109,13 @@ class Ambience {
       setP(wb.fs[0].frequency, r.float(1000, 1600), t, T * 0.15); setP(wb.fs[0].frequency, 300, t + T * 0.4, T * 0.2);
       this.waveNext = t + T * r.float(0.8, 1);
     }
-    setP(this.eng.ambLP.frequency, Z.lp, t, 1.5);
+    const distance = listeningDistance(this.zoom, this.kind);
+    setP(this.eng.ambIn.gain, distance, t, .23);
+    setP(this.eng.ambLP.frequency, Math.min(Z.lp, 2800 + 15200 * distance ** 3), t, .38);
   }
   _emit(name, t, P) {
     const e = this.eng, r = this.r, dest = e.ambIn;
+    if (name === 'drip' && r.next() > shower(t - (this.rainStart ?? t), this.weather === 'storm')) return;
     if (name === 'bird') {
       const sp = r.weighted(BIRDS[P.fl] || BIRDS.temperate, x => x[1])[0], far = r.chance(0.4);
       e.play(e.bakeV(sp), t, { gain: r.float(0.06, 0.2) * (far ? 0.5 : 1), pan: r.float(-0.9, 0.9), rate: r.float(0.93, 1.08), lp: far ? 3500 : 0, cat: 'amb', dest });
@@ -1177,7 +1196,7 @@ export const SFX_NAMES = ['click', 'hover', 'open', 'close', 'coins', 'buy', 'se
 const st = {
   ctx: null, eng: null, timer: null, armed: false, loaded: false, muted: false, errLogged: false,
   vol: { master: 0.8, music: 0.7, ambience: 0.8, sfx: 0.9 },
-  want: { mood: null, culture: null }, amb: { kind: null, biome: 'plains', weather: 'clear', hour: 12 }, timeScale: 1, lastSfx: {},
+  want: { mood: null, culture: null }, amb: { kind: null, zoom: 160, biome: 'plains', weather: 'clear', hour: 12 }, timeScale: 1, lastSfx: {},
 };
 function loadVol() {
   if (st.loaded) return; st.loaded = true;
@@ -1221,7 +1240,7 @@ export const audio = {
     try { st.eng = new Engine(st.ctx); } catch (e) { guard(() => { throw e; }); try { st.ctx.close && st.ctx.close(); } catch (e2) { } st.ctx = null; st.eng = null; return false; }
     const e = st.eng;
     e.setVolumes(st.vol, st.muted); e.timeScale = st.timeScale;
-    Object.assign(e.amb, { biome: st.amb.biome, weather: st.amb.weather, hour: st.amb.hour }); e.amb.set(st.amb.kind);
+    Object.assign(e.amb, { zoom: st.amb.zoom, biome: st.amb.biome, weather: st.amb.weather, hour: st.amb.hour }); e.amb.set(st.amb.kind);
     if (st.want.mood) e.setMusic(st.want.mood, st.want.culture, 2);
     if (st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e2) { } }
     st.timer = setInterval(tick, TICK_MS);
@@ -1271,6 +1290,10 @@ export const audio = {
     if (!st.eng) { arm(); return; }
     guard(() => st.eng.amb.set(st.amb.kind));
   },
+  setMapZoom(zoom) {
+    st.amb.zoom = fin(zoom, 160);
+    if (st.eng) st.eng.amb.zoom = st.amb.zoom;
+  },
   setTimeOfDay(hours) { st.amb.hour = ((fin(+hours, 12) % 24) + 24) % 24; if (st.eng) { st.eng.amb.hour = st.amb.hour; st.eng.amb.p = null; } },
   setWeather(w) { st.amb.weather = WEATHERS.includes(w) ? w : 'clear'; if (st.eng) { st.eng.amb.weather = st.amb.weather; st.eng.amb.p = null; } },
   setBiome(b) { st.amb.biome = typeof b === 'string' ? b : 'plains'; if (st.eng) { st.eng.amb.biome = st.amb.biome; st.eng.amb.p = null; } },
@@ -1307,7 +1330,7 @@ export async function _renderTest(seconds = 6, opts = {}) {
   e.setVolumes({ master: 0.8, music: 0.7, ambience: 0.8, sfx: 0.9 }, false);
   e.timeScale = fin(opts.timeScale, 1);
   e.setMusic(opts.mood === undefined ? 'town' : opts.mood, opts.culture === undefined ? 'steppe' : opts.culture, 0.05);
-  Object.assign(e.amb, { biome: opts.biome || 'plains', weather: opts.weather || 'clear', hour: fin(opts.hour, 12) });
+  Object.assign(e.amb, { zoom: fin(opts.zoom, 160), biome: opts.biome || 'plains', weather: opts.weather || 'clear', hour: fin(opts.hour, 12) });
   e.amb.set(opts.ambience === undefined ? 'market' : opts.ambience);
   e.tick(0, secs + 0.5);
   (opts.sfx || []).forEach((name, i) => playSfx(e, name, { delay: 0.3 + i * 0.35 }));

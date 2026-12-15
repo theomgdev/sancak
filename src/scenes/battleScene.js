@@ -10,6 +10,7 @@ import { locale as Tloc, tx as TXb } from '../i18n/index.js';
 /** Translates the plain text nodes of a block built from a static HTML template. */
 function trText(node) { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const v = n.nodeValue; if (v.trim()) { const r = TXb(v); if (r !== v) n.nodeValue = r; } } }
 import { RNG, hash, hash01, hashStr, clamp, lerp } from '../core/rng.js';
+import { fieldFrame, createRelief } from './fieldRelief.js';
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 
@@ -219,6 +220,18 @@ function buildAtlas(sideColor, culture, away, seed) {
       const c = mkCanvas(w * SR, h * SR), g = c.getContext('2d');
       g.setTransform(SR * (fl ? -1 : 1), 0, 0, SR, fl ? w * SR : 0, 0);
       if (mounted) drawMounted(g, P, cls, fr, false); else drawFoot(g, P, cls, fr, away, false);
+      // Reflected skylight on the silhouette, deep folds, brass belt and a sunlit shoulder.
+      if (!mounted) {
+        g.fillStyle = '#edc577'; g.fillRect(7.55, 12.12, .9, .86);
+        g.fillRect(5.35, 13.75, 5.3, .35);
+        g.fillStyle = '#fff4ce'; g.fillRect(6.7, 5.2, 1.36, .47);
+        g.fillStyle = '#21131895'; g.fillRect(6.1, 6.15, 3.8, .46);
+        g.fillRect(6.75, 10.55, .45, 3.18);
+      }
+      const wash = g.createLinearGradient(w / 2 - 3, 6, w / 2 + 3, 8);
+      wash.addColorStop(0, '#ffe6a240'); wash.addColorStop(.32, '#ffeed800');
+      wash.addColorStop(.86, '#16132975'); wash.addColorStop(1, '#15112251');
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = wash; g.fillRect(0, 0, w, h);
       c.uw = w; c.uh = h;
       frames.push(c);
     }
@@ -229,7 +242,10 @@ function buildAtlas(sideColor, culture, away, seed) {
     cg.translate(-(mounted ? 12 : 8), -12);
     if (mounted) drawMounted(cg, P, cls, 0, true); else drawFoot(cg, P, cls, 0, away, true);
     corpse.uw = cw; corpse.uh = ch;
-    atlas[cls] = { frames, corpse, w, h };
+    const silhouette = mkCanvas(w * SR, h * SR), mask = silhouette.getContext('2d');
+    mask.drawImage(frames[0], 0, 0);
+    mask.globalCompositeOperation = 'source-in'; mask.fillStyle = '#181421'; mask.fillRect(0, 0, w * SR, h * SR);
+    atlas[cls] = { frames, corpse, silhouette, w, h };
   }
   return atlas;
 }
@@ -271,14 +287,22 @@ function treeSprite(kind, seed, snowy) {
     g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 + 1, H - 26); g.lineTo(W / 2 + 4, H - 34); g.moveTo(W / 2 - 7, H - 31); g.lineTo(W / 2 - 10, H - 34); g.stroke();
   } else {
     g.fillStyle = rgbStr(trunk); g.fillRect(W / 2 - 1.5, H - 16, 3, 15);
-    const base = mixRgb([46, 74, 34], [78, 98, 44], r.next());
-    for (let i = 0; i < 9; i++) {
-      const a = r.float(0, Math.PI * 2), d = r.float(0, 7);
-      const col = mixRgb(base, i < 4 ? [24, 38, 20] : [110, 130, 60], i < 4 ? 0.35 : r.float(0, 0.35));
-      g.fillStyle = rgbStr(col);
-      g.beginPath(); g.arc(W / 2 + Math.cos(a) * d, H - 28 + Math.sin(a) * d * 0.8 - (i < 4 ? -3 : 2), r.float(6, 9), 0, Math.PI * 2); g.fill();
+    const base = mixRgb([44, 73, 41], [114, 117, 47], r.next());
+    for (let i = 0; i < 10; i++) {
+      g.strokeStyle = '#423321'; g.lineWidth = .85;
+      g.beginPath(); g.moveTo(W / 2, H - 10); g.lineTo(r.float(6, 28), H - 26); g.stroke();
     }
-    if (snowy) { g.fillStyle = 'rgba(240,244,250,.7)'; g.beginPath(); g.arc(W / 2 - 2, H - 36, 6, Math.PI, 0); g.fill(); }
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, radius = 11 * Math.sqrt(1 - i / 40);
+      const x = W / 2 + Math.cos(a) * radius, y = H - 25 + Math.sin(a) * radius * .85 - i * .28;
+      const col = mixRgb([17, 35, 32], base, clamp(.4 + i * .013 - (x - 17) * .035, 0, 1));
+      for (let j = 0; j < 25; j++) {
+        const dx = r.float(-4, 4), dy = r.float(-3, 3) - j * .08;
+        const k = Math.max(0, -(dx + dy) * .044);
+        g.fillStyle = rgbStr(mixRgb(col, snowy ? [238, 246, 255] : [198, 184, 77], k * (snowy ? 2.4 : 1)));
+        g.beginPath(); g.ellipse(x + dx, y + dy, r.float(.6, 1.9), r.float(.55, 1.35), a, 0, 7); g.fill();
+      }
+    }
   }
   c.uw = W; c.uh = H;
   return c;
@@ -499,6 +523,8 @@ export function openBattleScene(container, setup, opts = {}) {
   }
   const stoneColor = (CULTURES[sideCulture.defender] || CULTURES.west).stone;
   const ground = paintGround(battle.terrain, seed, siege, stoneColor);
+  const relief = createRelief(root, ground, { x: GX0, y: GY0, w: GW, h: GH }, battle, light);
+  root.style.background = 'linear-gradient(' + rgbStr(light.top) + ',' + rgbStr(light.hor) + ' 25%)';
   const decal = mkCanvas(ground.width, ground.height);
   const dctx = decal.getContext('2d');
   dctx.setTransform(GRES, 0, 0, GRES, -GX0 * GRES, -GY0 * GRES);
@@ -519,15 +545,24 @@ export function openBattleScene(container, setup, opts = {}) {
     const G = GROUND[battle.terrain] || GROUND.plains;
     const r = new RNG(hash(seed, 0x7ee));
     const kinds = [0, 1, 2, 3].map(i => treeSprite(G.treeKind, hash(seed, 100 + i), battle.terrain === 'snow' || battle.weather === 'snow'));
-    const count = Math.round(20 + G.trees * 160);
+    const count = Math.round(50 + G.trees * 310);
     for (let i = 0; i < count; i++) {
       let x = r.float(GX0 + 20, GX0 + GW - 20), y = r.float(GY0 + 40, GY0 + GH - 10);
       // keep the battle lanes open
       const inField = x > 60 && x < FW - 60 && y > 120 && y < FH - 60;
-      if (inField && r.next() < 0.93) continue;
+      if (inField && (Math.abs(x - FW / 2) < 305 || r.next() < 0.63)) continue;
       if (siege && y < WALL_Y + 40 && y > WALL_Y - 160) continue;
       const s = r.float(0.75, 1.3);
       scenery.push({ kind: 'tree', x, y, img: kinds[r.int(0, 3)], s, sway: r.float(0, 6) });
+    }
+    if (!siege && G.trees > .1) {
+      for (const flank of [-1, 1]) for (let j = 0; j < 5; j++) {
+        const tx = FW / 2 + flank * r.float(310, 480), ty = r.float(80, 860);
+        for (let i = 0; i < 3 + G.trees * 8; i++) {
+          scenery.push({ kind: 'tree', x: tx + r.float(-34, 34), y: ty + r.float(-38, 38),
+            img: kinds[r.int(0, 3)], s: r.float(.62, 1.62), sway: r.float(0, 6) });
+        }
+      }
     }
     if (siege) {
       // houses beyond the wall
@@ -1266,11 +1301,22 @@ export function openBattleScene(container, setup, opts = {}) {
       tx += Math.sin(timeAcc * 0.11) * 30; ty += Math.cos(timeAcc * 0.08) * 12;
       tz = fitZ * (1.02 + Math.sin(timeAcc * 0.07) * 0.02);
     }
-    const k = 1 - Math.exp(-dt * 1.3);
+    const frame = fieldFrame(vstacks, cw, ch, K);
+    if (frame && (state === 'plan' || state === 'intro' || state === 'play')) {
+      const focus = state === 'play' && !reduced ? (duels.length ? .58 : .24) : 0;
+      tx = lerp(frame.x, tx, focus);
+      ty = lerp(frame.y, ty, focus);
+      tz = Math.max(fitZ, Math.min(siege ? fitZ * 1.5 : 3.6, frame.z)) * (1 + focus * .35);
+    }
+    if (state === 'plan' && ch <= 800) ty += 28 / tz;
+    tz = Math.max(tz, cw / GW, ch / (GH * K));
+    const k = 1 - Math.exp(-dt * (state === 'intro' ? 2.1 : 1.7));
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
     // keep the ground in view
     const halfW = cw / 2 / cam.z;
-    cam.x = clamp(cam.x, GX0 + halfW, GX0 + GW - halfW);
+    cam.x = halfW * 2 > GW ? FW / 2 : clamp(cam.x, GX0 + halfW, GX0 + GW - halfW);
+    const span = ch / (K * cam.z);
+    cam.y = span > GH ? FH / 2 : clamp(cam.y, GY0 + span * .53, GY0 + GH - span * .47);
   }
 
   // ---------------- rendering
@@ -1299,11 +1345,11 @@ export function openBattleScene(container, setup, opts = {}) {
       }
     }
   }
-  function drawGround() {
+  function drawGround(gpu) {
     const z = cam.z * dpr, sx = (Math.random() - 0.5) * shake * (reduced ? 0 : 1), sy = (Math.random() - 0.5) * shake * (reduced ? 0 : 1);
     ctx.setTransform(z, 0, 0, z * K, dpr * (cw / 2 - cam.x * cam.z + sx), dpr * (ch * 0.53 - cam.y * cam.z * K + sy));
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(ground, GX0, GY0, GW, GH);
+    if (!gpu) ctx.drawImage(ground, GX0, GY0, GW, GH);
     ctx.drawImage(decal, GX0, GY0, GW, GH);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // haze where field meets sky
@@ -1321,10 +1367,16 @@ export function openBattleScene(container, setup, opts = {}) {
     const fr = moving ? (Math.floor(timeAcc * (v.mounted ? 9 : 6) + s.ph) & 1) : 0;
     const img = a.frames[(s.flip ? 2 : 0) + fr];
     const [px, py] = proj(s.x, s.y, s.h + (s.hj || 0));
-    const z = cam.z, w = a.w * z * 0.62, h = a.h * z * 0.62;
+    const z = cam.z, w = a.w * z * 0.89, h = a.h * z * 0.89;
     if (px < -40 || px > cw + 40 || py < -40 || py > ch + 60) return;
     // shadow
     const sl = light.shadowLen;
+    if (s.h < 2 && s.st === 0) {
+      ctx.save(); ctx.translate(px, py - z);
+      ctx.transform(1, 0, -light.sunX * (sl + .48) * .58, -.38, 0, 0);
+      ctx.globalAlpha = .34; ctx.drawImage(a.silhouette, -w / 2, -h, w, h);
+      ctx.restore();
+    }
     if (s.h < 2) ctx.drawImage(SPR.shadow, px - w * 0.36 + light.sunX * sl * z * 1.5, py - h * 0.07, w * 0.72, h * 0.18);
     let alpha = v.routing ? clamp(s.fade, 0, 1) : 1;
     if (s.st === 1) alpha = 1 - s.ft * 0.4;
@@ -1342,12 +1394,12 @@ export function openBattleScene(container, setup, opts = {}) {
     let bx = v.ax, by = v.ay - v.dir * (v.d / 2 + 2), bh = alive[0].h;
     const [px, py] = proj(bx, by, bh);
     const z = cam.z;
-    const pole = (v.mounted ? 30 : 26) * z * 0.62;
+    const pole = (v.mounted ? 38 : 34) * z;
     ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = Math.max(1, 1.1 * z);
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - pole); ctx.stroke();
     const img = banners[v.side];
-    const fw = 12 * z, fh = 15 * z, strips = 6;
-    const t = timeAcc * (v.moving > 10 ? 6 : 3) + hashStr(v.key) % 10;
+    const fw = 17 * z, fh = 22 * z, strips = 10;
+    const t = (reduced ? 0 : timeAcc) * (v.moving > 10 ? 6 : 3) + hashStr(v.key) % 10;
     const fall = v.routing ? 0.6 : 0;
     for (let i = 0; i < strips; i++) {
       const sxs = img.width / strips, off = Math.sin(t + i * 0.8) * 1.4 * z * (i / strips), dw = fw / strips;
@@ -1360,7 +1412,13 @@ export function openBattleScene(container, setup, opts = {}) {
     const z = cam.z * o.s, w = o.img.uw * z * 0.9, h = o.img.uh * z * 0.9;
     if (px < -w || px > cw + w || py < -10 || py > ch + h) return;
     ctx.drawImage(SPR.shadow, px - w * 0.45 + light.sunX * light.shadowLen * 6 * z, py - h * 0.08, w * 0.9, h * 0.2);
-    const sway = Math.sin(timeAcc * 0.9 + o.sway) * 0.6 * z * (battle.weather === 'rain' ? 2 : 1);
+    if (light.night < .5) {
+      ctx.save(); ctx.translate(px, py);
+      ctx.transform(1, .06, -light.sunX * (.48 + light.shadowLen * .6), -.46, 0, 0);
+      ctx.globalAlpha = .36; ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(o.img, -w / 2, -h, w, h); ctx.restore();
+    }
+    const sway = reduced ? 0 : Math.sin(timeAcc * 0.9 + o.sway) * 0.6 * z * (battle.weather === 'rain' ? 2 : 1);
     ctx.save(); ctx.translate(px, py); ctx.transform(1, 0, sway * 0.02, 1, 0, 0); ctx.drawImage(o.img, -w / 2, -h, w, h); ctx.restore();
   }
   function drawHouse(o) {
@@ -1635,8 +1693,9 @@ export function openBattleScene(container, setup, opts = {}) {
   const drawList = [];
   function render(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawSky();
-    drawGround();
+    const gpu = relief?.draw(cam, K, cw, ch, dpr, reduced ? 0 : timeAcc);
+    if (gpu) ctx.clearRect(0, 0, cw, ch); else drawSky();
+    drawGround(gpu);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // depth-sorted world objects
     drawList.length = 0;
@@ -1668,8 +1727,8 @@ export function openBattleScene(container, setup, opts = {}) {
     for (const a of arrows) drawArrow(a);
     // light & tint
     if (light.tintA > 0) {
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = light.tintA; ctx.fillStyle = rgbStr(light.tint); ctx.fillRect(0, 0, cw, ch);
+      ctx.globalCompositeOperation = gpu ? 'source-atop' : 'multiply';
+      ctx.globalAlpha = light.tintA * (gpu ? .57 : 1); ctx.fillStyle = rgbStr(light.tint); ctx.fillRect(0, 0, cw, ch);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     ctx.globalCompositeOperation = 'lighter';
@@ -1701,7 +1760,7 @@ export function openBattleScene(container, setup, opts = {}) {
     const visH = ch * 0.62;
     fitZ = Math.min(cw / (FW * 0.92), visH / ((FH - 120) * K));
     fitZ = clamp(fitZ, 0.35, 2.4);
-    if (!cam.init) { cam.z = fitZ * 0.85; cam.init = true; }
+    if (!cam.init) { cam.z = Math.max(fitZ * 0.85, cw / GW, ch / (GH * K)); cam.init = true; }
   }
   let ro = null;
   if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(resize); ro.observe(root); }
@@ -1858,6 +1917,7 @@ export function openBattleScene(container, setup, opts = {}) {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', resize);
       if (ro) ro.disconnect();
+      relief?.close();
       if (root.parentNode) root.parentNode.removeChild(root);
     },
     battle, // exposed for debugging / integration

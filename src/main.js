@@ -553,6 +553,15 @@ function loop(t) {
   const hideLabels = ctx.scenic || !!document.querySelector('.sk-title, .sk-creator, .sk-town, .battle-root');
   if (ctx.map?.labels?.el) ctx.map.labels.el.style.display = hideLabels ? 'none' : '';
   const covered = document.hidden || !!document.querySelector('.sk-town:not(.closing), .battle-root, .sk-creator');
+  // Rain and daylight also change while resting or trading inside a town.
+  if (g && ctx.inTown && covered) {
+    const weather = weatherNow(g);
+    const key = weather + '|' + Math.floor(g.hour) + '|' + Math.floor(g.day);
+    if (key !== loop._amb) {
+      loop._amb = key;
+      audio.setWeather(weather); audio.setTimeOfDay(g.hour);
+    }
+  }
   if (ctx.map && !covered) {
     const panelOpen = anyPanel();
     const minStep = panelOpen ? 0.1 : 0;
@@ -601,6 +610,7 @@ let syncAcc = 0;
 function syncMap(g) {
   const m = ctx.map;
   const cam = m.getCameraTarget();
+  audio.setMapZoom(cam.zoom);
   m.hudBounds = hud.bounds;
   if (g.player) refreshLegends(g);
   if (settDirty) {
