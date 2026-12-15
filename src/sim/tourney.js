@@ -52,12 +52,33 @@ export const DISCIPLINES = {
 };
 export const disciplineFor = s => DISCIPLINES[s?.culture] || DISCIPLINES.empire;
 
-// what a fighter does before he moves: an honest tell most of the time, a feint now and then
+// what a fighter does before he moves: an honest tell most of the time, a feint now and then. What can be read
+// depends on what he holds: a wrestler has no blade to raise and only three of the seven games carry a shield.
+const SHIELDED = new Set(['north', 'empire', 'forest']);
 export const TELLS = {
-  aggr: ['Omuzlarını kasıyor, ağırlığını öne veriyor.', 'Silahını yukarıda tutuyor, sabırsız.', 'Dişlerini sıkmış, adımları sıklaşıyor.'],
-  bal: ['Kalkanı göğüs hizasında, adımları ölçülü.', 'Seninle aynı hızda dönüyor, açık vermiyor.', 'Nefesini düzenliyor, gözü silahında.'],
-  cau: ['Geri geri çekiliyor, seni gözlüyor.', 'Kalkanının ardına gömülmüş, bekliyor.', 'Topuklarına basıyor, hamleni bekliyor.'],
+  aggr: ['Omuzlarını kasıyor, ağırlığını öne veriyor.', 'Dişlerini sıkmış, adımları sıklaşıyor.'],
+  bal: ['Seninle aynı hızda dönüyor, açık vermiyor.', 'Nefesini düzenliyor, adımları ölçülü.'],
+  cau: ['Geri geri çekiliyor, seni gözlüyor.', 'Topuklarına basıyor, hamleni bekliyor.'],
 };
+const TELLS_ARMED = {
+  aggr: ['Silahını yukarıda tutuyor, sabırsız.'],
+  bal: ['Ucu ortada, gözü senin elinde.'],
+  cau: ['Silahını gövdesine çekmiş, araya mesafe koyuyor.'],
+};
+const TELLS_SHIELD = {
+  aggr: ['Kalkanını indirmiş, açığını umursamıyor.'],
+  bal: ['Kalkanı göğüs hizasında, ağırlığı iki ayağında.'],
+  cau: ['Kalkanının ardına gömülmüş, bekliyor.'],
+};
+const TELLS_WRESTLE = {
+  aggr: ['Kollarını açmış, kapışmaya can atıyor.'],
+  bal: ['Ellerini öne uzatmış, tutuş arıyor.'],
+  cau: ['Belini geride tutuyor, ellerini savuşturuyor.'],
+};
+export function tellsFor(disc, stance) {
+  const extra = disc?.weapon === 'wrestle' ? TELLS_WRESTLE : SHIELDED.has(disc?.id) ? TELLS_SHIELD : null;
+  return [...TELLS[stance], ...(disc?.weapon === 'wrestle' ? [] : TELLS_ARMED[stance]), ...(extra ? extra[stance] : [])];
+}
 
 // ---- entrants -----------------------------------------------------------------------------------------
 const PALETTE = ['#7a1f1f', '#2e4a6b', '#3f5a2e', '#b8903e', '#5a2a5e', '#a8452a', '#1f5f63', '#6b2a2a', '#2f6e5a', '#8a2f22', '#c49a3a', '#3b2a4a'];
@@ -143,7 +164,7 @@ export function intent(T, bout, side, read = 0.6) {
   else { const tot = w.aggr + w.bal + w.cau; let r = rng.next() * tot; move = 'bal'; for (const k of STANCE_IDS) { r -= w[k]; if (r <= 0) { move = k; break; } } }
   const honest = rng.chance(read);
   const shown = honest ? move : rng.pick(STANCE_IDS.filter(k => k !== move));
-  const tell = isSpecial(shown) ? T.disc.special.tell : rng.pick(TELLS[shown]);
+  const tell = isSpecial(shown) ? T.disc.special.tell : rng.pick(tellsFor(T.disc, shown));
   return { move, shown, tell, honest };
 }
 export const DMG = { lo: 11, hi: 21, pow: 0.45, win: 0.25, lose: 0.35 };

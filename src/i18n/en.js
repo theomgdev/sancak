@@ -7651,10 +7651,10 @@ export default {
   "Mızrağın ucuyla rakibi menzil dışında tutar, girdiği an dürtersin. Üstüne atılanı karşılar; bekleyene boşa gider.": "You hold him off at the spear's point and jab the moment he steps in. Meets a charger; wasted on one who waits.",
   "Kılıcını omzuna yatırmış, gövdesini büküyor.": "His sword rests on his shoulder, his body coiling.",
   "Kılıcı bütün gövdenle yatay savurursun. Yerinde sağlam duranın kalkanını kenara atar; geri çekilen boşa düşürür.": "You swing the blade flat with your whole body. Knocks aside the guard of one who stands firm; one who backs off lets it whistle past.",
-  "Silahını yukarıda tutuyor, sabırsız.": "He holds his weapon high, impatient.",
-  "Dişlerini sıkmış, adımları sıklaşıyor.": "Teeth clenched, his steps quicken.",
+  "Silahını yukarıda tutuyor, sabırsız.": "Weapon held high, impatient.",
+  "Dişlerini sıkmış, adımları sıklaşıyor.": "Teeth clenched, steps quickening.",
   "Nefesini düzenliyor, gözü silahında.": "He steadies his breath, eyes on your weapon.",
-  "Topuklarına basıyor, hamleni bekliyor.": "He settles on his heels, waiting for your move.",
+  "Topuklarına basıyor, hamleni bekliyor.": "Settled on the heels, waiting for your move.",
   "Son 16": "Last 16",
   "Kalabalık ayakta, adını haykırıyor": "The crowd is on its feet, roaring your name",
   "Kalabalık seni seviyor": "The crowd loves you",
@@ -7721,6 +7721,14 @@ export default {
   "Kal": "Stay",
   "Bugünün dövüşü: {p1}. {p2}": "Today's fighting: {p1}. {p2}",
   "vurdun {p1}, yedin {p2}": "dealt {p1}, took {p2}",
+  "Nefesini düzenliyor, adımları ölçülü.": "Steadying the breath, steps measured.",
+  "Ucu ortada, gözü senin elinde.": "Point held centre, eyes on your hand.",
+  "Silahını gövdesine çekmiş, araya mesafe koyuyor.": "Weapon drawn in to the body, keeping distance.",
+  "Kalkanını indirmiş, açığını umursamıyor.": "Shield lowered, careless of the opening.",
+  "Kalkanı göğüs hizasında, ağırlığı iki ayağında.": "Shield at chest height, weight on both feet.",
+  "Kollarını açmış, kapışmaya can atıyor.": "Arms spread wide, eager to grapple.",
+  "Ellerini öne uzatmış, tutuş arıyor.": "Hands out front, hunting for a grip.",
+  "Belini geride tutuyor, ellerini savuşturuyor.": "Hips held back, slapping your hands away.",
 };
 
 // Whole short texts built from a number and a unit word; each [pattern, replacement] must match the

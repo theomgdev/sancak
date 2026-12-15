@@ -62,6 +62,7 @@
 .tourney-root .tn-right .tn-bar { grid-template-columns: 28px 1fr 52px; }
 .tourney-root .tn-right .tn-bar label { order: 3; text-align: right; }
 .tourney-root .tn-right .tn-bar b { order: 1; text-align: left; }
+.tourney-root .tn-right .tn-bar > div { order: 2; }
 .tourney-root .tn-bar label { font-family: var(--t-display); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--t-veld); }
 .tourney-root .tn-bar b { font-weight: normal; font-family: var(--t-display); font-size: 15px; color: var(--t-vel); text-align: right; }
 .tourney-root .tn-bar > div { position: relative; height: 9px; background: #0c0a08; box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 1px rgba(184,144,62,.38); }

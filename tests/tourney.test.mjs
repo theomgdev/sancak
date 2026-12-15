@@ -126,7 +126,13 @@ test('renown: a champion is famed, an early loss earns nothing, a loved loser a 
 test('every name the player reads is there: stances, specials, tells, rounds', () => {
   const { g, s } = setup(); const t = T.createTourney(g, s, { luck: 1 });
   for (const m of [...T.STANCE_IDS, 'special']) assert.ok(T.moveName(t, m));
-  for (const m of T.STANCE_IDS) assert.ok(T.TELLS[m].length >= 3);
+  for (const m of T.STANCE_IDS) for (const d of Object.values(T.DISCIPLINES)) {
+    const ts = T.tellsFor(d, m);
+    assert.ok(ts.length >= 3, d.id + ' ' + m);
+    // nothing a fighter does not carry: no shield talk outside the shield games, no blade for a wrestler
+    if (!['north', 'empire', 'forest'].includes(d.id)) assert.ok(!ts.some(t => /[Kk]alkan/.test(t)), d.id + ' shield tell');
+    if (d.weapon === 'wrestle') assert.ok(!ts.some(t => /[Ss]ilah|[Uu]cu/.test(t)), 'wrestle weapon tell');
+  }
   assert.equal(T.ROUND_NAMES.length, 5);
   for (const f of [0, 10, 30, 50, 70, 90]) assert.ok(T.favourWord(f));
 });

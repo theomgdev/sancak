@@ -170,7 +170,7 @@ export function runTournament(ctx, s) {
         plate(E.left, meOf(T), bout, 0); plate(E.right, opp, bout, 1);
         const moves = [...STANCE_IDS, 'special'];
         const ring = el('div.tn-ring', {}, Tt('Saldırgan dikkatliyi, dikkatli dengeliyi, dengeli saldırganı yener.'));
-        ctl(el('div.tn-tell', {}, el('span.tn-ex', {}, Tt('{p1}. hamle / {p2}', { p1: bout.ex + 1, p2: MAX_EXCHANGES })), el('b', {}, opp.name + ':'), el('i', {}, ' “' + Tt(it.tell) + '”')),
+        ctl(el('div.tn-tell', {}, el('span.tn-ex', {}, Tt('{p1}. hamle / {p2}', { p1: bout.ex + 1, p2: MAX_EXCHANGES })), el('b', {}, opp.name + ':'), el('i', {}, ' ' + Tt(it.tell))),
           el('div.tn-moves', {}, moves.map((k, i) => {
             const ok = canMove(bout, 0, k), sp = isSpecial(k);
             const cost = sp ? SPECIAL_COST : STANCES[k].cost;

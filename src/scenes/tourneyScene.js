@@ -634,9 +634,9 @@ export function openTourneyScene(container, info = {}) {
     const order = [0, 1].filter(i => F[i]).sort((a, b) => (F[a].pose?.fall || 0) - (F[b].pose?.fall || 0));
     for (const i of order) {
       const f = F[i], fx = fighterPos(i) + (f.walk || 0) * (i === 0 ? -1 : 1), face = i === 0 ? 1 : -1;
-      // shadow on the sand
+      // shadow on the sand: under the feet while standing, under the whole body once he lies on it
       const px = fx + (f.pose?.x || 0) * face * fs;
-      g.fillStyle = 'rgba(20,14,8,.3)'; g.beginPath(); g.ellipse(px + face * 6 * fs, feetY + 2, 46 * fs * (1 + (f.pose?.fall || 0) * 0.8), 8 * fs, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(20,14,8,.3)'; g.beginPath(); g.ellipse(px + face * (6 - (f.pose?.fall || 0) * 62 * (f.look.size || 1)) * fs, feetY + 2, 46 * fs * (1 + (f.pose?.fall || 0) * 0.9), 8 * fs, 0, 0, Math.PI * 2); g.fill();
       drawFighter(g, f.look, f.pose || P.idle, fx, feetY, fs, face, { flash: f.flash || 0 });
       f.flash = Math.max(0, (f.flash || 0) - 0.06);
     }
