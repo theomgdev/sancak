@@ -121,7 +121,8 @@ export function panorama() {
     if(!view.isConnected){view.dispose();return;}
     if(now>=next){
       next=Math.max(next+interval,now+1);
-      if(last && !document.querySelector('.sk-panel')){
+      // A frame may already be queued when the media query changes.
+      if(last && !motion.matches && !document.querySelector('.sk-panel')){
         seconds+=Math.min(.09,(now-last)*.001);
         plate.draw(seconds);
       }

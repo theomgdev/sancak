@@ -88,9 +88,18 @@ def check(browser, url, width, height, lang, frame, gallery):
         page.keyboard.press('Escape')
         page.wait_for_function('paintTimes.length>0')
         page.emulate_media(reduced_motion='reduce')
-        page.wait_for_timeout(180)
+        # Wait for the page to see the preference. A fixed delay can expire
+        # before the media-query change is delivered on a busy runner.
+        page.wait_for_function("document.querySelector('.sk-horizon').playhead() === null")
         page.evaluate('paintTimes.length=0')
-        page.wait_for_timeout(250)
+        page.evaluate("""async () => {
+          const start = performance.now();
+          let frames = 0;
+          do {
+            await new Promise(requestAnimationFrame);
+            frames++;
+          } while (frames < 6 || performance.now() - start < 250);
+        }""")
         assert not page.evaluate('paintTimes.length'), 'reduced motion ignored'
         page.emulate_media(reduced_motion='no-preference')
         page.wait_for_function('paintTimes.length>0')
