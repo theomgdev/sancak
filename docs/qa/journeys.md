@@ -118,7 +118,7 @@ Windows üzerinde Chromium, Türkçe ve İngilizce, 1920×1080 ve 1024×768 masa
 | M27 | Demirhanede malzeme al | Kese görünmüyor, fiyat yalnız fare ipucunda | Malzeme listesindeki düğmeler alış ve satış fiyatını gösteriyor. Kese işlemden sonra yenileniyor | smithy.js left · uxMarket.test.mjs M27 |
 | M28 | Demirhanede tezgâhlar arasında geç | Girilen özel ad diğer tezgâha da taşınıyor, 32 karakterden sonrası sessizce kırpılıyor | Tezgâhlar ayrı taslak tutuyor. Ad alanı 32 karakterle sınırlı | smithy.js nameInput · uxMarket.test.mjs M28 |
 | M29 | Klavye ile demirci değiştir | Yoldaş satırları sekmeyle seçilemiyor | Klavye ile seçilebilen demirci düğmeleri etkin kişiyi bildiriyor | smithy.js left · uxMarket.test.mjs M29 |
-| M30 | 390×844 ekranda bölüğü aç | Yoldaş sütunu asker listesini 22 piksele sıkıştırıyor. Terfi ve ayırma düğmeleri kesiliyor | Dar ekranda askerler, yoldaşlar ve tutsaklar tek kaydırma alanında alt alta gösteriliyor. Terfi düğmeleri ayrı satıra taşınıyor | css/panels-trade.css · tools/ux_market.py · 360, 390, 844 ve 1024 piksel |
+| M30 | 390×844 ekranda bölüğü aç | Yoldaş sütunu asker listesini 22 piksele sıkıştırıyor. Terfi ve ayırma düğmeleri kesiliyor | Dar ekranda askerler, yoldaşlar ve tutsaklar tek kaydırma alanında alt alta gösteriliyor. Terfi düğmeleri, görev bilgileri ve esir eylemleri gerektiğinde ayrı satıra geçiyor | css/panels-trade.css · tools/ux_market.py · 360, 390, 844 ve 1024 piksel |
 
 ## Haberler, Kodeks, hanedan ve ortak pencereler · 37
 

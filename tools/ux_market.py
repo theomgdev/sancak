@@ -60,6 +60,18 @@ def check(browser, url, lang, legacy):
                 .map(n=>[n.className,n.clientWidth,n.scrollWidth])""")
             assert not issues, (tag, w, name, issues)
             if name == "Party":
+                # A little extra letter spacing also exercises wider fallback fonts.
+                stress = page.add_style_tag(content=".pt-role__n,.pt-role__s{letter-spacing:.13em}")
+                try:
+                    issues = page.evaluate("""() => Array.from(document.querySelectorAll(
+                        '.pt-side,.pt-roles,.pt-role,.pt-role__n,.pt-role__s,.pt-row.pris .pt-row__name b'))
+                        .filter(n=>n.scrollWidth>n.clientWidth+2)
+                        .map(n=>[n.className,n.clientWidth,n.scrollWidth])""")
+                    if issues:
+                        page.screenshot(path=folder / f"{tag}-{w}-wide-type.jpg", quality=90)
+                    assert not issues, (tag,w,'wide type',issues)
+                finally:
+                    stress.evaluate('e=>e.remove()')
                 for selector in ['.pt-up', '.pt-sel', '.pt-row.pris button']:
                     button = page.locator(selector).first
                     if button.count():
