@@ -1,0 +1,19 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Sefer rehberi / Handbook](https://github.com/theomgdev/sancak/wiki) · [Hata bildir / Report a bug](https://github.com/theomgdev/sancak/issues/new/choose)
+        Türkçe veya İngilizce yazabilirsin. Kayıt dosyanı gizli tut.
+        Turkish and English are welcome. Keep your save file private.
+  - type: textarea
+    id: topic
+    attributes:
+      label: "Hangi karar değişsin? / What choice should change?"
+      description: "Oyunda yaşadığın bir anı ve önerini anlat. / Describe a moment in play and your idea."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Bedeli ve etkisi / Cost and trade-offs"
+      description: "Kim fayda görür? Kolay bir kazanç yoluna dönüşmesini ne önler? / Who benefits? What keeps it fair?"

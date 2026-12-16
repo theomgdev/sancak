@@ -19,6 +19,8 @@ SEED = 556126989
 
 
 class Files(SimpleHTTPRequestHandler):
+    # Reuse sockets for the game modules and the offline verification pass.
+    protocol_version = "HTTP/1.1"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}
 
     def log_message(self, *args):

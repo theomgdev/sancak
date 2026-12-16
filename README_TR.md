@@ -1,5 +1,7 @@
 # Sancak
 
+[Sefer rehberi](https://github.com/theomgdev/sancak/wiki) · [Topluluk](https://github.com/theomgdev/sancak/discussions) · [Kod haritası](https://github.com/theomgdev/sancak/wiki/Kod)
+
 [**Tarayıcıda oyna**](https://theomgdev.github.io/sancak/) · [Dünya nasıl kuruluyor?](https://theomgdev.github.io/tr/projeler/sancak/) · [English](README.md)
 
 [![Sancak açılış ekranında dağlar, taş köprü ve kale](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)

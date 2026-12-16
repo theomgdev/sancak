@@ -1,0 +1,19 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Sefer rehberi / Handbook](https://github.com/theomgdev/sancak/wiki) · [Hata bildir / Report a bug](https://github.com/theomgdev/sancak/issues/new/choose)
+        Türkçe veya İngilizce yazabilirsin. Kayıt dosyanı gizli tut.
+        Turkish and English are welcome. Keep your save file private.
+  - type: textarea
+    id: topic
+    attributes:
+      label: "Yenilikler / Highlights"
+      description: "Oyuncuların fark edeceği değişiklikler. / What players will notice."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Geçiş / Upgrading"
+      description: "Kayıt uyumu, güncelleme ve ilgili rehber. / Save compatibility, updates and relevant guide."

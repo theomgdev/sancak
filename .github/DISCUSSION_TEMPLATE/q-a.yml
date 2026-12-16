@@ -1,0 +1,19 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Sefer rehberi / Handbook](https://github.com/theomgdev/sancak/wiki) · [Hata bildir / Report a bug](https://github.com/theomgdev/sancak/issues/new/choose)
+        Türkçe veya İngilizce yazabilirsin. Kayıt dosyanı gizli tut.
+        Turkish and English are welcome. Keep your save file private.
+  - type: textarea
+    id: topic
+    attributes:
+      label: "Sorun nedir? / What’s your question?"
+      description: "Hangi kararı vermeye çalışıyorsun? / What are you trying to do?"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Nerede takıldın? / Where did you get stuck?"
+      description: "Menü, oyun günü, yer ve denediklerin. / Menu, game day, location and what you tried."

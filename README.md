@@ -1,5 +1,7 @@
 # Sancak
 
+[Player handbook](https://github.com/theomgdev/sancak/wiki/English) · [Community](https://github.com/theomgdev/sancak/discussions) · [Code map](https://github.com/theomgdev/sancak/wiki/Kod)
+
 [**Play in your browser**](https://theomgdev.github.io/sancak/) · [How the world works](https://theomgdev.github.io/projects/sancak/) · [Türkçe](README_TR.md)
 
 [![Sancak title screen with a mountain citadel at sunset](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)
