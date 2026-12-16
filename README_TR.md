@@ -52,6 +52,10 @@ Karakter duruşlarını, portreleri, iç mekânları, savaş kamerasını ve yer
 
 ## Katkı
 
+[Kalite defteri ve denetim raporları](docs/qa/README.md) · [Topluluk ilkeleri](CODE_OF_CONDUCT.md)
+
+`npm run test:campaign` ile farklı dünyalarda ticareti, ada seferlerini ve kayıt yüklemeyi sınayabilirsin. Bot geçici dünyalar kurar, tarayıcıdaki seferlerine dokunmaz.
+
 **Kod yazmadan önce lütfen ayrıntılı bir issue aç.** Hata bildirimleri, denge notları, tasarım fikirleri ve araştırmalar çok değerli. Nedenini ve iyi bir issue'nun nasıl olduğunu [CONTRIBUTING_TR.md](CONTRIBUTING_TR.md) anlatıyor.
 
 ## Destek

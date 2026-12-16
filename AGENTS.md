@@ -28,6 +28,14 @@ Node, a build pipeline or third-party services.
 
 ## Verification
 
+- For cross-system fixes, reproduce the original failure on an isolated fixture,
+  then check the next day and a save/load round trip. Cover another caller of
+  the same logic. For balance changes compare actual gold, stock and experience
+  with displayed costs, including cancellation and repeated clicks.
+- See [the QA handbook](docs/qa/README.md#developer-commands) for seeded
+  campaigns, real browser storage tests and keyboard/viewport checks. Keep
+  personal saves and local screenshots under the ignored test-results directory.
+
 - Run `npm run test:visual` for drawing and geometry regressions and `npm test`
   for the full suite. Add a small reproducer for each invariant you fix.
 - Use `python tools/stages.py --quick` for Chromium screenshots and layout

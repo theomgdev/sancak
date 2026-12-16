@@ -52,6 +52,10 @@ The [drawing studio](https://theomgdev.github.io/sancak/tools/studio.html) lets 
 
 ## Contributing
 
+[QA handbook and regression reports](docs/qa/README.md#developer-commands) · [Community guidelines](CODE_OF_CONDUCT.md#sancak-community-guidelines)
+
+Run `npm run test:campaign` to replay trade, island crossings and checkpoint recovery across seeded worlds. The bot uses temporary worlds and leaves browser saves alone.
+
 **Please open a detailed issue before you write code.** Bug reports, balance notes, design ideas and research are all very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for why issues come first and what a good one looks like.
 
 ## Support
