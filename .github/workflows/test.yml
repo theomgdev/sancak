@@ -53,6 +53,8 @@ jobs:
           python -m playwright install --with-deps chromium firefox webkit
       - name: Transfer a campaign between Chromium, Firefox and WebKit
         run: python tools/archive.py chromium firefox webkit
+      - name: Check the ten title scenes, motion preferences and menu teardown
+        run: python tools/covers.py --width 1024 --height 768 --lang en --frame 88
       - name: Exercise both storage engines
         run: python tools/checkpoints.py
       - name: Walk the ledger and compare crossings in Turkish and English

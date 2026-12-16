@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fieldFrame, fieldMesh, standardBearer, standardRanks } from '../src/scenes/fieldRelief.js';
+import { COVERS, pickCover, camera } from '../src/ui/titleScene.js';
 import { shower, listeningDistance } from '../src/audio/audio.js';
 
 test('relief is seeded, indices fit 16 bits and gameplay lanes stay flat', () => {
@@ -83,4 +84,27 @@ test('rain relents even at a fixed hour, shelter and music do not depend on zoom
   assert.ok(listeningDistance(32, 'map') > 1);
   assert.ok(listeningDistance(880, 'map') < .5);
   assert.equal(listeningDistance(NaN, 'map'), 1);
+});
+
+test('the cover draw is reproducible and never repeats the previous title', () => {
+  assert.equal(new Set(COVERS).size,10);
+  for(const previous of COVERS) {
+    const seen=new Set();
+    for(let i=0;i<200;i++) {
+      const id=pickCover(i,previous);
+      assert.equal(id,pickCover(i,previous));
+      assert.notEqual(id,previous);
+      assert.ok(COVERS.includes(id));
+      seen.add(id);
+    }
+    assert.equal(seen.size,9);
+  }
+});
+
+test('no parallax plate exposes the canvas edge during a long idle menu', () => {
+  for(let t=0;t<3600;t+=.31)for(const d of [1,6,17]){
+    const {dx,dy,zoom}=camera(t,d);
+    assert.ok(dx<=1160*(zoom-1) && -dx<=440*(zoom-1));
+    assert.ok(dy<=480*(zoom-1) && -dy<=420*(zoom-1));
+  }
 });

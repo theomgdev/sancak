@@ -113,8 +113,13 @@ async function boot() {
 const backupText = () => LANG === 'en' ? 'Backups' : 'Yedekler';
 const campaignName = c => c.copy ? c.name + ' · #' + c.copy : c.name;
 
+function removeTitle(t) {
+  t.querySelector('.sk-horizon')?.dispose();
+  t.remove();
+}
+
 async function showTitle() {
-  const [camps, { panorama, seal }] = await Promise.all([listCampaigns(), import('./ui/frontispiece.js')]);
+  const [camps, { panorama, seal }] = await Promise.all([listCampaigns(), import('./ui/titleScene.js')]);
   const last = camps[0];
   let remind = !!last;
   try { if (Date.now() - Number(localStorage.getItem('sancak.backupHint')) < 7 * 86400000) remind = false; } catch {}
@@ -124,19 +129,19 @@ async function showTitle() {
     if (!t.isConnected || anyPanel()) return;
     openArchive({ campaigns, onImport:async () => {
       if (!t.isConnected) return;
-      t.remove();
+      removeTitle(t);
       await showTitle();
     } });
   };
   const t = el('div.sk-title', {},
-    panorama(Math.floor(Date.now() / 86400000)),
+    panorama(),
     el('div.sk-title__inner', {},
       seal(),
       el('h1', {}, 'Sancak'),
       el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
       el('div.sk-title__menu', {},
-        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, T('Devam et: {name}', { name: campaignName(last) })) : null,
-        el('button.sk-btn' + (last ? '' : '.primary'), { onclick: async () => { audio.init(); const d = await pickDifficulty(); if (d == null) return; t.remove(); newGame(false, d); } }, 'Yeni sefer'),
+        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); removeTitle(t); await continueGame(last.id); } }, T('Devam et: {name}', { name: campaignName(last) })) : null,
+        el('button.sk-btn' + (last ? '' : '.primary'), { onclick: async () => { audio.init(); const d = await pickDifficulty(); if (d == null) return; removeTitle(t); newGame(false, d); } }, 'Yeni sefer'),
         camps.length ? el('button.sk-btn', { onclick: () => showCampaigns(t) }, camps.length > 1 ? T('Bütün seferler ({n})', { n: camps.length }) : 'Seferler') : null,
         el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
       ),
@@ -178,13 +183,13 @@ async function showCampaigns(titleEl) {
       p.body.append(el('div.sk-camp', {},
         el('div.sk-camp__who', {}, el('b', {text:campaignName(c)}), el('span.muted', {}, [c.clan, Tt('{p1}. gün', { p1: c.day || 0 }), d ? d.name : null, c.renown ? Tt('{p1} ün', { p1: fmt(c.renown) }) : null].filter(Boolean).join(' · '))),
         el('div.sk-camp__acts', {},
-          el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
+          el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); removeTitle(titleEl); await continueGame(c.id); } }, 'Yükle'),
           el('button.sk-btn.danger.small', { onclick: async () => {
             const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: esc(campaignName(c)) }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
             if (!ok) return;
             if (!await deleteSave(c.id, c.at)) { toast('Kayıt silinemedi.', 'war'); return; }
             // Rebuild Continue as well as the list after deleting the latest slot.
-            p.close(); titleEl.remove(); await showTitle();
+            p.close(); removeTitle(titleEl); await showTitle();
           } }, 'Sil'))));
     }
   };

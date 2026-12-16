@@ -1,6 +1,4 @@
-// A copperplate panorama for the first page of the chronicle. Draw once,
-// before any realm is simulated or WebGL buffers are allocated.
-import { RNG } from '../core/rng.js';
+// The original copperplate, separated at the shoreline and the pine ridge.
 
 const TAU = 2*Math.PI;
 function surface(w,h,cls) {
@@ -39,10 +37,8 @@ export function seal() {
   return c;
 }
 
-export function panorama(seed) {
-  const c=surface(1920,1080,'sk-horizon');
-  const x=c.getContext('2d'), rng=new RNG(seed);
-  x.scale(1.2,1.2);
+export function citadel(far,city,pines,rng) {
+  let x=far.c;
   const rand=(a,b)=>rng.float(a,b);
   function grad(y,end,...colors) {
     const g=x.createLinearGradient(0,y,0,end);
@@ -104,10 +100,6 @@ export function panorama(seed) {
     }
     box(grad(365+k*69,564+k*56,'#fcd79200','#fcd79296'),0,365+k*69,1600,250);
   }
-  for(let i=0;i<16;i++) {
-    const a=rand(764,1004),b=rand(187,289)-.22*(a-884),s=rand(2,8);
-    poly('#544449',a-s,b-s*.35,a-s*.44,b-s*.4,a,b,a+s*.53,b-s*.61,a+s,b-s*.61,a,b+s*.19);
-  }
   box(grad(573,900,'#f9ce8e','#b79f7d','#50636a','#192d36'),0,573,1600,360);
   for(let i=0;i<2600;i++) {
     const a=rand(0,1600),b=rand(575,867);
@@ -140,6 +132,7 @@ export function panorama(seed) {
       if(rng.chance(.22)) box('#ffad52',u,b+13,w*.048,6);
     }
   }
+  x=city.c;
   // The upper citadel, banner and the prayer hall of the lower town.
   const stone='#343543', edge='#ae704e';
   poly('#41404a',945,647,1128,516,1252,343,1418,322,1600,437,1600,681);
@@ -155,8 +148,7 @@ export function panorama(seed) {
   for(let j=0;j<17;j++) box(stone,1246+j*10,277,6,9);
   box(stone,1333,125,2.6,94);
   oval('#e6a740',1334,124,4);
-  poly('#902c25',1334,130,1359,133,1384,127,1418,132,1391,145,1412,152,1382,147,1354,155,1334,152);
-  star(x,1351,142,8,'#f6ba62');
+
   for(let i=0;i<110;i++) {
     const a=rand(1134,1650),b=364+Math.max(0,1250-a)*1.2+rand(-13,134);
     const w=rand(13,36);
@@ -194,13 +186,11 @@ export function panorama(seed) {
     for(let i=0;i<14;i++)box('#372f3d60',a-rand(0,14),680+i*2,rand(8,30),1.8);
   }
   poly('#273036',1009,651,1149,558,1600,497,1600,769,1163,724);
+  x=pines.c;
   poly('#15232b',0,427,506,530,978,828,1116,734,1371,564,1600,521,1600,909,0,909);
   for(let j=0;j<540;j++) {
     const a=rand(0,1650),b=838-Math.abs(a-972)*.49+rand(-8,129);
     tree(a,b,rand(22,94)*(1+Math.abs(a-972)/590),'#15232b');
   }
   for(const [a,b,h] of [[1440,805,405],[1556,805,483],[1344,905,291],[619,882,361],[537,831,421]])tree(a,b,h,'#0f1c21');
-  // Flecks of ink and fibres break the large colour planes.
-  for(let i=0;i<33000;i++) box(i%2?'#29172512':'#ffe5be17',rand(0,1600),rand(0,900),rand(.55,2.2),rand(.4,1.25));
-  return c;
 }

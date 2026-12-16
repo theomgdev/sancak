@@ -8,6 +8,25 @@
 - **Mekânlar** sekmesinde 13 sahneden birini seç. Saat, hava, kültür ve tohumu ayarla. İlk beş saniyeyi 60 adım/saniye hızında kare kare inceleyebilirsin. Geri sarınca yağmur ve kıvılcımlar da seçtiğin kare için yeniden hesaplanır. Sesler çalmaz. **Eklemleri göster** seçeneği omuz, dirsek ve bileği aynı hareket hesabından çizer. Öndeki kol altın, arkadaki yeşil, gövde ile baş arasındaki hat krem rengidir. Çekiç demire indiğinde kırmızı nokta çekicin alt kenarında kalmalıdır. [Demirciyi incele](../tools/studio.html?view=room&kind=smithy&culture=desert&seed=25&step=37&rig=1).
 - **Portre** sekmesinde aynı kişinin iki yandan ve karşıdan görünüşünü karşılaştır. Ortadaki yüz başlıksızdır. Alttaki kaydırıcı yaşı değiştirir. [80 yaşındaki Kuzey portresinde](https://theomgdev.github.io/sancak/tools/studio.html?view=portrait&step=62&culture=north&seed=25&bare=1) üç yüzü de başlıksız inceleyebilirsin. Dönüş açısını 0° ile 20° arasında değiştirirken saç çizgisini, gözleri, burnu ve çeneyi izle.
 
+## Açılış sahneleri
+
+[Ocak başı](https://theomgdev.github.io/sancak/?dev=1&cover=camp&seed=25) sahnesini tekrar açmak için bağlantıdaki `cover` ve `seed` değerlerini kullan. `&frame=88` eklersen sahne 24 kare/saniye üzerinden o karede sabit kalır. Bu seçenekler oyun kaydını değiştirmez.
+
+| Sahne | cover | Bakılacak ayrıntı |
+| --- | --- | --- |
+| Taş köprü | citadel | Sancak, kuş sürüsü ve sudaki ışık |
+| Şehir yolu | caravan | Kervan kapıya yaklaşırken küçülür |
+| Ocak başı | camp | Kadehler 88. karede buluşur |
+| Son direniş | vigil | Pelerin ve sancak aynı yöne açılır |
+| Emanet | heir | İki kuşağın elleri kında buluşur |
+| Boğaz | strait | Yelken, fener ve yansıma |
+| Kış geçidi | pass | Kar taneleri, atın duruşu |
+| Ay ışığında ozan | song | Sazın sapı, el ve yapraklar |
+| Turnalar | cranes | Kanatlar, kayık ve sırık |
+| Bakırcı | forge | Bakırın parlaması ve kıvılcımlar |
+
+`python tools/covers.py` aynı karenin tekrarını, hareketi, menü yerleşimini, pencere açıldığında durmayı, azaltılmış hareket ayarını ve seferden önce çizim kaynaklarının bırakılmasını sınar. `--gallery` yalnızca on çizimi aynı sayfada karşılaştırır. Tam ekran görüntüleri için `--width 1024 --height 768 --lang en --frame 88` ekleyebilirsin. Görseller `test-results/covers/` altında kalır.
+
 ## Otomatik kontroller
 
 Proje kökünde geometri ve animasyon kontrolleri için `npm run test:visual`,
