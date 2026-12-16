@@ -5,12 +5,14 @@
 // Imports and no-ops cleanly in Node (no AudioContext): every entry point checks at call time.
 import { RNG, hashStr, clamp } from '../core/rng.js';
 
+import { titleBar } from './titleScore.js';
+
 const TAU = Math.PI * 2;
 const BAKE_SR = 32000;          // baked one-shots (resampled by the browser on playback)
 const PLUCK_SR = 24000;         // strings: content sits well below 12 kHz
+const DEFAULT_VOLUMES = { master: .8, music: .7, ambience: .8, sfx: .9 };
 const LS_KEY = 'sancak.audio';
 const LOOKAHEAD = 0.3;          // seconds of audio scheduled ahead in a visible tab
-const LOOKAHEAD_HIDDEN = 1.6;   // background tabs throttle timers to ~1 Hz
 const TICK_MS = 50;
 const MAX_VOICES = { music: 44, amb: 28, sfx: 36 };
 
@@ -179,8 +181,9 @@ const METERS = {
   'k9': [2, 2, 2, 3], 's9': [3, 3, 3], '10/8': [3, 2, 2, 3], '2/4': [2, 2],
 };
 const TIMBRES = {
+  divan: { t60: 3.5, bright: .19, pos: .23, S: .46, courses: [-2, 2], peaks: [[195, 1.2, 2], [640, 1, -1]], lp: 3100, hp: 68, pick: .11, dur: 3.8 },
   oud: { t60: 1.5, bright: 0.5, pos: 0.16, S: 0.5, courses: [-1.5, 1.5], peaks: [[100, 1.4, 5], [230, 1.2, 4], [1250, 1.5, -3]], lp: 3800, hp: 60, pick: 0.3, dur: 2.2 },
-  saz: { t60: 2.0, bright: 0.85, pos: 0.09, S: 0.32, courses: [-4, 4], oct: 0.28, peaks: [[280, 1.1, 3], [1900, 1.3, 5]], lp: 7000, hp: 110, pick: 0.35, dur: 2.4, trim: 1.5 },
+  saz: { t60: 2.0, bright: 0.63, pos: 0.14, S: 0.32, courses: [-4, 4], oct: 0.28, peaks: [[280, 1.1, 3], [1900, 1.3, 1.5]], lp: 5100, hp: 90, pick: 0.19, dur: 2.4, trim: 1.12 },
   lute: { t60: 1.7, bright: 0.6, pos: 0.2, S: 0.48, courses: [-1.5, 1.5], peaks: [[160, 1.4, 4], [480, 1.1, 2]], lp: 5000, hp: 70, pick: 0.15, dur: 2.2, trim: 1.25 },
   harp: { t60: 2.8, bright: 0.42, pos: 0.33, S: 0.45, courses: [0], peaks: [[220, 1, 2]], lp: 5200, hp: 60, pick: 0.05, dur: 3.0 },
   lyre: { t60: 2.2, bright: 0.62, pos: 0.25, S: 0.42, courses: [-3, 3], peaks: [[200, 1.2, 4], [900, 1, 2]], lp: 4500, hp: 80, pick: 0.1, dur: 2.6 },
@@ -229,14 +232,14 @@ const STYLES = {
   _: { modes: ['dorian', 'aeolian'], tonic: 146.83, pluck: 'lute', answer: 'harp', leads: ['flute'], drone: 'soft', choir: 'chant', kit: 'frameSoft', dom: 4, orn: 0.2, glide: 0.1, hetero: 0.2, taksim: false, chordal: true, progs: [[0, 6, 3, 0], [0, 5, 6, 0]], leadOct: 2, bells: 'hand' },
 };
 const MOODS = {
-  title: { bpm: 64, density: 0.35, drums: 0.15, lead: 0.85, accomp: 'arpSlow', choir: 1, drone: 1, bells: 0.35, intensity: 0.55, rest: 0.12, taksim: 0.3, gain: 0.95 },
+  title: { bpm: 62, gain: .66 },
   map: { bpm: 78, density: 0.45, drums: 0.35, lead: 0.75, accomp: 'sparse', choir: 0.3, drone: 0.8, bells: 0.05, intensity: 0.45, rest: 0.3, taksim: 0.25, gain: 0.85 },
   travel: { bpm: 98, density: 0.55, drums: 0.85, lead: 0.75, accomp: 'ostinato', choir: 0.15, drone: 0.7, bells: 0, intensity: 0.62, rest: 0.12, taksim: 0.08, gain: 0.85 },
   town: { bpm: 104, density: 0.6, drums: 0.65, lead: 0.85, accomp: 'arp', choir: 0.12, drone: 0.4, bells: 0.15, intensity: 0.6, rest: 0.1, taksim: 0.05, gain: 0.85 },
-  tavern: { bpm: 126, density: 0.7, drums: 1, lead: 0.95, accomp: 'strum', choir: 0, drone: 0.3, bells: 0, intensity: 0.8, rest: 0.04, taksim: 0, dance: true, gain: 0.9 },
+  tavern: { bpm: 126, density: 0.7, drums: 1, lead: 0.95, accomp: 'strum', choir: 0, drone: 0.3, bells: 0, intensity: 0.8, rest: 0.04, taksim: 0, dance: true, gain: .78 },
   castle: { bpm: 70, density: 0.4, drums: 0.4, lead: 0.65, accomp: 'arpSlow', choir: 0.9, drone: 0.8, bells: 0.25, intensity: 0.55, rest: 0.15, taksim: 0.1, gain: 0.9 },
-  battle: { bpm: 132, density: 0.65, drums: 1, lead: 0.9, accomp: 'ostinato', choir: 0.5, drone: 1, bells: 0, intensity: 1, rest: 0.02, taksim: 0, war: true, gain: 0.95 },
-  siege: { bpm: 88, density: 0.45, drums: 1, lead: 0.6, accomp: 'ostinato', choir: 0.85, drone: 1, bells: 0.05, intensity: 0.85, rest: 0.06, taksim: 0, war: true, heavy: true, gain: 0.95 },
+  battle: { bpm: 132, density: 0.65, drums: 1, lead: 0.9, accomp: 'ostinato', choir: 0.5, drone: 1, bells: 0, intensity: 1, rest: 0.02, taksim: 0, war: true, gain: .75 },
+  siege: { bpm: 88, density: 0.45, drums: 1, lead: 0.6, accomp: 'ostinato', choir: 0.85, drone: 1, bells: 0.05, intensity: 0.85, rest: 0.06, taksim: 0, war: true, heavy: true, gain: .75 },
   night: { bpm: 58, density: 0.3, drums: 0, lead: 0.55, accomp: 'sparse', choir: 0.35, drone: 0.6, bells: 0, intensity: 0.3, rest: 0.45, taksim: 0.4, gain: 0.8 },
 };
 const STINGERS = { victory: 6.2, defeat: 7.6 };
@@ -293,6 +296,25 @@ function birdNotes(a, sr, rng, notes) { for (const n of notes) addTone(a, sr, n.
 
 const GEN = {
   // ── noise beds (loops)
+  rainfall: [5.3, 2, 22050, (channels, sr, r) => {
+    // Fine spray behind scattered drops. Different impacts at each ear
+    // keep the wet foreground distinct from the continuous wind.
+    let end;
+    for (const a of channels) {
+      let mist = 0;
+      for (let i = 0; i < a.length; i++) {
+        mist += .19 * (rnd(r) - mist);
+        a[i] = mist * .72;
+      }
+      for (let t = 0; t < a.length / sr; t += r.float(.002, .018)) {
+        const f = r.float(600, 3900);
+        burst(a, sr, t, r, 'bp', f, r.float(.65, 2.8), r.float(.008, .036), .18 + .78*r.next()**4);
+      }
+      normLoud(a, sr, 5, .16);
+      end = loopify(a, sr, .55);
+    }
+    return end;
+  }],
   white: [2, 1, 0, (c, sr, r) => { const a = c[0]; for (let i = 0; i < a.length; i++) a[i] = rnd(r) * 0.6; return loopify(a, sr); }],
   pink: [4, 2, 0, (c, sr, r) => { let n = 0; for (const a of c) { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0; for (let i = 0; i < a.length; i++) { const w = rnd(r); b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; a[i] = (b0 + b1 + b2 + b3 + b4 + b5 + w * 0.5362) * 0.11; } n = loopify(a, sr, 0.5); } return n; }],
   brown: [4, 2, 0, (c, sr, r) => { let n = 0; for (const a of c) { let y = 0; for (let i = 0; i < a.length; i++) { y = (y + 0.02 * rnd(r)) / 1.02; a[i] = y * 3.2; } filt(a, 'hp', 20, 0.7, sr); n = loopify(a, sr, 0.5); normalize(a, 0.7); } return n; }],
@@ -356,9 +378,9 @@ const GEN = {
   close: [0.4, 1, 0, (c, sr, r) => { const a = c[0], n = Math.floor(0.13 * sr); const sw = new Float32Array(n); for (let i = 0; i < n; i++) sw[i] = rnd(r) * Math.sin(Math.PI * i / n) * 0.3; sweep(sw, 'bp', u => 3200 - 2200 * u, 0.9, sr); for (let i = 0; i < n; i++) a[i] += sw[i]; membrane(a, sr, 0.1, 125, 88, 0.01, 0.06, 1, 0.3); burst(a, sr, 0.1, r, 'lp', 600, 0.7, 0.03, 0.6); normalize(a, 0.65); }],
   page: [0.5, 1, 0, (c, sr, r) => { const a = c[0], n = Math.floor(0.4 * sr); const sw = new Float32Array(n); for (let i = 0; i < n; i++) { const u = i / n; sw[i] = rnd(r) * Math.pow(Math.sin(Math.PI * u), 1.5) * 0.35; } sweep(sw, 'bp', u => 900 + 2600 * Math.sin(Math.PI * Math.min(1, u * 1.3)), 0.8, sr); for (let i = 0; i < n; i++) a[i] += sw[i]; for (let i = 0; i < 18; i++) burst(a, sr, r.float(0.05, 0.35), r, 'bp', r.float(3000, 6000), 1.2, 0.0015, r.float(0.1, 0.35)); burst(a, sr, 0.36, r, 'lp', 400, 0.7, 0.02, 0.5); normalize(a, 0.55); }],
   error: [0.45, 1, 0, (c, sr, r) => { const a = c[0]; membrane(a, sr, 0, 155, 122, 0.01, 0.07, 1, 0.35); burst(a, sr, 0, r, 'lp', 500, 0.7, 0.02, 0.5); membrane(a, sr, 0.14, 122, 94, 0.01, 0.09, 0.9, 0.35); burst(a, sr, 0.14, r, 'lp', 450, 0.7, 0.02, 0.45); normalize(a, 0.7); }],
-  coins: [0.8, 2, 0, (c, sr, r) => { const n = r.int(7, 10); for (let i = 0; i < n; i++) { const t = Math.pow(r.next(), 1.6) * 0.36, f = r.float(3200, 5600), d = r.float(0.8, 1.4), g = r.float(0.4, 1), p = r.next(); const P = [[f, 1 * g, 0.18 * d], [f * 1.42, 0.6 * g, 0.12 * d], [f * 2.09, 0.4 * g, 0.08 * d], [f * 2.76, 0.25 * g, 0.05 * d]]; addPartials(c[0], sr, t, P.map(q => [q[0], q[1] * (1 - p) * 1.4, q[2]])); addPartials(c[1], sr, t, P.map(q => [q[0], q[1] * p * 1.4, q[2]])); burst(c[0], sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); burst(c[1], sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); } normalize(c[0], 0.6); normalize(c[1], 0.6); }],
+  coins: [0.8, 2, 0, (c, sr, r) => { const n = r.int(5, 8); for (let i = 0; i < n; i++) { const t = Math.pow(r.next(), 1.6) * 0.36, f = r.float(1850, 3850), d = r.float(.46, .92), g = r.float(0.4, 1), p = r.next(); const P = [[f, 1 * g, 0.18 * d], [f * 1.42, 0.6 * g, 0.12 * d], [f * 2.09, 0.4 * g, 0.08 * d], [f * 2.76, 0.25 * g, 0.05 * d]]; addPartials(c[0], sr, t, P.map(q => [q[0], q[1] * (1 - p) * 1.4, q[2]])); addPartials(c[1], sr, t, P.map(q => [q[0], q[1] * p * 1.4, q[2]])); burst(c[0], sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); burst(c[1], sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); } for (const a of c) { membrane(a, sr, .035, 370, 230, .012, .047, .72); filt(a, 'lp', 4200, .7, sr); normalize(a, .53); } }],
   coinsPouch: [0.6, 1, 0, (c, sr, r) => { const a = c[0]; for (let i = 0; i < 5; i++) { const t = r.float(0, 0.16), f = r.float(3000, 5000); addPartials(a, sr, t, [[f, 0.7, 0.1], [f * 1.42, 0.4, 0.07], [f * 2.09, 0.2, 0.05]]); } filt(a, 'lp', 2600, 0.7, sr); membrane(a, sr, 0.17, 115, 90, 0.01, 0.05, 1.1, 0.3); burst(a, sr, 0.17, r, 'lp', 600, 0.7, 0.04, 0.8); normalize(a, 0.65); }],
-  coinDrop: [1.0, 1, 0, (c, sr, r) => { const a = c[0], f = r.float(3600, 4400); let t = 0, dt = 0.17, g = 1; for (let i = 0; i < 9; i++) { addPartials(a, sr, t, [[f, g, 0.12], [f * 1.42, 0.6 * g, 0.08], [f * 2.09, 0.35 * g, 0.05], [f * 2.76, 0.2 * g, 0.03]]); burst(a, sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); t += dt; dt *= 0.66; g *= 0.72; } normalize(a, 0.6); }],
+  coinDrop: [1.0, 1, 0, (c, sr, r) => { const a = c[0], f = r.float(2500, 3400); let t = 0, dt = 0.17, g = 1; for (let i = 0; i < 9; i++) { addPartials(a, sr, t, [[f, g, 0.12], [f * 1.42, 0.6 * g, 0.08], [f * 2.09, 0.35 * g, 0.05], [f * 2.76, 0.2 * g, 0.03]]); burst(a, sr, t, r, 'hp', 3000, 0.7, 0.002, 0.3 * g); t += dt; dt *= 0.66; g *= 0.72; } normalize(a, 0.6); }],
   sword: [1.0, 1, 0, (c, sr, r) => { const a = c[0], f = r.float(1350, 1900); const R = [1, 1.53, 2.31, 3.17, 4.12, 5.26], A = [0.6, 0.5, 0.45, 0.35, 0.25, 0.18], T = [0.36, 0.28, 0.2, 0.15, 0.1, 0.07]; const P = []; R.forEach((m, i) => { P.push([f * m, A[i], T[i]]); P.push([f * m + r.float(3, 7), A[i] * 0.6, T[i] * 0.9]); }); addPartials(a, sr, 0, P); burst(a, sr, 0, r, 'bp', 3500, 0.7, 0.01, 1.2); const n = Math.floor(0.16 * sr), sc = new Float32Array(n); for (let i = 0; i < n; i++) sc[i] = rnd(r) * Math.sin(Math.PI * i / n) * 0.12; filt(sc, 'hp', 2600, 0.7, sr); for (let i = 0; i < n; i++) a[i + Math.floor(0.012 * sr)] += sc[i]; normalize(a, 0.85); }],
   arrow: [0.65, 1, 0, (c, sr, r) => { const a = c[0], n = Math.floor(0.42 * sr), w = new Float32Array(n); for (let i = 0; i < n; i++) { const u = i / n; w[i] = rnd(r) * Math.pow(Math.sin(Math.PI * u), 2) * 0.6; } sweep(w, 'bp', u => 700 + 2600 * Math.sin(Math.PI * Math.min(1, u * 1.2)), 2.2, sr); for (let i = 0; i < n; i++) a[i] += w[i]; membrane(a, sr, 0.42, 230, 150, 0.01, 0.05, 1, 0.3); burst(a, sr, 0.42, r, 'bp', 900, 1.5, 0.03, 0.7); normalize(a, 0.75); }],
   shield: [0.6, 1, 0, (c, sr, r) => { const a = c[0]; membrane(a, sr, 0, 135, 92, 0.02, 0.11, 1, 0.4); burst(a, sr, 0, r, 'lp', 700, 0.7, 0.05, 0.8); addPartials(a, sr, 0, [[820, 0.15, 0.18], [1370, 0.1, 0.12], [2150, 0.07, 0.08]]); burst(a, sr, 0, r, 'bp', 2500, 0.8, 0.006, 0.4); normalize(a, 0.85); }],
@@ -367,14 +389,14 @@ const GEN = {
     const a = c[0]; f0 = f0 || 110; const n = a.length, H = 24; let ph = 0;
     const amps = new Float32Array(H);
     for (let i = 0; i < n; i++) {
-      const t = i / sr, A = Math.min(1, t / 0.22) * (t > 2.25 ? Math.max(0, 1 - (t - 2.25) / 0.45) : 1) * (0.85 + 0.15 * Math.sin(t * 2.2));
-      const f = f0 * (0.94 + 0.06 * smoothstep(0, 0.18, t)) * (t > 2.15 ? 1 - 0.035 * smoothstep(2.15, 2.6, t) : 1) * (1 + (t > 0.7 ? 0.004 * Math.sin(t * TAU * 4.6) : 0));
+      const t = i / sr, A = Math.min(1, t / 0.22) * (t > 1.45 ? Math.max(0, 1 - (t - 1.45) / 0.85) : 1) * (0.85 + 0.15 * Math.sin(t * 2.2));
+      const f = f0 * (0.94 + 0.06 * smoothstep(0, 0.18, t)) * (t > 1.48 ? 1 - 0.035 * smoothstep(1.48, 2.2, t) : 1) * (1 + (t > 0.7 ? 0.004 * Math.sin(t * TAU * 4.6) : 0));
       ph += f / sr; ph -= Math.floor(ph);
       if ((i & 31) === 0) { const al = 2.4 - 1.3 * A; for (let k = 0; k < H; k++) amps[k] = (f * (k + 1) < sr * 0.45) ? Math.pow(k + 1, -al) : 0; }
       let s = 0; for (let k = 0; k < H; k++) if (amps[k]) s += amps[k] * Math.sin(TAU * ph * (k + 1));
       a[i] = s * A;
     }
-    filt(a, 'peak', 520, 1, sr, 4); filt(a, 'lp', 3500, 0.7, sr);
+    filt(a, 'peak', 520, 1, sr, 1.5); filt(a, 'lp', 2400, 0.7, sr);
     burst(a, sr, 0, r, 'bp', 1200, 0.8, 0.4, 0.02, 0.1); normalize(a, 0.85);
   }],
   cheer: [2.6, 2, 22050, (c, sr, r) => {
@@ -420,6 +442,8 @@ class Engine {
     this.current = null; this.stinger = null; this.stingerEnd = 0; this.returnTo = null;
     this.dying = [];
     this.culture = null;
+    this.lastSfx = new Map();
+    this.sceneCues = new Set();
     this._build();
     this.amb = new Ambience(this);
   }
@@ -436,7 +460,10 @@ class Engine {
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18; comp.knee.value = 10; comp.ratio.value = 2.8; comp.attack.value = 0.015; comp.release.value = 0.3;
     comp.connect(lim);
-    this.mix = this._gain(0.9, comp);
+    // Leave room for simultaneous cues, especially during crossfades.
+    const rumble = this._filter('highpass', 35, .7, comp);
+    this.mix = this._gain(.79, rumble);
+    this.mix.channelCountMode = 'explicit';
     // reverb: generated stereo impulse, high-passed send to keep the low end clean
     this.verbIn = this._gain(1);
     const vhp = this._filter('highpass', 170, 0.6); this.verbIn.connect(vhp);
@@ -444,7 +471,7 @@ class Engine {
     this.verb.connect(this._gain(0.85, this.mix));
     // buses (volume is post-fader; reverb sends follow it)
     this.musicIn = this._gain(1); this.musicVol = this._gain(0.5, this.mix); this.musicIn.connect(this.musicVol);
-    this.musicVol.connect(this._gain(0.34, this.verbIn));
+    this.musicVol.connect(this._gain(0.45, this.verbIn));
     this.ambIn = this._gain(1); this.ambLP = this._filter('lowpass', 18000, 0.5); this.ambIn.connect(this.ambLP);
     this.ambVol = this._gain(0.6, this.mix); this.ambLP.connect(this.ambVol); this.ambVol.connect(this._gain(0.14, this.verbIn));
     this.sfxIn = this._gain(1); this.sfxVol = this._gain(0.8, this.mix); this.sfxIn.connect(this.sfxVol);
@@ -467,9 +494,16 @@ class Engine {
   }
   setVolumes(v, muted) {
     const t = this.now, cv = x => Math.pow(clamp(fin(x, 0), 0, 1), 1.6);
-    setP(this.master.gain, cv(v.master), t); setP(this.musicVol.gain, cv(v.music) * 0.9, t);
-    setP(this.ambVol.gain, cv(v.ambience) * 0.85, t); setP(this.sfxVol.gain, cv(v.sfx), t); setP(this.sfxWetVol.gain, cv(v.sfx), t);
-    setP(this.muteG.gain, muted ? 0 : 1, t, 0.08);
+    // Start at the saved levels. Smoothing from factory defaults on first
+    // interaction leaks a short burst when the player previously muted.
+    const apply = this.levelsSet ? setP : nowP;
+    apply(this.master.gain, cv(v.master), t);
+    apply(this.musicVol.gain, cv(v.music) * .58, t);
+    apply(this.ambVol.gain, cv(v.ambience) * .47, t);
+    apply(this.sfxVol.gain, cv(v.sfx) * .64, t);
+    apply(this.sfxWetVol.gain, cv(v.sfx) * .64, t);
+    apply(this.muteG.gain, muted ? 0 : 1, t, muted ? .012 : .075);
+    this.levelsSet = true;
   }
 
   // ── buffers
@@ -495,11 +529,17 @@ class Engine {
     const a = b.getChannelData(0), r = new RNG(hashStr(key));
     const t60 = T.t60 * clamp(Math.pow(220 / f, 0.35), 0.55, 1.6);
     for (const cents of T.courses) ksAdd(a, sr, f * Math.pow(2, cents / 1200), t60, T.bright, T.pos, T.S, 1 / T.courses.length, r);
+    // The paired strings need a stable fundamental even when the initial
+    // noise happens to cancel it. Higher bridge resonances decay first.
+    const soft = timbre === 'divan';
+    const body = soft ? .39 : timbre === 'saz' ? .26 : .15;
+    addPartials(a, sr, 0, [[f, body, t60 / 5], [2.003*f, body*.42, t60 / 8],
+      [2.997*f, body*.26, t60 / 10], [4.008*f, body*.11, t60 / 14]]);
     if (T.oct) ksAdd(a, sr, f * 2.002, t60 * 0.7, T.bright, T.pos, T.S, T.oct, r);
     if (T.pick) burst(a, sr, 0, r, 'bp', 2500, 0.7, 0.004, T.pick, 0.0003);
     for (const p of T.peaks) filt(a, 'peak', p[0], p[1], sr, p[2]);
     filt(a, 'lp', T.lp, 0.707, sr); filt(a, 'hp', T.hp, 0.707, sr);
-    squash(a, sr); fadeEdges(a, sr, 0.0008, 0.3); normLoud(a, sr, 0.5, 0.25);
+    squash(a, sr); fadeEdges(a, sr, soft ? .009 : .002, 0.3); normLoud(a, sr, 0.5, 0.25);
     for (let i = 0; i < a.length; i++) if (a[i] !== a[i]) a[i] = 0;
     C.set(key, b); if (C.size > 56) C.delete(C.keys().next().value);
     return b;
@@ -508,7 +548,8 @@ class Engine {
   // ── one-shot player: BufferSource → [lowpass] → Gain → [Panner] → dest
   play(buf, t, o = {}) {
     const cat = o.cat || 'sfx';
-    if (!buf || this.active[cat] >= MAX_VOICES[cat] + (o.prio ? 10 : 0)) return null;
+    // Offline renders queue the entire score before onended can run.
+    if (!buf || (!this.offline && this.active[cat] >= MAX_VOICES[cat] + (o.prio ? 10 : 0))) return null;
     const c = this.ctx, src = c.createBufferSource();
     src.buffer = buf; src.playbackRate.value = clamp(fin(o.rate, 1), 0.05, 8);
     if (o.loop) { src.loop = true; if (buf._loopEnd) { src.loopStart = 0; src.loopEnd = buf._loopEnd; } }
@@ -535,7 +576,10 @@ class Engine {
   pluck(timbre, f, t, vel, o = {}) {
     if (!(f > 20 && f < 5000)) return null;
     const m = Math.round(ftom(f)), buf = this.pluckBuf(timbre, m);
-    return this.play(buf, t, { ...o, gain: vel * (TIMBRES[timbre]?.trim || 1), rate: f / mtof(m), cat: o.cat || 'music' });
+    // A light stroke excites fewer high harmonics. Roll off the many
+    // close-spaced accompaniment strokes more than the solo voice.
+    const lp = timbre === 'saz' ? 1100 + 3900 * vel : 0;
+    return this.play(buf, t, { lp, ...o, gain: vel * (TIMBRES[timbre]?.trim || 1), rate: f / mtof(m), cat: o.cat || 'music' });
   }
   bell(kind, f, t, vel, o = {}) {
     const m = Math.round(ftom(f)), name = kind === 'church' ? 'bell' : 'handbell';
@@ -547,7 +591,7 @@ class Engine {
   tempoMul() { return 1 + clamp(Math.log2(Math.max(1, this.timeScale)), 0, 3) * 0.05; }
   setMusic(mood, culture, fade = 3) {
     const t = this.now + 0.05;
-    const cul = STYLES[culture] ? culture : '_';
+    const cul = STYLES[culture] ? culture : (this.culture || '_');
     if (mood && STINGERS[mood]) {
       if (!this.stinger) this.returnTo = this.current ? { mood: this.current.mood, culture: this.current.culture } : this.returnTo;
       this._kill(this.current, 1.2); this.current = null;
@@ -576,6 +620,25 @@ class Engine {
     this.dying = this.dying.filter(s => !s.dead);
     this.amb.tick(now, horizon);
   }
+  allowCue(name) {
+    const now = this.now, last = this.lastSfx.get(name);
+    if (last !== undefined && now - last < (SFX_GAP[name] || .07)) return false;
+    this.lastSfx.set(name, now);
+    return true;
+  }
+  leaveScene() {
+    // A march schedules several seconds ahead; thunder may still be pending.
+    for (const src of this.sceneCues) {
+      setP(src._g.gain, 0, this.now, .025);
+      try { src.stop(this.now + .15); } catch {}
+    }
+    this.sceneCues.clear();
+    for (const name of SCENE_CUES) this.lastSfx.delete(name);
+  }
+  sfx(name, opts = {}) {
+    if (!Object.hasOwn(SFX_TRIM, name) || opts.volume === 0 || !this.allowCue(name)) return false;
+    return playSfx(this, name, opts);
+  }
   style() { return STYLES[this.culture] || STYLES._; }
 }
 
@@ -598,10 +661,18 @@ class LeadVoice {
       const cb = eng._filter('bandpass', 2400, 0.7); this.ns.connect(cb); this.chiff = eng._gain(0, lp); cb.connect(this.chiff);
       this.nodes.push(this.ns);
     } else {
-      const f1 = eng._filter('peaking', L.f1, 1.2); f1.gain.value = 6; const f2 = eng._filter('peaking', L.f2, 1.5); f2.gain.value = 4;
+      const f1 = eng._filter('peaking', L.f1, 1.2); f1.gain.value = 4;
+      const f2 = eng._filter('peaking', L.f2, 1.5); f2.gain.value = 2.5;
       f1.connect(f2); f2.connect(lp);
       const o1 = osc('sawtooth', 1), o2 = osc('sawtooth', 1); o1.detune.value = -L.det; o2.detune.value = L.det;
-      const mixg = eng._gain(0.5, f1); o1.connect(mixg); o2.connect(mixg);
+      // Bow contact damps the higher modes. An unequal pair keeps long
+      // notes from hollowing out at the trough of every beat.
+      if (!eng.bowWave) {
+        const partials = Float32Array.of(0, 1, .48, .26, .17, .075, .035, .018, .026, .024, .014, .01);
+        eng.bowWave = c.createPeriodicWave(new Float32Array(partials.length), partials);
+      }
+      for (const o of [o1, o2]) o.setPeriodicWave(eng.bowWave);
+      o1.connect(eng._gain(.59, f1)); o2.connect(eng._gain(.29, f1));
       this.ns = c.createBufferSource(); this.ns.buffer = eng.bake('white'); this.ns.loop = true;
       const bb = eng._filter('bandpass', 3200, 1); this.ns.connect(bb); this.chiff = eng._gain(0, lp); bb.connect(this.chiff);
       this.nodes.push(this.ns);
@@ -621,8 +692,11 @@ class LeadVoice {
     if (!o.tied) {
       setP(A, peak, t, L.att);
       setP(this.chiff.gain, vel * (L.kind === 'wind' ? L.breath * 1.4 : 0.06), t, 0.006);
-      setP(this.chiff.gain, vel * (L.kind === 'wind' ? L.breath * 0.25 : 0.015), t + 0.05, 0.06);
+      setP(this.chiff.gain, vel * (L.kind === 'wind' ? L.breath * 0.39 : 0.015), t + 0.05, 0.06);
     } else setP(A, peak, t, 0.05);
+    // Let a sustained breath bloom, then taper before the player inhales.
+    if (L.kind === 'wind' && dur > .45)
+      setP(A, peak * .63, t + dur * .43, dur * .29);
     setP(this.vibG.gain, 0, t, 0.03);
     if (dur > 0.3) setP(this.vibG.gain, L.vib * (o.vib ?? 1), t + Math.min(0.28, dur * 0.4), 0.18);
     if (!o.legato) { const r = t + dur * 0.9; setP(A, 0, r, L.kind === 'wind' ? 0.05 : 0.09); setP(this.chiff.gain, 0, r, 0.04); }
@@ -693,7 +767,7 @@ class Session {
     this.M = MOODS[mood] || MOODS.castle;
     const r = this.rng = new RNG(hashStr(mood + '|' + cul) ^ Math.imul(eng.seedN++, 2654435761));
     this.out = eng._gain(0, eng.musicIn);
-    nowP(this.out.gain, 0, t0); this.out.gain.linearRampToValueAtTime(this.stingerKind ? 1 : this.M.gain, t0 + Math.max(0.05, fade));
+    nowP(this.out.gain, 0, t0); this.out.gain.linearRampToValueAtTime(this.stingerKind ? .69 : this.M.gain, t0 + Math.max(0.05, fade));
     this.track = new Set(); this.q = []; this.dead = false; this.deadAt = Infinity;
     this.t = t0 + 0.05; this.sec = -1; this.ph = 0;
     this._setMode(r.pick(this.S.modes));
@@ -704,7 +778,7 @@ class Session {
   _setMode(name) { this.modeName = name; this.scale = MODES[name] || MODES.dorian; this.n = this.scale.length; this.dom = this.n === 5 ? 3 : this.S.dom; }
   _setMeter() { this.groups = METERS[this.meterName] || METERS['4/4']; this.P = this.groups.reduce((a, b) => a + b, 0); this.bars = Math.max(2, Math.round(16 / this.P)); this.starts = []; let p = 0; for (const g of this.groups) { this.starts.push(p); p += g; } }
   deg2f(d, oct = 1) { const n = this.n, m = ((d % n) + n) % n, o = Math.floor(d / n); return this.tonic * oct * Math.pow(2, o + this.scale[m] / 1200); }
-  get pd() { return 60 / (this.M.bpm * 2 * this.eng.tempoMul()); }
+  get pd() { return 60 / (this.M.bpm * 2 * (this.mood === 'title' ? 1 : this.eng.tempoMul())); }
   hum() { return this.rng.float(-0.006, 0.006); }
   tick(now, horizon) {
     if (this.dead) return;
@@ -724,8 +798,9 @@ class Session {
   at(t, fn) { this.q.push({ t, fn }); }
   fadeOut(now, fade) {
     const g = this.out.gain; fade = Math.max(0.05, fade);
-    try { g.cancelScheduledValues(now); } catch (e) { }
-    nowP(g, fin(g.value, 1), now); g.linearRampToValueAtTime(0, now + fade);
+    const level = fin(g.value, 0);
+    g.cancelScheduledValues(now);
+    nowP(g, level, now); g.linearRampToValueAtTime(0, now + fade);
     this.deadAt = now + fade + 0.15;
   }
   dispose() {
@@ -788,6 +863,14 @@ class Session {
     this.taksimPending = S.taksim && r.chance(M.taksim) && (this.sec > 0 || this.mood === 'night' || this.mood === 'title');
   }
   _phrase(t) {
+    if (this.mood === 'title') {
+      if (!this.lead) {
+        this._setMode('ussak');
+        this.lead = new LeadVoice(this.eng, this.out, 'ney', t);
+        this.drone = new Drone(this.eng, this.out, 'soft', this.tonic, t);
+      }
+      return titleBar(this, t);
+    }
     const r = this.rng;
     if (this.ph === 0) this._newSection(t);
     if (this.taksimPending) { this.taksimPending = false; return this._taksim(t); }
@@ -862,14 +945,17 @@ class Session {
         const f = this.deg2f(n.deg, 2);
         this.pl(timbre, f, nt, vel * 0.78, { dur: n.d < 2 ? dur * 1.7 : 0, pan: 0.12, prio: 1 });
         if (n.d >= 2 && (timbre === 'saz' || timbre === 'oud') && (M.dance || M.war || r.chance(0.25)))
-          for (let k = 1; k < n.d * 2; k++) this.pl(timbre, f, nt + k * pd / 2, vel * 0.42, { dur: pd * 0.7, pan: 0.12 });
+          for (let k = 1; k < Math.min(n.d * 2, 5); k++) {
+            const up = k % 2 === 1;
+            this.pl(timbre, f, nt + k * pd / 2 + (up ? .008 : 0), vel * (up ? .24 : .34), { dur: pd * .67, pan: .12 });
+          }
         if (n.d >= 1 && r.chance(S.orn * 0.5)) this.pl(timbre, this.deg2f(n.deg + 1, 2), nt - 0.055, vel * 0.4, { dur: 0.07, pan: 0.12 });
       }
     }
   }
   _accompBar(tb, pd, root, energy, b) {
     const M = this.M, S = this.S, r = this.rng, n = this.n, P = this.P, ch = this._chord(root), tim = S.pluck;
-    const vel = 0.32 + 0.24 * energy, f = d => this.deg2f(d, 1), bass = this.tonic > 140 ? ch[0] - n : ch[0];
+    const vel = (0.32 + 0.24 * energy) * (M.dance ? .68 : M.war ? .73 : .89), f = d => this.deg2f(d, 1), bass = this.tonic > 140 ? ch[0] - n : ch[0];
     const pl = (d, q, v, dur = 0) => this.pl(tim, f(d), tb + q * pd + this.hum(), v, { dur, pan: -0.1 });
     switch (M.accomp) {
       case 'sparse':
@@ -888,11 +974,11 @@ class Session {
           if (this.starts.includes(q)) pl(bass, q, vel, pd * 2);
           else if (r.chance(M.war ? 0.9 : M.density)) pl(r.chance(0.6) ? ch[0] : ch[1], q, vel * 0.55, pd * 1.5);
         }
-        if (M.war && b === 0 && (tim === 'saz' || tim === 'oud')) for (let k = 0; k < 4; k++) pl(ch[0], k * 0.5, vel * (0.5 + k * 0.1), pd * 0.6);
+        if (M.war && b === 0 && this.ph === 2 && (tim === 'saz' || tim === 'oud')) for (let k = 0; k < 4; k++) pl(ch[0], k * 0.5, vel * (0.5 + k * 0.1), pd * 0.6);
         break;
       case 'strum':
         for (const s of this.starts) {
-          ch.forEach((d, k) => pl(d, s + k * 0.05, vel * (s === 0 ? 1 : 0.75) * (1 - k * 0.1), pd * 2));
+          ch.forEach((d, k) => pl(d, s + k * 0.093, vel * (s === 0 ? 1 : 0.75) * (1 - k * 0.1), pd * 2));
           if (r.chance(0.7)) pl(ch[2], s + 1, vel * 0.38, pd);
         }
         if (b === 0) pl(bass, 0, vel * 0.9, pd * 3);
@@ -999,13 +1085,13 @@ const EMIT = {
   owl: ['owl', 0.1, 0.2, 0, 0.04], wolf: ['wolf', 0.05, 0.12, 2500, 0.06], frog: ['frog', 0.06, 0.14, 0, 0.1], hawk: ['hawk', 0.04, 0.09, 0, 0.05],
   gull: ['gull', 0.06, 0.14, 0, 0.08], crow: ['crow', 0.06, 0.13, 0, 0.06], dog: ['dog', 0.04, 0.1, 2400, 0.08], rooster: ['rooster', 0.06, 0.12, 0, 0.05],
   chop: ['chop', 0.06, 0.12, 2500, 0.08], clink: ['clink', 0.05, 0.12, 0, 0.06], laugh: ['laugh', 0.06, 0.13, 0, 0.06], call: ['call', 0.06, 0.13, 3500, 0.05],
-  crackle: ['crackle', 0.04, 0.12, 0, 0.15], drip: ['drip', 0.02, 0.06, 0, 0.2], thunder: ['thunder', 0.25, 0.45, 0, 0.1], step: ['step', 0.04, 0.08, 3000, 0.08],
+  crackle: ['crackle', 0.04, 0.12, 0, 0.15], drip: ['drip', 0.02, 0.06, 0, 0.2], thunder: ['thunder', .16, .26, 0, 0.1], step: ['step', 0.04, 0.08, 3000, 0.08],
   clash: ['sword', 0.05, 0.16, 2600, 0.1], shout: ['shout', 0.06, 0.14, 2200, 0.1], arrow: ['arrow', 0.05, 0.1, 3000, 0.08], gallop: ['gallop', 0.08, 0.15, 1800, 0.06],
   shield: ['shield', 0.05, 0.12, 2000, 0.08], hammer: ['hammer', 0.04, 0.08, 2600, 0.03], door: ['door', 0.04, 0.07, 2200, 0.05],
 };
 const BEDS = {
   wind: ['pink', [['bandpass', 500, 0.8]]], whistle: ['white', [['bandpass', 1200, 16]]], leaves: ['white', [['highpass', 2500, 0.7], ['lowpass', 7500, 0.7]]],
-  rain: ['white', [['highpass', 450, 0.7], ['lowpass', 7000, 0.7]]], waves: ['brown', [['lowpass', 380, 0.7]]], murmur: ['murmur', [['lowpass', 2500, 0.7]]],
+  rain: ['rainfall', [['highpass', 210, 0.7], ['lowpass', 7000, 0.7]]], waves: ['brown', [['lowpass', 380, 0.7]]], murmur: ['murmur', [['lowpass', 2500, 0.7]]],
   room: ['brown', [['lowpass', 160, 0.7]]], fire: ['brown', [['bandpass', 250, 0.6]]],
 };
 const expI = (r, rate) => Math.max(0.02, -Math.log(1 - r.next()) / rate);
@@ -1028,7 +1114,14 @@ class Ambience {
     this.eng = eng; this.r = new RNG(0xa3b1); this.kind = null; this.biome = 'plains'; this.weather = 'clear'; this.hour = 12;
     this.beds = {}; this.em = {}; this.crickets = []; this.p = null; this.nextCtl = 0; this.gust = 0.5; this.zoom = 160; this.rainStart = null; this.waveNext = 0;
   }
-  set(kind) { this.kind = AMB_KINDS.includes(kind) ? kind : null; this.p = null; }
+  set(kind) {
+    const next = AMB_KINDS.includes(kind) ? kind : null;
+    if (next !== this.kind) {
+      this.eng.leaveScene();
+      this.em = {}; this.crickets.length = 0;
+      this.kind = next; this.p = null;
+    }
+  }
   params() {
     const k = this.kind; if (!k) return null;
     const h = ((fin(this.hour, 12) % 24) + 24) % 24;
@@ -1061,8 +1154,8 @@ class Ambience {
       case 'hall': P.room = 0.22; P.fire = 0.38; R.crackle = 1.2; P.murmur = 0.09; P.murmurLP = 1400; R.step = 0.07; R.door = 0.006; break;
       case 'battle': P.murmur = 0.55; P.murmurLP = 1300; P.murmurRate = 0.82; R.clash = 1.5; R.shout = 0.32; R.arrow = 0.35; R.gallop = 0.04; R.shield = 0.4; R.bird = 0; R.cricket = 0; R.crow = 0.015; R.owl = 0; P.wind = Math.max(P.wind, 0.25); break;
     }
-    if (raining) { P.rain = indoor ? 0.14 : 0.46; P.rainLP = indoor ? 650 : 7000; R.drip = indoor ? 0.4 : 2.5; R.thunder = 0.012; R.bird = (R.bird || 0) * 0.15; R.cricket = (R.cricket || 0) * 0.2; P.wind *= 1.2; R.gull = (R.gull || 0) * 0.4; }
-    if (raining && W === 'storm') { P.rain = indoor ? 0.21 : 0.63; R.thunder = indoor ? 0.03 : 0.05; P.wind *= 1.5; R.drip *= 1.4; R.bird = 0; }
+    if (raining) { P.rain = indoor ? 0.14 : 0.46; P.rainLP = indoor ? 630 : 4300; R.drip = indoor ? 0.4 : 2.5; R.thunder = .008; R.bird = (R.bird || 0) * 0.15; R.cricket = (R.cricket || 0) * 0.2; P.wind *= 1.2; R.gull = (R.gull || 0) * 0.4; }
+    if (raining && W === 'storm') { P.rain = indoor ? 0.21 : 0.63; R.thunder = indoor ? .015 : .025; P.wind *= 1.5; R.drip *= 1.4; R.bird = 0; }
     if (W === 'cloudy' && !indoor) { P.wind *= 1.15; R.bird = (R.bird || 0) * 0.7; }
     if (snowing && !indoor) { P.wind = Math.max(P.wind, 0.3) * 1.5; P.whistle += 0.3; R.bird = (R.bird || 0) * 0.1; R.cricket = 0; R.frog = 0; P.lp = 3200; }
     if (W === 'fog' && !indoor) { P.wind *= 0.6; R.bird = (R.bird || 0) * 0.4; P.lp = 3600; R.crow = (R.crow || 0) + 0.03; }
@@ -1083,7 +1176,12 @@ class Ambience {
       }
       b.idle = 0; if (!manual) setP(b.g.gain, target, t, name === 'rain' ? .48 : 1.2); if (upd) upd(b);
     } else if (b) {
-      setP(b.g.gain, 0, t, name === 'rain' ? .18 : 1.2); b.idle += 0.5;
+      if (manual && !b.idle) {
+        // Cancel the next swell too, or the sea rises again inside a hall.
+        b.g.gain.cancelScheduledValues(t);
+        this.waveNext = 0;
+      }
+      setP(b.g.gain, 0, t, name === 'rain' ? .18 : .62); b.idle += 0.5;
       if (b.idle > 8) { try { b.src.stop(t + 0.1); } catch (e2) { } b.src.onended = () => { try { b.src.disconnect(); b.g.disconnect(); b.fs.forEach(f => f.disconnect()); } catch (e3) { } }; delete this.beds[name]; }
     }
     return b;
@@ -1092,19 +1190,19 @@ class Ambience {
     const P = this.p || (this.p = this.params()), r = this.r, Z = P || { wind: 0, whistle: 0, leaves: 0, rain: 0, waves: 0, murmur: 0, room: 0, fire: 0, lp: 18000 };
     this.gust = clamp(this.gust + (r.next() - 0.5) * 0.35 + (0.5 - this.gust) * 0.06, 0, 1);
     const g = 0.55 + 0.9 * this.gust;
-    this._bed('wind', Z.wind * g, t, b => setP(b.fs[0].frequency, Z.windF * (0.75 + 0.5 * this.gust), t, 0.8));
-    this._bed('whistle', Z.whistle * g * g, t, b => setP(b.fs[0].frequency, 900 + 900 * this.gust + r.float(-80, 80), t, 1));
-    this._bed('leaves', Z.leaves * g * g, t);
     if (!Z.rain) this.rainStart = null;
     else if (this.rainStart == null) this.rainStart = t;
     const rain = shower(t - (this.rainStart ?? t), this.weather === 'storm');
-    this._bed('rain', Z.rain * rain * r.float(.92, 1.04), t, b => setP(b.fs[1].frequency, Z.rainLP * (.5 + .5 * rain), t, .36));
+    this._bed('wind', Z.wind * g * (Z.rain ? .62 + .38 * rain : 1), t, b => setP(b.fs[0].frequency, Z.windF * (0.75 + 0.5 * this.gust), t, 0.8));
+    this._bed('whistle', Z.whistle * g * g, t, b => setP(b.fs[0].frequency, 900 + 900 * this.gust + r.float(-80, 80), t, 1));
+    this._bed('leaves', Z.leaves * .61 * g * g, t);
+    this._bed('rain', Z.rain * .68 * rain * r.float(.92, 1.04), t, b => setP(b.fs[1].frequency, Z.rainLP * (.5 + .5 * rain), t, .36));
     this._bed('murmur', Z.murmur * r.float(0.85, 1.15), t, b => { setP(b.fs[0].frequency, Z.murmurLP, t, 0.5); setP(b.src.playbackRate, Z.murmurRate || 1, t, 0.5); });
     this._bed('room', Z.room, t);
     this._bed('fire', Z.fire * r.float(0.7, 1.2), t, b => setP(b.fs[0].frequency, r.float(200, 450), t, 0.12));
     const wb = this._bed('waves', Z.waves, t, null, true);
-    if (wb && t >= this.waveNext) {
-      const T = r.float(5.5, 9), pk = Z.waves * r.float(0.7, 1.1);
+    if (wb && Z.waves && t >= this.waveNext) {
+      const T = r.float(5.5, 9), pk = Z.waves * .7 * r.float(0.7, 1.1);
       setP(wb.g.gain, pk, t, T * 0.18); setP(wb.g.gain, pk * 0.25, t + T * 0.45, T * 0.2);
       setP(wb.fs[0].frequency, r.float(1000, 1600), t, T * 0.15); setP(wb.fs[0].frequency, 300, t + T * 0.4, T * 0.2);
       this.waveNext = t + T * r.float(0.8, 1);
@@ -1115,6 +1213,7 @@ class Ambience {
   }
   _emit(name, t, P) {
     const e = this.eng, r = this.r, dest = e.ambIn;
+    if (name === 'thunder' && !e.allowCue('thunder')) return;
     if (name === 'drip' && r.next() > shower(t - (this.rainStart ?? t), this.weather === 'storm')) return;
     if (name === 'bird') {
       const sp = r.weighted(BIRDS[P.fl] || BIRDS.temperate, x => x[1])[0], far = r.chance(0.4);
@@ -1128,7 +1227,7 @@ class Ambience {
   tick(now, horizon) {
     if (this.nextCtl < now - 1) this.nextCtl = now;
     let g = 0; while (this.nextCtl < horizon && g++ < 400) { this.control(Math.max(now, this.nextCtl)); this.nextCtl += 0.5; }
-    const P = this.p; if (!P) { this.em = {}; this.crickets.length = 0; return; }
+    const P = this.p || (this.p = this.params()); if (!P) { this.em = {}; this.crickets.length = 0; return; }
     const r = this.r;
     for (const name in P.R) {
       const rate = P.R[name];
@@ -1140,7 +1239,7 @@ class Ambience {
     }
     // crickets: a few individuals, each chirping periodically at its own rate and place
     const want = Math.min(4, Math.round((P.R.cricket || 0) * 4));
-    while (this.crickets.length < want) this.crickets.push({ per: r.float(0.45, 0.95), pan: r.float(-0.9, 0.9), v: r.int(0, 2), g: r.float(0.1, 0.2), next: now + r.next() });
+    while (this.crickets.length < want) this.crickets.push({ per: r.float(0.45, 0.95), pan: r.float(-0.9, 0.9), v: r.int(0, 2), g: r.float(.045, .088), next: now + r.next() });
     this.crickets.length = want;
     for (const c of this.crickets) {
       if (c.next < now - 1) c.next = now + r.next() * c.per;
@@ -1150,12 +1249,26 @@ class Ambience {
 }
 
 // ───────────────────────────── sfx ─────────────────────────────
-const SFX_GAP = { hover: 0.035, click: 0.02, coins: 0.05, page: 0.06 };
+// Relative trims include the sustained tail, not just the peak of a sample.
+const SFX_TRIM = {
+  click: .85, hover: 1.3, open: .68, close: .64, page: .78, coins: .74,
+  buy: .61, sell: .76, error: .62, notify: .7, quest: .58, levelup: .5,
+  horn: .32, drum: .51, march: .7, sword: .69, arrow: .72, shield: .56,
+  cheer: .58, hammer: .54, bell: .43, door: .71, gallop: .74, fire: .8,
+  seal: .65, dice: .85, thunder: .47,
+};
+const SCENE_CUES = new Set(['march', 'horn', 'cheer', 'gallop', 'thunder']);
+const SFX_GAP = {
+  hover: .1, click: .055, coins: .105, page: .1, buy: .14, sell: .14, error: .28,
+  horn: 2.6, march: 3.4, cheer: 1.9, bell: 1.6, thunder: 4.5, levelup: 1.35,
+  sword: .095, arrow: .095, shield: .1, drum: .14, hammer: .18, quest: .6, notify: .38,
+};
 function sdeg(S, d, oct) { const sc = MODES[S.modes[0]] || MODES.dorian, n = sc.length, m = ((d % n) + n) % n; return S.tonic * oct * Math.pow(2, Math.floor(d / n) + sc[m] / 1200); }
 function playSfx(e, name, o = {}) {
-  const t = e.now + Math.max(0, fin(o.delay, 0)), vol = clamp(fin(o.volume, 1), 0, 2), pan = clamp(fin(o.pan, 0), -1, 1), rate = clamp(fin(o.pitch ?? o.rate, 1), 0.25, 4);
+  const t = e.now + Math.max(0, fin(o.delay, 0)), vol = clamp(fin(o.volume, 1), 0, 2) * (SFX_TRIM[name] ?? 1), pan = clamp(fin(o.pan, 0), -1, 1), rate = clamp(fin(o.pitch ?? o.rate, 1), 0.25, 4);
   const S = STYLES[o.culture] || e.style(), n = (MODES[S.modes[0]] || MODES.dorian).length, dom = n === 5 ? 3 : S.dom;
-  const P = (b, g, x = {}) => e.play(typeof b === 'string' ? e.bakeV(b) : b, t + (x.dt || 0), { gain: g * vol, pan: x.pan ?? pan, rate: (x.rate || 1) * rate * (x.jit ? e.rng.float(1 - x.jit, 1 + x.jit) : 1), wet: x.wet || 0, cat: 'sfx' });
+  const track = SCENE_CUES.has(name) ? e.sceneCues : null;
+  const P = (b, g, x = {}) => e.play(typeof b === 'string' ? e.bakeV(b) : b, t + (x.dt || 0), { gain: g * vol, pan: x.pan ?? pan, rate: (x.rate || 1) * rate * (x.jit ? e.rng.float(1 - x.jit, 1 + x.jit) : 1), wet: x.wet || 0, cat: 'sfx', track });
   const pl = (d, dt, v, oct = 2) => e.pluck(S.pluck, sdeg(S, d, oct) * rate, t + dt, v * vol, { dest: e.sfxIn, cat: 'sfx', pan });
   const hb = (f, dt, v) => e.bell('hand', f * rate, t + dt, v * vol, { dest: e.sfxIn, cat: 'sfx', pan, wet: 0.25 });
   switch (name) {
@@ -1190,13 +1303,13 @@ function playSfx(e, name, o = {}) {
   }
   return true;
 }
-export const SFX_NAMES = ['click', 'hover', 'open', 'close', 'coins', 'buy', 'sell', 'page', 'quest', 'levelup', 'error', 'horn', 'drum', 'march', 'sword', 'arrow', 'shield', 'cheer', 'hammer', 'bell', 'door', 'gallop', 'fire', 'seal', 'dice', 'notify'];
+export const SFX_NAMES = Object.freeze(Object.keys(SFX_TRIM));
 
 // ───────────────────────────── public API (singleton) ─────────────────────────────
 const st = {
   ctx: null, eng: null, timer: null, armed: false, loaded: false, muted: false, errLogged: false,
-  vol: { master: 0.8, music: 0.7, ambience: 0.8, sfx: 0.9 },
-  want: { mood: null, culture: null }, amb: { kind: null, zoom: 160, biome: 'plains', weather: 'clear', hour: 12 }, timeScale: 1, lastSfx: {},
+  vol: { ...DEFAULT_VOLUMES },
+  want: { mood: null, culture: null }, amb: { kind: null, zoom: 160, biome: 'plains', weather: 'clear', hour: 12 }, timeScale: 1,
 };
 function loadVol() {
   if (st.loaded) return; st.loaded = true;
@@ -1222,12 +1335,24 @@ function idle(fn) {
   ric(() => { try { fn(); } catch (e) { } });
 }
 function prewarm(list) { let i = 0; const step = () => { if (!st.eng || i >= list.length) return; const [n, v, a] = list[i++]; st.eng.bake(n, v || 0, a || 0); idle(step); }; idle(step); }
+// The covers only need the score. Keep the crowd, horns and combat effects
+// out of the first interaction; bake them during idle time once a game starts.
+function warmGame(e) {
+  if (e.warming || st.muted || !st.want.mood || st.want.mood === 'title') return;
+  e.warming = true;
+  const pw = [['click', 0], ['click', 1], ['click', 2], ['hover'], ['open'], ['close'], ['page', 0], ['coins', 0], ['white'], ['pink'], ['brown'], ['error'],
+    ['coinsPouch'], ['coinDrop'], ['murmur'], ['choirSwell', 0, Math.round(e.style().tonic * 2)], ['horn', 0, 110], ['bell', 0, 196], ['cheer'], ['cymbal']];
+  for (const k of ['davulDum', 'davulTek', 'frameDum', 'frameTek', 'tabor', 'taborLow', 'bodhran', 'bodhranTek', 'sword', 'step', 'coins', 'hammer', 'jingle'])
+    for (let v = 0; v < (VARIANTS[k] || 1); v++) pw.push([k, v]);
+  for (const k of ['arrow', 'shield', 'door', 'gallop', 'fire', 'seal', 'dice']) pw.push([k, 0]);
+  prewarm(pw);
+}
 function guard(fn) { try { return fn(); } catch (e) { if (!st.errLogged) { st.errLogged = true; try { console.warn('[sancak/audio]', e); } catch (e2) { } } } }
 function tick() {
   guard(() => {
     const c = st.ctx; if (!c || !st.eng || c.state !== 'running') return;
-    const hidden = typeof document !== 'undefined' && document.hidden;
-    st.eng.tick(c.currentTime, c.currentTime + (hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD));
+    if (typeof document !== 'undefined' && document.hidden) return;
+    st.eng.tick();
   });
 }
 
@@ -1235,7 +1360,7 @@ export const audio = {
   init() {
     const AC = getAC(); if (!AC) return false;
     loadVol();
-    if (st.ctx) { if (st.ctx.state !== 'running' && st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } } return true; }
+    if (st.ctx) { if (!st.muted && st.ctx.state !== 'running' && st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } } return true; }
     try { st.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { st.ctx = new AC(); } catch (e2) { st.ctx = null; return false; } }
     try { st.eng = new Engine(st.ctx); } catch (e) { guard(() => { throw e; }); try { st.ctx.close && st.ctx.close(); } catch (e2) { } st.ctx = null; st.eng = null; return false; }
     const e = st.eng;
@@ -1248,27 +1373,22 @@ export const audio = {
       document.addEventListener('visibilitychange', () => {
         if (!st.ctx) return;
         if (document.hidden) {
-          if (st.ctx.state === 'running' && st.ctx.suspend) { try { const p = st.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+          if (st.ctx.suspend) { try { const p = st.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
         } else {
-          if (!st.muted && st.ctx.state === 'suspended' && st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+          if (!st.muted && st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
           else if (st.ctx.state !== 'running') arm();
           tick();
         }
       });
     }
-    const pw = [['click', 0], ['click', 1], ['click', 2], ['hover'], ['open'], ['close'], ['page', 0], ['coins', 0], ['white'], ['pink'], ['brown'], ['error'],
-      ['coinsPouch'], ['coinDrop'], ['murmur'], ['choirSwell', 0, Math.round(e.style().tonic * 2)], ['horn', 0, 110], ['bell', 0, 196], ['cheer'], ['cymbal']];
-    for (const k of ['davulDum', 'davulTek', 'frameDum', 'frameTek', 'tabor', 'taborLow', 'bodhran', 'bodhranTek', 'sword', 'step', 'coins', 'hammer', 'jingle'])
-      for (let v = 0; v < (VARIANTS[k] || 1); v++) pw.push([k, v]);
-    for (const k of ['arrow', 'shield', 'door', 'gallop', 'fire', 'seal', 'dice']) pw.push([k, 0]);
-    prewarm(pw);
+    warmGame(e);
     arm();
     tick();
     return true;
   },
   get ready() { return !!(st.ctx && st.eng && st.ctx.state === 'running'); },
   get context() { return st.ctx; },
-  getVolume() { return { ...st.vol, muted: st.muted }; },
+  getVolume() { loadVol(); return { ...st.vol, muted: st.muted }; },
   setVolume(v = {}) {
     loadVol();
     if (v && typeof v === 'object') for (const k of Object.keys(st.vol)) if (Number.isFinite(v[k])) st.vol[k] = clamp(v[k], 0, 1);
@@ -1281,7 +1401,8 @@ export const audio = {
     if (!st.eng) { arm(); return; }
     guard(() => {
       st.eng.setMusic(m, culture);
-      const S = STYLES[culture]; if (S && !st.eng.offline) idle(() => st.eng && st.eng.bake('choirSwell', 0, Math.round(S.tonic * 2)));
+      warmGame(st.eng);
+      const S = STYLES[culture]; if (S && m !== 'title' && !st.muted && !st.eng.offline) idle(() => st.eng && st.eng.bake('choirSwell', 0, Math.round(S.tonic * 2)));
       tick();
     });
   },
@@ -1300,25 +1421,21 @@ export const audio = {
   sfx(name, opts) {
     const e = st.eng; if (!e) { arm(); return false; }
     if (!st.ctx || st.ctx.state !== 'running') { arm(); return false; }
-    if (st.muted) return false;
-    return !!guard(() => {
-      const now = e.now, last = st.lastSfx[name];
-      if (last !== undefined && now - last < (SFX_GAP[name] || 0.012)) return false;
-      st.lastSfx[name] = now;
-      return playSfx(e, name, opts || {});
-    });
+    if (st.muted || !st.vol.master || !st.vol.sfx || (typeof document !== 'undefined' && document.hidden)) return false;
+    return !!guard(() => e.sfx(name, opts || {}));
   },
   setTimeScale(k) { st.timeScale = clamp(fin(+k, 1), 0, 64); if (st.eng) st.eng.timeScale = st.timeScale; },
   mute(b = true) {
     loadVol();
     st.muted = !!b;
+    if (!st.muted && st.eng) warmGame(st.eng);
     saveVol();
     if (st.eng) guard(() => st.eng.setVolumes(st.vol, st.muted));
-    if (!st.muted && st.ctx && st.ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden) && st.ctx.resume) {
+    if (!st.muted && st.ctx && st.ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden) && st.ctx.resume) {
       try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     }
   },
-  get muted() { return st.muted; },
+  get muted() { loadVol(); return st.muted; },
 };
 export default audio;
 
@@ -1327,12 +1444,17 @@ export async function _renderTest(seconds = 6, opts = {}) {
   const OAC = getOAC(); if (!OAC) return null;
   const sr = 44100, secs = clamp(fin(+seconds, 6), 0.5, 120), ctx = new OAC(2, Math.ceil(sr * secs), sr);
   const e = new Engine(ctx, true);
-  e.setVolumes({ master: 0.8, music: 0.7, ambience: 0.8, sfx: 0.9 }, false);
+  e.setVolumes({ ...DEFAULT_VOLUMES, ...opts.volumes }, opts.muted);
   e.timeScale = fin(opts.timeScale, 1);
-  e.setMusic(opts.mood === undefined ? 'town' : opts.mood, opts.culture === undefined ? 'steppe' : opts.culture, 0.05);
+  e.setMusic(opts.mood === undefined ? 'town' : opts.mood, opts.culture === undefined ? 'steppe' : opts.culture, opts.fade ?? (opts.mood === 'title' ? 2 : .05));
   Object.assign(e.amb, { zoom: fin(opts.zoom, 160), biome: opts.biome || 'plains', weather: opts.weather || 'clear', hour: fin(opts.hour, 12) });
   e.amb.set(opts.ambience === undefined ? 'market' : opts.ambience);
-  e.tick(0, secs + 0.5);
+  // Advance the scheduler in slices so distant events and cooldowns behave
+  // like the live engine even though the offline clock is still at zero.
+  let clock = 0;
+  Object.defineProperty(e, 'now', { get: () => clock });
+  for (let i = 0; i < secs * 10; i++) { clock = i / 10; e.tick(); }
+  clock = 0;
   (opts.sfx || []).forEach((name, i) => playSfx(e, name, { delay: 0.3 + i * 0.35 }));
   const buffer = await ctx.startRendering();
   let peak = 0, sum = 0, nan = 0, N = 0;

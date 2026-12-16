@@ -1010,7 +1010,7 @@ export function openBattleScene(container, setup, opts = {}) {
         if (!vS || vS.gone || vS.routing) break;
         vS.mode = e.mode || 'hold'; vS.target = vT; vS.wing = e.wing || vS.wing;
         if (vS.onWall && vS.mode !== 'walls') vS.mode = 'walls';
-        if (e.type === 'charge') { vS.mode = 'charge'; sfx('march'); }
+        if (e.type === 'charge') vS.mode = 'charge';
         if (vS.mode === 'engage' || vS.mode === 'charge') sfx('march');
         break;
       }
@@ -1959,7 +1959,7 @@ export function openBattleScene(container, setup, opts = {}) {
 
   setControls(false);
   btnGo.disabled = true;
-  music('battle');
+  music(siege ? 'siege' : 'battle');
   sfx('horn');
   herald(siege ? 'Kuşatma' : 'Savaş', `${battle.sides.attacker.name} — ${battle.sides.defender.name}`);
 

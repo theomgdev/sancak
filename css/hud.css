@@ -112,6 +112,10 @@
 .sk-about { max-width: 640px; line-height: 1.5; }
 .sk-about h3 { color: var(--gold-hi); margin: 1rem 0 .3rem; }
 .sk-set { display: grid; grid-template-columns: 160px 1fr 40px; gap: .8rem; align-items: center; margin: .5rem 0; }
+.sk-sound-panel .sk-panel__sheet { width: min(460px, 96vw); }
+html .sk-set.sk-volume { grid-template-columns: minmax(4.4em, 26%) minmax(0, 1fr) 3.1em; }
+.sk-volume input.skc-range { height: 32px; }
+.sk-volume span:last-child { color: var(--gold-hi); text-align: right; font-variant-numeric: tabular-nums; }
 .sk-fatal { position: fixed; inset: 2rem; z-index: 2000; background: #200; color: #fcc; padding: 1rem; overflow: auto; white-space: pre-wrap; font: 12px/1.4 monospace; user-select: text; }
 .sk-battlehost { position: fixed; inset: 0; z-index: 1000; }
 

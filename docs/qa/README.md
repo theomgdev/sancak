@@ -34,12 +34,20 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `npm run test:campaign` | Deterministic campaign actions with a temporary in-memory world |
 | `python tools/checkpoints.py` | Buy an heirloom, reload, return from town, delete the test slot. Uses a fresh profile for each storage engine |
 | `python tools/archive.py chromium firefox webkit` | Download in each engine. Test cancel, collision, damaged file and transfer from Chromium to fresh profiles under /sancak/. Includes a simulated install prompt and two Chromium tabs |
+| `python tools/soundcheck.py` | Check the bilingual mixer, persistence and scene transitions. Render music, ambience and every effect in Chromium, including silence and maximum settings |
+| `python tools/soundcheck.py --full --wav` | Add a whole title cycle, all cultures and fallback instruments. Listen to the stereo takes under `test-results/audio/mix/` |
 | `python tools/app_icon.py` | Regenerate the three install icons locally with Chromium |
 | `python tools/ledger.py` | Visit the ledger at three viewport sizes and compare a bilingual island crossing |
 | `python tools/ledger.py --legacy test-results/old.json` | Also supply a local pre-ledger serialized fixture for the English desktop pass |
 | `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |
 
 For Python tools, install [Playwright as described in STAGES](../STAGES.md). Results stay in the ignored `test-results/` directory. Do not commit player saves. After changing scripts or styles run `node tools/stamp.mjs` and include both generated HTML references.
+
+### Listening pass
+
+Use `--browser firefox --label firefox` for an independent mix report. A build without Web Audio tests the silent menu path only and prints a skip message. Keep the same playback volume while comparing takes. Start with `aksam-gocu`, then try `marketplace`, `evening`, `storm` and `clash`. The synthetic `maximum` stress case deliberately stacks cues at full gain. Check its numbers before listening.
+
+The columns are sample peak, whole-take RMS, loudest non-overlapping 100 ms RMS and mono fold-down RMS in dBFS. These are digital levels. They cannot predict headphone loudness. A displayed −120 is the reporting floor. Silence checks use exact zero. Offline scheduling bypasses the live voice cap because sources cannot end until the graph starts rendering. The menu pass separately checks the live scheduler, duplicate cues and cleanup after a victory.
 
 ### Reproduce a simulation failure
 

@@ -146,7 +146,9 @@ async function showTitle() {
         el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
       ),
       el('div.sk-title__tools', {},
-        el('button.sk-backups', { onclick:backups }, backupText()), installLink(last ? backups : null)),
+        el('button.sk-backups', { onclick:backups }, backupText()),
+        el('button.sk-sound', { onclick: openSound }, el('span', { 'aria-hidden': 'true' }, '♫ '), 'Ses'),
+        installLink(last ? backups : null)),
       el('p.sk-title__age', {}, '18 yaş ve üzeri içindir. Savaş, şiddet, esaret, entrika ve yetişkin temaları içerir; bunlar açık sahnelerle değil, anlatı ve sonuçlarla işlenir.'),
       el('p.sk-title__foot', {}, remind
         ? (LANG === 'en' ? 'Before a long break, download a copy under Backups.' : 'Uzun bir mola öncesi Yedekler’den seferini indir.')
@@ -930,15 +932,40 @@ function toggleMapMode() {
   toast(mapMode() === 'atlas' ? 'Atlas görünümü: mürekkep ve parşömen.' : '3B harita görünümü.', 'info');
 }
 ctx.toggleMapMode = toggleMapMode;
+function openSound() {
+  const ok = audio.init();
+  const p = panel('Ses', { cls: 'sk-sound-panel', sub: 'Akşam Göçü' });
+  if (ok) p.body.append(...soundControls());
+  else p.body.append(el('p.muted', {}, LANG === 'en' ? 'Audio is unavailable in this browser.' : 'Bu tarayıcıda ses başlatılamadı.'));
+}
+
+function soundControls() {
+  const v = audio.getVolume();
+  const controls = Object.entries({ master: 'Genel', music: 'Müzik', ambience: 'Ortam', sfx: 'Efektler' }).map(([key, label]) => {
+    const value = el('span', { 'aria-hidden': 'true' });
+    const slider = el('input.skc-range', { type: 'range', min: 0, max: 100, step: 1,
+      value: Math.round(v[key] * 100), 'aria-label': label, dataset: { channel: key } });
+    const update = () => {
+      value.textContent = LANG === 'en' ? slider.value + '%' : '%' + slider.value;
+      slider.setAttribute('aria-valuetext', value.textContent);
+    };
+    update();
+    slider.oninput = () => { update(); audio.setVolume({ [key]: +slider.value / 100 }); };
+    if (key === 'sfx') slider.onchange = () => audio.sfx('click');
+    return el('label.sk-set.sk-volume', {}, el('span', {}, label), slider, value);
+  });
+  const muteBtn = el('button.sk-btn.small', { onclick: () => {
+    audio.mute(!audio.muted);
+    muteBtn.textContent = TXm(audio.muted ? 'Sesi aç' : 'Sesi kapat');
+  } }, audio.muted ? 'Sesi aç' : 'Sesi kapat');
+  return [...controls, el('div', { style: { marginTop: '6px' } }, muteBtn)];
+}
+
 function openSettings() {
   const p = panel('Ayarlar');
-  const v = audio.getVolume();
-  const slider = (label, key) => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: v[key] ?? 0.7 }); i.oninput = () => audio.setVolume({ [key]: +i.value }); return el('label.sk-set', {}, el('span', {}, label), i); };
-  const muteBtn = el('button.sk-btn.small', { onclick: () => { audio.mute(!audio.muted); muteBtn.textContent = TXm(audio.muted ? 'Sesi aç' : 'Sesi kapat'); } }, audio.muted ? 'Sesi aç' : 'Sesi kapat');
   p.body.append(
     el('div.sk-section', {}, 'Ses'),
-    ...Object.keys(v).filter(k => k !== 'muted').map(k => slider({ master: 'Genel', music: 'Müzik', sfx: 'Efektler', ambience: 'Ortam', amb: 'Ortam', ui: 'Arayüz' }[k] || k, k)),
-    el('div', { style: { marginTop: '6px' } }, muteBtn),
+    ...soundControls(),
     el('div.sk-section', {}, 'Harita'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
       el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close && p.close(); } }, mapMode() === 'atlas' ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)'),

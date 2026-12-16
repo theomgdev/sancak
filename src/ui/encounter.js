@@ -313,7 +313,7 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
   return new Promise(res => {
     import('../scenes/battleScene.js').then(({ openBattleScene }) => {
       const host = el('div.sk-battlehost'); document.body.append(host);
-      ctx.audio.music('battle', playerHero(g).culture);
+      ctx.audio.music(setup.siege ? 'siege' : 'battle', playerHero(g).culture);
       ctx.audio.ambience?.('battle');
       const scene = openBattleScene(host, setup, {
         audio: ctx.audio,
