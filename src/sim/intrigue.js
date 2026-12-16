@@ -130,7 +130,7 @@ export const SECRETS = {
 };
 export const SPY_DAYS = [5, 10];
 export function canSpy(g, c, lord) {
-  if (!c?.alive || !c.wanderer) return { ok: false, why: 'Bu iş için güvendiğin bir yoldaş gerek.' };
+  if (!c?.alive || !c.wanderer || c.mission || c.prisonerOf || c.governorOf || c.caravan || !g.player.companions.includes(c.id)) return { ok: false, why: 'Bu iş için güvendiğin bir yoldaş gerek.' };
   if ((g.player.missions || []).some(m => m.lord === lord.id)) return { ok: false, why: 'Birini zaten onun sarayına gönderdin.' };
   return { ok: true };
 }
@@ -155,7 +155,9 @@ export function missionsDaily(g) {
     const c = g.heroes[m.comp], lord = g.heroes[m.lord];
     if (!c) continue;
     c.mission = false;
-    if (c.alive) { g.player.companions.push(c.id); c.party = g.player.partyId; }
+    if (!c.alive || c.isPlayer || c.prisonerOf || c.caravan || c.governorOf) continue;
+    if (!g.player.companions.includes(c.id)) g.player.companions.push(c.id);
+    c.party = g.player.partyId;
     if (!lord?.alive) { out.push({ c, lord, none: true }); continue; }
     const rng = roll(g, m.comp + m.lord, 5);
     if (rng.next() < spyOdds(g, c, lord)) {

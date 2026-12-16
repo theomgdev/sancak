@@ -26,8 +26,9 @@ const L = (tr,en) => locale().startsWith('en') ? en : tr;
 // a fighter's face, from his own blood if he is a lord, from the fighter's own luck otherwise
 export function faceOf(e, size = 64) {
   try {
-    const genes = e.genes || makeGenes(new RNG(e.look || 1), {culture:e.culture,female:!!e.female});
-    const src = renderPortrait(genes, { age: e.hero ? undefined : 28, female: e.hero ? e.hero.female : !!e.female, culture: e.culture, size, attire: { tier: e.tier || 3, colors: [e.color, ...(CULTURES[e.culture]?.colors || []).slice(1)] }, frame: true });
+    const female = e.hero?.female ?? !!e.female;
+    const genes = e.genes || e.hero?.genes || makeGenes(new RNG(e.look || 1), {culture:e.culture,female});
+    const src = renderPortrait(genes, { age: e.age ?? (e.hero ? 30 : 28), female, culture: e.culture, size, attire: { tier: e.tier || 3, colors: [e.color, ...(CULTURES[e.culture]?.colors || []).slice(1)] }, frame: true });
     const c = document.createElement('canvas'); c.width = size; c.height = size; c.getContext('2d').drawImage(src, 0, 0, size, size); return c;
   } catch (er) { return el('div.tn-noface'); }
 }
@@ -91,7 +92,8 @@ export function runTournament(ctx, s) {
       function pairUp(a, b) { tint.clear(); if (a && b) tint.set(b.id, sideColours(a.color, b.color)[1]); }
       const dressed = e => e ? {
         ...e, color: tint.get(e.id) || e.color,
-        genes: e.hero?.genes ?? makeGenes(new RNG(e.look || 1), { culture: e.culture, female: !!e.female }),
+        age: e.hero ? g.age(e.hero) : e.age,
+        genes: e.hero?.genes ?? makeGenes(new RNG(e.look || 1), { culture: e.culture, female: e.hero?.female ?? !!e.female }),
       } : e;
       function stage(a, b, opts) { return sc.setFighters(dressed(a), dressed(b), T.disc, opts); }
       function plate(side, e, b, i) {

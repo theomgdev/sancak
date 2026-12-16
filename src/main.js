@@ -78,7 +78,18 @@ ctx.offerQuest = (giver) => offerQuest(ctx, giver);
 ctx.questsOnVictory = (party) => questsOnVictory(ctx, party);
 ctx.caravanLost = (how) => caravanLost(ctx, how);
 ctx.notablePortrait = (n, size) => notablePortrait(ctx.g, n, size);
-ctx.goTo = (t) => { const g = ctx.g, p = playerParty(g); if (!p || !t) return; const isS = !!g.settlements[t.id]; if (isS) ctx.sim.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); else { p.target = { type: 'party', id: t.id }; p.path = ctx.sim.pf.find(p.x, p.y, t.x, t.y, 8000); } ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null); g.player.waiting = false; if (ctx.paused) ctx.setSpeed(ctx.speed || 1); };
+ctx.goTo = t => {
+  const g = ctx.g, p = playerParty(g);
+  if (!p || !t || ctx.inTown || g.player.enlisted || p.prisonerHold || g._sailing) return;
+  const destination = g.settlements[t.id] || g.parties[t.id];
+  if (!destination || destination === p) return;
+  ctx.sim.setDestination(p, destination.x, destination.y, {
+    type: g.settlements[t.id] ? 'settlement' : 'party', id:t.id
+  });
+  ctx.map.setPath(p.path?.length ? [[p.x,p.y], ...p.path] : null);
+  g.player.waiting = false;
+  if (ctx.paused) ctx.setSpeed(ctx.speed || 1);
+};
 
 // ---------------------------------------------------------------------------------------------
 const app = $('#app');
@@ -150,7 +161,10 @@ async function showCampaigns(titleEl) {
           el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
           el('button.sk-btn.danger.small', { onclick: async () => {
             const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: esc(c.name) }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
-            if (ok) { await deleteSave(c.id); draw(); }
+            if (!ok) return;
+            if (!await deleteSave(c.id)) { toast('Kayıt silinemedi.', 'war'); return; }
+            // Rebuild Continue as well as the list after deleting the latest slot.
+            p.close(); titleEl.remove(); await showTitle();
           } }, 'Sil'))));
     }
   };
@@ -166,7 +180,7 @@ const ABOUT_EN = `
     <h3>Licence</h3>
     <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License 1.0 (PolyForm Noncommercial 1.0.0 with the Sancak Additional Terms). Free for non-commercial use with attribution; forks stay open.</p>
     <h3>Shortcuts</h3>
-    <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · J: chronicle · Q: quests · T: wait · H: scenic view · M: atlas · F5: save</p>`;
+    <p>Space: pause · 1/2/3: speed · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · B: house ledger · J: chronicle · Q: quests · T: wait · H: scenic view · M: atlas · F5: save</p>`;
 function showAbout() {
   const p = panel('Hakkında');
   p.body.append(el('div.sk-about', { html: LANG === 'en' ? ABOUT_EN : `
@@ -179,7 +193,7 @@ function showAbout() {
     <h3>Lisans</h3>
     <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı 1.0 ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve Sancak Ek Koşulları). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
     <h3>Kısayollar</h3>
-    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · J: vakayiname · Q: görevler · T: bekle · H: seyir · M: atlas · F5: kaydet</p>` }));
+    <p>Boşluk: duraklat · 1/2/3: hız · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · B: defter · J: vakayiname · Q: görevler · T: bekle · H: seyir · M: atlas · F5: kaydet</p>` }));
 }
 
 async function newGame(auto = false, difficulty = 1) {
@@ -231,7 +245,10 @@ async function continueGame(id) {
   showLoading('Kayıt yükleniyor…');
   const g = await loadGame(id);
   hideLoading();
-  if (!g) { toast('Kayıt okunamadı.', 'war'); newGame(); return; }
+  if (!g) { await showTitle(); toast('Kayıt okunamadı.', 'war'); return; }
+  // Settlement overlays are not part of a save. Resume visibly at the gate.
+  const party = playerParty(g);
+  if (party.inSettlement && !party.prisonerHold && !g.player.enlisted) party.inSettlement = null;
   startGame(g);
   toast(T('Kaldığın yerden devam ediyorsun.'), 'good');
 }
@@ -285,8 +302,18 @@ function startGame(g) {
     if (site) ctx.sim.setDestination(traveller, site.x, site.y, traveller.target);
     else traveller.target = null;
   }
+  if (!traveller.path?.length && !traveller.inSettlement && !traveller.besieging && !traveller.prisonerHold && !g.player.waiting && !g.player.enlisted) {
+    // Older checkpoints stored the order but discarded the route.
+    const order = traveller.target;
+    const dest = order?.type === 'settlement' ? g.settlements[order.id] :
+      order?.type === 'party' ? g.parties[order.id] :
+      order?.type === 'point' ? {x:traveller.tx, y:traveller.ty} : null;
+    if (Number.isFinite(dest?.x) && Number.isFinite(dest.y)) ctx.sim.setDestination(traveller, dest.x, dest.y, order);
+    else traveller.target = null;
+  }
   preloadScreens();
   initMap(g);
+  if (traveller.path?.length) ctx.map.setPath([[traveller.x, traveller.y], ...traveller.path]);
   g.on('notice', n => { if (n.kind !== 'info' || n.ref || n.big) toast(n.text, n.kind, n.ref ? () => openRef(n.ref) : null, n.big ? { big: true } : null); });
   g.on('realm', () => { settDirty = true; });
   g.on('owner', () => { settDirty = true; });
@@ -344,6 +371,21 @@ const autosave = coalesce(async () => {
   } catch (e) { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); return false; }
 });
 ctx.save = autosave;
+let pendingLedgerSave = 0;
+ctx.checkpoint = () => {
+  clearTimeout(pendingLedgerSave);
+  pendingLedgerSave = setTimeout(() => {
+    pendingLedgerSave = 0;
+    autosave();
+  }, 350);
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && pendingLedgerSave) {
+    clearTimeout(pendingLedgerSave);
+    pendingLedgerSave = 0;
+    autosave();
+  }
+});
 
 // ---------------------------------------------------------------------------------------------
 // map interaction
@@ -399,8 +441,7 @@ function onMapClick(pick, ev, right = false) {
     if (q && q !== p) {
       if (right) { if (q.leader) ctx.openEncyclopedia({ type: 'hero', id: q.leader }); return; }
       if (Math.hypot(q.x - p.x, q.y - p.y) < 2.2) { encounter(q.id, false); return; }
-      p.target = { type: 'party', id: q.id }; p.tx = q.x; p.ty = q.y;
-      p.path = ctx.sim.pf.find(p.x, p.y, q.x, q.y, 8000); p.inSettlement = null;
+      ctx.sim.setDestination(p, q.x, q.y, {type:'party', id:q.id});
       g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
       audio.sfx('click');
       return;
@@ -543,7 +584,7 @@ function loop(t) {
         else {
           // reached a chased party?
           if (p.target?.type === 'party') { const q = g.parties[p.target.id]; if (q && Math.hypot(q.x - p.x, q.y - p.y) < 1.8) { p.path = null; const id = q.id; p.target = null; encounter(id, false); } else if (!q) { p.target = null; p.path = null; } }
-          if (p.target?.type === 'point' && (!p.path || !p.path.length)) { p.target = null; ctx.paused = true; ctx.map.setPath(null); }
+          if (!p.path?.length && !g.player.waiting && (!p.target || p.target.type === 'point')) { p.target = null; ctx.paused = true; ctx.map.setPath(null); }
         }
         if (p.path && p.path.length) ctx.map.setPath([[p.x, p.y], ...p.path]); else if (!p.target) ctx.map.setPath(null);
       }
@@ -589,7 +630,8 @@ function loop(t) {
 function handleInterrupt(intr) {
   const g = ctx.g;
   ctx.paused = true;
-  if (intr.type === 'arrive') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
+  if (intr.type === 'blocked') { ctx.map.setPath(null); toast('Oraya giden bir yol bulunamadı.', 'war'); }
+  else if (intr.type === 'arrive') { const s = g.settlements[intr.settlement]; if (s) arrive(s); }
   else if (intr.type === 'legend') {
     ctx.map.setPath(null);
     const site = ctx.landmarks.get(intr.id);

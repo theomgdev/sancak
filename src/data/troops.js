@@ -415,10 +415,17 @@ export function troopTree(culture) {
   return { culture, root, nobleRoot, ids, main: ids.filter(id => TROOPS[id].line === 'main'), noble: ids.filter(id => TROOPS[id].line === 'noble'), levels, edges };
 }
 // Base recruit ids offered by villages/towns of a culture. noble=true gives the noble line's entry troop.
+const recruitRoots = new Map();
 export function recruitsFor(culture, noble = false) {
   if (!CULTURE_IDS.includes(culture)) return ['peasant'];
-  const t = troopTree(culture);
-  return [noble ? t.nobleRoot : t.root].filter(Boolean);
+  let roots = recruitRoots.get(culture);
+  if (!roots) {
+    const {root, nobleRoot} = troopTree(culture);
+    roots = {root, nobleRoot};
+    recruitRoots.set(culture, roots);
+  }
+  const id = noble ? roots.nobleRoot : roots.root;
+  return id ? [id] : [];
 }
 export function upgradeSources(id) { return UPGRADE_SOURCES[id] || []; }
 

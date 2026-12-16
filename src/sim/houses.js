@@ -52,19 +52,19 @@ function imprint(h, before, desired) {
 
 function passOn(g, tie) {
   const clan = g.clans[tie.clan];
-  const event = tie.events.find(e => !e.closed && e.weight * tie.score > 0);
+  const events = tie.events.filter(e => !e.closed && e.weight * tie.score > 0);
   const effect = binding(tie.score) ? tie.score * 2 : 0;
   const old = tie.marks;
   const next = {};
   const head = leader(g, tie);
   // Apply a bounded change once to the next holder of the standard, and
   // half to adult children of the witness. A minor may come of age later.
-  if (effect && clan && event) {
+  if (effect && clan && events.length) {
     for (const id of clan.members || []) {
       const h = hero(g, id);
       if (!h?.alive || h.clan !== clan.id || (g.age && g.age(h) < 16)) continue;
-      if (h === head && (h.id !== event.witness || event.actor !== g.player.heroId)) next[id] = effect;
-      else if (h.father === event.witness || h.mother === event.witness) next[id] = effect / 2;
+      if (h === head && events.some(e => h.id !== e.witness || e.actor !== g.player.heroId)) next[id] = effect;
+      else if (events.some(e => h.father === e.witness || h.mother === e.witness)) next[id] = effect / 2;
     }
   }
   for (const [id, mark] of Object.entries(old)) {
@@ -124,12 +124,15 @@ export function rememberHouse(g, h, kind, place) {
 // available to spend a second time as a family intervention.
 export function redeemHouseFavour(g, h, memory) {
   const tie = houseTie(g, h.clan);
-  if (!tie || tie.score <= 0) return;
-  const event = tie.events.find(e => !e.closed && e.witness === h.id && e.actor === memory.actor &&
-    e.kind === memory.kind && e.day === memory.day && e.weight > 0);
-  if (!event) return;
-  event.closed = true;
-  tie.score = Math.max(0, tie.score - event.weight);
+  if (!tie || !memory) return;
+  // A personal memory combines repeated encounters of the same kind.
+  const events = tie.events.filter(e => !e.closed && e.witness === h.id && e.actor === memory.actor &&
+    e.kind === memory.kind && e.day <= memory.day && e.weight > 0);
+  if (events[0]?.day !== memory.day) return;
+  for (const e of events) {
+    e.closed = true;
+    if (tie.score > 0) tie.score = Math.max(0, tie.score - e.weight);
+  }
   if (!tie.score) tie.settled = { method: 'personal', day: g.day };
   passOn(g, tie);
 }
@@ -159,7 +162,7 @@ export function familyGreeting(g, h) {
 
 export function peaceTerms(g, clanId) {
   const tie = houseTie(g, clanId), ours = g.clans[g.player.clan];
-  if (!tie || tie.score > -3 || !ours || !leader(g, tie)?.alive) return null;
+  if (!tie || tie.score > -3 || !ours || !leader(g, tie)?.alive || leader(g, tie).prisonerOf) return null;
   const gold = 150 * -tie.score, influence = 4 * -tie.score;
   const sponsor = g.player.houseTies.find(t => t.score >= 3 && leader(g, t)?.alive && !leader(g, t).prisonerOf);
   return { gold, influence, sponsor: sponsor?.clan, canPay: g.player.gold >= gold, canMediate: ours.influence >= influence };

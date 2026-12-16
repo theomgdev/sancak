@@ -17,7 +17,12 @@ export function reason(g,s){
   const p=g.player,q=party(g);
   if(!s||s!==pier(g))return ['Liman kapısına yaklaş.','Approach a port gate.'];
   if(portClosed(g,s))return ['Kuşatma, husumet veya karantina limanı kapattı.','Siege, hostilities or quarantine closed the harbour.'];
-  if(g._sailing||q.prisonerHold||p.enlisted||q.besieging||p.army?.length||p.escort||p.founding||!g.heroes[p.heroId].alive)
+  const hero=g.heroes[p.heroId];
+  const leading=p.army?.some(id=>{
+    const ally=g.parties[id];
+    return ally?.army===q.id && g.heroes[ally.leader]?.alive;
+  });
+  if(g._sailing||q.prisonerHold||p.prisonerOf||hero?.prisonerOf||p.enlisted||q.besieging||leading||p.escort||p.founding||!hero?.alive)
     return ['Yalnız serbest bölüğünle yelken açabilirsin.','Sail with a free party, without an army, escort or building duty.'];
   return null;
 }
@@ -40,13 +45,22 @@ export function vessel(g,action){
   recordDeed(g,s.name+' · '+SHIPS[action].name[0]+' denize indi.',s.name+' · '+SHIPS[action].name[1]+' launched.');
   return true;
 }
+// Water geometry is immutable for a generated pair of ports. Cache failures
+// as well as routes, but re-check ownership, blockades and weather each visit.
+const lanes=new WeakMap();
+function passage(world,from,to){
+  let cache=lanes.get(from);
+  if(!cache)lanes.set(from,cache=new WeakMap());
+  if(!cache.has(to))cache.set(to,seaLane(world,from,to));
+  return cache.get(to);
+}
 export function routes(g,s){
   if(!s?.harbour)return [];
   const a=s.harbour, isle=a.island;
   const arr=[{id:isle.id,name:isle.name,round:true,path:[a,isle,a]}];
   for(const dest of ports(g)){
     if(dest===s||portClosed(g,dest))continue;
-    const path=seaLane(g.world,a,dest.harbour);
+    const path=passage(g.world,a,dest.harbour);
     if(path)arr.push({id:dest.id,name:dest.name,round:false,path});
   }
   return arr;
@@ -58,13 +72,23 @@ export function quote(g,s,route,shelter){
   const storm=route.path.some(t=>g.weatherAt(t.x,t.y)==='storm');
   const hours=Math.max(6,Math.ceil(miles/ship.speed))+(storm&&shelter?8:0);
   const wear=2+Math.floor(miles/100)+(storm&&!shelter?16:0);
-  const heads=troopCount(q)+p.companions.length+1+q.prisoners.reduce((a,t)=>a+t.count,0)+(p.prisonerHeroes?.length||0);
+  const heads=troopCount(q)+p.companions.length+1+(p.settlers?.n||0)
+    +q.prisoners.reduce((a,t)=>a+t.count,0)+(p.prisonerHeroes?.length||0);
   const fee=10+Math.ceil(miles*.14)+Math.max(0,heads-ship.berths)*4;
-  const why=reason(g,s)||(f.port!==s.id||f.island?['Gemin rıhtımda değil.','Your ship is away.']:
+  const landing=route.round?null:disembarkAt(g,g.settlements[route.id]);
+  const why=reason(g,s)||(!route.round&&!landing?['Rıhtımda karaya çıkacak yer yok.','No safe landing at this dock.']:null)||(f.port!==s.id||f.island?['Gemin rıhtımda değil.','Your ship is away.']:
     f.wear+wear>100?['Önce kalafata gir.','Repair the hull first.']:
     cargoWeight(g)>carryCapacity(g)?['Fazla yükü boşalt.','Unload excess cargo.']:
     fee>p.gold?['Yol parası eksik.','Not enough gold.']:null);
   return {hours,fee,miles,storm,wear,why};
+}
+
+function disembarkAt(g,target) {
+  if(!target)return null;
+  const spot=g.findDrySpot(target.x,target.y,2,5);
+  if(!spot || dist(target,spot)>=8 || !(g.world.height(spot.x,spot.y)>0) ||
+     g.world.isRiver(spot.x,spot.y) || !(g.world.speedAt(spot.x,spot.y)>0))return null;
+  return spot;
 }
 
 // The party boards at the gate. Advance ordinary world hours, including wages,
@@ -93,7 +117,7 @@ export async function sail(g,sim,id,shelter=true,frame=null){
       }
       if(frame)await frame((t+1)/cost.hours);
     }
-    f.miles+=cost.miles;
+    if(portClosed(g,target))return false;
     if(route.round){
       f.island=route.id;
       if(!f.firstIsland){
@@ -101,14 +125,16 @@ export async function sail(g,sim,id,shelter=true,frame=null){
         recordDeed(g,route.name+' Adası kıyılarında ilk demir.', 'First anchorage at '+route.name+' Island.');
       }
     }else{
-      if(portClosed(g,target))return false;
-      const spot=g.findDrySpot(target.x,target.y,2,5);
+      const spot=disembarkAt(g,target);
+      if(!spot)return false;
       q.x=spot.x;q.y=spot.y;q._px=q.x;q._py=q.y;
+      q.tx=q.x;q.ty=q.y;
       f.port=target.id;
       p.known[target.id]=true;
       p.safeUntil=g.day*24+g.hour+1;
       recordDeed(g,s.name+' → '+target.name+' · '+cost.miles+' fersah deniz yolculuğu.',s.name+' → '+target.name+' · '+cost.miles+' leagues sailed.');
     }
+    f.miles+=cost.miles;
     f.last={...cost,from:s.name,to:route.name,day:g.day};
     return true;
   }finally{

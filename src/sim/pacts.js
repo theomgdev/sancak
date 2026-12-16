@@ -38,10 +38,13 @@ export function termsFor(g,k,kind) {
 }
 const valid = (g,p,k) => k?.alive && k !== realm(g) && (!p.home || (realm(g)?.id === p.home && realm(g).alive && realm(g).ruler === ours(g).id));
 const military = kind => kind === 'secret' || kind === 'defence';
+// Swearing allegiance can make an existing war ours without a new declaration.
+// A peacetime toll exemption cannot turn into wartime immunity.
+const civilPassAtWar = (g,p,k) => p.kind==='passage' && p.duration===PACTS.passage.days && g.atWar(realm(g),k);
 
 export function hasPact(g,id,kind) {
   return !!g.player?.pacts?.some(p => p.target === id && p.kind === kind && active(g,p) &&
-    valid(g,p,g.kingdoms[id]) && !enemies(g,g.kingdoms[id],kind));
+    valid(g,p,g.kingdoms[id]) && !civilPassAtWar(g,p,g.kingdoms[id]) && !enemies(g,g.kingdoms[id],kind));
 }
 
 export function matches(g,k) {
@@ -138,7 +141,14 @@ export function pactWar(g,sim,attacker,defender) {
       continue;
     }
     if (!active(g,p)) continue;
-    if (attacker === home && defender === k) { breakPact(g,p); continue; }
+    if (attacker === home && defender === k) {
+      if (home.ruler === ours(g).id) breakPact(g,p);
+      else {
+        close(g,p);
+        announce(g,p,'Hükümdarının savaşı '+k.name+' ile ahdi sona erdirdi.', 'Your ruler’s war ended your pact with '+k.name+'.');
+      }
+      continue;
+    }
     if (defender === home && attacker === k) {
       close(g,p);
       announce(g,p,k.name+' ahdi bozdu.',k.name+' broke the pact.',true);
@@ -167,7 +177,7 @@ export function pactsDay(g,sim) {
   for (const p of g.player?.pacts || []) {
     const k = g.kingdoms[p.target], h = head(g,k), rule = PACTS[p.kind];
     const name = k?.name || '—';
-    if (!valid(g,p,k) || enemies(g,k,p.kind) || p.until <= g.day) {
+    if (!valid(g,p,k) || civilPassAtWar(g,p,k) || enemies(g,k,p.kind) || p.until <= g.day) {
       close(g,p);
       announce(g,p,name+' ile ahit sona erdi.', 'The pact with '+name+' ended.');
       continue;

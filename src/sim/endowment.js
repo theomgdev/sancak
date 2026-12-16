@@ -1,6 +1,6 @@
 import { bridgeOf } from './bridges.js';
 import { addRenown, giveSkillXp } from './player.js';
-import { recordDeed, word, workshop } from './annals.js';
+import { recordDeed, word, workshop, freeParty, townOpen } from './annals.js';
 import { ensureFief, foodCap } from './fief.js';
 
 export const FOUNDATIONS={
@@ -47,9 +47,10 @@ export function endowmentDay(g){
     }
     w.open=true;w.reserve-=30;w.services++;
     s.loyalty=Math.min(100,(s.loyalty??50)+.4);
-    const near=Math.hypot(q.x-s.x,q.y-s.y)<6;
+    const near=freeParty(g) && !q.besieging && Math.hypot(q.x-s.x,q.y-s.y)<6 &&
+      (q.inSettlement===s.id || townOpen(g,s));
     if(w.kind==='kitchen'){ensureFief(s);s.foodStock=Math.min(foodCap(s),s.foodStock+3);}
-    if(w.kind==='water')s.prosperity=(s.prosperity||0)+1;
+    if(w.kind==='water')s.prosperity=Math.min(14000,(s.prosperity||0)+1);
     if(w.kind==='school'){
       const c=g.clans[p.clan]; c.influence=(c.influence||0)+1;
     }

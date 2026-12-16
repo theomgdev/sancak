@@ -2,8 +2,8 @@
 // normal combat, casualties, payroll, promotion and prisoner exchange.
 import { CORPS_TREES, TROOPS } from '../data/troops.js';
 import { addTroops, removeTroops } from './game.js';
-import { playerParty, playerClan, playerHero } from './player.js';
-import { recordDeed } from './annals.js';
+import { playerParty, playerClan } from './player.js';
+import { recordDeed, freeParty } from './annals.js';
 
 export const CORPS = { price: 1500, outfit: 20, drill: 3, xp: 20, tier: 1 };
 export const INSIGNIA = {
@@ -17,14 +17,15 @@ export const corpsBanner = c => ({
   culture: 'steppe', field: c.field, field2: c.trim, division: 'plain',
   charge: c.charge, chargeT: c.trim, arrange: 'single', swallow: true,
 });
-export const canCommand = g => !!playerParty(g) && !g.player.enlisted && !playerHero(g)?.prisonerOf;
+export const canCommand = freeParty;
 export const corpsLimit = g => 8 + 4 * playerClan(g).tier;
 
 export function foundCorps(g, spec) {
   const p = g.player;
   if (!canCommand(g) || p.corps || p.gold < CORPS.price || playerClan(g).tier < CORPS.tier) return false;
-  const name = typeof spec?.name === 'string' ? spec.name.trim().replace(/\s+/gu, ' ') : '';
+  const name = typeof spec?.name === 'string' ? spec.name.normalize('NFC').trim().replace(/\s+/gu, ' ') : '';
   if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'-]{1,23}$/u.test(name)) return false;
+  if (name.match(/[\p{L}\p{N}]/gu).length < 2) return false;
   const c = { name, founded: g.day };
   for (const [key, options] of Object.entries(INSIGNIA)) {
     const value = spec[key] ?? options[0];

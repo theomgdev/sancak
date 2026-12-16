@@ -81,6 +81,8 @@ function bills(ctx,town,a,act) {
   for(const o of orders){
     const h=a.families[o.family], dest=o.to==='port'?town.name:town.harbour.island.name;
     card.append(family(ctx,h,a),el('p',{},goods(o.good,o.amount),' → ',dest,' · ',gold(o.payout)),
+      a.order && o.loaded != null && o.loaded < o.amount ?
+        el('small.df-note',{},L('Adadan yüklenen ','Loaded at island '),o.loaded+'/'+o.amount) : null,
       el('div.df-row',{},el('small.df-note',{},L('Yükte ','On board '),inv[o.good]||0,'/'+o.amount),
         a.order?el('strong',{},o.due===g.day?L('Son gün','Due today'):days(o.due-g.day)):null,
         a.order?el('button.sk-btn.small.green',{disabled:!a.canDeliver,onclick:act(()=>deliverOrder(g,town))},L('Teslim et','Deliver')):

@@ -43,13 +43,13 @@ import { sagaDay } from './sagas.js';
 import { settlersDay, foundedGrowth, foundingHour } from './founding.js';
 import { taleDay } from './tales.js';
 import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
-import { foodFactor, mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
+import { mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
-import { ensureWorkshops, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
+import { ensureWorkshops, depositCargo, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
 import { inheritGenes } from '../gfx/portrait.js';
-import { perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
+import { dailyRations, perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
 
 export class Sim {
   constructor(game) {
@@ -193,9 +193,22 @@ export class Sim {
     const g = this.g;
     const t = p.target;
     if (!t) return;
+    // Bounded searches can end on a partial path, short of the actual target.
+    if (t.type === 'party' && p.kind === 'player') {
+      const q = g.parties[t.id];
+      if (!q || dist(p.x,p.y,q.x,q.y) < 1.8) return;
+      if (dist(p.tx,p.ty,q.x,q.y) > 0.5 && this.steerTo(p,q.x,q.y,t,8000)) return;
+      p.target = null;
+      this.interrupt = { type:'blocked' };
+      return;
+    }
     if (t.type === 'settlement') {
       const s = g.settlements[t.id];
-      if (!s) return;
+      if (!s || dist(p.x,p.y,s.x,s.y) >= 8) {
+        p.target = null;
+        if (p.kind === 'player') this.interrupt = { type:'blocked' };
+        return;
+      }
       if (p.kind === 'player') { this.interrupt = { type: 'arrive', settlement: s.id }; return; }
       this.aiArriveSettlement(p, s);
     }
@@ -276,14 +289,8 @@ export class Sim {
   }
 
   eat(p, days) {
-    const n = troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5 + (p.kind === 'player' ? (this.g.player.settlers?.n || 0) * 0.5 : 0);
-    let pFoodMul = 1;
-    if (p.kind === 'player') {
-      const qmSave = Math.min(0.25, roleSkill(this.g, 'quartermaster', 'steward') / 1000);
-      const ef = perkEffects(this.g);
-      pFoodMul = Math.max(0.4, (1 - (this.g.player.foodSave || 0)) * (1 - qmSave) * Math.max(0.5, 1 + (ef.foodUse || 0))) * foodFactor(this.g, p, this.pf.biomeAt(p.x, p.y));
-    }
-    const need = n * 0.05 * days * pFoodMul;
+    const need = p.kind === 'player' ? dailyRations(this.g, p) * days :
+      (troopCount(p) + p.prisoners.reduce((a, t) => a + t.count, 0) * 0.5) * 0.05 * days;
     if (p.kind === 'player') {
       const inv = this.g.player.inventory;
       let left = need;
@@ -575,8 +582,7 @@ export class Sim {
       if (plagued(s) && s.plague.quarantine) { p.target = null; p.path = null; p.mode = 'idle'; return; } // turned away at a shut gate
       if (p.route && tradeStop(g,this,p,s)) return;
       // trade: sell cargo, buy cheap goods
-      let earn = 0;
-      for (const [gid, n] of Object.entries(p.cargo)) { const pr = this.price(s, gid); earn += pr * n * 0.9; s.market[gid] = (s.market[gid] || 0) + n; }
+      const earn = depositCargo(this, s, p.cargo) * .9;
       p.cargo = {};
       const cheap = GOOD_IDS.map(gid => [gid, this.price(s, gid) / GOODS[gid].basePrice]).sort((a, b) => a[1] - b[1]).slice(0, 3);
       for (const [gid] of cheap) { const n = Math.min(Math.floor((s.market[gid] || 0) * 0.3), 25); if (n > 0) { s.market[gid] -= n; p.cargo[gid] = (p.cargo[gid] || 0) + n; } }
@@ -720,8 +726,8 @@ export class Sim {
     for (const [sid, c] of Object.entries(cas)) {
       const st = p.troops.find(t => t.id === sid); if (!st) continue;
       const killed = Math.min(st.count, c.killed || 0); st.count -= killed;
-      st.wounded = clamp(st.wounded + (c.wounded || 0) - 0, 0, st.count);
       if (c.captured) st.count = Math.max(0, st.count - c.captured);
+      st.wounded = clamp((st.wounded || 0) + (c.wounded || 0), 0, st.count);
     }
     const xp = res.xp?.[side] || {};
     for (const [sid, v] of Object.entries(xp)) { const st = p.troops.find(t => t.id === sid); if (st) st.xp += v; }
@@ -769,7 +775,11 @@ export class Sim {
   disband(p) {
     const g = this.g;
     const home = g.settlements[p.home];
-    if (home && home.garrison) for (const t of p.troops) { const st = home.garrison.find(x => x.id === t.id); if (st) st.count += t.count; else home.garrison.push({ ...t }); }
+    if (home && home.garrison) for (const t of p.troops) { const st = home.garrison.find(x => x.id === t.id); if (st) {
+      st.count += t.count;
+      st.wounded = (st.wounded || 0) + (t.wounded || 0);
+      st.xp = (st.xp || 0) + (t.xp || 0);
+    } else home.garrison.push({ ...t }); }
     g.removeParty(p);
   }
 
@@ -851,7 +861,10 @@ export class Sim {
       const p = g.parties[s.siege.by];
       if (p) {
         p.besieging = null; p.mode = 'idle'; p.armyFormed = null;
-        for (const q of Object.values(g.parties)) if (q.army === p.id) { q.besieging = null; q.army = null; q.mode = 'idle'; }
+        for (const q of Object.values(g.parties)) if (q.army === p.id) {
+          q.besieging = null;
+          if (p.kind !== 'player') { q.army = null; q.follow = null; q.mode = 'idle'; }
+        }
       }
       for (const q of Object.values(g.parties)) if (q.besieging === s.id) q.besieging = null;
     }
@@ -900,8 +913,13 @@ export class Sim {
   // ---------------- daily ----------------
   daily() {
     const g = this.g;
-    this.economy();
-    this.spawnTraffic();
+    // Prices and traffic ask about the same lords in each settlement. Keep the
+    // live references for this synchronous pass only, never across a move or save.
+    g._marketLords = new Set(Object.values(g.parties).filter(p => p.kind === 'lord'));
+    try {
+      this.economy();
+      this.spawnTraffic();
+    } finally { delete g._marketLords; }
     this.lordsDaily();
     this.politics();
     this.life();
@@ -1021,8 +1039,13 @@ export class Sim {
     const pp = g.parties[g.player.partyId];
     const active = Object.values(g.settlements).filter(s => !pp || (Math.abs(s.x - pp.x) < 1300 && Math.abs(s.y - pp.y) < 1300));
     let caravans = 0, villagers = 0, bandits = 0;
-    const banditList = [];
-    for (const p of Object.values(g.parties)) { if (p.kind === 'caravan') caravans++; else if (p.kind === 'villager') villagers++; else if (p.kind === 'bandit' || p.kind === 'deserter') { bandits++; banditList.push(p); } }
+    const banditList = [], based = new Map();
+    for (const p of Object.values(g.parties)) {
+      if (p.home) based.set(p.home,(based.get(p.home)||0)+1);
+      if (p.kind === 'caravan') caravans++;
+      else if (p.kind === 'villager') villagers++;
+      else if (p.kind === 'bandit' || p.kind === 'deserter') { bandits++; banditList.push(p); }
+    }
     // homeless looters far behind the player scatter, so the cap keeps the roads ahead busy
     if (pp) for (const q of banditList.slice()) if (!q.home && (Math.abs(q.x - pp.x) > 1600 || Math.abs(q.y - pp.y) > 1600)) { g.removeParty(q); banditList.splice(banditList.indexOf(q), 1); bandits--; }
     const banditsNear = (x, y, r) => { let n = 0; for (const q of banditList) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) n++; return n; };
@@ -1052,7 +1075,7 @@ export class Sim {
         this.thinkCaravan(p);
       } else if (s.kind === 'hideout' && !s.cleared) {
         s.spawnTimer = (s.spawnTimer || 0) - 1;
-        const mine = Object.values(g.parties).filter(p => p.home === s.id).length;
+        const mine = based.get(s.id) || 0;
         if (s.spawnTimer <= 0 && mine < 3 && bandits < 170) {
           s.spawnTimer = this.rng.int(3, 8);
           this.spawnBandits(s);
@@ -1264,12 +1287,12 @@ export class Sim {
         kid.skills = Object.fromEntries(Object.keys(kid.skills).map(s => [s, 0]));
         h.children.push(kid.id); if (father) father.children.push(kid.id);
         const c = g.clans[kid.clan]; if (c) c.members.push(kid.id);
-        if (kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id }, true);
+        if (g.player && kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id }, true);
         else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }
       // AI marriages (QA-093: preserve clan leadership & never empty a clan into a 0-member ghost)
-      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player.clan && h.id !== g.player.heroId && this.rng.chance(0.004)) {
-        const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player.clan && o.id !== g.player.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
+      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player?.clan && h.id !== g.player?.heroId && this.rng.chance(0.004)) {
+        const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player?.clan && o.id !== g.player?.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
         if (cand) {
           const wife = h.female ? h : cand, husband = h.female ? cand : h;
           const wc = g.clans[wife.clan], hc = g.clans[husband.clan];
@@ -1301,6 +1324,15 @@ export class Sim {
     const g = this.g;
     if (!h.alive) return;
     if (h.id === g.player?.successor) delete g.player.successor;
+    if (h.governorOf) {
+      const s = g.settlements[h.governorOf];
+      if (s?.governor === h.id) s.governor = null;
+      h.governorOf = null;
+    }
+    if (g.player) {
+      if (g.player.companions) g.player.companions = g.player.companions.filter(id => id !== h.id);
+      for (const [role, id] of Object.entries(g.player.roles || {})) if (id === h.id) g.player.roles[role] = null;
+    }
     if (h.prisonerOf === 'player') g.player.prisonerHeroes = g.player.prisonerHeroes.filter(id=>id!==h.id);
     const captor = g.parties[h.prisonerOf];
     if (captor?.heroPrisoners) captor.heroPrisoners = captor.heroPrisoners.filter(id=>id!==h.id);
@@ -1332,6 +1364,7 @@ export class Sim {
       }
     }
     if (!logged) g.chronicle(Tt('{p1} öldü ({p2}).', { p1: h.name, p2: cause })); // QA-096: always log heirless leader deaths
+    if (!g.player) return;
     if (h.id === g.player.heroId) g.emit('playerDeath', h);
     else if (h.relation >= 20 || h.clan === g.player.clan) g.notify(Tt('{p1} hayatını kaybetti ({p2}).', { p1: h.name, p2: cause }), 'family', { type: 'hero', id: h.id }, h.clan === g.player.clan);
   }
@@ -1352,8 +1385,10 @@ export function shareCasualties(parties, result, side) {
       let pool = held.reduce((a, h) => a + room(h.st), 0), left = Math.min(n || 0, pool);
       for (const h of held) { const r = room(h.st); if (!r) continue; const k = Math.round(left * r / pool); left -= k; pool -= r; take(h, k); }
     };
-    split(c.killed, st => st.count, (h, k) => { h.st.count -= k; lost[h.i].killed += k; });
-    split(c.captured, st => st.count, (h, k) => { h.st.count -= k; });
+    split(c.killed, st => Math.max(0, st.count - (st.wounded || 0)), (h, k) => { h.st.count -= k; lost[h.i].killed += k; });
+    const fit = held.reduce((n,h) => n + h.st.count - (h.st.wounded || 0), 0);
+    split(c.captured, st => Math.max(0, st.count - (st.wounded || 0)), (h, k) => { h.st.count -= k; });
+    if (c.captured > fit) split(c.captured - fit, st => st.count, (h,k) => { h.st.count -= k; });
     split(c.wounded, st => st.count - Math.min(st.wounded, st.count), (h, k) => { h.st.wounded += k; lost[h.i].wounded += k; });
     for (const h of held) { h.st.wounded = Math.min(h.st.wounded, h.st.count); h.st.xp += result.xp?.[side]?.[id] || 0; }
   }

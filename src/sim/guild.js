@@ -20,7 +20,7 @@ export function commissionInfo(g){
   const qty=a.grade+1, ask=def.inputs.map(i=>({...i,n:i.n*qty}));
   const rate=GOODS[out.good].basePrice;
   const pay=Math.round(ask.reduce((n,i)=>n+GOODS[i.good].basePrice*i.n,0)*.85 + 12*qty +
-    (s.market[out.good]<6 ? Math.min(30,rate*.15):0));
+    ((s.market[out.good]??0)<6 ? Math.min(30,rate*.15):0));
   const ok=nearGuild(g,a)&&g.day>=a.next&&ask.every(i=>(g.player.inventory.goods[i.good]||0)>=i.n);
   return {s,qty,out,ask,ok,pay};
 }
@@ -43,10 +43,15 @@ export function exam(g){
   const a=g.player.guild;
   if(!a||a.grade!==1||a.pieces<6)return;
   const code=hash(g.seed,hashStr(a.site),a.attempt||0);
-  const sample=WORKSHOP_INDEX[crafts[code%crafts.length]];
+  const others=crafts.filter(id=>id!==a.craft);
+  const sample=WORKSHOP_INDEX[others[code%others.length]];
   const answer=sample.inputs[0].good;
-  const options=crafts.map(id=>WORKSHOP_INDEX[id].inputs[0].good).filter(x=>x!==answer);
-  const choices=[options[code%5],options[(code+2)%5]];
+  // Tanners and parchment makers both use hides. Draw distinct distractors,
+  // excluding all valid inputs to the sample, even secondary materials.
+  const options=[...new Set(crafts.map(id=>WORKSHOP_INDEX[id].inputs[0].good))]
+    .filter(x=>!sample.inputs.some(i=>i.good===x));
+  const choices=[options.splice(code%options.length,1)[0]];
+  choices.push(options[(code>>>4)%options.length]);
   choices.splice((code>>>8)%3,0,answer);
   return {choices,answer,product:sample.outputs[0].good};
 }

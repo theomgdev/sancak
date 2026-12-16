@@ -7,7 +7,7 @@ import { crimeIn, addCrime } from './livelihood.js';
 import { BOUNTY_AT } from './bounty.js';
 import { SECRETS, secretsOn } from './intrigue.js';
 import { plagued } from './plague.js';
-import { recordDeed } from './annals.js';
+import { freeParty, townOpen, recordDeed } from './annals.js';
 
 export const SHADOW = { gap: 3, seat: 60, contact: 20, days: 14, seal: 240, dues: 145 };
 const text = (tr, en) => locale().startsWith('en') ? en : tr;
@@ -18,13 +18,10 @@ const officer = (s, role) => s.notables?.find(n => n.type === role);
 const shut = s => !!s.siege || (plagued(s) && s.plague.quarantine);
 export const shadowTown = g => {
   const p = playerParty(g);
-  if (!p || g.player.enlisted || playerHero(g)?.prisonerOf) return null;
+  if (!freeParty(g)) return null;
   const s = Object.values(g.settlements).find(a => a.kind === 'town' && atGate(p, a) && officer(a, 'gang'));
   if (!s || shut(s)) return null;
-  const k = g.kingdomOfSettlement(s)?.id;
-  const barred = s.owner !== g.player.clan && (crimeIn(g, s) > 40 || g.atWar(g.playerKingdomId(), k));
-  const pass = g.player.gateTry?.[s.id];
-  return barred && !(pass?.ok && pass.day === g.day) ? null : s;
+  return townOpen(g,s) ? s : null;
 };
 
 function newCircle(g, s, chief) {
@@ -48,7 +45,7 @@ export function shadowInfo(g, s) {
   const open = {
     bread: g.player.gold >= 90 && !!artisan,
     share: income >= 45 && !!merchant && (g.kingdomOfSettlement(s)?.id || s.realmOrigin) != null,
-    contact: !!artisan && c.sway >= SHADOW.contact && !(c.until > g.day) && g.player.gold >= contactFee,
+    contact: !!artisan && (artisan.relation || 0) >= -20 && c.sway >= SHADOW.contact && !(c.until > g.day) && g.player.gold >= contactFee,
     seal: !c.seated && c.sway >= SHADOW.seat && g.player.gold >= SHADOW.seal && (chief.relation || 0) >= 8,
     dues: c.seated && c.chest >= SHADOW.dues && !(c.payAfter > g.day) && !!merchant && (g.kingdomOfSettlement(s)?.id || s.realmOrigin) != null,
     peace: c.seated && c.chest >= 90 && !!merchant && !!artisan,
@@ -101,6 +98,7 @@ export function shadowAct(g, s, id) {
       break;
   }
   c.sway = clamp(c.sway, 0, 100); c.chest = clamp(c.chest, 0, 480);
+  checkSeat(g,s,c);
   c.next = g.day + SHADOW.gap; c.lastVisit = g.day;
   c.last = { day: g.day, id, gold: pl.gold - gold, crime: crimeIn(g, s) - crime, sway: c.sway - prior };
   giveSkillXp(g, id === 'bread' || id === 'peace' ? 'charm' : 'roguery', 28);
@@ -119,11 +117,19 @@ function report(g, sim, s, c) {
   c.report = { day: g.day, security: Math.round(s.security ?? 60), source: source.name, grain: pl.priceMemory[s.id]?.prices?.grain };
   if (c.sent === c.until || !lord?.alive || lord.clan === pl.clan || lord.id === pl.heroId ||
       known[lord.id] || secretsOn(g, lord).length) return;
-  const kinds = Object.keys(SECRETS), kind = kinds[hash(g.seed, hashStr(lord.id), hashStr(s.id)) % kinds.length];
+  if (lord.birthDay != null && g.age(lord) < 18) return;
+  const kinds = Object.keys(SECRETS).filter(k => k !== 'affair' || g.heroes[lord.spouse]?.alive);
+  const kind = kinds[hash(g.seed, hashStr(lord.id), hashStr(s.id)) % kinds.length];
   (pl.secrets ||= []).push({ lord: lord.id, kind, day: g.day, from: 'shadows' });
   known[lord.id] = true; c.sent = c.until; c.letter = { day: g.day, lord: lord.id, kind };
   g.notify(text(source.name + ', ' + lord.name + ' hakkında bir sır gönderdi.', source.name + ' sent a secret about ' + lord.name + '.'),
     'info', { type: 'settlement', id: s.id });
+}
+
+function checkSeat(g, s, c) {
+  if (!c.seated || c.sway >= 30) return;
+  c.seated = false;
+  g.notify(text(s.name + ' meclisindeki yerini yitirdin.', 'You lost your council seat in ' + s.name + '.'), 'info', { type: 'settlement', id:s.id });
 }
 
 export function shadowsDay(g, sim) {
@@ -137,10 +143,7 @@ export function shadowsDay(g, sim) {
     const pressure = (s.security ?? 60) >= 80 || crimeIn(g, s) >= BOUNTY_AT;
     c.chest = clamp(c.chest + (closed ? -8 : pressure ? 5 : 12 + Math.min(10, Math.floor((s.prosperity || 0) / 700))), 0, 480);
     if (g.day - c.lastVisit > 7) c.sway = Math.max(0, c.sway - (pressure ? 2 : 1));
-    if (c.seated && c.sway < 30) {
-      c.seated = false;
-      g.notify(text(s.name + ' meclisindeki yerini yitirdin.', 'You lost your council seat in ' + s.name + '.'), 'info', { type: 'settlement', id });
-    }
+    checkSeat(g,s,c);
     if (!closed && c.until > g.day && c.reportAt <= g.day) {
       report(g, sim, s, c);
       c.reportAt = g.day + 4;

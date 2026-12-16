@@ -25,9 +25,27 @@ export const RELICS = {
 };
 export const word = v => v[LANG === 'en' ? 1 : 0];
 const here = g => g.parties[g.player.partyId];
+// Ledger actions must obey the same restrictions as the settlement gates.
+// A successful disguise lasts for this town and this day only.
+export function freeParty(g) {
+  const p = g.player, q = p && g.parties[p.partyId], h = p && g.heroes[p.heroId];
+  return !!q && !q.prisonerHold && !p.prisonerOf && !h?.prisonerOf && h?.alive !== false &&
+    !p.enlisted && !p.fleet?.island && !g._sailing;
+}
+export function townOpen(g,s) {
+  if (!s || s.siege) return false;
+  const p = g.player;
+  if (s.owner === p.clan) return true;
+  if (s.plague?.quarantine && s.plague.immuneUntil == null) return false;
+  const k = g.kingdomOfSettlement?.(s), pk = g.playerKingdomId?.(), tried = p.gateTry?.[s.id];
+  const id = k?.id || s.realmOrigin;
+  const hostile = id && (p.rebelFrom === id || p.hostileKingdoms?.includes(id) || (pk && g.atWar(pk,id)));
+  return !(hostile || p.crimes?.[id] > 40) || !!(tried?.ok && tried.day === g.day);
+}
 export function workshop(g) {
+  if (!freeParty(g)) return;
   const p = here(g);
-  return g.settlementsNear(p.x,p.y,6,['town']).find(s => !s.siege);
+  if (!p.besieging) return g.settlementsNear(p.x,p.y,6,['town']).find(s => townOpen(g,s));
 }
 export function commission(g, id) {
   const p = g.player;
@@ -50,6 +68,8 @@ export function relicMorale(g) {
 export function succession(g,dead,heir) {
   recordDeed(g, heir.name + ', ' + dead.name + ' ardından sancağı devraldı.',
     heir.name + ' succeeded ' + dead.name + '.', heir.id,'reign');
+  // Older ledgers used a generic 'me' for all tournament points.
+  for (const stop of g.player.circuit?.stops || []) if (stop.points?.me) stop.hero ||= dead.id;
   const r = g.player.relic;
   if (!r || r.lost) return;
   r.bearers++;
@@ -83,14 +103,16 @@ export function recovery(g) {
   if (!s) return null;
   const keeper = g.heroes[g.clans[s.owner]?.leader];
   const price = s.owner === p.clan ? 0 : keeper?.relation >= 25 ? 60 : 200;
-  const local = Math.hypot(pos.x-s.x,pos.y-s.y) < 6;
-  return { s, price, local, cost:local ? price : price+180, ok:!s.siege && (local || g.day-p.relic.history.at(-1).day >= 14) };
+  const local = !!pos && townOpen(g,s) && Math.hypot(pos.x-s.x,pos.y-s.y) < 6;
+  return { s, price, local, cost:local ? price : price+180, ok:freeParty(g) && !s.siege && (local || g.day-p.relic.history.at(-1).day >= 14) };
 }
 export function reclaim(g) {
   const a = recovery(g);
   if (!a?.ok || g.player.gold < a.cost) return false;
   g.player.gold -= a.cost;
-  delete g.player.relic.lost;
+  const r = g.player.relic, last = r.history.at(-1);
+  if (last?.reign && last.reign !== g.player.heroId) r.bearers++;
+  delete r.lost;
   mark(g, a.s.name + ' hazinesinden geri alındı.', 'Recovered from ' + a.s.name + '.');
   return true;
 }

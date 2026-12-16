@@ -41,7 +41,10 @@ function itinerary(g,year) {
   // An opening near the year's end needs the longest winter window available.
   if (offset(route[3])>17) {
     const winter = route.findLastIndex(s=>offset(s)<=17);
-    if (winter>=0) route.push(route.splice(winter,1)[0]);
+    // Moving an early opening behind a very late autumn leg can put
+    // the championship before the qualifying bracket has closed.
+    if (winter>=0 && DAYS_PER_SEASON + offset(route[winter]) - offset(route[3]) > 4)
+      route.push(route.splice(winter,1)[0]);
   }
   return route.map((s,i)=>{
     const start = year*DAYS_PER_YEAR+i*DAYS_PER_SEASON+offset(s);
@@ -52,7 +55,8 @@ function itinerary(g,year) {
 export function standings(g,c=g.player.circuit) {
   const rows = [{id:'me',name:g.heroes[g.player.heroId].name},...c.rivals];
   return rows.map(h=>{
-    const results = c.stops.filter(s=>!s.final && s.points?.[h.id]);
+    const results = c.stops.filter(s=>!s.final && s.points?.[h.id] &&
+      (h.id!=='me' || !s.hero || s.hero===g.player.heroId));
     return { ...h, points:results.reduce((sum,s)=>sum+s.points[h.id],0), starts:results.length };
   }).sort((a,b)=>b.points-a.points || b.starts-a.starts || a.id.localeCompare(b.id,'en'));
 }
@@ -90,7 +94,8 @@ function field(g,c,stop,T,attending) {
 // Record only bouts actually played. The other pairs count towards league
 // points but never towards a player's personal record against a rival.
 export function circuitBout(g,T,opp,won) {
-  if (!T.stop || !opp?.rival || T.stop.champ) return;
+  if (!T.stop || !opp?.rival || T.stop.champ || !g.player.circuit?.stops.includes(T.stop) ||
+      !playerPair(T)?.includes(opp) || meOf(T)?.hero?.id!==g.player.heroId) return;
   const r = g.player.circuit.rivals.find(r=>r.id===opp.id);
   if (!r || r.history[0]?.start===T.stop.start) return;
   r[won?'won':'lost']++;
@@ -103,7 +108,7 @@ export function circuitBout(g,T,opp,won) {
 export function settleCircuit(g,T,withdraw=false) {
   const stop = T.stop, c = g.player.circuit;
   if (!stop || stop.champ || !c?.stops.includes(stop)) return false;
-  if (!T.done && !withdraw) return false;
+  if ((!T.done && !withdraw) || (meOf(T) && meOf(T).hero?.id!==g.player.heroId)) return false;
   const walked = withdraw && playerIn(T) && !T.done;
   if (walked) advance(T,[playerPair(T).find(e=>!e.isMe)]);
   while (!T.done) advance(T);
@@ -118,6 +123,7 @@ export function settleCircuit(g,T,withdraw=false) {
     }
   }
   if (meOf(T) && !walked) {
+    stop.hero = g.player.heroId;
     const before = c.fans;
     c.fans = clamp(c.fans + wins('me')*5 + Math.round((T.favour-45)/6) + (champ.isMe?10:0),0,250);
     stop.support = c.fans-before;
@@ -150,12 +156,17 @@ function missed(g,c) {
 export function circuit(g) {
   let c = g.player.circuit;
   const year = yearOf(g);
-  if (c) missed(g,c);
+  if (c) {
+    // Old saves may have an overlapping qualifier. Resolve it first.
+    const [,,autumn,final]=c.stops;
+    if (final && autumn && autumn.end>final.start) autumn.end=final.start;
+    missed(g,c);
+  }
   if (!c || c.year !== year || !c.stops.length) {
     const stops = itinerary(g,year);
     c = g.player.circuit = {year,stops,rivals:c?.rivals || competitors(g),
-      fans:Math.floor((c?.fans || 0)*.8),titles:c?.titles || 0,
-      last:c?.stops[3]?.champ || null};
+      fans:c?.year===year ? c.fans : Math.floor((c?.fans || 0)*.8),titles:c?.titles || 0,
+      last:c?.year===year ? c.last : (c?.stops[3]?.champ || null)};
     missed(g,c);
   }
   return c;
@@ -187,7 +198,9 @@ export function entered(g,s) {
   return g.player.lastTournament===key || (g.player.arenaEntries?.[key] ?? -1)>g.day;
 }
 export function register(g,T) {
-  if (entered(g,T.s)) return false;
+  if (T.period!==tourneyPeriod(g,T.s) || entered(g,T.s) || meOf(T)?.hero?.id!==g.player.heroId) return false;
+  if (T.stop && (!g.player.circuit?.stops.includes(T.stop) || T.stop.champ ||
+      g.day<T.stop.start || g.day>=T.stop.end)) return false;
   const entries = g.player.arenaEntries ||= {};
   for (const [key,end] of Object.entries(entries)) if (end<=g.day) delete entries[key];
   const key = g.player.lastTournament = T.s.id+':'+T.period;

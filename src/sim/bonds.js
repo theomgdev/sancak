@@ -104,6 +104,7 @@ export function campBond(g, pair, event, fx) {
   if (!records.includes(r)) records.push(r);
   if (fx.sideA || fx.sideB) {
     r.score = Math.max(-100, r.score - 12);
+    if (r.score < 12) delete r.love;
     r.truce = 0;
   } else if (rivals(r)) settle(g, r);
   else r.score = Math.min(100, r.score + (fx.relComp > 0 ? 10 : 5));
@@ -146,7 +147,9 @@ export function bondsDay(g) {
   if (!free(g)) return updateMorale(g);
   const wins = (p.recentWins || 0) > (p.recentLosses || 0);
   const hardship = hungry(g) || (party(g).morale ?? 60) < 35;
+  let departed;
   for (const { r, a, b, rift } of rows) {
+    if (departed === a || departed === b) continue;
     r.days++;
     let delta = rift && !r.truce ? -1 : 1;
     if (hardship) delta -= 2;
@@ -167,7 +170,7 @@ export function bondsDay(g) {
     if (r.warning && --r.warning.left <= 0) {
       const h = g.heroes[r.warning.id];
       leave(g, h, h === a ? b : a);
-      break;
+      departed = h;
     }
   }
   // Only one ultimatum at a time. A loyal, paid and fed company can disagree

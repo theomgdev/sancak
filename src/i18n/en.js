@@ -170,6 +170,7 @@ export default {
   "Önce etrafa bakın": "First, look around",
   "Kayıt yükleniyor…": "Loading save…",
   "Kayıt okunamadı.": "The save could not be read.",
+  "Kayıt silinemedi.": "The save could not be deleted.",
   "Ordugâh kuruldu: çadırlar dikildi, nöbetçiler yerinde, etrafa kazık çakıldı. Yaralar daha çabuk iyileşir.": "Camp is pitched: tents up, sentries posted, stakes driven round. Wounds heal faster.",
   "Kapıları kapat": "Close the gates",
   "Pazar açık kalsın": "Keep the market open",

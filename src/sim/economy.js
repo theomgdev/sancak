@@ -1,6 +1,6 @@
 // Sancak — ownership economy: town workshops and player caravans.
 // Pure functions over the game state; UI lives in src/ui/commerce.js.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
 import { WORKSHOPS, WORKSHOP_INDEX, GOODS, GOOD_IDS } from '../data/goods.js';
 import { CARAVAN } from '../data/troops.js';
 import { RNG, hash, clamp } from '../core/rng.js';
@@ -14,7 +14,7 @@ export function workshopSlots(s) { return clamp(2 + Math.floor((s.prosperity || 
 // Towns open their workshops lazily (old saves and new towns alike). The mix leans on what the
 // town's own villages grow, so a wool valley ends up with weavers and an olive coast with presses.
 export function ensureWorkshops(g, s) {
-  if (s.kind !== 'town' || s.wsInit) return s.workshops || [];
+  if (s.kind !== 'town' || (s.wsInit && Array.isArray(s.workshops))) return s.workshops || [];
   s.wsInit = true;
   s.workshops = s.workshops || [];
   const r = new RNG(hash(s.seed >>> 0, 991));
@@ -22,8 +22,8 @@ export function ensureWorkshops(g, s) {
   for (const vid of s.villages || []) for (const p of g.settlements[vid]?.produces || []) local.add(typeof p === 'string' ? p : p.good);
   const weightOf = w => 1 + w.inputs.filter(i => local.has(i.good)).length * 4;
   const owners = (s.notables || []).filter(n => n.type === 'merchant' || n.type === 'artisan');
-  const n = workshopSlots(s) - (r.chance(0.35) ? 1 : 0);
-  const pool = WORKSHOPS.slice();
+  const n = workshopSlots(s) - (r.chance(0.35) ? 1 : 0) - s.workshops.length;
+  const pool = WORKSHOPS.filter(def => !s.workshops.some(w => w.type === def.id));
   for (let i = 0; i < n && pool.length; i++) {
     const w = r.weighted(pool, weightOf);
     pool.splice(pool.indexOf(w), 1);
@@ -39,17 +39,32 @@ export const IMPORT_PREMIUM = 1.5, WORKSHOP_MARGIN = 0.45;
 export function workshopDay(sim, s, w, apply = false, type = w.type) {
   const def = WORKSHOP_INDEX[type]; if (!def) return { profit: 0, ok: false, short: [] };
   const lv = w.level || 1, short = [];
+  // Sim.price seeds missing goods in old saves. Quotes use a private book,
+  // including for the player's affordability check and AI retooling.
+  const town = apply ? s : { ...s, market: { ...s.market } };
   let cost = 0, value = 0;
   for (const inp of def.inputs) {
-    const need = inp.n * lv, have = Math.min(need, Math.floor(s.market[inp.good] || 0)), miss = need - have;
-    const pr = sim.price(s, inp.good);
-    cost += pr * have + pr * IMPORT_PREMIUM * miss;
-    if (miss > 0) short.push(inp.good);
-    if (apply) s.market[inp.good] = (s.market[inp.good] || 0) - have;
+    for (let i=0; i<inp.n*lv; i++) {
+      const pr = sim.price(town, inp.good);
+      if (!(town.market[inp.good] >= 1)) {
+        short.push(inp.good);
+        cost += pr * IMPORT_PREMIUM * (inp.n*lv-i);
+        break;
+      }
+      cost += pr;
+      town.market[inp.good]--;
+    }
   }
-  for (const out of def.outputs) { value += sim.price(s, out.good) * out.n * lv; if (apply) s.market[out.good] = (s.market[out.good] || 0) + out.n * lv; }
+  // Like a player sale, each additional unit is valued on the fuller shelf.
+  for (const out of def.outputs) {
+    if (town.market[out.good] == null) sim.price(town,out.good);
+    for (let i=0; i<out.n*lv; i++) {
+      town.market[out.good] = (town.market[out.good] || 0) + 1;
+      value += sim.price(town,out.good);
+    }
+  }
   const wsMul = w.owner === 'player' ? (1 + Math.max(0, perkEffects(sim.g).workshopProfit || 0)) : 1;
-  const profit = Math.round((value - cost) * WORKSHOP_MARGIN * wsMul);
+  const profit = Math.round((value - cost) * WORKSHOP_MARGIN * (value>cost ? wsMul : 1));
   if (apply && s.prosperity) s.prosperity += 0.5 * lv; // workshops feed the town
   return { profit, ok: !short.length, short };
 }
@@ -61,7 +76,7 @@ export function aiRetoolWorkshop(sim, s, w) {
     const e = workshopDay(sim, s, { level: 1 }, false, d.id).profit;
     if (e > bp) { bp = e; best = d; }
   }
-  if (best && best.id !== w.type && bp > 0) { w.type = best.id; w.level = 1; w.history = []; }
+  if (best && best.id !== w.type && bp > 0) { w.type = best.id; w.level = 1; resetBooks(w); }
 }
 export function workshopEstimate(sim, s, w, type = w.type) { return workshopDay(sim, s, w, false, type); }
 
@@ -78,29 +93,40 @@ export function workshopPrice(g, s, w) {
   return Math.round(def.cost * (0.85 + 0.35 * (w.level || 1)) * clamp((s.prosperity || 3000) / 4000, 0.7, 1.6));
 }
 export function upgradeCost(g, s, w) { return Math.round(WORKSHOP_INDEX[w.type].cost * 0.45 * (w.level || 1)); }
-export function convertCost(g, s, w, to) { return Math.round(WORKSHOP_INDEX[to].cost * 0.35); }
+export function convertCost(g, s, w, to) {
+  // Replacing a cheap kiln with a silversmith must not create a resale
+  // premium larger than the conversion investment.
+  const delta = workshopPrice(g,s,{type:to,level:1}) - workshopPrice(g,s,w);
+  return Math.max(Math.round(WORKSHOP_INDEX[to].cost * 0.35), Math.ceil(delta * .7));
+}
+
+function resetBooks(w) { w.history=[]; w.lastProfit=0; delete w.idle; }
+function available(g,s,w) {
+  return s?.kind==='town' && g.settlements[s.id]===s && s.workshops?.includes(w) &&
+    !!w && Object.hasOwn(WORKSHOP_INDEX,w.type);
+}
 
 export function buyWorkshop(g, s, w) {
-  if (!w || w.owner === 'player') return { ok: false, why: 'Bu atölye zaten senin.' };
+  if (!available(g,s,w) || w.owner === 'player') return { ok: false, why: 'Bu atölye zaten senin.' };
   const price = workshopPrice(g, s, w);
   if (g.player.gold < price) return { ok: false, why: Tt('{p1} altın gerek.', { p1: price }) };
   if (playerWorkshops(g).length >= maxWorkshops(g)) return { ok: false, why: Tt('Hanedan katmanın en çok {p1} atölyeye yetiyor.', { p1: maxWorkshops(g) }) };
   const seller = (s.notables || []).find(n => n.id === w.owner);
   g.player.gold -= price;
   if (seller) { seller.gold = (seller.gold || 0) + price; seller.relation = (seller.relation || 0) + 2; }
-  w.prevOwner = w.owner; w.owner = 'player'; w.boughtDay = g.day; w.history = [];
+  w.prevOwner = w.owner; w.owner = 'player'; w.boughtDay = g.day; resetBooks(w);
   return { ok: true, price };
 }
 export function sellWorkshop(g, s, w) {
-  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
+  if (!available(g,s,w) || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
   const price = Math.round(workshopPrice(g, s, w) * 0.7);
   const buyer = (s.notables || []).filter(n => n.type === 'merchant' || n.type === 'artisan').sort((a, b) => (b.power || 0) - (a.power || 0))[0];
   g.player.gold += price;
-  w.owner = buyer ? buyer.id : null; w.history = [];
+  w.owner = buyer ? buyer.id : null; resetBooks(w);
   return { ok: true, price };
 }
 export function upgradeWorkshop(g, s, w) {
-  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
+  if (!available(g,s,w) || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
   if ((w.level || 1) >= MAX_WS_LEVEL) return { ok: false, why: 'En üst seviyede.' };
   const c = upgradeCost(g, s, w);
   if (g.player.gold < c) return { ok: false, why: Tt('{p1} altın gerek.', { p1: c }) };
@@ -108,12 +134,12 @@ export function upgradeWorkshop(g, s, w) {
   return { ok: true, price: c };
 }
 export function convertWorkshop(g, s, w, to) {
-  if (!w || w.owner !== 'player') return { ok: false, why: 'Bu atölye senin değil.' };
+  if (!available(g,s,w) || w.owner !== 'player' || !Object.hasOwn(WORKSHOP_INDEX,to)) return { ok: false, why: 'Bu atölye senin değil.' };
   if (to === w.type) return { ok: false, why: 'Zaten bu atölye.' };
   if ((s.workshops || []).some(x => x !== w && x.type === to)) return { ok: false, why: 'Şehirde bu türden bir atölye zaten var.' };
   const c = convertCost(g, s, w, to);
   if (g.player.gold < c) return { ok: false, why: Tt('{p1} altın gerek.', { p1: c }) };
-  g.player.gold -= c; w.type = to; w.level = 1; w.history = [];
+  g.player.gold -= c; w.type = to; w.level = 1; resetBooks(w);
   return { ok: true, price: c };
 }
 
@@ -124,12 +150,25 @@ export const CARAVAN_KINDS = [
 ];
 export function playerCaravans(g) { return Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player'); }
 
+export function canCaptain(g, h) {
+  return !!(h?.alive && !h.isPlayer && !h.prisonerOf && !h.governorOf && !h.caravan &&
+    !h.mission && g.player.companions.includes(h.id));
+}
+export function caravanCaptain(g, p) {
+  const h = p.captain && g.heroes[p.captain];
+  return h?.alive && h.caravan === p.id && !h.isPlayer && !h.prisonerOf ? h : null;
+}
+
 export function launchCaravan(g, sim, s, kindId, leaderId = null) {
-  const kind = CARAVAN_KINDS.find(k => k.id === kindId) || CARAVAN_KINDS[0];
+  const kind = CARAVAN_KINDS.find(k => k.id === kindId);
+  const leader = leaderId ? g.heroes[leaderId] : null;
+  if (!kind || s?.kind!=='town' || g.settlements[s.id]!==s || s.siege || s.plague?.quarantine)
+    return {ok:false,why:locale().startsWith('en')?'The caravan cannot depart.':'Kervan yola çıkamıyor.'};
+  if (leaderId && !canCaptain(g, leader))
+    return {ok:false,why:locale().startsWith('en')?'Choose an available captain.':'Boşta bir kervanbaşı seç.'};
   if (playerCaravans(g).length >= maxCaravans(g)) return { ok: false, why: Tt('Hanedan katmanın en çok {p1} kervana yetiyor.', { p1: maxCaravans(g) }) };
   if (g.player.gold < kind.cost) return { ok: false, why: Tt('{p1} altın gerek.', { p1: kind.cost }) };
   g.player.gold -= kind.cost;
-  const leader = leaderId ? g.heroes[leaderId] : null;
   const name = leader ? Tt('{p1} Kervanı', { p1: leader.name.split(' ')[0] }) : Tt('{p1} Kervanı (senin)', { p1: s.name });
   const spot = g.findDrySpot(s.x, s.y, 1.5, 8);
   const p = g.makeParty('caravan', spot.x, spot.y, { home: s.id, name });
@@ -137,6 +176,7 @@ export function launchCaravan(g, sim, s, kindId, leaderId = null) {
   if (leader) {
     p.leader = null; p.captain = leader.id; leader.caravan = p.id;
     g.player.companions = g.player.companions.filter(id => id !== leader.id);
+    for (const role of Object.keys(g.player.roles || {})) if(g.player.roles[role]===leader.id) g.player.roles[role]=null;
     if (leader.party === g.player.partyId) leader.party = null;
   } else addTroops(p, CARAVAN.master, 1);
   addTroops(p, CARAVAN.guard, kind.guards);
@@ -144,28 +184,55 @@ export function launchCaravan(g, sim, s, kindId, leaderId = null) {
   // initial cargo: cheapest goods here
   let budget = kind.cargo;
   const cheap = GOOD_IDS.map(gid => [gid, sim.price(s, gid) / GOODS[gid].basePrice]).sort((a, b) => a[1] - b[1]).slice(0, 4);
-  for (const [gid] of cheap) {
+  for (const [i,[gid]] of cheap.entries()) {
     const pr = Math.max(1, sim.price(s, gid));
-    const n = Math.min(Math.floor((s.market[gid] || 0) * 0.4), Math.floor(budget / 4 / pr) + 1, 30);
-    if (n > 0) { s.market[gid] -= n; p.cargo[gid] = (p.cargo[gid] || 0) + n; budget -= n * pr; }
+    const n = Math.min(Math.floor((s.market[gid] || 0) * 0.4), Math.floor(budget/pr),
+      Math.max(1, Math.floor(budget / (cheap.length-i) / pr)), 30);
+    for (let j=0; j<n; j++) {
+      const price = j ? Math.max(1, sim.price(s, gid)) : pr;
+      if (price > budget) break;
+      s.market[gid]--;
+      p.cargo[gid] = (p.cargo[gid] || 0) + 1;
+      budget -= price;
+    }
   }
   sim.thinkCaravan(p);
   return { ok: true, party: p };
 }
 
 export function disbandCaravan(g, p) {
+  if (!p || p.kind!=='caravan' || p.owner!=='player' || g.parties[p.id]!==p || p.route?.loaded) return 0;
   const back = Math.round((CARAVAN_KINDS.find(k => k.id === p.caravanKind)?.cost || 4000) * 0.3);
   g.player.gold += back;
   const cap = p.captain && g.heroes[p.captain];
-  if (cap && cap.alive) { cap.caravan = null; if (!g.player.companions.includes(cap.id)) g.player.companions.push(cap.id); cap.party = g.player.partyId; }
+  if (cap?.caravan===p.id) {
+    cap.caravan = null;
+    if (cap.alive && !cap.isPlayer && !cap.prisonerOf && !cap.governorOf && !cap.mission) {
+      if (!g.player.companions.includes(cap.id)) g.player.companions.push(cap.id);
+      cap.party = g.player.partyId;
+    }
+  }
   p.disbanding = true; g.removeParty(p);
   return back;
 }
 
+// Unload commission stock at the current bid for each unit. Automatic routes
+// and the hand-over to a paid order must use the same gross valuation.
+export function depositCargo(sim, s, cargo) {
+  let value = 0;
+  for (const [gid, n] of Object.entries(cargo)) {
+    if (s.market[gid] == null) sim.price(s, gid);
+    for (let i=0; i<n; i++) {
+      s.market[gid] = (s.market[gid] || 0) + 1;
+      value += sim.price(s, gid);
+    }
+  }
+  return value;
+}
+
 // Captain's trade skill sharpens every deal.
 export function caravanProfitMul(g, p) {
-  const cap = p.captain && g.heroes[p.captain];
-  const trade = cap?.skills?.trade || 0;
+  const trade = caravanCaptain(g, p)?.skills?.trade || 0;
   const cvPerk = p.owner === 'player' ? (1 + Math.max(0, perkEffects(g).caravanProfit || 0)) : 1;
   return (p.caravanKind === 'large' ? 1.35 : 1) * (1 + trade / 250) * cvPerk;
 }

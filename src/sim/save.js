@@ -18,7 +18,7 @@ function packStacks(list) {
     const w = t.wounded || 0, x = t.xp || 0;
     if (!w && !x) return [t.id, t.count];
     if (!x) return [t.id, t.count, w];
-    return [t.id, t.count, w, Math.round(x)];
+    return [t.id, t.count, w, x];
   });
 }
 function unpackStacks(list) {
@@ -99,7 +99,8 @@ function unpackHero(h) {
 }
 
 function packParty(p) {
-  const o = {};
+  // AI can re-plan. A player's order must survive closing the browser mid-march.
+  const o = p.kind === 'player' && p.path?.length ? { march:p.path } : {};
   for (const [k, v] of Object.entries(p)) {
     if (k.startsWith('_') || k === 'path') continue;
     if (k === 'x' || k === 'y' || k === 'tx' || k === 'ty' || k === 'heading') { o[k] = r2(v); continue; }
@@ -112,13 +113,12 @@ function packParty(p) {
   return o;
 }
 function unpackParty(p) {
+  const { march, ...fields } = p;
   return {
-    troops: unpackStacks(p.troops),
-    prisoners: unpackStacks(p.prisoners),
     cargo: p.cargo || {},
-    target: null, path: null, modeUntil: 0, army: null, besieging: null, inSettlement: null,
+    target: null, path: march || null, modeUntil: 0, army: null, besieging: null, inSettlement: null,
     name: null, banditType: null, disorganized: 0,
-    ...p,
+    ...fields,
     troops: unpackStacks(p.troops),
     prisoners: unpackStacks(p.prisoners),
   };
@@ -133,7 +133,9 @@ function openDB() {
     if (typeof indexedDB === 'undefined') return rej(new Error('no idb'));
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); res(db); };
+    let blocked = false;
+    r.onblocked = () => { blocked = true; rej(new Error('save store blocked')); };
+    r.onsuccess = () => { const db = r.result; if (blocked) { db.close(); return; } db.onversionchange = () => db.close(); res(db); };
     r.onerror = () => rej(r.error);
   });
 }
@@ -205,12 +207,30 @@ function writeList(l) {
   try { localStorage.setItem(LIST, JSON.stringify(l)); return true; }
   catch { return false; }
 }
-async function idbPut(key, data) { const db = await openDB(); try { await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(data, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
-async function idbGet(key) { const db = await openDB(); try { return await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).get(key); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } finally { db.close(); } }
-async function idbDel(key) { const db = await openDB(); try { await new Promise(res => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = res; tx.onerror = res; }); } finally { db.close(); } }
+async function transaction(mode, operation) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('Save transaction aborted'));
+      const req = operation(tx.objectStore(STORE));
+      if (mode === 'readonly') {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } else tx.oncomplete = () => resolve();
+    });
+  } finally { db.close(); }
+}
+const idbPut = (key, data) => transaction('readwrite', store => store.put(data, key));
+const idbGet = key => transaction('readonly', store => store.get(key));
+const idbDel = key => transaction('readwrite', store => store.delete(key));
 export function newCampaignId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 // the old single slot becomes the first campaign in the list
-async function migrate() {
+let migration;
+function migrate() {
+  return migration ||= migrateSlot().finally(() => { migration = null; });
+}
+async function migrateSlot() {
   let meta = null; try { meta = JSON.parse(localStorage.getItem(META) || 'null'); } catch (e) { }
   if (!meta) return;
   let data = null;
@@ -219,7 +239,12 @@ async function migrate() {
   if (!data) return;
   {
     const id = newCampaignId();
-    try { const o = JSON.parse(data); if (o.player) { o.player.campaignId = id; data = JSON.stringify(o); } } catch (e) { }
+    try {
+      const o = JSON.parse(data);
+      if (!o?.player || typeof o.player !== 'object') return;
+      o.player.campaignId = id;
+      data = JSON.stringify(o);
+    } catch { return; }
     try { await idbPut(slotKey(id), data); } catch (e) { try { localStorage.setItem('sancak.' + slotKey(id), data); } catch (e2) { return; } }
     // Keep the source until both the slot and its menu entry are durable.
     if (!writeList([{ id, name: meta.name || 'Adsız', day: meta.day || 0, at: meta.at || Date.now() }, ...readList()])) {
@@ -238,14 +263,23 @@ export function coalesce(job) {
   let running = null, again = false;
   return () => {
     again = true;
-    return running ||= (async () => {
-      let result;
-      try {
-        while (again) { again = false; result = await job(); }
-        return result;
-      }
-      finally { running = null; }
-    })();
+    if (!running) {
+      // Install the shared promise before invoking the writer. It can throw
+      // synchronously or even request another save from inside the first.
+      let resolve, reject;
+      running = new Promise((ok, fail) => { resolve = ok; reject = fail; });
+      const current = running;
+      (async () => {
+        let result;
+        try {
+          while (again) { again = false; result = await job(); }
+          resolve(result);
+        } catch (error) { reject(error); }
+        finally { running = null; }
+      })();
+      return current;
+    }
+    return running;
   };
 }
 export async function saveGame(g) {
@@ -254,28 +288,43 @@ export async function saveGame(g) {
   const data = serialize(g);
   const h = g.heroes[pl.heroId], c = g.clans[pl.clan];
   const entry = { id: pl.campaignId, name: h?.name || 'Adsız', clan: c?.name || '', day: g.day, at: Date.now(), difficulty: pl.difficulty ?? 1, renown: Math.round(c?.renown || 0), female: !!h?.female };
-  // keep only one copy: a stale one left in the other store would be loaded in place of this one
-  let ok = false;
-  try { await idbPut(slotKey(entry.id), data); ok = true; try { localStorage.removeItem('sancak.' + slotKey(entry.id)); } catch (e) { } }
+  const key = slotKey(entry.id);
+  // Persist the chosen backend. A failed cleanup must never resurrect stale data.
+  try { await idbPut(key, data); entry.store = 'db'; }
   catch (e) {
-    try { localStorage.setItem('sancak.' + slotKey(entry.id), data); ok = true; try { await idbDel(slotKey(entry.id)); } catch (e2) { } }
+    try { localStorage.setItem('sancak.' + key, data); entry.store = 'local'; }
     catch (e2) { console.error('Save failed in both IndexedDB and localStorage:', e, e2); return false; }
   }
-  return ok && writeList([entry, ...readList().filter(x => x.id !== entry.id)]);
+  if (!writeList([entry, ...readList().filter(x => x.id !== entry.id)])) return false;
+  try {
+    if (entry.store === 'db') localStorage.removeItem('sancak.' + key);
+    else await idbDel(key);
+  } catch { /* stale backend is ignored by loadGame */ }
+  return true;
 }
 export async function loadGame(id) {
   await migrate();
-  id ||= readList().sort((a, b) => b.at - a.at)[0]?.id;
+  const list = readList();
+  const entry = id ? list.find(x => x.id === id) : list.sort((a,b) => b.at-a.at)[0];
+  id ||= entry?.id;
   if (!id) return null;
-  let data = null;
-  try { data = await idbGet(slotKey(id)); } catch (e) { }
-  if (!data) try { data = localStorage.getItem('sancak.' + slotKey(id)); } catch (e) { }
+  let data;
+  if (entry?.store !== 'local') try { data = await idbGet(slotKey(id)); } catch {}
+  if (!data && entry?.store !== 'db') try { data = localStorage.getItem('sancak.' + slotKey(id)); } catch {}
   if (!data) return null;
-  try { const g = deserialize(data); if (g.player) g.player.campaignId ||= id; return g; } catch (e) { console.error(e); return null; }
+  try {
+    const o = JSON.parse(data), p = o?.player;
+    if (!p || !o.heroes?.[p.heroId] || !o.parties?.[p.partyId] || !o.clans?.[p.clan] ||
+        !p.inventory || !Number.isFinite(o.seed) || (o.v || 1) > 2) return null;
+    const g = deserialize(o);
+    g.player.campaignId = id;
+    return g;
+  } catch { return null; }
 }
 export function hasSave() { try { return readList().length > 0 || !!localStorage.getItem(META); } catch (e) { return false; } }
 export async function deleteSave(id) {
-  writeList(readList().filter(x => x.id !== id));
+  if (!id || !writeList(readList().filter(x => x.id !== id))) return false;
   try { localStorage.removeItem('sancak.' + slotKey(id)); } catch (e) { }
   try { await idbDel(slotKey(id)); } catch (e) { }
+  return true;
 }

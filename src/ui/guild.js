@@ -26,12 +26,19 @@ export function guildPage(ctx,root,refresh){
     return;
   }
   const j=commissionInfo(g),t=exam(g),v=ballot(g);
+  const needs=j.ask.filter(i=>(p.inventory.goods[i.good]||0)<i.n).map(i=>tx(GOODS[i.good].name));
+  const delay=j.s.plague?.quarantine ? L('Karantina sürüyor.','Under quarantine.')
+    : site!==j.s ? L('Teslimat için bu şehrin kapısına dön.','Return to this town gate to deliver.')
+    : a.next>g.day ? L('Kalan gün ','Days remaining ')+(a.next-g.day)
+    : needs.length ? L('Eksik malzeme · ','Missing materials · ')+needs.join(', ')
+    : L('Teslimata hazır','Ready for delivery');
+  const support=gift=>Math.min(gift?3:1,12-a.favours);
   root.append(el('h3.gold',{},j.s.name,' · ',tx(WORKSHOP_INDEX[a.craft].name),' · ',word(grades[a.grade])),
     el('div.df-card',{},el('div.df-row',{},j.ask.map(i=>[item(i.good),' '+(p.inventory.goods[i.good]||0)+'/'+i.n]),' → ',item(j.out.good),' × '+j.qty),
-      el('p',{},L('Teslimat ','Orders '),a.pieces,' · ',L('Esnaf desteği ','Support '),a.favours,'/12 · ',
-        site!==j.s?L('Şehir kapısına dön','Return to the town gate'):L('Bekleme ','Wait ')+Math.max(0,a.next-g.day)+L(' gün',' days')),
+      el('p',{},L('Teslimat ','Orders '),a.pieces,' · ',L('Esnaf desteği ','Support '),a.favours,'/12 · ',delay),
       el('div.df-row',{},...[false,true].map(gift=>el('button.sk-btn',{disabled:!j.ok,onclick:()=>deliver(g,gift)&&refresh()},
-        gift?L('Bağışla · +3 destek','Donate · +3 support'):L('Teslim et · +1 destek · ','Deliver · +1 support · ')+j.pay+L(' altın',' gold'))))));
+        (gift?L('Bağışla','Donate'):L('Teslim et','Deliver'))+' · +'+support(gift)+L(' destek',' support')+
+        (gift ? L(' · Şehir sadakati',' · Town loyalty') : ' · '+j.pay+L(' altın',' gold')))))));
   if(t)root.append(el('div.df-card',{},el('div.df-row',{},item(t.product),L('Bu eser için hangi malzeme gerek?','Which material makes this piece?')),
     el('div.df-row',{},t.choices.map(id=>el('button.sk-btn',{disabled:a.next>g.day||site!==j.s||site.plague?.quarantine,onclick:()=>{
       if(!prove(g,id))toast(L('Usta iki gün daha çalışmanı istedi.','Study for two more days.'),'war');refresh();
@@ -40,6 +47,8 @@ export function guildPage(ctx,root,refresh){
     el('p',{},L('Sen ','You '),v.support,' · ',v.opponent,' ',v.other),
     el('p.df-note',{},L('Beraberlik rakibe yarar. Şehir sadakati 60 ve kendi dalında atölye birer oy sağlar. Usta tüccar marjını %14, başkan %32 azaltır. Başkanlık 42 gün sürer.',
       'Ties favour your rival. Loyalty of 60 and a workshop in your craft grant one vote each. Masters cut the local spread by 14%, chairs by 32%. A term lasts 42 days.')),
-    a.last?el('p',{},a.last.won?L('Seçimi kazandın','Elected'):L('Seçimi kaybettin','Defeated'),' · ',a.last.support,' / ',a.last.other):null,
+    a.last?el('p',{},L('Son seçim · ','Last election · '),a.last.won?L('Kazandın','Won'):L('Kaybettin','Lost'),' · ',a.last.support,' / ',a.last.other):null,
+    el('p.gold',{},a.chairUntil>g.day?L('Başkanlıktan kalan gün ','Days left as chair ')+(a.chairUntil-g.day)+L(' · Marj indirimi %32',' · Spread reduced by 32%')
+      : L('Usta · Marj indirimi %14','Master · Spread reduced by 14%')),
     el('button.sk-btn',{disabled:!v.ready,onclick:()=>stand(g)&&refresh()},L('Aday ol','Stand for election'),a.ballot>g.day?' · '+(a.ballot-g.day)+L(' gün',' days'):'')));
 }

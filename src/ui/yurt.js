@@ -54,9 +54,12 @@ export function yurtPage(ctx, root, refresh) {
   for (const [id, t] of Object.entries(TRADES)) {
     const a = y.artisans.find(a => a.id === id);
     const held = Math.floor(pl.inventory.goods[t.input] || 0), n = Math.min(held, 8 - (a?.material || 0));
+    const stalled = y.stock[t.output] >= 6 ? say('Ambar dolu. Devam etmek için ürünleri al.', 'Store full. Collect goods to resume.')
+      : !a?.material ? say('Hammadde bekliyor.', 'Waiting for materials.') : '';
     grid.append(card(title(trades[id] + ' · ' + (a?.name || yurtName(g, s, id))),
       note(good(t.input) + ' → ' + good(t.output) + say(' · 4 gün', ' · 4 days')),
-      a ? row(a.material + '/8 · ' + a.days + '/4', btn(say('Malzeme bırak × ', 'Deliver × ') + n,
+      a && stalled ? el('strong.gold',{},stalled) : null,
+      a ? row(say('Malzeme ', 'Materials ') + a.material + '/8 · ' + say('Gün ', 'Day ') + a.days + '/4', btn(say('Malzeme bırak × ', 'Deliver × ') + n,
         () => act('deliver', id), !!why || n <= 0)) : btn(say('Ustayı çağır · ', 'Invite · ') + gold(t.cost),
         () => act('hire', id), !!why || full || pl.gold < t.cost)));
   }

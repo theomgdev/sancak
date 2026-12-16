@@ -156,7 +156,7 @@ export function sarayArt(g, s, h, suspended = false) {
   if(!closed) {
     person(625,210,1.1,true);person(262,217,1.14,true);person(472,206,.92,true);
     if(h?.keeper)person(361,210,.95,true);
-    for(let i=0;i<(h?.last?.guests??5);i++){
+    for(let i=0;i<(h ? h.last?.guests || 0 : 5);i++){
       const y=202+i*4;
       person(i%2?people.int(484,598):people.int(294,385),y,.72+(y-190)*.009);
     }
@@ -179,7 +179,7 @@ export function sarayArt(g, s, h, suspended = false) {
     box(43,0,2,80,ink);poly(ink,33,84,44,70,55,84,55,108,44,120,33,108);
     box(36,85,16,21,gold);box(43,85,2,21,dark);glow(44,95,60);
     carpet(27,265,129,46);
-    if(!closed) { person(191,306,1.67); person(240,301,1.42); }
+    if(!closed && (!h || h.last?.guests)) { person(191,306,1.67); person(240,301,1.42); }
     c.restore();
   }
   if(night)box(0,0,840,320,'#12183d45');

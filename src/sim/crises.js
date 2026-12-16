@@ -4,7 +4,7 @@
 import { clamp, hash, hashStr } from '../core/rng.js';
 import { locale } from '../i18n/index.js';
 import { foodCap } from './fief.js';
-import { recordDeed } from './annals.js';
+import { freeParty, townOpen, recordDeed } from './annals.js';
 
 const L = (tr,en) => locale().startsWith('en') ? en : tr;
 export const CRISES = {
@@ -89,7 +89,7 @@ export function crisisReason(e) {
 }
 
 function report(g,e,opening) {
-  const s=g.settlements[e.towns[0]];
+  const s=townsOf(g,e)[0] || g.settlements[e.towns[0]];
   if (!s) return;
   const text=s.name+' · '+heading(e)+(opening?L(' başladı.', ' began.'):L(' sona erdi.', ' ended.'));
   g.chronicle(text);
@@ -117,10 +117,14 @@ function end(g,k,e) {
 function pulse(g,k,e) {
   const towns=townsOf(g,e);
   if (!k.alive || !towns.length) return end(g,k,e);
-  if (g.day<e.next) return;
   const centre=towns[0];
+  if (g.day>e.end || (e.kind==='drought' && !centre.strain.dry)) return end(g,k,e);
+  if (g.day<e.next) {
+    if (g.day===e.end) end(g,k,e);
+    return;
+  }
   const eased=e.kind==='famine' ? centre.foodStock>=18 && !centre.strain.hunger
-    : e.kind==='drought' ? !centre.strain.dry : e.kind==='crash' ? !centre.strain.loss : false;
+    : e.kind==='crash' && !centre.strain.loss;
   if (eased) return end(g,k,e);
   e.next=g.day+PULSE;
   e.pulses++;
@@ -131,8 +135,8 @@ function pulse(g,k,e) {
     e.local=true;
   }
   for (const s of towns) {
-    const scale=(s.id===e.towns[0] ? 1 : .5)*(e.local ? .5 : 1);
-    const prosperity=n=>{s.prosperity=clamp(s.prosperity-n*scale,500,14000);};
+    const scale=(s===centre ? 1 : .5)*(e.local ? .5 : 1);
+    const prosperity=n=>{s.prosperity=clamp(s.prosperity-n*scale,Math.min(500,s.prosperity),Math.max(14000,s.prosperity));};
     const villages=villagesOf(g,s);
     switch(e.kind) {
       case 'succession': stat(s,'loyalty',-1.5*scale);stat(s,'security',-2*scale);break;
@@ -184,11 +188,11 @@ export function crisesDay(g,sim) {
 export function reliefTerms(g,e) {
   if (!e || !g.player || !g.kingdoms[e.realm]?.alive || g.kingdoms[e.realm].crisis!==e || g.day>=e.end) return null;
   const s=townsOf(g,e)[0], p=g.parties[g.player.partyId];
-  if (!p || !s || g.player.prisonerOf) return null;
+  if (!p || !s || !freeParty(g)) return null;
   const {cost,item,units}=CRISES[e.kind], influence=item==='influence';
   const nearby = Math.hypot(s.x-p.x,s.y-p.y)<=20;
   const have = (influence?g.clans[g.player.clan]?.influence:g.player.inventory.goods[item]) || 0;
-  return {s,nearby,have,canDeliver:nearby && !s.siege && have>=units,canFund:g.player.gold>=cost};
+  return {s,nearby,have,canDeliver:nearby && townOpen(g,s) && have>=units,canFund:g.player.gold>=cost};
 }
 
 export function intervene(g,e,method) {
@@ -207,8 +211,8 @@ export function intervene(g,e,method) {
     if(e.kind==='succession') {stat(town,'security',5*n);stat(town,'loyalty',4*n);}
     if(e.kind==='famine') stock(town,18*n);
     if(e.kind==='migration') {stock(town,8*n);stat(town,'security',4*n);}
-    if(e.kind==='crash') town.prosperity=Math.min(14000,town.prosperity+40*n);
-    if(e.kind==='drought') for(const v of villagesOf(g,town)) v.hearth=Math.min(900,v.hearth+5*n);
+    if(e.kind==='crash') town.prosperity=Math.max(town.prosperity,Math.min(14000,town.prosperity+40*n));
+    if(e.kind==='drought') for(const v of villagesOf(g,town)) v.hearth=Math.max(v.hearth,Math.min(900,v.hearth+5*n));
   }
   const head=g.heroes[g.clans[s.owner]?.leader];
   if(head?.alive && head.clan!==g.player.clan) statRelation(head,method==='deliver'?5:3);

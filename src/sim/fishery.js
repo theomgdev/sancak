@@ -39,6 +39,7 @@ function account(g,town) {
     stock:SHOAL,salt:PANS,day:g.day,cast:-1,rep:0,bonds:[0,0,0],landed:0,selective:0,
     deliveries:0,receipts:0,next:0,
   };
+  if (a.order) a.order={...a.order};
   // Two fish daily while the shoal is healthy, only one below half stock.
   const elapsed=Math.max(0,g.day-a.day), slow=Math.min(elapsed,Math.max(0,SHOAL/2-a.stock));
   a.stock=Math.min(SHOAL,a.stock+slow+(elapsed-slow)*2);
@@ -85,8 +86,19 @@ export function fishery(g,town) {
     light:ready?net(g,a,true):0,haul:ready?net(g,a,false):0,
     families:FAMILIES.map((_,i)=>kin(g,town,i)),
     offers:!a.order && a.next<=g.day ? offers(a):[],
-    canDeliver:!!(a.order && where===a.order.to && (inv[a.order.good]||0)>=a.order.amount),
+    canDeliver:!!(a.order && where===a.order.to && aboard(a.order,inv)),
   };
+}
+
+// Record what was actually aboard at the island. Buying from the mainland
+// buyer upon return is not a delivery. Existing unsigned manifests in old
+// saves remain redeemable with the original inventory requirement.
+function manifest(g,a) {
+  const o=a.order;
+  if (o?.to==='port') o.loaded=Math.min(o.amount,g.player.inventory.goods[o.good]||0);
+}
+function aboard(o,inv) {
+  return (inv[o.good]||0)>=o.amount && (o.loaded??o.amount)>=o.amount;
 }
 
 // Caught fish and bought salt share the ordinary cargo ledger. Blend their
@@ -107,6 +119,7 @@ export function castNet(g,town,mode) {
   const count=net(g,a,mode==='light');
   if (!count) return false;
   load(g,town,'fish',count,0);
+  manifest(g,a);
   a.cast=g.day;
   a.stock-=count;
   a.landed+=count;
@@ -124,6 +137,7 @@ export function buySalt(g,town,n) {
   const a=account(g,town), price=saltPrice(a);
   if (n>a.salt || n>room(g,'salt') || price*n>g.player.gold) return false;
   load(g,town,'salt',n,price);
+  manifest(g,a);
   a.salt-=n;
   save(g,town,a);
   return true;
@@ -137,6 +151,7 @@ export function signOrder(g,town,index) {
   const a=account(g,town), offer=offers(a)[index];
   if (a.order || a.next>g.day || offer.to===where) return false;
   a.order={...offer,due:g.day+DEADLINE};
+  manifest(g,a);
   save(g,town,a);
   return true;
 }
@@ -147,7 +162,7 @@ export function deliverOrder(g,town) {
   const a=account(g,town), o=a.order;
   if (!o || o.to!==where) return false;
   const {family,good,amount,payout}=o, p=g.player, inv=p.inventory.goods;
-  if ((inv[good]||0)<amount) return false;
+  if (!aboard(o,inv)) return false;
   inv[good]-=amount;
   if (!inv[good]) {
     delete inv[good];

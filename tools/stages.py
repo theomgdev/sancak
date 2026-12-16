@@ -359,6 +359,7 @@ if __name__ == "__main__":
     parser.add_argument("--quick", action="store_true", help="Skip frame timing, keep layout checks and screenshots")
     parser.add_argument("--canvas", action="store_true", help="Test battle rendering without WebGL 2")
     args = parser.parse_args()
+    ThreadingHTTPServer.request_queue_size = 128
     handler = partial(Files, directory=str(ROOT))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()

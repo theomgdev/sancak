@@ -11,7 +11,7 @@ import { addTroops, removeTroops, healthyCount, DAYS_PER_YEAR } from './game.js'
 import { playerParty, playerClan, recomputePower } from './player.js';
 import { releaseGovernor } from './fief.js';
 import { veteranTitle } from './veterans.js';
-import { recordDeed } from './annals.js';
+import { recordDeed, freeParty as free } from './annals.js';
 
 export const RISE = {
   battles: 8, companion: 800, days: 7, party: 16, commission: 2000,
@@ -27,7 +27,6 @@ const commander = (g, h) => {
   const p = g.parties[h.party];
   return p?.kind === 'lord' && p.leader === h.id && p.clan === h.clan ? p : null;
 };
-const free = g => !g.player.enlisted && !g.heroes[g.player.heroId]?.prisonerOf && playerParty(g);
 const lacking = (g, price) => denied(`Kesende ${price - g.player.gold} altın eksik.`, `You need ${price - g.player.gold} more gold.`);
 const away = () => denied('Bölüğünün başında olmalısın.', 'You must lead your own company.');
 
@@ -163,8 +162,11 @@ export function grantInfo(g, id, fid) {
   const h = g.heroes[id], c = playerClan(g), k = g.kingdoms[c.kingdom];
   if (!free(g)) return away();
   const p = commander(g, h);
-  if (!mine(g, h) || h.rise?.rank !== 'commander' || !p || h.prisonerOf || p.besieging || p.army)
+  if (!mine(g, h) || h.rise?.rank !== 'commander' || !p || h.prisonerOf || p.besieging || p.army ||
+      Object.values(g.parties).some(q => q.army === p.id))
     return denied('Kumandan hür ve ordudan ayrı olmalı.', 'The commander must be free and outside a host or siege.');
+  if (p.unpaid || !healthyCount(p))
+    return denied('Önce bölüğün ücretini ve sağlığını gözet.', 'The company must be paid and have fit soldiers.');
   if (h.rise.service < RISE.service) return denied(`${RISE.service - h.rise.service} gün daha birliğine kumanda etmeli.`, `Needs ${RISE.service - h.rise.service} more days in command.`);
   if (!k?.alive || k.ruler !== c.id || p.kingdom !== k.id) return denied('Beratı yalnız hükümdar verir.', 'Only the ruler may grant a fief.');
   const s = grantFiefs(g).find(s => s.id === fid);
@@ -209,13 +211,21 @@ export function riseDaily(g) {
       continue;
     }
     if (p.kingdom !== c.kingdom) {
+      // Release the old realm's parties before changing allegiance. Otherwise
+      // they keep marching behind a foreign commander, even during a siege.
+      for (const q of Object.values(g.parties)) if (q.army === p.id) {
+        q.army = q.follow = q.target = q.path = q.besieging = null;
+        q.mode = 'idle';
+      }
+      if (p.army === g.player.partyId) g.player.army = (g.player.army || []).filter(id => id !== p.id);
       p.kingdom = c.kingdom; p.army = p.follow = p.target = p.path = null; p.mode = 'idle';
       const s = g.settlements[p.besieging];
       if (s?.siege?.by === p.id) s.siege = null;
       p.besieging = null;
     }
     if (h.rise.lastDuty !== g.day) {
-      if (healthyCount(p) > 0 && !p.unpaid) h.rise.service++;
+      if (g.kingdoms[c.kingdom]?.alive && !c.mercenary && !g.player.mercenaryOf && healthyCount(p) > 0 && !p.unpaid)
+        h.rise.service = (h.rise.service || 0) + 1;
       h.rise.lastDuty = g.day;
     }
   }

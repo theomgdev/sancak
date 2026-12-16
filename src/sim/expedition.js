@@ -1,4 +1,4 @@
-import { recordDeed, word } from './annals.js';
+import { recordDeed, word, freeParty } from './annals.js';
 import { addRenown } from './player.js';
 import { foodCap, ensureFief, queueBuilding, rush, rushCost } from './fief.js';
 
@@ -37,9 +37,10 @@ export function expeditionDay(g){
     return;
   }
   const base=g.settlements[a.base], target=g.settlements[a.target];
+  // Relief and the end of the campaign can arrive in the same daily tick.
+  if(a.danger && a.aid && base && !base.siege && realm(g,base)===a.realm)a.saved=true;
   if(current(g,a)){
     if(base.siege)a.danger=true;
-    if(a.danger && !base.siege && a.aid)a.saved=true;
     return;
   }
   const success=realm(g,target)===a.realm && realm(g,base)===a.realm;
@@ -66,7 +67,7 @@ export function campaignWin(g,q){
 }
 export function support(g,action){
   const p=g.player,a=p.expedition;
-  if(!current(g,a))return false;
+  if(!current(g,a)||!freeParty(g))return false;
   if(action==='join' && !a.joined){a.joined=true;return true;}
   if(!a.joined)return false;
   const s=g.settlements[a.base], near=distance(s,g.parties[p.partyId])<6;
@@ -97,7 +98,8 @@ export const holdings=g=>g.clans[g.player.clan].fiefs.map(id=>g.settlements[id])
 export function agents(g){
   const p=g.player;
   return g.clans[p.clan].members.map(id=>g.heroes[id]).filter(h=>h?.alive && !h.isPlayer && !h.prisonerOf &&
-    h.clan===p.clan && g.age(h)>=16 && (!h.party || h.party===p.partyId) && !Object.values(p.roles||{}).includes(h.id));
+    !h.caravan && !h.mission && h.id!==p.heroId && h.clan===p.clan && g.age(h)>=16 &&
+    (!h.party || h.party===p.partyId) && !Object.values(p.roles||{}).includes(h.id));
 }
 export function appoint(g,site,post,who,limit){
   const s=holdings(g).find(s=>s.id===site);
@@ -120,9 +122,12 @@ export function writsDay(g){
     ensureFief(s);
     s.lastReview=g.day;w.next=g.day+7;
     const [,,routine,building]=POSTS[w.post];
-    s.daily=s.loyalty<35?'festival':routine;
+    const unrest=s.loyalty<35;
+    s.daily=unrest?'festival':s.kind==='castle' && routine==='housing'?'drills':routine;
     s.tax=s.loyalty<45?'low':w.post==='purse'&&s.loyalty>75?'high':'normal';
-    if(!s.build.queue.length)queueBuilding(s,s.kind==='castle' && ['forum','market'].includes(building)?'kilns':building);
+    // A new project would immediately suppress the emergency festival.
+    // Keep any projects already chosen by the player.
+    if(!unrest && !s.build.queue.length)queueBuilding(s,s.kind==='castle' && ['forum','market'].includes(building)?'kilns':building);
     const cost=rushCost(s);
     let spent=0;
     if(cost>0 && cost<=w.limit && cost<=g.player.gold-500)spent=rush(g,s)||0;

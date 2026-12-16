@@ -1,4 +1,6 @@
 import { t as Tt } from '../i18n/index.js';
+import { xpForLevel } from '../data/skills.js';
+import { freeParty } from './annals.js';
 import { DAYS_PER_SEASON, addTroops } from './game.js';
 import { playerClan, playerHero, changeRelation, addRenown, heirsOf } from './player.js';
 
@@ -27,6 +29,16 @@ function lineage(g, h) {
 export function mayWed(g, a, b) {
   if (!eligibleMatch(g, a) || !b?.alive || g.heroes[b.id] !== b || b.spouse || b.prisonerOf ||
       !!a.female === !!b.female || g.age(b) < 18 || b.clan === a.clan || !g.clans[b.clan]) return false;
+  const c = g.clans[b.clan];
+  if (!freeParty(g) || !c.members.includes(b.id) || b.governorOf || b.caravan || b.companionOf) return false;
+  // A direct proposal must leave a living household behind, just like an arranged match.
+  if (c.leader === b.id && !c.members.some(id => id !== b.id && g.heroes[id]?.alive && g.heroes[id].clan === c.id)) return false;
+  if (b.party) {
+    const p = g.parties[b.party], home = g.settlements[p?.home];
+    if (!p || p.kind !== 'lord' || p.leader !== b.id || p.army || p.besieging || p.target?.type === 'party' ||
+        p.prisoners?.some(t => t.count > 0) || p.heroPrisoners?.some(id => g.heroes[id]?.prisonerOf === p.id) ||
+        home?.owner !== c.id || !home.garrison || Object.values(g.parties).some(q => q.army === p.id)) return false;
+  }
   const kin = lineage(g, a);
   return ![...lineage(g, b)].some(id => kin.has(id));
 }
@@ -34,13 +46,9 @@ export function mayWed(g, a, b) {
 // The bride's or groom's family contributes a chest out of its treasury.
 // Recompute terms on acceptance. A suitor cannot take a clan, post or army away.
 export function matchTerms(g, a, b) {
-  if (!mayWed(g, a, b) || b.governorOf || b.caravan || b.companionOf ||
-      Math.abs(g.age(a) - g.age(b)) > 18) return null;
+  if (!mayWed(g, a, b) || Math.abs(g.age(a) - g.age(b)) > 18) return null;
   const c = g.clans[b.clan], head = g.heroes[c.leader], mine = playerClan(g);
-  const p = g.parties[b.party];
-  if (b.party && (!p || p.kind !== 'lord' || p.leader !== b.id || p.army || p.besieging || p.target?.type === 'party' ||
-      g.settlements[p.home]?.owner !== c.id || !g.settlements[p.home].garrison)) return null;
-  if (!head?.alive || head === b || !c.members.includes(b.id) || !c.kingdom || g.atWar(c.kingdom, mine.kingdom) ||
+  if (!head?.alive || head === b || !g.kingdoms[c.kingdom]?.alive || g.atWar(c.kingdom, mine.kingdom) ||
       g.player.hostileKingdoms?.includes(c.kingdom) || g.player.rebelFrom === c.kingdom ||
       head.relation < -5 || b.relation < -5 || c.tier > mine.tier + 2) return null;
   const fee = Math.round(900 + c.tier * 450 - Math.min(400, (head.relation || 0) * 5 + mine.renown * .12));
@@ -49,7 +57,7 @@ export function matchTerms(g, a, b) {
 }
 
 export function suitors(g, a) {
-  if (!eligibleMatch(g, a)) return [];
+  if (!eligibleMatch(g, a) || !freeParty(g)) return [];
   const pp = g.parties[g.player.partyId];
   return Object.values(g.heroes).filter(h => !h.spouse && !!a.female !== !!h.female)
     .map(h => ({ h, terms: matchTerms(g, a, h) })).filter(x => x.terms)
@@ -126,13 +134,18 @@ export function educationDay(g) {
   for (const id of c.members) {
     const h = g.heroes[id], ed = h?.education;
     if (!ed || !h.alive || ed.next > g.day || h.isPlayer) continue;
-    if (h.prisonerOf) { ed.next++; continue; }
+    if (h.prisonerOf) { ed.next = g.day + 1; continue; }
     const course = SCHOOLS[ed.school];
+    if (!Object.hasOwn(SCHOOLS, ed.school)) { delete h.education; continue; }
     for (const skill of course.skills) {
       const old = h.skills[skill] || 0;
       h.skills[skill] = Math.max(old, Math.min(90, old + 3));
+      if (h.skillXp && h.skills[skill] > old) {
+        const progress = Math.max(0, (h.skillXp[skill] || 0) - xpForLevel(old));
+        h.skillXp[skill] = xpForLevel(h.skills[skill]) + progress;
+      }
     }
-    ed.next += DAYS_PER_SEASON;
+    ed.next = g.day + DAYS_PER_SEASON;
     if (--ed.left === 0) {
       h.lessons = (h.lessons || 0) + 1;
       delete h.education;

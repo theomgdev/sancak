@@ -32,8 +32,14 @@ def verify(browser, url, lang, width, height, legacy):
         }""",legacy)
         page.wait_for_timeout(260)
     names=page.locator('.df-side button[data-key]').evaluate_all('nodes=>nodes.map(b=>b.dataset.key)')
+    expected = {'annals','rise','bonds','houses','relic','ambitions','shadows','yurt','crises',
+                'maritime','saray','circuit','guild','endowment','merchant','corps','expedition',
+                'pacts','writs','civilians'}
+    assert len(names) == len(set(names)) and expected.issubset(names), names
     for key in names:
         page.locator(f'.df-side [data-key="{key}"]').click()
+        page.wait_for_function("""key=>document.querySelector('.df-side [aria-pressed=true]')?.dataset.key===key
+                                && !!document.querySelector('.df-page > *')""", arg=key)
         issues=page.evaluate("""()=>{
           const page=document.querySelector('.df-page');
           return [page,...page.querySelectorAll('button,select,.df-row,.df-grid,.df-card')].filter(n=>n.scrollWidth>n.clientWidth+3 && n.clientWidth>0).map(n=>[n.className,n.scrollWidth,n.clientWidth]);

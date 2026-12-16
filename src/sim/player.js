@@ -209,7 +209,7 @@ export function itemPrice(g, s, id, buying) {
   return Math.max(1, Math.min(sell, Math.floor(buy * HOUSE_MARGIN))); // same rule as the market stalls
 }
 export function addItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (e) e.count += n; else inv.push({ id, count: n }); }
-export function removeItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (!e) return false; e.count -= n; if (e.count <= 0) inv.splice(inv.indexOf(e), 1); return true; }
+export function removeItem(g, id, n = 1) { const inv = g.player.inventory.items; const e = inv.find(x => x.id === id); if (!e || !Number.isSafeInteger(n) || n < 1 || e.count < n) return false; e.count -= n; if (e.count <= 0) inv.splice(inv.indexOf(e), 1); return true; }
 export function buyItem(g, s, id) {
   const shop = shopFor(g, s); const e = shop.stock.find(x => x.id === id); if (!e || e.count < 1) return false;
   const pr = itemPrice(g, s, id, true); if (g.player.gold < pr) return false;
@@ -295,6 +295,7 @@ export function upgradeable(p, st) {
 }
 export function dismiss(g, id, n, prisoner = false) {
   const p = playerParty(g);
+  if (!Number.isSafeInteger(n) || n < 1) return;
   if (prisoner) { const st = p.prisoners.find(t => t.id === id); if (!st) return; st.count -= n; if (st.count <= 0) p.prisoners.splice(p.prisoners.indexOf(st), 1); }
   else removeTroops(p, id, n);
 }
@@ -339,9 +340,12 @@ export function wanderersIn(g, s) {
   return out;
 }
 export function hireCompanion(g, h) {
-  if (g.player.gold < h.hireCost) return false;
+  if (!h?.alive || !h.wanderer || h.companionOf || h.isPlayer || h.prisonerOf || h.mission ||
+      h.governorOf || h.caravan || g.player.companions.includes(h.id) ||
+      !Number.isFinite(h.hireCost) || g.player.gold < h.hireCost) return false;
+  h.location = null;
   g.player.gold -= h.hireCost; h.companionOf = g.player.clan; h.clan = g.player.clan; h.isLord = true;
-  g.player.companions.push(h.id); playerClan(g).members.push(h.id); h.relation = 10; h.party = g.player.partyId;
+  g.player.companions.push(h.id); if (!playerClan(g).members.includes(h.id)) playerClan(g).members.push(h.id); h.relation = 10; h.party = g.player.partyId;
   return true;
 }
 
@@ -472,7 +476,7 @@ export function playerDaily(g, sim) {
   p.morale += Math.sign(mt - p.morale) * Math.min(Math.abs(mt - p.morale), 6);
   pl.recentWins = Math.max(0, (pl.recentWins || 0) - 0.15); pl.recentLosses = Math.max(0, (pl.recentLosses || 0) - 0.15);
   if (p.morale < 20 && troopCount(p) > 5) {
-    const n = Math.ceil(troopCount(p) * 0.04); for (let i = 0; i < n; i++) { const t = p.troops[Math.floor(Math.random() * p.troops.length)]; if (t) removeTroops(p, t.id, 1); }
+    const n = Math.ceil(troopCount(p) * 0.04); for (let i = 0; i < n; i++) { const t = p.troops[g.simRng.int(0, p.troops.length - 1)]; if (t) removeTroops(p, t.id, 1); }
     g.notify(Tt('Moral çöktü: {p1} asker gece karanlığında firar etti.', { p1: n }), 'war');
   }
   // healing (surgeon = player or role)
@@ -501,8 +505,8 @@ export function playerDaily(g, sim) {
   if (c && c.kingdom && !pl.mercenaryOf && ef.influence) c.influence = (c.influence || 0) + Math.max(0.1, ef.influence * 4);
   // food warnings
   const food = FOOD_IDS.reduce((a, f) => a + (pl.inventory.goods[f] || 0), 0);
-  const perDay = (troopCount(p) + 1) * 0.05;
-  if (food / perDay < 2 && food > 0) g.notify(Tt('Erzak azalıyor: yaklaşık {p1} günlük yiyecek kaldı.', { p1: Math.floor(food / perDay) }), 'war');
+  const daysRemaining = foodDays(g);
+  if (daysRemaining < 2 && food > 0) g.notify(Tt('Erzak azalıyor: yaklaşık {p1} günlük yiyecek kaldı.', { p1: Math.floor(daysRemaining) }), 'war');
   if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
   // quests expiring
   for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
@@ -522,13 +526,19 @@ export function foodDaysText(fd) {
   const n = fd >= 99 ? '99+' : fd < 10 ? (Math.floor(fd * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }) : String(Math.floor(fd));
   return T('{n} gün', { n });
 }
-export function foodDays(g) {
-  const p = playerParty(g); const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0), 0);
+// The clock, HUD and shortage warnings must use the same ration calculation.
+export function dailyRations(g, p = playerParty(g)) {
   const prisoners = p.prisoners.reduce((a, t) => a + t.count, 0);
+  const mouths = troopCount(p) + 1 + (prisoners + (g.player.settlers?.n || 0)) * 0.5;
   const ef = perkEffects(g);
   const qmSave = Math.min(0.25, roleSkill(g, 'quartermaster', 'steward') / 1000);
   const foodMul = Math.max(0.4, (1 - (g.player.foodSave || 0)) * (1 - qmSave) * Math.max(0.5, 1 + (ef.foodUse || 0)));
-  return food / Math.max(0.05, (troopCount(p) + 1 + prisoners * 0.5) * 0.05 * foodMul * foodFactor(g, p, biomeHere(g, p)));
+  return mouths * 0.05 * foodMul * foodFactor(g, p, biomeHere(g, p));
+}
+export function foodDays(g) {
+  const p = playerParty(g);
+  const food = FOOD_IDS.reduce((a, f) => a + (g.player.inventory.goods[f] || 0) * GOODS[f].foodValue, 0);
+  return Math.max(0, food - (p.foodAcc || 0)) / dailyRations(g, p);
 }
 
 // ---------------- succession -----------------
@@ -561,6 +571,16 @@ export function succeed(g, sim, heir) {
   for (const r of Object.keys(g.player.roles || {})) if (g.player.roles[r] === heir.id || g.player.roles[r] === dead?.id) g.player.roles[r] = null;
   if (heir.governorOf) { const s = g.settlements[heir.governorOf]; if (s && s.governor === heir.id) s.governor = null; heir.governorOf = null; }
   if (heir.party && heir.party !== p.id) { const hp = g.parties[heir.party]; if (hp && hp.leader === heir.id) sim?.disband?.(hp); }
+  if (heir.caravan) {
+    const caravan = g.parties[heir.caravan];
+    if (caravan?.captain === heir.id) caravan.captain = null;
+    heir.caravan = null;
+  }
+  if (heir.mission) {
+    g.player.missions = (g.player.missions || []).filter(m => m.comp !== heir.id);
+    heir.mission = false;
+  }
+  heir.location = null;
   heir.companionOf = null; heir.party = p.id;
   // make them a full player character: everything they know becomes trainable
   heir.isPlayer = true; if (dead) dead.isPlayer = false;

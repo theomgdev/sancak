@@ -486,7 +486,13 @@ function fenceLoop(b, P, cx, cz, r, ground, n = 12) {
 }
 function tent(b, P, x, z, gy, r, color, ang = 0, ridge = false) {
   b.setRect(ATLAS.cloth).setColor(color);
-  if (!ridge) { b.cone(x, gy - 0.05, z, r, r * 1.5, 7, 1.5, ang, true); b.setRect(null).setColor(L('#3a2a1a')); b.box(x, gy + r * 1.45, z, 0.03, 0.25, 0.03); return gy + r * 1.7; }
+  if (!ridge) {
+    const peak = gy - .05 + r * 1.5;
+    b.cone(x, gy - .05, z, r, r * 1.5, 7, 1.5, ang, true);
+    b.setRect(null).setColor(L('#3a2a1a'));
+    b.box(x, peak - .035, z, .03, .285, .03);
+    return peak + .25;
+  }
   b.push().translate(x, gy - 0.05, z).rotateY(ang);
   b.gable(0, 0, 0, r * 2.2, r * 1.6, r * 1.1, 0.0, 1.5);
   b.pop();
@@ -1217,12 +1223,33 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
     for(let i=0;i<20;i++){
       const a=i*TAU/20, r=radius+3.8;
       const x=Math.cos(a)*r,z=Math.sin(a)*r;
-      const sites=[[x,z],[x-1.45,z+.3],[x+1.45,z+.3],[x,z+1.18]];
-      if(sites.some(([u,v])=>unbuildable(u,v)||Math.abs(ground(u,v)-ground(x,z))>.42))continue;
-      for(const [j,[u,v]] of sites.slice(0,3).entries()){
-        tent(b,P,u,v,ground(u,v),j ? .53 : .82,L(j?'#b38050':'#ebddbd'),-a);
+      // Check the edges too: a dry centre does not keep a skirt off the
+      // river, and a haystack can stand in this same outer ring.
+      const sites=[[x,z,.82],[x-1.55,z+.3,.53],[x+1.55,z+.3,.53],[x,z+1.82,1.08]];
+      const beds=[];
+      for(const [u,v,radius] of sites){
+        if(!free(u,v,radius+.08)) break;
+        const points=[[u,v]];
+        for(let k=0;k<12;k++){
+          const t=k*TAU/12;
+          points.push([u+(radius+.06)*Math.cos(t),v+(radius+.06)*Math.sin(t)]);
+        }
+        if(points.some(([px,pz])=>unbuildable(px,pz))) break;
+        const heights=points.map(([px,pz])=>ground(px,pz));
+        const hi=Math.max(...heights), lo=Math.min(...heights);
+        if(hi-lo>.42 || Math.abs(hi-ground(x,z))>.5) break;
+        beds.push({u,v,radius,lo,hi});
       }
-      campfire(b,P,x,z+1.18,ground(x,z+1.18),out);
+      if(beds.length!==sites.length)continue;
+      for(const [j,{u,v,radius,lo,hi}] of beds.entries()){
+        // Packed earth fills the gap under the downslope hem.
+        if(hi-lo>.03){
+          b.setRect(ATLAS.stone).setColor(mulColor(P.stone,.78));
+          b.cylinder(u,lo-.1,v,radius+.06,radius+.03,hi-lo+.11,12,true);
+        }
+        if(j===3) campfire(b,P,u,v,hi+.01,out);
+        else tent(b,P,u,v,hi+.04,radius,L(j?'#b38050':'#ebddbd'),-a);
+      }
       break;
     }
   }
@@ -1266,7 +1293,13 @@ export function* settlementGen(desc, heightFn, hs = HEIGHT_SCALE) {
           b.box(0,.22,0,1.98,1.45,1.98);
           b.setRect(ATLAS.wood).setColor(P.wood);b.box(0,.26,1,.52,1.08,.06);
           for(const a of [-.71,.71])b.box(a,.86,1,.23,.42,.06);
-          if(kind==='kitchen')out.smoke(x+.75,hi+2.2,z-.75);
+          if(kind==='kitchen'){
+            // A flue above the dome, with the smoke attached to its lip.
+            b.setRect(ATLAS.stone).setColor(P.stone);
+            b.box(.75,1.69,-.75,.25,1,.25);
+            b.box(.75,2.66,-.75,.32,.09,.32);
+            out.smoke(x+.75,hi+.09+2.75,z-.75);
+          }
         }
         b.setRect(ATLAS.copper).setColor(L(roof));
         b.cylinder(0,1.62,0,1.36,1.36,.16,12,true);b.dome(0,1.78,0,1.2,12,4,1.4,.82);

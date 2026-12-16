@@ -4,6 +4,7 @@ import { circuit, standings, qualified, entered, fanBonus, FINAL_GOLD, FINAL_REN
 import { DAYS_PER_SEASON, START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
 import { disciplineFor } from '../sim/tourney.js';
 import { faceOf } from './tournament.js';
+import { freeParty, townOpen } from '../sim/annals.js';
 
 const L = (tr,en) => locale().startsWith('en')?en:tr;
 const days = n => L(n+' gün',n+(n===1?' day':' days'));
@@ -22,8 +23,8 @@ function itinerary(ctx,c) {
     const details = el('div',{},el('strong',{},town.name,stop.final ? L(' · Büyük final',' · Championship') : ''),
       el('div.df-note',{},t(disciplineFor(town).name)));
     if (stop.champ) {
-      details.append(el('div',{},L('Galip · ','Winner · '),stop.champ),
-        stop.points?.me?el('strong.pos',{},pts(stop.points.me)):el('span',{},''));
+      details.append(el('div',{},L('Galip · ','Winner · '),stop.champ));
+      if (stop.points?.me) details.append(el('strong.pos',{},stop.hero && stop.hero!==g.player.heroId ? (g.heroes[stop.hero]?.name||'—')+' · ' : '',pts(stop.points.me)));
     } else if (stop.final && ready && !qualified(g,c)) {
       details.append(el('span.df-note',{},L('İlk dörde giremedin.', 'You missed the top four.')));
     } else {
@@ -33,12 +34,13 @@ function itinerary(ctx,c) {
       details.append(el(now?'strong.pos':'span',{},status));
       if (stop.final && ready) details.append(el('div.pos',{},L('Finale kaldın!', 'You qualified!')));
       const actions = el('div.df-row');
-      if (ctx.goTo && !pp.inSettlement && !pp.besieging && !g.player.prisonerOf && !g.player.enlisted)
+      if (ctx.goTo && freeParty(g) && !pp.inSettlement && !pp.besieging)
         actions.append(el('button.sk-btn.small',{onclick:()=>{ closeAllPanels(); ctx.goTo(town); }},L('Yola çık','Ride there')));
       if (ctx.focusMap) actions.append(el('button.sk-btn.small',{onclick:()=>{ closeAllPanels(); ctx.focusMap(town.x,town.y); }},L('Haritada gör','Show on map')));
       details.append(actions);
-      if (town.siege || g.atWar(g.playerKingdomId(),g.kingdomOfSettlement(town)))
-        details.append(el('small.neg',{},town.siege?L('Kuşatma altında', 'Under siege'):L('Düşman toprağı', 'Enemy territory')));
+      if (!townOpen(g,town))
+        details.append(el('small.neg',{},town.siege?L('Kuşatma altında', 'Under siege'):
+          town.plague?.quarantine ? L('Karantina altında','Quarantined') : L('Kapılar sana kapalı','Gates closed to you')));
     }
     row.append(details);
     route.append(row);

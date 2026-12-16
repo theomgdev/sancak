@@ -6,7 +6,7 @@ import { TROOPS } from '../data/troops.js';
 import { locale } from '../i18n/index.js';
 import { removeTroops } from './game.js';
 import { veteranTitle } from './veterans.js';
-import { recordDeed } from './annals.js';
+import { freeParty, recordDeed } from './annals.js';
 
 const say = (tr, en) => locale().startsWith('en') ? en : tr;
 export const HOME_COST = 950;
@@ -19,8 +19,7 @@ export const yurtSize = y => y.veterans.length + y.families.length + y.artisans.
 export const yurtCapacity = y => 3 * y.level;
 export const yurtSite = g => g.settlements[g.player.yurt?.site];
 const party = g => g.parties[g.player.partyId];
-const free = g => party(g) && !party(g).prisonerHold && !party(g).besieging && !g.player.enlisted &&
-  !g.heroes[g.player.heroId]?.prisonerOf;
+const free = g => freeParty(g) && !party(g).besieging;
 const near = (g, s) => party(g)?.inSettlement === s.id || Math.hypot(party(g)?.x - s.x, party(g)?.y - s.y) <= 8;
 
 export function yurtBlock(g, s, local = true) {
@@ -29,6 +28,8 @@ export function yurtBlock(g, s, local = true) {
   const k = g.kingdomOfSettlement(s)?.id;
   if (k && (g.atWar(g.playerKingdomId(), k) || g.player.hostileKingdoms?.includes(k) || g.player.rebelFrom === k))
     return say('Savaş yüzünden yurtla bağın kesildi.', 'War has cut the homestead off.');
+  if (local && s.owner !== g.player.clan && g.player.crimes?.[k || s.realmOrigin] > 50)
+    return say('Köylüler seni yurda sokmuyor.', 'The villagers refuse you entry.');
   if (local && (!free(g) || !near(g, s))) return say('İşleri görmek için yurda dön.', 'Return home to manage the household.');
   return '';
 }

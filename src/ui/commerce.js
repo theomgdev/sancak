@@ -7,6 +7,7 @@ import {
   ensureWorkshops, workshopEstimate, workshopPrice, upgradeCost, convertCost, buyWorkshop, sellWorkshop,
   upgradeWorkshop, convertWorkshop, playerWorkshops, maxWorkshops, MAX_WS_LEVEL,
   CARAVAN_KINDS, playerCaravans, maxCaravans, launchCaravan, disbandCaravan, caravanProfitMul, recentIncome,
+  canCaptain, caravanCaptain,
 } from '../sim/economy.js';
 import { troopCount } from '../sim/game.js';
 
@@ -54,7 +55,7 @@ export function openWorkshops(ctx, s, onChange) {
         el('div.sk-ws__main', {},
           el('div.sk-ws__name', {}, def.name, el('span.sk-ws__lv', {}, ' ' + '✦'.repeat(w.level || 1) + '✧'.repeat(MAX_WS_LEVEL - (w.level || 1)))),
           el('div.sk-ws__desc', {}, def.desc),
-          el('div.sk-ws__flow', {}, el('span', {}, goodsLine(def.inputs)), el('span.arr', {}, ' ⟶ '), el('span', {}, goodsLine(def.outputs)), el('span.muted', {}, (' ' + Tt('(×{p1}/gün)', { p1: (w.level || 1) * 2 })))),
+          el('div.sk-ws__flow', {}, el('span', {}, goodsLine(def.inputs)), el('span.arr', {}, ' ⟶ '), el('span', {}, goodsLine(def.outputs)), el('span.muted', {}, (' ' + Tt('(×{p1}/gün)', { p1: w.level || 1 })))),
           el('div.sk-ws__row', {}, owner(w),
             el('span', { class: 'sk-ws__est ' + (est.profit >= 0 ? 'pos' : 'neg') }, Tt('Tahmini: {p1}{p2}/gün', { p1: est.profit >= 0 ? '+' : '', p2: fmt(est.profit) })),
             est.short.length ? el('span.sk-chip.red', {}, Tt('Eksik: {p1}', { p1: est.short.map(gid => Tt(GOODS[gid]?.name || gid)).join(', ') })) : null,
@@ -94,7 +95,7 @@ export function openWorkshops(ctx, s, onChange) {
   }
   async function convert(w) {
     const opts = WORKSHOPS.filter(d => d.id !== w.type && !s.workshops.some(x => x !== w && x.type === d.id)).map(d => {
-      const est = workshopEstimate(sim, s, { level: 1 }, d.id);
+      const est = workshopEstimate(sim, s, { level: 1, owner:'player' }, d.id);
       return { profit: est.profit, label: Tt('{p1} {p2} · {p3}{p4}/gün · {p5} altın', { p1: WS_ICON[d.id] || '', p2: Tt(d.name), p3: est.profit >= 0 ? '+' : '', p4: est.profit, p5: fmt(convertCost(g, s, w, d.id)) }), value: d.id };
     }).sort((a, b) => b.profit - a.profit);
     opts.push({ label: 'Vazgeç', value: null });
@@ -118,8 +119,9 @@ export function openCaravanserai(ctx, s, onChange) {
       Tt('Kendi kervanın şehir şehir dolaşır, ucuz aldığını pahalı satar ve her durakta kârını hazinene yollar. Haydutlara ya da düşman beylerine yakalanırsa her şey kaybolur.') + ' ',
       el('b', {}, `${mine.length}/${maxCaravans(g)}`), ' ', Tt('kervanın var.')));
     const kinds = el('div.sk-cv__kinds', {}, CARAVAN_KINDS.map(k => el('button.sk-cv__kind', { class: pickKind === k.id ? 'on' : '', onclick: () => { pickKind = k.id; draw(); } },
-      el('div.sk-cv__kn', {}, k.name), el('div.sk-cv__kp', {}, Tt('{p1} altın', { p1: fmt(k.cost) })), el('div.muted', {}, Tt('{p1} muhafız · {p2} altınlık ilk yük', { p1: k.guards + k.veterans + 1, p2: fmt(k.cargo) })), el('div.sk-cv__kd', {}, k.desc))));
-    const comps = g.player.companions.map(id => g.heroes[id]).filter(h => h && h.alive);
+      el('div.sk-cv__kn', {}, k.name), el('div.sk-cv__kp', {}, Tt('{p1} altın', { p1: fmt(k.cost) })), el('div.muted', {}, Tt('{p1} muhafız · {p2} altınlık ilk yük', { p1: k.guards + k.veterans, p2: fmt(k.cargo) })), el('div.sk-cv__kd', {}, k.desc))));
+    const comps = g.player.companions.map(id => g.heroes[id]).filter(h => canCaptain(g, h));
+    if (captain && !comps.some(h => h.id === captain)) captain = null;
     const capSel = el('div.sk-cv__caps', {},
       el('button.sk-cv__cap', { class: !captain ? 'on' : '', onclick: () => { captain = null; draw(); } }, el('b', {}, 'Kiralık kervanbaşı'), el('div.muted', {}, Tt('Ticaret {p1}', { p1: 0 }))),
       comps.map(h => el('button.sk-cv__cap', { class: captain === h.id ? 'on' : '', onclick: () => { captain = h.id; draw(); } }, ctx.heroPortrait ? ctx.heroPortrait(h, 34) : null, el('div', {}, el('b', {}, h.name), el('div.muted', {}, Tt('Ticaret {p1} · kâr ×{p2}', { p1: h.skills?.trade || 0, p2: (1 + (h.skills?.trade || 0) / 250).toFixed(2) }))))));
@@ -140,21 +142,22 @@ export function openCaravanserai(ctx, s, onChange) {
         onclick: () => { P.close(); ctx.closeTown?.(); ctx.openDefter('merchant'); },
       }, locale().startsWith('en') ? 'Trade routes and contracts' : 'Ticaret yolları ve akitler'));
       for (const p of mine) {
-        const cap = p.captain && g.heroes[p.captain];
+        const cap = caravanCaptain(g, p);
         const dest = p.target?.type === 'settlement' ? g.settlements[p.target.id] : null;
         const last = p.lastStop ? g.settlements[p.lastStop.town] : null;
         const cargoVal = Object.entries(p.cargo || {}).reduce((a, [gid, n]) => a + (GOODS[gid]?.basePrice || 0) * n, 0);
         const cargoList = Object.entries(p.cargo || {}).map(([gid, n]) => `${Tt(GOODS[gid]?.name || gid)} ×${n}`).join(', ') || Tt('boş');
         P.body.append(el('div.sk-cv', {},
           el('div.sk-cv__main', {},
-            el('b', {}, p.name), el('span.muted', {}, (' ' + Tt('· {p1} kişi · {p2} · kâr ×{p3}', { p1: troopCount(p), p2: cap ? cap.name : Tt('kiralık kervanbaşı'), p3: caravanProfitMul(g, p).toFixed(2) }))),
+            el('b', {}, p.name), el('span.muted', {}, (' ' + Tt('· {p1} kişi · {p2} · kâr ×{p3}', { p1: troopCount(p) + Number(!!cap), p2: cap ? cap.name : Tt('kiralık kervanbaşı'), p3: caravanProfitMul(g, p).toFixed(2) }))),
             el('div', {}, dest ? Tt('Yolda: {p1}', { p1: dest.name }) : Tt('Mola veriyor'), last ? el('span.muted', {}, ' · ' + (p.lastStop.n < 0 ? last.name + ' (' + fmt(p.lastStop.n) + ')' : Tt('son durak {p1} (+{p2})', { p1: last.name, p2: fmt(p.lastStop.n) }))) : null),
             el('div.muted', {}, Tt('Yük: {p1} (~{p2} altın) · toplam kazanç {p3}', { p1: cargoList, p2: fmt(cargoVal), p3: fmt(p.earned || 0) }))),
           el('div.sk-cv__acts', {},
             el('button.sk-btn.small', { onclick: () => { P.close(); ctx.closeTown?.(); ctx.focusParty?.(p.id); } }, 'Haritada göster'),
+            p.route?.loaded ? el('span.muted', {}, locale().startsWith('en') ? 'Unload before disbanding.' : 'Dağıtmadan önce yükü boşalt.') :
             el('button.sk-btn.small.danger', { onclick: async () => {
               const v = await choice('Kervanı dağıt', Tt('<p>{p1} dağıtılacak. Develer ve arabalar satılır, sana {p2} altın kalır.{p3}</p>', { p1: p.name, p2: fmt(Math.round((CARAVAN_KINDS.find(x => x.id === p.caravanKind)?.cost || 4000) * 0.3)), p3: cap ? (' ' + Tt('{p1} bölüğüne döner.', { p1: cap.name })) : '' }), [{ label: 'Dağıt', value: 'y', danger: true }, { label: 'Vazgeç', value: 'n' }]);
-              if (v === 'y') { const back = disbandCaravan(g, p); toast(Tt('Kervan dağıtıldı: +{p1} altın.', { p1: fmt(back) })); ctx.refresh(); onChange && onChange(); draw(); }
+              if (v === 'y') { const back = disbandCaravan(g, p); if (back) toast(Tt('Kervan dağıtıldı: +{p1} altın.', { p1: fmt(back) })); ctx.refresh(); onChange && onChange(); draw(); }
             } }, 'Dağıt'))));
       }
       const avg = recentIncome(g.player.cvLog, 7, g.day);

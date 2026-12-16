@@ -3,7 +3,7 @@
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { CULTURES, makeName } from '../data/cultures.js';
 import { locale } from '../i18n/index.js';
-import { recordDeed } from './annals.js';
+import { recordDeed, freeParty } from './annals.js';
 import { logIncome } from './economy.js';
 
 const say = (tr, en) => locale().startsWith('en') ? en : tr;
@@ -14,15 +14,19 @@ export const sarayBeds = h => h?.rooms ? 20 : 12;
 const own = (g, s) => g.player.inns?.find(h => h.town === s.id);
 const local = (g, s) => {
   const p = g.parties[g.player.partyId];
-  return p && !p.prisonerHold && !g.player.enlisted && !p.besieging &&
+  return freeParty(g) && !p.besieging &&
     (p.inSettlement === s.id || Math.hypot(p.x - s.x, p.y - s.y) <= 8);
 };
 const rngFor = (g, s, day = 0) => new RNG(hash(g.seed, hashStr(s.id), 7352, day));
 const name = (rng, s) => makeName(rng, CULTURES[s.culture] ? s.culture : 'steppe', rng.chance(.45));
 
+export { local as sarayLocal };
+
 export function sarayClosed(g, s) {
   if (!s || s.kind !== 'town' || s !== g.settlements[s.id]) return say('Şehir kapısında yer ara.', 'Find a plot at a town gate.');
   if (s.siege) return say('Kuşatma süresince kapalı.', 'Closed during the siege.');
+  if (s.plague?.quarantine && s.plague.immuneUntil == null)
+    return say('Karantina süresince kapalı.', 'Closed during quarantine.');
   const k = g.kingdomOfSettlement(s)?.id;
   if (k && (g.atWar(g.playerKingdomId(), k) || g.player.hostileKingdoms?.includes(k) || g.player.rebelFrom === k))
     return say('Düşman diyarında kapılar kapalı.', 'Shut in hostile territory.');
@@ -74,8 +78,10 @@ export function manageSaray(g, s, id) {
     s.loyalty = Math.min(100, (s.loyalty ?? 50) + 1);
   } else if (id === 'trade' && local(g, s) && g.player.gold >= offer.price) {
     g.player.gold -= offer.price;
-    const goods = g.player.inventory.goods;
-    goods[offer.good] = (goods[offer.good] || 0) + 3;
+    const goods = g.player.inventory.goods, held = goods[offer.good] || 0;
+    const log = g.player.buyLog ||= {}, basis = log[offer.good]?.price ?? offer.price / 3;
+    log[offer.good] = {price: (basis * held + offer.price) / (held + 3), town:s.id, day:g.day};
+    goods[offer.good] = held + 3;
   } else return false;
   h.stories.unshift({ ...v, choice: id });
   h.stories.length = Math.min(4, h.stories.length);
@@ -110,9 +116,15 @@ export function sarayDay(g, sim) {
     if (sarayClosed(g, s) || h.rate === 'shut') { h.last = null; continue; }
     const rng = rngFor(g, s, g.day);
     let caravans = 0, road = 0;
+    // An order waiting at the gate for a better price is one visit, not
+    // another party on the road every morning. Persist only current visitors.
+    const previous = new Set(h.present);
+    h.present = [];
     for (const q of passing) {
-      if (served.has(q.id) || (q.inSettlement !== s.id && Math.hypot(q.x - s.x, q.y - s.y) > 14)) continue;
+      if (served.has(q.id) || (q.inSettlement ? q.inSettlement !== s.id : Math.hypot(q.x - s.x, q.y - s.y) > 14)) continue;
       served.add(q.id);
+      h.present.push(q.id);
+      if (previous.has(q.id)) continue;
       if (q.kind === 'caravan') caravans++;
       else road++;
     }
@@ -124,11 +136,18 @@ export function sarayDay(g, sim) {
     const needed = Math.ceil(guests / (h.kitchen ? 9 : 7));
     const pantry = Math.min(h.grain || 0, needed);
     const bought = Math.max(0, Math.min(Math.floor(s.market?.grain || 0), needed - pantry));
-    const price = bought ? sim.price(s, 'grain') : 0;
+    let provisions = 0;
+    if (bought) {
+      const quote = { ...s, market: { ...s.market } };
+      for (let i=0; i<bought; i++) {
+        provisions += sim.price(quote, 'grain');
+        quote.market.grain--;
+      }
+    }
     const fed = Math.min(guests, (pantry + bought) * (h.kitchen ? 9 : 7));
     const income = guests * (premium ? 10 : alms ? 2 : 6) + fed * (h.kitchen ? 5 : 3)
       + Math.min(caravans, 3) * (h.stable ? 22 : 6);
-    const cost = 13 + (h.keeper ? 5 : 0) + (h.stable ? 2 : 0) + bought * price;
+    const cost = 13 + (h.keeper ? 5 : 0) + (h.stable ? 2 : 0) + provisions;
     const net = income - cost;
     // Never run up debt or take grain for a day the house cannot finance.
     if (g.player.gold + net < 0) { h.rate = 'shut'; h.last = null; continue; }

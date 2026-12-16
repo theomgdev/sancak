@@ -337,17 +337,36 @@ export class Game {
       created: this.day, moving: false, disorganized: 0, lastBattle: -99,
     };
     this.parties[id] = p;
+    if (kind === 'lord') this._marketLords?.add(p);
     return p;
   }
   removeParty(p) {
     if (!p) return;
     if (p.leader) { const h = this.heroes[p.leader]; if (h && h.party === p.id) h.party = null; }
-    for (const q of Object.values(this.parties)) if (q.army === p.id) q.army = null;
+    for (const id of p.heroPrisoners || []) {
+      const h = this.heroes[id];
+      if (h?.prisonerOf === p.id) h.prisonerOf = null;
+    }
+    const site = p.besieging;
+    const camp = this.settlements[site];
+    const lifted = camp?.siege?.by === p.id;
+    if (lifted) camp.siege = null;
+    for (const q of Object.values(this.parties)) {
+      if (q.army === p.id) { q.army = null; q.follow = null; q.mode = 'idle'; }
+      if (lifted && q.besieging === site) q.besieging = null;
+    }
     if (p.owner === 'player' && p.kind === 'caravan' && !p.disbanding) {
       const cap = p.captain && this.heroes[p.captain];
-      if (cap) { cap.caravan = null; if (cap.alive && this.player && !this.player.companions.includes(cap.id)) { this.player.companions.push(cap.id); cap.party = this.player.partyId; } }
-      this.notify(Tt('{p1} yolda dağıtıldı. Mallar ve muhafızlar kayıp{p2}.', { p1: p.name || 'Kervanın', p2: cap ? Tt('; {p1} sağ kurtulup bölüğüne döndü', { p1: cap.name }) : '' }), 'war');
+      const assigned = cap?.caravan === p.id;
+      if (assigned) cap.caravan = null;
+      const returned = assigned && cap.alive && !cap.isPlayer && !cap.prisonerOf && !cap.mission && !cap.governorOf;
+      if (returned && this.player && !this.player.companions.includes(cap.id)) {
+        this.player.companions.push(cap.id);
+        cap.party = this.player.partyId;
+      }
+      this.notify(Tt('{p1} yolda dağıtıldı. Mallar ve muhafızlar kayıp{p2}.', { p1: p.name || 'Kervanın', p2: returned ? Tt('; {p1} sağ kurtulup bölüğüne döndü', { p1: cap.name }) : '' }), 'war');
     }
+    this._marketLords?.delete(p);
     delete this.parties[p.id];
     this.emit('partyRemoved', p);
   }
@@ -453,6 +472,7 @@ export function addTroops(p, id, count, wounded = 0, xp = 0) {
   if (xp > 0) st.xp = (st.xp || 0) + xp;
 }
 export function removeTroops(p, id, count) {
+  if (!Number.isSafeInteger(count) || count <= 0) return 0;
   const st = p.troops.find(t => t.id === id); if (!st) return 0;
   const n = Math.min(count, st.count);
   st.count -= n; st.wounded = Math.min(st.wounded, st.count);

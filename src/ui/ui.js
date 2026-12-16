@@ -54,11 +54,17 @@ export function tip(target, content) {
   target.addEventListener('pointerenter', showTip);
   target.addEventListener('pointerleave', hideTip);
   target.addEventListener('pointermove', moveTip);
+  target.addEventListener('focus', () => {
+    if (!target.matches(':focus-visible')) return;
+    const r = target.getBoundingClientRect();
+    showTip({ currentTarget:target, pointerType:'keyboard', clientX:r.left, clientY:r.bottom });
+  });
+  target.addEventListener('blur', () => { if (tipFor === target) hideTip(); });
 }
 function showTip(ev) {
   const c = ev.currentTarget._tip; if (!c) return;
   if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
-  tipFor = ev.currentTarget; tipMouse = ev.pointerType !== 'touch' && ev.pointerType !== 'pen';
+  tipFor = ev.currentTarget; tipMouse = ev.pointerType === 'mouse';
   const v = typeof c === 'function' ? c() : c;
   clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = txHtml(v);
   tipEl.classList.add('on'); tipMoved = performance.now(); moveTip(ev); watchTip();
@@ -84,30 +90,70 @@ export function breakdown(title, rows, total, unit = '') {
 
 // ----- panels (full-screen sheets over the map) -------------------------------------------------
 const stack = [];
+let nextPanelId = 0;
 export function panel(title, { wide = false, onClose = null, cls = '', sub = '', locked = false } = {}) {
   hideTip();
+  const opener = document.activeElement, headingId = 'sk-panel-title-' + (++nextPanelId);
   const body = el('div.sk-panel__body');
   // a locked panel is a moment that must be answered: no ×, no Esc, no click outside
   const closeBtn = locked ? null : el('button.sk-x', { title: 'Kapat (Esc)', 'aria-label': 'Kapat' }, '×');
-  const root = el('div.sk-panel' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''), { role: 'dialog' },
+  const root = el('div.sk-panel' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''), {
+    role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': headingId, tabindex: -1 },
     el('div.sk-panel__sheet', {},
-      el('header.sk-panel__head', {}, el('h2', {}, title), sub ? el('span.sk-panel__sub', {}, sub) : null, closeBtn),
+      el('header.sk-panel__head', {}, el('h2', { id: headingId }, title), sub ? el('span.sk-panel__sub', {}, sub) : null, closeBtn),
       body));
   let closed = false;
   const api = {
     root, body, locked,
-    close() { if (closed || !root.isConnected) return; closed = true; root.classList.add('closing'); setTimeout(() => root.remove(), 160); const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); hideTip(); onClose && onClose(); },
+    close() {
+      if (closed || !root.isConnected) return;
+      const top = topPanel() === api;
+      closed = true;
+      root.inert = true;
+      root.classList.add('closing');
+      setTimeout(() => root.remove(), 160);
+      const i = stack.indexOf(api);
+      if (i >= 0) stack.splice(i, 1);
+      hideTip();
+      if (top) {
+        const under = topPanel()?.root;
+        if (under) under.inert = false;
+        const restore = opener?.isConnected && !opener.disabled && !opener.closest?.('.closing') &&
+          (!under || under.contains(opener)) ? opener : under;
+        restore?.focus?.({ preventScroll:true });
+      }
+      onClose?.();
+    },
     setTitle(t) { root.querySelector('h2').textContent = t; },
   };
   if (closeBtn) closeBtn.onclick = () => api.close();
   root.addEventListener('pointerdown', e => { if (e.target === root && !locked) api.close(); });
+  if (topPanel()) topPanel().root.inert = true;
   document.body.append(root); stack.push(api);
+  root.focus({ preventScroll:true });
   return api;
 }
 export function topPanel() { return stack[stack.length - 1]; }
 export function closeAllPanels() { for (const p of stack.slice()) p.close(); }
 export function anyPanel() { return stack.length > 0; }
-if (typeof addEventListener !== "undefined") addEventListener("keydown", e => { if (e.key === "Escape" && stack.length) { e.stopPropagation(); if (!stack[stack.length - 1].locked) stack[stack.length - 1].close(); } }, true);
+if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => {
+  const top = topPanel();
+  if (!top || e.isComposing) return;
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    if (!top.locked && !e.repeat) top.close();
+    return;
+  }
+  if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+  const controls = Array.from(top.root.querySelectorAll('button,input,textarea,select,summary,a[href],[tabindex]'))
+    .filter(n => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length);
+  const start = controls[0], end = controls.at(-1), here = document.activeElement;
+  if (!controls.length || !top.root.contains(here) || here === (e.shiftKey ? start : end) ||
+      (e.shiftKey && here === top.root)) {
+    e.preventDefault();
+    ((e.shiftKey ? end : start) || top.root).focus();
+  }
+}, true);
 
 // ----- tabs ---------------------------------------------------------------------------------
 export function tabs(defs, initial = 0, onChange = null) {
@@ -115,7 +161,14 @@ export function tabs(defs, initial = 0, onChange = null) {
   const btns = defs.map((d, i) => el('button.sk-tab', { onclick: () => show(i) }, d.label));
   bar.append(...btns);
   let cur = -1;
-  function show(i) { cur = i; btns.forEach((b, j) => b.classList.toggle('on', j === i)); clear(host); host.append(defs[i].render()); onChange && onChange(i); }
+  function show(i) {
+    cur = i;
+    btns.forEach((b, j) => {
+      b.classList.toggle('on', j === i);
+      b.setAttribute('aria-pressed',String(j === i));
+    });
+    clear(host); host.append(defs[i].render()); onChange && onChange(i);
+  }
   show(initial);
   return { el: el('div.sk-tabwrap', {}, bar, host), show, get current() { return cur; } };
 }
@@ -126,7 +179,7 @@ let toastHost = null;
 // the middle of the screen, large and readable, then settles into the side list like any other.
 export function toast(text, kind = 'info', onClick = null, opts = null) {
   if (opts && opts.big) announce(text, kind, onClick);
-  if (!toastHost) { toastHost = el('div.sk-toasts'); document.body.append(toastHost); }
+  if (!toastHost) { toastHost = el('div.sk-toasts', { 'aria-live':'polite', 'aria-relevant':'additions' }); document.body.append(toastHost); }
   const t = el('div.sk-toast.' + kind, { onclick: () => { onClick && onClick(); t.remove(); } }, el('i.sk-toast__mark'), el('span', {}, text));
   toastHost.prepend(t);
   while (toastHost.children.length > 6) toastHost.lastChild.remove();
@@ -165,14 +218,15 @@ export function choice(title, text, options, { portrait = null, banner = null, c
     const opts = el('div.sk-choice__opts', {}, options.map((o, i) => el('button.sk-btn' + (o.primary ? '.primary' : '') + (o.danger ? '.danger' : ''), {
       disabled: o.disabled ? true : null, tip: o.tip || null,
       onclick: () => { res(o.value !== undefined ? o.value : i); p.close(); },
-    }, el('span.sk-key', {}, String(i + 1)), o.label,
-      // a closed option says why in a short line, so a phone (no hover) learns it too
-      o.disabled && o.tip && o.tip.length <= 90 ? el('small.sk-choice__why', {}, o.tip) : null)));
+    }, i < 10 ? el('span.sk-key', {}, String((i+1)%10)) : null, o.label,
+      // On touch screens the explanation cannot depend on hover.
+      o.disabled && typeof o.tip === 'string' && o.tip ? el('small.sk-choice__why', {}, o.tip) : null)));
     p.body.append(el('div.sk-choice__wrap', {}, portrait || banner ? left : null, el('div.sk-choice__main', {}, typeof text === 'string' ? el('div.sk-choice__text', { html: text }) : text, opts)));
     const key = e => {
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
-      const n = +e.key;
+      if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !/^\d$/.test(e.key)) return;
+      const n = e.key === '0' ? 10 : +e.key;
       if (n >= 1 && n <= options.length && !options[n - 1].disabled && p.root.isConnected && topPanel() === p) { e.preventDefault(); opts.children[n - 1].click(); }
     };
     addEventListener('keydown', key); const oc = p.close; p.close = () => { removeEventListener('keydown', key); oc(); };

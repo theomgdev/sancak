@@ -2,7 +2,7 @@ import { el, fmt, sign, toast } from './ui.js';
 import { locale } from '../i18n/index.js';
 import { GOODS } from '../data/goods.js';
 import { sarayArt } from '../gfx/saray.js';
-import { SARAY_COST, SARAY_WORKS, sarayLimit, sarayBeds, sarayClosed, saraySite, buildSaray, manageSaray, guestOffer } from '../sim/saray.js';
+import { SARAY_COST, SARAY_WORKS, sarayLimit, sarayBeds, sarayClosed, saraySite, sarayLocal, buildSaray, manageSaray, guestOffer } from '../sim/saray.js';
 
 const say = (tr, en) => locale().startsWith('en') ? en : tr;
 const note = (...text) => el('div.df-note', {}, ...text);
@@ -11,6 +11,17 @@ const row = (...text) => el('div.df-row', {}, ...text);
 const card = (...content) => el('div.df-card', {}, ...content);
 const price = n => fmt(n) + say(' altın', ' gold');
 const button = (label, click, disabled = false) => el('button.sk-btn', { disabled, onclick: click }, label);
+// Pricing and stocking refresh the accounts but do not rebuild a courtyard.
+// Keep one painting per visible inn in this ledger, never in the saved state.
+const artByPage = new WeakMap();
+function courtyard(root, g, town, h, closed) {
+  if (!artByPage.has(root)) artByPage.set(root,new Map());
+  const pages = artByPage.get(root);
+  const state = [g.day, g.hour, !!closed, h.rate==='shut', h.last?.guests, h.rooms, h.kitchen, h.stable, h.keeper].join('|');
+  if (pages.get(h.town)?.state !== state)
+    pages.set(h.town,{state,canvas:sarayArt(g,town,h,!!closed)});
+  return pages.get(h.town).canvas;
+}
 const captions = () => ({
   regular: say('Pazar ücreti', 'Standard'), premium: say('Seçkin sofra', 'Premium'),
   alms: say('Vakıf sofrası', 'Charity'), shut: say('Kapalı', 'Closed'),
@@ -49,9 +60,10 @@ export function sarayPage(ctx, root, refresh) {
     };
     const panel = card(row(title(town.name + say(' Hanı', ' Inn')), say('İtibar ', 'Reputation ') + h.reputation + '/100',
       el('span', {}, say('Toplam kazanç ', 'Lifetime net ') + sign(h.earned)), el('span', {}, fmt(h.visitors) + say(' yolcu', ' guests'))),
-      sarayArt(g, town, h, !!closed));
+      courtyard(root,g,town,h,closed));
     root.append(panel);
     if (closed) { panel.append(note(closed)); continue; }
+    const local = sarayLocal(g,town), unavailable = g.player.enlisted || p?.prisonerHold;
     const last = h.last;
     if (last) panel.append(row(title(say('Son hesap ', 'Last net ') + sign(last.net)),
       el('span', {}, say('Hasılat ', 'Revenue ') + fmt(last.income)), el('span', {}, say('Gider ', 'Costs ') + fmt(last.cost))),
@@ -60,18 +72,26 @@ export function sarayPage(ctx, root, refresh) {
       note(say('Son açık günler, yeniden eskiye ', 'Recent trading days, newest first ') + h.log.map(sign).join(' · ')));
     else panel.append(note(h.rate === 'shut' ? say('Kapılar kapalı, gider yok.', 'Closed. No running costs.')
       : say('İlk hesap ertesi gün kesilir.', 'First accounts arrive tomorrow.')));
+    if (unavailable) {
+      panel.append(note(say('Hanın işlerini görmek için bölüğünün başına dön.', 'Return to your company to run the inn.')));
+      continue;
+    }
     const rates = row();
     for (const [id, label] of Object.entries(captions())) rates.append(button((h.rate === id ? '✓ ' : '') + label, () => act(id), h.rate === id));
     panel.append(rates, note(say('Pazar 6, seçkin 10, vakıf 2 altın alır. Seçkin sofra müşteri ve itibar kaybettirir. Vakıf ikisini de artırır.',
       'Standard charges 6 gold, premium 10, charity 2. Premium reduces demand and reputation. Charity increases both.')));
+    if (last && last.fed < last.guests)
+      panel.append(el('p.gold',{},say('Tahıl yetmedi. Doymayan yolcu sayısı ', 'Grain ran short. Guests left unfed ') + (last.guests-last.fed)
+        + say(' · İtibar kaybı en çok 3', ' · Up to 3 reputation lost')));
     const v = h.guest;
-    if (v && h.rate !== 'shut') {
+    if (v && v.until >= g.day && h.rate !== 'shut') {
       const o = guestOffer(v);
-      panel.append(card(title(v.name + ' · ' + (v.until - g.day) + say(' gün kaldı', ' days left')), el('p', {}, o.text),
+      panel.append(card(title(v.name + ' · ' + (v.until === g.day ? say('Son gün','Last day')
+        : (v.until - g.day) + say(' gün kaldı', ' days left'))), el('p', {}, o.text),
         row(button(say('Yardım et · ', 'Help · ') + price(o.cost), () => act('help'), g.player.gold < o.cost),
-          button(el('span', {}, say('Satın al · ', 'Buy · '), '3 × ', GOODS[o.good].name, ' · ', price(o.price)), () => act('trade'), g.player.gold < o.price)),
-        note(say('Yardım +9 itibar ve +1 şehir sadakati verir. Alışveriş için hana gel.',
-          'Giving aid grants 9 reputation and 1 town loyalty. Trade in person.'))));
+          button(el('span', {}, say('Satın al · ', 'Buy · '), '3 × ', GOODS[o.good].name, ' · ', price(o.price)), () => act('trade'), !local || g.player.gold < o.price)),
+        note(say('Yardım en çok 9 itibar ve 1 şehir sadakati verir. Alışveriş için hana gel.',
+          'Giving aid grants up to 9 reputation and 1 town loyalty. Trade in person.'))));
     }
     const works = el('div.df-grid');
     for (const [id, label, staff, effect] of [
@@ -84,7 +104,8 @@ export function sarayPage(ctx, root, refresh) {
         button((id === 'keeper' ? say('İşe al · ', 'Hire · ') : say('Genişlet · ', 'Expand · ')) + price(SARAY_WORKS[id]),
           () => act(id), g.player.gold < SARAY_WORKS[id])));
     panel.append(works, row(say('Ambarda ', 'Stored grain ') + (h.grain || 0) + '/20',
-      button(say('5 çuval tahıl bırak', 'Deliver 5 sacks of grain'), () => act('supply'), (h.grain || 0) > 15 || !(g.player.inventory.goods.grain >= 5))));
+      button(say('5 çuval tahıl bırak', 'Deliver 5 sacks of grain'), () => act('supply'), !local || (h.grain || 0) > 15 || !(g.player.inventory.goods.grain >= 5))));
+    if (!local) panel.append(note(say('Tahıl bırakmak için hana gel.', 'Visit the inn to deliver grain.')));
     for (const story of h.stories) panel.append(note(story.name + ' · ' +
       (story.choice === 'help' ? guestOffer(story).result : say('Malını sana sattı.', 'Sold you their goods.'))));
   }

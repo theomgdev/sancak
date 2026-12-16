@@ -2,10 +2,10 @@
 // market price. Automatic caravans instead remit a commission on abstract capital.
 // The hand-off between those two economies must never cash out unpaid stock.
 import { GOOD_IDS, GOODS } from '../data/goods.js';
-import { logIncome, caravanProfitMul, playerCaravans } from './economy.js';
+import { logIncome, caravanProfitMul, playerCaravans, depositCargo } from './economy.js';
 import { playerParty } from './player.js';
 import { plagued } from './plague.js';
-import { recordDeed } from './annals.js';
+import { recordDeed, freeParty } from './annals.js';
 
 export const HOUSES = [
   { name: 'Buğdaycılar', categories: ['food', 'animal'], charge: 'horse', field: 'vert' },
@@ -28,7 +28,7 @@ export const openTown = (g, s) => {
 };
 export function localTown(g) {
   const p = playerParty(g);
-  if (!p || g.player.enlisted || g.heroes[g.player.heroId]?.prisonerOf) return null;
+  if (!freeParty(g) || p.besieging) return null;
   return Object.values(g.settlements).find(s => s.kind === 'town' && (p.inSettlement === s.id || near(p, s)) && openTown(g, s));
 }
 export function openWarehouse(g, town) {
@@ -40,12 +40,24 @@ export function openWarehouse(g, town) {
 export const storageUsed = store => Object.values(store).reduce((sum, n) => sum + n, 0);
 export function storeGoods(g, town, good, amount) {
   const store = g.player.merchant?.warehouses[town], inv = g.player.inventory.goods;
-  if (!store || !GOOD_IDS.includes(good) || !int(Math.abs(amount), STORE.cap) || localTown(g)?.id !== town) return false;
+  if (!store || !GOOD_IDS.includes(good) || !Number.isInteger(amount) || !int(Math.abs(amount), STORE.cap) || localTown(g)?.id !== town) return false;
   if (amount > (inv[good] || 0) || -amount > (store[good] || 0) || storageUsed(store) + amount > STORE.cap) return false;
+  // Keep lot costs apart from quantities so the warehouse can never alter
+  // the basis of an unrelated purchase still carried by the player.
+  const costs = (g.player.merchant.warehouseCosts ||= {})[town] ||= {};
+  const log = g.player.buyLog ||= {};
+  const carried = log[good]?.price, stored = costs[good];
+  if (carried != null || stored != null) {
+    const held = (amount > 0 ? store[good] : inv[good]) || 0;
+    const n = Math.abs(amount), incoming = amount > 0 ? carried : stored, prior = amount > 0 ? stored : carried;
+    const price = ((prior ?? GOODS[good].basePrice) * held + (incoming ?? GOODS[good].basePrice) * n) / (held + n);
+    if (amount > 0) costs[good] = price;
+    else log[good] = {price, town, day:g.day};
+  }
   store[good] = (store[good] || 0) + amount;
   inv[good] = (inv[good] || 0) - amount;
-  if (!store[good]) delete store[good];
-  if (!inv[good]) delete inv[good];
+  if (!store[good]) { delete store[good]; delete costs[good]; }
+  if (!inv[good]) { delete inv[good]; delete log[good]; }
   return true;
 }
 
@@ -96,25 +108,21 @@ export function orderPrice(g, sim, p, s, good, buying) {
 export function tradeStop(g, sim, p, s) {
   const r = p.route;
   if (!r || !mine(g, p)) return false;
+  if (!s || g.settlements[s.id] !== s || s.id !== (r.loaded ? r.to : r.from) || !near(p, s) || r.retry > g.day) return true;
   halt(p);
-  if (!s || s.id !== (r.loaded ? r.to : r.from) || !near(p, s) || r.retry > g.day) return true;
   if (!openTown(g, s) || (!r.loaded && !openTown(g, g.settlements[r.to]))) { r.status = 'blocked'; return true; }
   const m = ledger(g), id = r.good, market = s.market;
   let net = 0, units = 0;
   if (!r.loaded) {
     // Return the old carrier's stock to the bazaar at its usual commission.
-    let value = 0;
-    for (const [gid, n] of Object.entries(p.cargo)) {
-      value += sim.price(s, gid) * n;
-      market[gid] = (market[gid] || 0) + n;
-    }
+    const value = depositCargo(sim, s, p.cargo);
     net = Math.round(value * .9 * .12 * caravanProfitMul(g, p));
     p.cargo = {};
     const store = r.warehouse && m.warehouses[r.from];
     if (store?.[id]) {
       units = Math.min(r.qty, store[id]);
       store[id] -= units;
-      if (!store[id]) delete store[id];
+      if (!store[id]) { delete store[id]; delete m.warehouseCosts?.[r.from]?.[id]; }
     }
     while (units < r.qty && market[id] >= 1) {
       const price = orderPrice(g, sim, p, s, id, true);
@@ -160,7 +168,7 @@ export function signContract(g, p) {
   const r = p?.route, m = g.player.merchant;
   if (!mine(g, p) || !r || !m || m.contract || g.player.gold < BOND.deposit || m.last?.day === g.day) return false;
   const house = houseFor(r.good);
-  if (house < 0 || m.families[house].until > g.day) return false;
+  if (house < 0 || m.families[house].until > g.day || !openTown(g,g.settlements[r.from]) || !openTown(g,g.settlements[r.to])) return false;
   g.player.gold -= BOND.deposit;
   m.contract = { from: r.from, to: r.to, good: r.good, house, due: g.day + BOND.days, done: 0 };
   return true;
@@ -183,7 +191,8 @@ export function merchantDay(g, sim) {
     const h = m.families[houseFor(r.good)], a = g.settlements[r.from], b = g.settlements[r.to];
     if (!h || h.until > g.day || served.has(h) || !openTown(g, a) || !openTown(g, b)) continue;
     for (let n = 0; n < 3 && a.market[r.good] >= 2; n++) {
-      const cost = sim.price(a, r.good), sale = sim.price(b, r.good);
+      const cost = sim.price(a, r.good);
+      const sale = sim.price({ ...b, market:{ ...b.market, [r.good]:(b.market[r.good] || 0) + 1 } }, r.good);
       if (sale <= cost * 1.2) break;
       a.market[r.good]--;
       b.market[r.good] = (b.market[r.good] || 0) + 1;

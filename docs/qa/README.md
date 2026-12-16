@@ -1,0 +1,54 @@
+# Sancak · Kalite defteri
+
+[English developer guide](#developer-commands) · [Katkı rehberi](../../CONTRIBUTING_TR.md) · [Çizim atölyesi](../../tools/studio.html)
+
+## Oyuncunun göreceği değişiklikler
+
+Önce kayıt bütünlüğü ve geri alınamayan kararları, ardından ekonomi, görevler, arayüz ve çizimleri inceledik. Örneğin bir lonca ustasının kâr tahmini artık pazardaki malı değiştiremiyor. Bir şehir düşerken kıyısına varırsan liman tekrar denetleniyor. Bir yoldaşın sancağı devralırsa önceki kervan görevi sona eriyor.
+
+| Denetim | Vaka | Örnek |
+| --- | ---: | --- |
+| [Kayıt, sefer ve denizcilik](campaign.md) | 40 | Yarım rota, iptal edilen kayıt, esir ve varis durumu |
+| [Hanedan, şehir hayatı ve meydan](realm.md) | 41 | Veraset, eğitim, turnuva tarihi, yemin ve bağlılık |
+| [Ticaret, sefer ve idare](trade.md) | 40 | Atölye dönüşümü, kargo, kapasite ve vekâlet |
+| [Görseller, karar ekranları ve Defter](visual.md) | 36 | Odak, taşma, tutarsız bilgi, çadır ve baca yerleşimi |
+
+İlk üç tablodaki 121 senaryonun her biri `d1145cf` üzerinde başarısız olan ayrı bir regresyon testiyle eşleşir. Son tablodaki 36 bulgu tarayıcı denemeleri, geometri ve panel testleri ile kod incelemesini kapsar. Bir test birden fazla görsel koşulu kontrol edebilir. Durum birleşimleri ve ekran tekrarları ayrıca sayılmaz.
+
+## Sorun bulduğunda
+
+1. Tohumu, gün ve saati, dili, seferin eski mi yeni mi olduğunu yaz. Etkilenen ekranda görünen son başarılı işlemi belirt.
+2. Tekrar edilebilen en kısa adımları kaydet. Önceki ve sonraki değerler için altın, mal, yaralı veya gün sayısı gibi somut bir ölçü seç.
+3. Çizim sorununda aynı tohum, kamera, ekran ölçüsü ve hareket karesini karşılaştır. Oyuncunun özel kayıtlarını paylaşma.
+4. Eski davranışı yakalayan testi düzeltmeyle birlikte gönder. Çalıştırdığın kontrolleri ve henüz sınamadığın koşulları belirt.
+
+## Developer commands
+
+Run from the checkout root. The game stays static. The simulation tests only need Node.js 22 or newer. No project dependency install is required for these tests.
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Full Node suite, including module parsing, rendering and campaign rules |
+| `npm run test:qa` | Focused QA reproductions, including earlier regression cases |
+| `npm run test:visual` | Drawing, terrain geometry, anatomy, ledger and modal controls |
+| `npm run test:campaign` | Deterministic campaign actions with a temporary in-memory world |
+| `python tools/checkpoints.py` | Buy an heirloom, reload, return from town, delete the test slot. Uses a fresh profile for each storage engine |
+| `python tools/ledger.py` | Visit the ledger at three viewport sizes and compare a bilingual island crossing |
+| `python tools/ledger.py --legacy test-results/old.json` | Also supply a local pre-ledger serialized fixture for the English desktop pass |
+| `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |
+
+For Python tools, install [Playwright as described in STAGES](../STAGES.md). Results stay in the ignored `test-results/` directory. Do not commit player saves. After changing scripts or styles run `node tools/stamp.mjs` and include both generated HTML references.
+
+### Reproduce a simulation failure
+
+Use the seed and number of iterations printed with the error. In PowerShell, a longer local run looks like this.
+
+```powershell
+$env:QA_SEEDS = '89,202,99'
+$env:QA_DAYS = '36'
+npm run test:campaign
+```
+
+The bot opens a guild and inn, tries round-trip trades and island visits when available, and restores a serialized checkpoint every third iteration. It checks gold, stocks, crew, troop counts, wounds, experience, active sieges and random state. It runs daily updates directly between voyages. Voyages also advance ordinary game hours. Iterations are therefore not a measure of wall time or of hours spent playing. Timing excludes direct browser rendering. Use a physical GPU to evaluate frame delivery.
+
+Pull requests and pushes to main run the suite, deployment stamp check, short campaign and isolated browser journeys. The weekly run increases the campaign seeds and days. Manual runs and failures retain browser evidence for seven days. A successful CI job does not replace the desktop visual review.
