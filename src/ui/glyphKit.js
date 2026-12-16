@@ -7,7 +7,7 @@ const urlCache = new Map();
 function dpr() { return HAS_DOM() ? Math.min(3, Math.max(1, window.devicePixelRatio || 1)) : 1; }
 export function glyphURL(key, size, paint) {
   if (!HAS_DOM()) return '';
-  const r = dpr(), k = key + '@' + size + 'x' + r;
+  const r = Math.max(dpr(),Math.min(2,72/size)), k = key + '@' + size + 'x' + r;
   let u = urlCache.get(k); if (u) return u;
   const c = document.createElement('canvas'); c.width = c.height = Math.round(size * r);
   const x = c.getContext('2d');
@@ -38,15 +38,32 @@ export function sack(c, col, tie = '#7a1f1f') {
   c.beginPath(); c.moveTo(11, 11); c.bezierCurveTo(3, 16, 4, 29, 16, 29); c.bezierCurveTo(28, 29, 29, 16, 21, 11); c.closePath(); P(c, col);
   Pl(c, [[11, 11], [21, 11], [20, 6], [12, 6]]); P(c, shade(col, -0.12));
   L(c, [[11, 11], [21, 11]], tie, 2);
+  noShadow(c,()=>{
+    for(let x=12;x<=20;x+=2) {
+      L(c,[[x,7],[16+(x-16)*.7,10]],shade(col,-.26),.6);
+      L(c,[[x,12],[16+(x-16)*1.45,15]],shade(col,-.22),.65);
+    }
+    L(c,[[17,12],[20,10],[24,13],[21,13],[19,17]],tie,1.1);
+    L(c,[[10,24],[13,26],[18,27]],shade(col,.38),.8);
+  });
   noShadow(c, () => { L(c, [[10, 20], [12, 24]], shade(col, -0.3), 0.8); L(c, [[20, 17], [22, 23]], shade(col, -0.3), 0.8); });
 }
 export function jar(c, body, content, lid = '#8a6a3a') {
   c.beginPath(); c.moveTo(11, 9); c.bezierCurveTo(5, 12, 5, 27, 11, 29); c.lineTo(21, 29); c.bezierCurveTo(27, 27, 27, 12, 21, 9); c.closePath(); P(c, body);
   R(c, 11, 5, 10, 4); P(c, lid);
+  noShadow(c,()=>{
+    for(const y of [11,23,25]) L(c,[[9,y],[13,y+.7],[19,y+.7],[23,y]],shade(body,-.33),.65);
+    E(c,16,5,5,1); P(c,shade(lid,.23),INK,.6);
+    L(c,[[10,13],[12,11]],'#fff3c776',.8);
+  });
   noShadow(c, () => { R(c, 8, 15, 16, 6); c.fillStyle = content; c.fill(); L(c, [[9, 13], [10, 25]], 'rgba(255,240,210,.35)', 1.2); });
 }
 export function bolt(c, col, pat) {
   R(c, 6, 11, 17, 13); P(c, col);
+  noShadow(c,()=>{
+    for(let y=13;y<24;y+=2) L(c,[[7,y],[15,y+.4],[22,y]],shade(col,-.24),.38);
+    for(let x=8;x<22;x+=2) L(c,[[x,12],[x+.6,12]],shade(col,.5),.54);
+  });
   E(c, 23, 17.5, 3, 6.5); P(c, shade(col, -0.2));
   E(c, 23, 17.5, 1, 2.4); P(c, shade(col, -0.45), null);
   c.beginPath(); c.moveTo(6, 24); c.lineTo(6, 29); c.lineTo(13, 27); c.lineTo(15, 24); c.closePath(); P(c, shade(col, 0.1));

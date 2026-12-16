@@ -1067,6 +1067,13 @@ function body(c, it, b) {
   torsoPath(c, own); P(c, b.kaftanOver ? cc(b.kaftanOver) : base, INK, 1.4);
   c.save(); torsoPath(c, own); c.clip();
   noShadow(c, () => {
+    for(const d of [-1,1]){
+      const fold=c.createLinearGradient(16+4*d,8,16+8*d,8);
+      fold.addColorStop(0,'#23132000');fold.addColorStop(.65,'#27162b43');fold.addColorStop(1,'#fff4cf19');
+      Pl(c,[[16+7*d,7],[16+3*d,17],[16+6*d,b.hem],[16+9*d,11]]); P(c,fold,null);
+      L(c,[[16+6*d,9],[16+4*d,14],[16+2*d,16]],'#fff6cf54',.6);
+      L(c,[[16+5*d,18],[16+7*d,b.hem]],'#31162c57',.85);
+    }
     switch (b.kaftanOver ? 'kaftan' : b.mat) {
       case 'mail': mailTex(c, 2, 4, 30, 31, base); break;
       case 'quilt': { if (b.half) { R(c, 16, 0, 16, 32); c.fillStyle = cc(b.half); c.fill(); } c.beginPath(); for (let x = 5; x < 29; x += 2) { c.moveTo(x, 4); c.lineTo(x, 31); } c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 0.45; c.stroke(); c.beginPath(); for (let y = 8; y < 31; y += 3) { c.moveTo(2, y); c.lineTo(30, y); } c.strokeStyle = 'rgba(0,0,0,.1)'; c.lineWidth = 0.3; c.stroke(); break; }
@@ -1702,7 +1709,37 @@ export function hasOwnLook(it) { // every catalogue item must answer true; tests
   const id = it?.id;
   return !!(HILT[id] || HAFT[id] || BOW[id] || XBOW[id] || THROW[id] || AMMO[id] || SHIELD[id] || HEAD[id] || BODY[id] || HANDS[id] || LEGS[id] || CAPES[id] || HORSE[id] || CAMEL[id] || SADDLE[id] || BARDING[id] || id === 'camel_harness');
 }
+// Curved light on the silhouette. Badge painters share a canvas with their
+// background, so the material pass only runs on isolated catalogue icons.
 export function paintItem(c, it) {
+  if (!it) return;
+  drawItem(c, it);
+  const cloth = ['body','hands','legs','cape','horse','harness'].includes(it.type);
+  const broad = cloth || it.type === 'shield' || it.type === 'head';
+  const shift = hv(it,6,'light')-.5;
+  c.save();
+  c.shadowColor='transparent';
+  c.globalCompositeOperation='source-atop';
+  const light=c.createLinearGradient(3,5,26,cloth?11:25);
+  const stops=cloth?['#2414268a','#fff2bc39','#3b18292f','#ffde9a18','#200e2280']:
+    ['#151a3650','#ffefbc34','#dcfaff51','#f4f8ff00','#13213851','#ffd4834a','#140a2266'];
+  stops.forEach((col,i)=>light.addColorStop(i/(stops.length-1),col));
+  c.fillStyle=light;c.fillRect(0,0,32,32);
+  const volume=c.createRadialGradient(12,9,1,14,10,21);
+  volume.addColorStop(0,'#ffedb928'); volume.addColorStop(.48,'#fff6cf00'); volume.addColorStop(1,'#14081776');
+  c.fillStyle=volume;c.fillRect(0,0,32,32);
+  if (c.canvas.width>=52) {
+    c.lineWidth=.22;
+    for(let i=0;i<23;i++) {
+      const x=(i*13.8+shift)%32,y=(i*7.9+shift)%32;
+      L(c,[[x,y],[x+1.1,y-.6]],i%2?'#fff1cb58':'#210f2059',.26);
+    }
+    if(broad)for(let j=0;j<19;j++)L(c,[[j*2,32],[j*2+7,21]],'#21172e30',.22);
+  }
+  c.restore();
+}
+
+function drawItem(c, it) {
   if (!it) return;
   if (it.crafted) { if (it.parts) return craftedWeapon(c, it); if (it.armorParts && craftedArmour(c, it)) return; }
   const id = it.id;
@@ -1754,7 +1791,7 @@ export function troopClassItem(cls, culture, tier = 2) {
   return best;
 }
 export function paintTroopClass(c, cls, culture, tier) {
-  paintItem(c, troopClassItem(cls, culture, tier));
-  if (cls === 'harc') { const b = troopClassItem('arc', culture, tier); c.save(); c.translate(0, 13); c.scale(0.58, 0.58); paintItem(c, b); c.restore(); } // a mounted archer: the bow before the horse
+  drawItem(c, troopClassItem(cls, culture, tier));
+  if (cls === 'harc') { const b = troopClassItem('arc', culture, tier); c.save(); c.translate(0, 13); c.scale(0.58, 0.58); drawItem(c, b); c.restore(); } // a mounted archer: the bow before the horse
 }
 

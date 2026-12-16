@@ -29,6 +29,16 @@ test('every good has its own drawing, none borrowed from another good', () => {
   }
 });
 
+test('isolated equipment gets the material pass while badge grounds retain their own colours',()=>{
+  for (const it of Object.values(ITEMS)) {
+    const {sig} = sigOf(c=>paintItem(c,it));
+    assert.match(sig,/globalCompositeOperation=source-atop/);
+    assert.match(sig,/createRadialGradient/);
+    assert.ok(sig.endsWith('restore()'));
+  }
+  assert.doesNotMatch(sigOf(c=>paintTroopClass(c,'inf','steppe',3)).sig,/globalCompositeOperation=source-atop/);
+});
+
 test('every catalogue item has a look of its own, and no two items draw the same picture', () => {
   const seen = new Map();
   for (const it of Object.values(ITEMS)) {

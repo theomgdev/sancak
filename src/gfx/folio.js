@@ -49,12 +49,18 @@ export function brush(c) {
   return {c,fill,line,poly,dot,box,at,grad,glow,star};
 }
 
-export function fir(b,x,y,h,col) {
+export function fir(b,x,y,h,col,snow=false) {
   b.poly(col,x-h*.016,y,x,y-h,x+h*.023,y);
   for(let j=0;j<10;j++) {
     const k=j/12, w=(.019+.166*k)*h, v=y-h+h*k;
     b.poly(col,x,v,x-w*.48,v+h*.114,x-w,v+h*.159,x-w*.43,v+h*.145,
       x-w*.6,v+h*.17,x,v+h*.142,x+w*.87,v+h*.159,x+w*.52,v+h*.11);
+    if(snow && j>0) {
+      const q=Math.sin(x*9+j*6.7)*.09;
+      b.poly('#c2ced075',x,v+h*.046,x-w*(.88+q),v+h*.15,x-w*.31,v+h*.132,x,v+h*.108,x+w*.69,v+h*.14);
+      b.poly('#ffefcf8c',x,v+h*.05,x+w*.69,v+h*.14,x+w*.25,v+h*.112);
+      if(h>200) b.line('#93b1bc52',1.4,x-w*.39,v+h*.118,x-w*.82,v+h*.152);
+    }
   }
 }
 

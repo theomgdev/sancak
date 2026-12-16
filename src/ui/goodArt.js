@@ -161,12 +161,12 @@ export const GOOD_GLYPHS = {
   },
   herbs: c => { // a hanging bundle of dried sage and St John's wort, tied with red twine
     L(c, [[16, 2], [16, 7]], '#8a2a1f', 1.2);
-    for (const [a, len, col] of [[-0.55, 21, '#7d8f62'], [-0.3, 23, '#93a37a'], [-0.05, 24, '#6f8458'], [0.2, 23, '#8b9c6e'], [0.45, 21, '#77895c']]) {
+    for (const [a, len, col] of [[-0.39, 20, '#7d8f62'], [-0.05, 24, '#6f8458'], [0.45, 21, '#77895c']]) {
       const ex = 16 + Math.sin(a) * len, ey = 7 + Math.cos(a) * len;
       L(c, [[16, 8], [ex, ey]], '#5a5a32', 1);
-      for (let k = 0.35; k < 1; k += 0.2) { const x = 16 + Math.sin(a) * len * k, y = 7 + Math.cos(a) * len * k; E(c, x - 1.6, y, 1.9, 0.9, -0.6 + a); P(c, col, INK, 0.5); E(c, x + 1.6, y + 0.6, 1.9, 0.9, 0.6 + a); P(c, shade(col, -0.08), INK, 0.5); }
+      for (let k = 0.32; k < .96; k += .25) { const x = 16 + Math.sin(a) * len * k, y = 7 + Math.cos(a) * len * k; E(c, x - 1.6, y, 2.5, 1.16, -0.6 + a); P(c, col, INK, 0.5); E(c, x + 1.6, y + 0.6, 2.5, 1.16, 0.6 + a); P(c, shade(col, -0.08), INK, 0.5); }
     }
-    noShadow(c, () => { for (const [x, y] of [[9, 25], [12, 28], [21, 27], [24, 24], [17, 29]]) { for (let k = 0; k < 5; k++) { E(c, x + Math.cos(k * 1.26) * 1.1, y + Math.sin(k * 1.26) * 1.1, 0.7, 0.7); c.fillStyle = '#e3b93a'; c.fill(); } E(c, x, y, 0.5, 0.5); c.fillStyle = '#a5651a'; c.fill(); } });
+    noShadow(c, () => { for (const [x, y] of [[9, 25], [24, 24], [16, 29]]) { for (let k = 0; k < 5; k++) { E(c, x + Math.cos(k * 1.26) * 1.1, y + Math.sin(k * 1.26) * 1.1, 0.7, 0.7); c.fillStyle = '#e3b93a'; c.fill(); } E(c, x, y, 0.5, 0.5); c.fillStyle = '#a5651a'; c.fill(); } });
     R(c, 13.5, 6.5, 5, 3.4); P(c, '#a33a2a', INK, 0.9); noShadow(c, () => L(c, [[13.6, 8.2], [18.4, 8.2]], '#d9775f', 0.6));
   },
   wax: c => { // three stacked beeswax cakes, the top one still showing the comb

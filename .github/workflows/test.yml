@@ -53,6 +53,8 @@ jobs:
           python -m playwright install --with-deps chromium firefox webkit
       - name: Start, save and resume with the origin disconnected
         run: python tools/offline.py chromium firefox
+      - name: Marriage, family milestones, birth and town rest
+        run: python tools/household.py
       - name: Transfer a campaign between Chromium, Firefox and WebKit
         run: python tools/archive.py chromium firefox webkit
       - name: Check the ten title scenes, motion preferences and menu teardown

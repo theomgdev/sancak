@@ -1102,6 +1102,27 @@ function plank(c, x, y, w, h, col, r, vertical = false) {
 function cylinderGrad(c, x0, x1, col, hi = 0.25, lo = 0.5) {
   return lg(c, x0, 0, x1, 0, [[0, css(mulc(col, lo))], [0.35, css(mixc(col, '#fff4dc', hi))], [0.6, css(col)], [1, css(mulc(col, lo * 0.8))]]);
 }
+// A thrown vessel shares its contact plane with the shelf. All decoration
+// uses local coordinates, so scaling or mirroring the stall preserves the lip.
+function vessel(c,x,y,w,h,col,glazed) {
+  c.save(); c.translate(x,y); c.scale(w/20,h/40);
+  ell(c,0,-.4,11,1.65); c.fillStyle='#150d10a0'; c.fill();
+  c.beginPath();c.moveTo(-6,0);c.bezierCurveTo(-10,-4,-11,-17,-8,-23);
+  c.bezierCurveTo(-6,-28,-3,-26,-3,-35);c.lineTo(3,-35);
+  c.bezierCurveTo(3,-26,6,-28,8,-23);c.bezierCurveTo(11,-17,10,-4,6,0);c.closePath();
+  c.fillStyle=cylinderGrad(c,-10,10,col,.32,.48);c.fill();
+  c.save();c.clip();
+  fillR(c,-10,-18,20,17,'#1e090f39');
+  if(glazed) braid(c,-10,-17,20,5,'#ffda98ac');
+  for(const z of [-22,-8,-4])line(c,-9,z,9,z,'#ffdc9370',.82);
+  line(c,-6,-21,-6.4,-10,'#fff7ce7a',1.45);
+  line(c,-4.5,-23,-3,-25,'#ffffdad4',1.9);
+  c.restore();
+  fillR(c,-2.5,-40,5,6,'#9c6742');
+  fillR(c,-4,-36,8,3,css(mulc(col,.68)));
+  line(c,-4,-36,3,-36,'#fcddacb0',1.3);
+  c.restore();
+}
 // geometric heraldic emblem, original shapes
 function emblem(c, cx, cy, r, k, c1) {
   c.fillStyle = css(c1); c.strokeStyle = css(c1); c.lineWidth = r * 0.16;
@@ -1274,15 +1295,15 @@ const DRAW = {
     }
     for (let s = 0; s < 3; s++) {
       const y = -h * (0.45 + s * 0.2);
-      fillR(c, -w / 2, y, w, h * 0.025, css(mulc(wd, 0.75)));
+      plank(c,-w/2,y,w,h*.025,mulc(wd,.75),new RNG(p.seed+s+51));
+      for(const d of [-1,1])rosette(c,d*(w/2-10),y+4,2.7);
       fillR(c, -w / 2, y + h * 0.025, w, h * 0.012, css(mulc(wd, 0.35)));
       let x = -w / 2 + 6;
       while (x < w / 2 - 14) {
         const kind = r.int(0, 5), bw = w * (0.035 + r.next() * 0.03);
         if (kind <= 2) { // bottle/jug
           const bh = h * (0.08 + r.next() * 0.06), col = r.pick([pal.verdigris, '#5a3a2a', '#3a4a2a', pal.oxblood, '#7a6a5a']);
-          c.fillStyle = cylinderGrad(c, x, x + bw, col, 0.35); rrect(c, x, y - bh, bw, bh, bw * 0.3); c.fill();
-          fillR(c, x + bw * 0.32, y - bh - h * 0.03, bw * 0.36, h * 0.035, css(mulc(col, 0.8)));
+          vessel(c,x+bw/2,y,bw,bh+h*.03,col,kind===2);
         } else if (kind === 3) { // cheese wheel
           ell(c, x + bw, y - h * 0.035, bw * 1.1, h * 0.035); c.fillStyle = css('#c8a048'); c.fill(); fillR(c, x - bw * 0.1, y - h * 0.035, bw * 2.2, h * 0.035, css('#b08838')); x += bw;
         } else if (kind === 4) { // stacked bowls
@@ -1681,8 +1702,13 @@ const DRAW = {
     const g = p.goods;
     for (let i = 0; i < 7; i++) {
       const x = -w * 0.38 + i * w * 0.126, y = -h * 0.52;
-      if (g === 'cloth' || g === 'rugs') { fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.34, css(pal.cloth[i % 4])); fillR(c, x - w * 0.05, -h * 0.8, w * 0.09, h * 0.03, css(pal.goldHi, 0.6)); }
-      else if (g === 'pottery') { c.fillStyle = cylinderGrad(c, x - w * 0.04, x + w * 0.04, mixc('#a85a32', '#c8a070', r.next())); c.beginPath(); c.ellipse(x, y - h * 0.08, w * 0.04, h * 0.08, 0, 0, TAU); c.fill(); fillR(c, x - w * 0.015, y - h * 0.2, w * 0.03, h * 0.05, '#8a4a2a'); }
+      if (g === 'cloth' || g === 'rugs') {
+        c.fillStyle=cylinderGrad(c,x-w*.05,x+w*.04,pal.cloth[i%4],.2,.62);
+        c.fillRect(x-w*.05,-h*.8,w*.09,h*.34);
+        for(const top of [.79,.51])braid(c,x-w*.05,-h*top,w*.09,h*.035,css(pal.goldHi,.83));
+        for(let j=0;j<7;j++)line(c,x-w*.04+j*w*.012,-h*.46,x-w*.04+j*w*.012,-h*.44,css(pal.goldHi,.61),1);
+      }
+      else if (g === 'pottery') vessel(c,x,y,w*.09,h*(.18+.02*(i%3)),mixc('#a85a32','#c8a070',r.next()),true);
       else if (g === 'arms') { line(c, x, -h * 0.45, x, -h * 0.85, '#b8c0c4', w * 0.012); line(c, x - w * 0.025, -h * 0.5, x + w * 0.025, -h * 0.5, pal.gold, w * 0.01); }
       else if (g === 'fish') {
         const fy = -h * .7 + (i % 2) * h * .1;
@@ -1813,7 +1839,11 @@ const DRAW = {
   anvil(c, p, E) {
     const w = p.w, h = p.h, pal = E.pal;
     shadow(c, 0, 0, w * 0.6, h * 0.12, 0.5);
-    fillR(c, -w * 0.25, -h * 0.55, w * 0.5, h * 0.55, css(mulc(pal.wood, 0.45)));
+    for(let j=-2;j<=2;j++)plank(c,(j-.5)*w*.1,-h*.55,w*.098,h*.55,mulc(pal.wood,.64-.08*Math.abs(j)),new RNG(77+j),true);
+    for(const level of [.42,.1]){
+      fillR(c,-w*.25,-h*level,w*.5,5,'#282127');
+      for(const j of [-1,0,1])fillR(c,j*w*.19-1,-h*level+1,2,2,'#b18a5c');
+    }
     ell(c, 0, -h * 0.55, w * 0.25, h * 0.05); c.fillStyle = css(mulc(pal.wood, 0.6)); c.fill();
     poly(c, [-w * 0.14, -h * 0.58, w * 0.14, -h * 0.58, w * 0.08, -h * 0.72, -w * 0.08, -h * 0.72]); c.fillStyle = '#26262a'; c.fill();
     c.beginPath(); c.moveTo(-w * 0.3, -h * 0.86); c.lineTo(w * 0.3, -h * 0.86); c.quadraticCurveTo(w * 0.44, -h * 0.86, w * 0.52, -h * 0.82); c.quadraticCurveTo(w * 0.4, -h * 0.74, w * 0.22, -h * 0.72); c.lineTo(-w * 0.26, -h * 0.72); c.closePath();
@@ -3241,7 +3271,11 @@ function drawHeldItem(c, item, x, y, k, P, at) {
     line(c,-2,0,reach,0,k.wood,4.8);
     line(c,6,-1,reach,-1,'#efbc785e',1);
     c.fillStyle = ramp(c,0,-h,0,h,k.metalD,k.metal,k.metalD);
-    c.fillRect(reach-w,-h,2*w,2*h);
+    poly(c,[reach-w,-h,reach+w,-h,reach+w*.74,-h*.34,reach+w,h*.68,reach+w,h,reach-w,h,reach-w,h*.68,reach-w*.74,-h*.34]);
+    c.fill();
+    line(c,reach-w*.74,-h*.38,reach-w,h*.62,'#f9d7a8a2',1.4);
+    line(c,reach-w*.6,h*.55,reach+w*.7,h*.55,'#241725b0',1.3);
+    for(let i=0;i<3;i++)line(c,reach-w-3-i*3,-2,reach-w-4-i*3,2,'#c19760',1.25);
     fillR(c,reach-w,-h,2*w,1.5,'#dfdfd5');
     fillR(c,reach-w,h-2,2*w,2,k.metal);
     ell(c,reach,0,1.9,2.5); c.fillStyle = k.wood; c.fill();
@@ -3334,7 +3368,18 @@ export function drawFigure(c, P, t, reduced = false, profile = paintProfile) {
   if (!P.lift || pose !== 'sit') shadow(c, 4, 0, pose === 'ground' ? 46 : 40, 8, 0.35);
   if (lk.cloak) drawCloak(c, P, Sy, hipY, lean);
   // guard's shield on the far arm
-  if (at.item === 'spear') { ell(c, -20, Sy + 70, 26, 32); c.fillStyle = k.trim; c.fill(); c.strokeStyle = k.dark; c.lineWidth = 3; c.stroke(); ell(c, -20, Sy + 70, 6, 6); c.fillStyle = k.metal; c.fill(); }
+  if (at.item === 'spear') {
+    const x=at.n[0], y=Sy-148;
+    line(c,x,y,x+2,0,k.wood,4.6);
+    line(c,x-1,y,x+1,-4,'#edbe8170',1.1);
+    poly(c,[x-6,y-4,x,y-30,x+6,y-4,x,y+4]);
+    c.fillStyle=ramp(c,x-6,y,x+6,y,k.metalD,'#f6e5ca',k.metal,'#434552');c.fill();
+    line(c,x,y-28,x,y+3,'#ffefcec7',1);
+    for(let i=0;i<4;i++)fillR(c,x-3,y+2+i*3,6,2,i%2?k.gold:k.dark);
+    poly(c,[x+2,y+5,x+13,y+17,x+10,y+14,x+14,y+27,x+6,y+21]);
+    c.fillStyle=k.cloth;c.fill();
+    fillR(c,x-1,-9,6,8,k.metalD); fillR(c,x-1,-9,6,2,k.gold);
+  }
   if (P.action === 'pump') drawBellows(c,k,at);
   // far arm (behind the body)
   const bare = role === 'smith' || role === 'innkeeper';

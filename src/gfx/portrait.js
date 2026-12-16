@@ -581,19 +581,19 @@ function paintPortrait(ctx, g, o) {
 
   if (o.age < 3) cradle(ctx, P, o.age);
   else {
-  const headRot = (c, fn) => { c.save(); c.translate(G.ncx, G.C + 4); c.rotate(g.tilt); c.translate(-G.ncx, -(G.C + 4)); fn(); c.restore(); };
+    const headRot = (c, fn) => { c.save(); c.translate(G.ncx, G.C + 4); c.rotate(g.tilt); c.translate(-G.ncx, -(G.C + 4)); fn(); c.restore(); };
 
-  headRot(ctx, () => { drawBackHair(ctx, G, P, rng.fork('bh')); drawHeadwearBack(ctx, G, P); });
-  drawNeck(ctx, G, P);
-  drawAttire(ctx, G, P, rng.fork('att'));
-  headRot(ctx, () => {
-    drawEars(ctx, G, P);
-    drawSideHair(ctx, G, P, rng.fork('sh'));
-    drawFace(ctx, G, P, rng.fork('face'));
-    drawBeard(ctx, G, P, rng.fork('beard'));
-    drawFrontHair(ctx, G, P, rng.fork('fh'));
-    drawHeadwear(ctx, G, P, rng.fork('hw'));
-  });
+    headRot(ctx, () => { drawBackHair(ctx, G, P, rng.fork('bh')); drawHeadwearBack(ctx, G, P); });
+    drawNeck(ctx, G, P);
+    drawAttire(ctx, G, P, rng.fork('att'));
+    headRot(ctx, () => {
+      drawEars(ctx, G, P);
+      drawSideHair(ctx, G, P, rng.fork('sh'));
+      drawFace(ctx, G, P, rng.fork('face'));
+      drawBeard(ctx, G, P, rng.fork('beard'));
+      drawFrontHair(ctx, G, P, rng.fork('fh'));
+      drawHeadwear(ctx, G, P, rng.fork('hw'));
+    });
   }
   if (o.dead) drawDeath(ctx, G, P);
   finishing(ctx, G, P, o);
