@@ -1,3 +1,4 @@
+import { earlierFamily } from './household.js';
 import { ransomFor, freeCaptive } from '../sim/captives.js';
 import { marry, mayWed } from '../sim/dynasty.js';
 // Conversations with lords, ladies and rulers: politics, service, ransom, courtship, quests.
@@ -308,7 +309,7 @@ async function courtship(ctx, h) {
   // final: talk to clan leader, dowry/bride price
   const c = g.clans[h.clan]; const head = g.heroes[c?.leader];
   const price = Math.round(800 + (c?.tier || 1) * 600 - playerClan(g).renown * 0.5);
-  const r = await choice(head?.name || h.name, Tt('<p><i>“{p1} ile evlenmek istiyorsun, öyle mi? Hanedanımızın şanına yaraşır bir başlık parası isterim: <b>{p2}</b> altın.”</i></p>', { p1: h.name, p2: fmt(Math.max(200, price)) }), [{ label: 'Kabul ediyorum', value: 'y', primary: true, disabled: g.player.gold < Math.max(200, price) }, { label: 'Pazarlık et (Hitabet)', value: 'b' }, { label: 'Şimdi değil', value: 'n' }], { portrait: head ? ctx.heroPortrait(head, 140) : null });
+  const r = await choice((head?.name || h.name) + earlierFamily(h), Tt('<p><i>“{p1} ile evlenmek istiyorsun, öyle mi? Hanedanımızın şanına yaraşır bir başlık parası isterim: <b>{p2}</b> altın.”</i></p>', { p1: h.name, p2: fmt(Math.max(200, price)) }), [{ label: 'Kabul ediyorum', value: 'y', primary: true, disabled: g.player.gold < Math.max(200, price) }, { label: 'Pazarlık et (Hitabet)', value: 'b' }, { label: 'Şimdi değil', value: 'n' }], { portrait: head ? ctx.heroPortrait(head, 140) : null });
   let pay = Math.max(200, price);
   if (r === 'b') { const disc = Math.min(0.6, (me.skills.charm || 0) / 400 + (perkEffects(g).persuasion || 0) * 0.5); pay = Math.round(pay * (1 - disc)); giveSkillXp(g, 'charm', 40); const r2 = await choice(head?.name || h.name, Tt('<p><i>“Peki, {p1} altın.”</i></p>', { p1: fmt(pay) }), [{ label: 'Anlaştık', value: 'y', primary: true, disabled: g.player.gold < pay }, { label: 'Vazgeç', value: 'n' }]); if (r2 !== 'y') return; }
   else if (r !== 'y') return;
@@ -316,6 +317,6 @@ async function courtship(ctx, h) {
   g.player.gold -= pay;
   if (c) c.gold += pay;
   marry(g, me, h);
-  toast(Tt('{p1} ile evlendin!', { p1: h.name }), 'family', null, { big: true });
+
 }
 export { marry } from '../sim/dynasty.js';

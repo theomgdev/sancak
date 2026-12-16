@@ -106,6 +106,22 @@
   .sk-title__menu .sk-btn { padding-block:.55em; }
 }
 
+.sk-rest .sk-panel__sheet { width:min(32rem,95vw); }
+.sk-rest canvas { width:100%; display:block; margin-bottom:.8rem; border:1px solid #a57e49; }
+.sk-rest strong { font-variant-numeric:tabular-nums; }
+.sk-rest button.small { float:right; }
+.sk-household, .sk-rest { z-index:64; }
+
+/* Keep the title over the ink wash even on wide cinemascope displays. */
+@media (min-width: 1800px) and (min-aspect-ratio: 2/1) {
+  .sk-title__inner { margin-left: calc(25vw - 390px); }
+}
+.sk-household .sk-panel__sheet { width: min(790px,96vw); }
+.sk-household .sk-panel__body { text-align:center; overflow-wrap:anywhere; }
+.sk-household canvas { width:100%; display:block; border:1px solid #a57e49; }
+.sk-household h3 { margin:.6rem auto .15rem; font-size:1.55rem; color:var(--gold); }
+.sk-household p { margin:.4rem auto 1rem; }
+
 .sk-loading { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; align-content: center; gap: 1rem; background: rgba(15,13,10,.92); font-family: var(--display); letter-spacing: .1em; color: var(--vellum-2); }
 .sk-loading__seal { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--gold); border-top-color: transparent; animation: sk-spin 1s linear infinite; }
 @keyframes sk-spin { to { transform: rotate(360deg); } }

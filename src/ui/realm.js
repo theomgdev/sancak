@@ -1,3 +1,4 @@
+import { earlierFamily } from './household.js';
 // Sancak — realm panels: the player's clan (members, fiefs, treasury ledger, arms), the kingdom
 // council (or, for the unsworn, the political map of every known realm) and the chronicle.
 // Like encyclopedia.js, ui.js is loaded lazily so this module imports cleanly under Node.
@@ -133,7 +134,7 @@ function household(ctx, c, panel) {
         value: b, disabled: g.player.gold < t.fee, tip: 'Önce başlığın tamamı gerekir.' })), { label: 'Vazgeç', value: null }]);
     if (!target) return;
     const { terms } = list.find(x => x.h === target);
-    const ok = await UI.choice(target.name, E('p', {}, Tt('{a} ile {b} evlensin mi? Kesenden çeyizle birlikte net {net} altın eksilecek.', { a: h.name, b: target.name, net: terms.fee - terms.dowry })),
+    const ok = await UI.choice(target.name, E('p', {}, Tt('{a} ile {b} evlensin mi? Kesenden çeyizle birlikte net {net} altın eksilecek.', { a: h.name, b: target.name, net: terms.fee - terms.dowry }) + earlierFamily(target)),
       [{ label: 'Nikâh kıyılsın', value: true, primary: true }, { label: 'Vazgeç', value: false }], { portrait: heroPortrait(g, target, 120) });
     if (ok && arrange(g, h, target)) redraw();
   }
@@ -148,6 +149,7 @@ function household(ctx, c, panel) {
     const status = h.isPlayer ? 'Hanedan reisi' : h.prisonerOf ? 'Esir düştü' : h.id === g.player.successor ? 'Veliaht' : heir?.word || 'Hanedanından';
     root.append(E('div.rl-kin', {}, heroPortrait(g, h, 64),
       E('div', {}, E('b', {}, h.name + ' · ' + Math.floor(g.age(h))), E('div.gold', {}, status),
+        h.pregnancyStage && h.pregnantUntil > g.day ? E('small', {}, (LANGr === 'en' ? 'Expected in ' : 'Doğuma ') + (h.pregnantUntil - g.day) + (LANGr === 'en' ? ' days' : ' gün')) : null,
         ed ? E('small', {}, course(SCHOOLS[ed.school]) + ' · ' + Tt('{n} mevsim kaldı', { n: ed.left })) : null),
       E('div.rl-kin__actions', {},
         heir && h.id !== g.player.successor ? E('button.sk-btn.small', { onclick: () => { if (designate(g, h)) redraw(); } }, 'Veliaht ilan et') : null,

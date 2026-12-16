@@ -4,6 +4,26 @@ import { freeParty } from './annals.js';
 import { DAYS_PER_SEASON, addTroops } from './game.js';
 import { playerClan, playerHero, changeRelation, addRenown, heirsOf } from './player.js';
 
+// A month is one third of a season. Older saves already have an absolute
+// due date. Do not restart their pregnancy or replay both notices at once.
+import { MONTH, PREGNANCY } from './calendar.js';
+export { PREGNANCY };
+
+export function familyMoment(g, kind, a, b, child) {
+  const p = g.player;
+  if (!p || (kind !== 'wedding' && a.id !== p.heroId && b?.id !== p.heroId)) return;
+  (p.familyMoments ??= []).push({kind, day:g.day, a:a.id, b:b?.id, child:child?.id});
+}
+
+export function pregnancyDay(g, mother) {
+  const left = mother.pregnantUntil - g.day;
+  if (left <= 0) return;
+  const stage = left <= MONTH ? 2 : left <= PREGNANCY - 2 * MONTH ? 1 : 0;
+  if (stage <= (mother.pregnancyStage || 0)) return;
+  mother.pregnancyStage = stage;
+  familyMoment(g, stage === 1 ? 'expecting' : 'near', mother, g.heroes[mother.childFather || mother.spouse]);
+}
+
 export const SCHOOLS = {
   court: { name: 'Divan kalemi', skills: ['steward', 'charm'] },
   caravan: { name: 'Kervan yolu', skills: ['trade', 'scouting'] },
@@ -107,6 +127,7 @@ export function marry(g, me, h) {
   }
   if (oc && oc.leader) { const head = g.heroes[oc.leader]; if (head) changeRelation(g, head, 15); }
   g.chronicle(Tt('{p1} ile {p2} evlendi. Düğün şenlikleri günlerce sürdü.', { p1: me.name, p2: h.name }));
+  familyMoment(g, 'wedding', me, h);
   addRenown(g, me.isPlayer ? 20 : 5);
 }
 

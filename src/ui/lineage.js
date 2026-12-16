@@ -1,7 +1,7 @@
 // Sancak — the dynasty tree: every generation of the player's house, couples side by side,
 // children hanging beneath, the fallen in ash-grey, the head of the house crowned.
 // Built from plain DOM cards over one SVG of connecting lines, inside a scrollable vellum sheet.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, LANG } from '../i18n/index.js';
 import { heroPortrait, dateParts, heroAge, openEncyclopedia } from './encyclopedia.js';
 
 const CARD = 118, GAP = 14, CPL = 8, ROW = 178, PAD = 30;
@@ -57,6 +57,8 @@ export function lineageTree(ctx, c, UI) {
     const age = Math.floor(heroAge(g, h));
     const born = dateParts(h.birthDay).year;
     const life = h.alive ? Tt('{p1} · {p2} yaşında', { p1: born, p2: age }) : `${born} – ${dateParts(h.deathDay ?? g.day).year} †`;
+    const hero = H(g.player.heroId), partner = H(hero.spouse);
+    const earlier = partner && [h.mother,h.father].includes(partner.id) && ![h.mother,h.father].includes(hero.id);
     const outsider = married && h.clan !== c.id;
     const el = E('div.ln-card' + (h.alive ? '' : '.dead') + (h.isPlayer ? '.me' : '') + (outsider ? '.in-law' : ''), {
       style: { left: x + 'px', top: y + 'px', width: CARD + 'px' },
@@ -66,7 +68,7 @@ export function lineageTree(ctx, c, UI) {
       h.id === leader ? E('div.ln-crown', {}, '♛') : null,
       E('div.ln-pt', {}, heroPortrait(g, h, 64)),
       E('b', {}, h.name),
-      E('span', {}, life));
+      E('span', { title: life }, earlier ? (LANG==='en' ? 'Stepchild · ' : 'Üvey · ') + age : life));
     if (h.isPlayer) meCard = { x, y };
     sheet.append(el);
   };

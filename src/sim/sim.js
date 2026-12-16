@@ -16,7 +16,7 @@ import { bondsDay } from './bonds.js';
 import { housesDay } from './houses.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { revoltDay } from './unrest.js';
-import { educationDay } from './dynasty.js';
+import { educationDay, familyMoment, pregnancyDay, PREGNANCY } from './dynasty.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
@@ -1273,20 +1273,23 @@ export class Sim {
       if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
         const sp = g.heroes[h.spouse];
         if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(0.08 / 28)) {
-          h.pregnantUntil = g.day + 40;
+          h.pregnantUntil = g.day + PREGNANCY;
           h.childFather = sp.id;
         }
       }
+      if (h.pregnantUntil > g.day) pregnancyDay(g, h);
       if (h.pregnantUntil >= 0 && g.day >= h.pregnantUntil) {
         h.pregnantUntil = -1;
         const father = g.heroes[h.childFather || h.spouse];
         delete h.childFather;
+        delete h.pregnancyStage;
         const female = this.rng.chance(0.5);
         const kid = g.makeHero(this.rng.fork(h.id + g.day), { culture: father?.culture || h.culture, female, age: 0, clan: father?.clan || h.clan, father: father?.id, mother: h.id });
         kid.genes = inheritGenes(this.rng, h.genes, father?.genes || h.genes, female);
         kid.skills = Object.fromEntries(Object.keys(kid.skills).map(s => [s, 0]));
         h.children.push(kid.id); if (father) father.children.push(kid.id);
         const c = g.clans[kid.clan]; if (c) c.members.push(kid.id);
+        familyMoment(g, 'birth', h, father, kid);
         if (g.player && kid.clan === g.player.clan) g.notify(Tt('{p1} dünyaya geldi! Hanedanın büyüyor.', { p1: kid.name }), 'family', { type: 'hero', id: kid.id }, true);
         else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }

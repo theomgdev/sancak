@@ -29,6 +29,56 @@ test('a match pays both houses, binds the spouses once and rechecks consent', ()
   assert.equal(arrange(g, me, h), false);
   assert.ok(!mayWed(g, me, g.heroes[me.father]));
 });
+
+import { PREGNANCY, pregnancyDay } from '../src/sim/dynasty.js';
+import { stay } from '../src/ui/rest.js';
+
+test('nine months, two milestones and a single birth across save boundaries',()=>{
+  let g=family(), me=playerHero(g), partner=suitors(g,me)[0].h;
+  assert.ok(arrange(g,me,partner));
+  const sim=new Sim(g);
+  sim.rng.chance=p=>p===.08/28;
+  sim.life();
+  const day=g.day;
+  assert.equal(me.pregnantUntil,day+63);
+  assert.equal(PREGNANCY,63);
+  assert.equal(me.children.length,0);
+  for(const delta of [13,14,15,55,56,62,63,64]){
+    g=deserialize(serialize(g));
+    g.day=day+delta;
+    const tick=new Sim(g);
+    tick.rng.chance=()=>false;
+    tick.life();
+    me=playerHero(g);
+    assert.equal(me.children.length,+(delta>=63));
+    assert.equal(g.player.familyMoments.length,1+Number(delta>=14)+Number(delta>=56)+Number(delta>=63));
+  }
+  const child=g.heroes[me.children[0]];
+  assert.equal(child.father,partner.id);
+  assert.equal(child.birthDay,day+63);
+  assert.equal(g.age(child),1/84);
+  assert.deepEqual(g.player.familyMoments.map(e=>e.kind),['wedding','expecting','near','birth']);
+});
+test('late legacy pregnancy keeps its due date and father after a new marriage',()=>{
+  const g=family(), h=playerHero(g), dad=suitors(g,h)[0].h;
+  h.childFather=dad.id; h.pregnantUntil=g.day+2;
+  pregnancyDay(g,h); pregnancyDay(g,h);
+  assert.deepEqual(g.player.familyMoments.map(e=>e.kind),['near']);
+  g.day+=2;
+  const sim=new Sim(g);sim.rng.chance=()=>false;
+  sim.life();
+  assert.equal(g.heroes[h.children[0]].father,dad.id);
+});
+test('odd hours, early interruption and exceptions never strand a party waiting',()=>{
+  const g=family(),sim=new Sim(g);
+  g.player.waiting=false;
+  assert.equal(stay({g,sim},3).hours,3);
+  assert.equal(stay({g,sim},240,true).hours,0);
+  sim.interrupt={type:'blocked'};
+  assert.equal(stay({g,sim},12).hours,.25);
+  assert.throws(()=>stay({g,sim:{advance(){throw Error('stop');}}},24));
+  assert.equal(g.player.waiting,false);
+});
 test('a designated heir studies through a save, never earns lessons twice, and keeps skills on succession', () => {
   let g = family();
   const kid = g.makeHero(g.rng, { culture: 'steppe', age: 15, clan: g.player.clan, mother: g.player.heroId });

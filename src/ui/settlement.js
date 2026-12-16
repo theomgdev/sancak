@@ -1,3 +1,4 @@
+import { stay, restDial } from './rest.js';
 import { breachAgainst } from '../sim/pacts.js';
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
@@ -178,7 +179,7 @@ function inside(ctx, s) {
       scene.setTime(g.hour, localWeather());
     }
     const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon' || v === 'temple') ? 'castle' : 'town';
-    let closed = false;
+    let closed = false, resting = false;
     function close() {
       if (closed) return; closed = true;
       removeEventListener('keydown', onKey);
@@ -456,7 +457,7 @@ function inside(ctx, s) {
       if (id === 'recruit') return ctx.openRecruit(s);
       if (id === 'listen') return rumor(ctx, s);
       if (id === 'gamble') return gamble(ctx, s);
-      if (id === 'rest') { if (venue === 'tavern' || venue === 'loft') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(12); }
+      if (id === 'rest') { if (resting || closed) return; if (venue === 'tavern' || venue === 'loft') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(12); }
       if (id === 'notice') return noticeBoard(ctx, s).then(() => { drawSide(); drawRail(); refreshPeople(); });
       if (id === 'throne') { const owner = g.heroes[g.clans[s.owner]?.leader]; if (owner && lordsIn(g, s).some(o => o.h === owner)) return openLordTalk(ctx, owner); return choice('Taht', '<p>Taht boş. Efendisi seferde.</p>', [{ label: 'Tamam', primary: true }]); }
       if (id === 'prison') return dungeonView(ctx, s);
@@ -472,19 +473,22 @@ function inside(ctx, s) {
       if (id === 'bench') return bathBench(ctx, s, { rumor: () => rumor(ctx, s), redraw: rd });
       if (id === 'storage') return toast('Cephanelik şimdilik kilitli.');
     }
-    async function wait(hours) {
-      const step = 2; g.player.waiting = true;
-      for (let t = 0; t < hours; t += step) { g.player.safeUntil = g.day * 24 + g.hour + 3; ctx.sim.advance(step); }
-      g.player.waiting = false;
-      syncClock();
-      toast(Tt('{p1} dinlendin. Yaralı: {p2}', { p1: hours >= 24 ? Tt('{p1} gün', { p1: Math.round(hours / 24) }) : Tt('{p1} saat', { p1: hours }), p2: p.troops.reduce((a, t) => a + t.wounded, 0) }));
-      drawHead(); drawSide(); ctx.refresh();
+    async function wait(requested, heal = false) {
+      if (resting || closed) return;
+      resting = true;
+      try {
+        const {start,hours,interrupt} = stay(ctx, requested, heal);
+        if (!hours && !interrupt) return toast('Yaralın yok.');
+        if (requested >= 12 && !interrupt && me.alive) await restDial(s.name,start,hours);
+        if (closed) return;
+        if (interrupt) { close(); ctx.handleInterrupt?.(interrupt); return; }
+        syncClock();
+        const duration = hours % 24 === 0 ? Tt('{p1} gün', {p1:hours/24}) : Tt('{p1} saat', {p1:Math.round(hours)});
+        toast(Tt('{p1} dinlendin. Yaralı: {p2}', { p1: duration, p2: p.troops.reduce((a, t) => a + t.wounded, 0) }));
+        drawHead(); drawSide(); drawRail(); refreshPeople(); ctx.refresh();
+      } finally { resting = false; }
     }
-    async function waitHeal() {
-      let days = 0;
-      while (p.troops.some(t => t.wounded > 0) && days < 10) { await wait(24); days++; }
-      if (!days) toast('Yaralın yok.');
-    }
+    function waitHeal() { return wait(240, true); }
     drawHead(); drawSide();
     go(venueList(g, s)[0]?.id || 'market');
     { const fest = festivalAt(g, s);

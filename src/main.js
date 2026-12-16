@@ -1,3 +1,4 @@
+import { showMoment } from './ui/household.js';
 // Sancak — boot, main loop, map wiring and HUD.
 import { installLink } from './ui/install.js';
 import { insignia } from './ui/insignia.js';
@@ -598,6 +599,7 @@ function playerDied() {
 // loop
 function setSpeed(s) { ctx.speed = s; ctx.paused = s === 0; hud.refresh(); audio.setTimeScale && audio.setTimeScale(s || 1); }
 ctx.setSpeed = setSpeed;
+ctx.handleInterrupt = handleInterrupt;
 const WEATHER_TR = { clear: 'açık', cloudy: 'bulutlu', rain: 'yağmurlu', storm: 'fırtınalı', snow: 'karlı', fog: 'sisli' };
 function weatherNow(g) { const p = playerParty(g) || { x: 0, y: 0 }; return g.weatherAt(p.x, p.y); }
 function loop(t) {
@@ -606,6 +608,9 @@ function loop(t) {
   const g = ctx.g;
   if (g && g.player && ctx.sim) {
     const p = playerParty(g);
+    if (Array.isArray(g.player.familyMoments) && g.player.familyMoments.length &&
+        !document.querySelector('.battle-root,.tourney-root,.sk-creator,.sk-title,.sk-choice,.sk-household,.sk-rest') &&
+        (!anyPanel() || g.player.familyMoments[0]?.kind === 'wedding')) showMoment(ctx);
     const blocked = anyPanel() || document.querySelector('.battle-root, .tourney-root, .sk-creator, .sk-title, .sk-town');
     if (!ctx.paused && !blocked && p) {
       const moving = (p.path && p.path.length) || g.player.waiting;

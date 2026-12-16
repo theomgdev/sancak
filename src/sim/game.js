@@ -15,7 +15,8 @@ import { makeBanner, bannerColors } from '../gfx/heraldry.js';
 import { NOTABLE_TYPES } from '../data/flavor.js';
 
 export const HOUR_REAL_SEC = 0.5;
-export const DAYS_PER_SEASON = 21, DAYS_PER_YEAR = 84;
+import { DAYS_PER_SEASON, DAYS_PER_YEAR } from './calendar.js';
+export { DAYS_PER_SEASON, DAYS_PER_YEAR };
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export const SEASON_TR = { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' };
 export const ACTIVATE_R = REALM_CELL * 1.7, START_YEAR = 1084;

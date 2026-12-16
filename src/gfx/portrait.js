@@ -524,6 +524,47 @@ function attireKind(o, G) {
 
 // ---------------------------------------------------------------------------------------------
 // Main painter
+// A linen hood, crossed swaddling bands and rounder proportions. Reuse the
+// parents' palette, the manuscript ground, death wash and frame.
+function cradle(ctx, P, age) {
+  const oval = (x,y,w,h,col) => {
+    ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,TAU); ctx.fill();
+  };
+  const linen = linGrad(ctx,20,26,80,80,[[0,'#ffefd1'],[.57,'#d9c499'],[1,'#827158']]);
+  const band = linGrad(ctx,25,65,71,91,[[0,shade(P.c0,.36)],[.69,P.c0],[1,shade(P.c0,-.35)]]);
+  ctx.save(); ctx.translate(50,49); ctx.rotate(age<1 ? -.18 : -.035); ctx.translate(-50,-49);
+  oval(50,81,36,35,band);
+  oval(50,44,32,36,linen);
+  oval(50,46,27,29,P.skinD);
+  const face = radGrad(ctx,43,39,3,34,[[0,P.skinL],[.65,P.skin],[1,P.skinS]]);
+  oval(50,47,26,27,face);
+  for (const d of [-1,1]) {
+    const x = 50+d*11;
+    blob(ctx,x+d*3,55,10,6,P.blush,.48);
+    strokeLine(ctx,[[x-4,40+d],[x,39],[x+4,40-d]],P.brow,.58,.9);
+    if(age<1) strokeLine(ctx,[[x-5,46],[x,48],[x+5,46]],P.lash,.92,1.1);
+    else {
+      oval(x,47,4.3,3.5,'#ffe7cd'); oval(x,47,3.4,3.6,P.eye); oval(x,47,2.1,2.6,P.ink);
+      oval(x-1,45.5,.85,.85,'#fff5ec');
+      strokeLine(ctx,[[x-4.6,47],[x,43.7],[x+4.6,47]],P.lash,.88,1);
+    }
+    strokeLine(ctx,[[50,13],[50+23*d,22],[50+29*d,42],[50+23*d,65]],P.goldD,.72,1);
+  }
+  for(let j=0;j<7;j++) strokeLine(ctx,[[32+j*4,29-Math.sin(j/2)*7],[37+j*4,28-Math.sin(j/2)*5],[39+j*4,25-Math.sin(j/2)*5]],P.hair,.68,age<1?1.1:3);
+  blob(ctx,50,53,4,3,P.skinL,.75);
+  strokeLine(ctx,[[47,53],[50,54],[53,53]],P.skinD,.54,.86);
+  oval(50,60.6,4.6,1.9,P.lip);
+  strokeLine(ctx,[[44.7,59.5],[50,60.4],[55.3,59.5]],P.lipD,.87,.94);
+  for(const d of [-1,1]) {
+    ctx.beginPath();
+    spline(ctx,[[50+d*25,61],[50+d*33,71],[50-d*14,98],[50-d*22,91],[50,78]]);
+    ctx.fillStyle=linen;ctx.fill();
+    for(let j=0;j<2;j++) strokeLine(ctx,[[50+d*28,64+j*3],[50+d*6,78+j*3],[50-d*19,91+j*3]],P.c0,.76,1.2-j*.6);
+  }
+  oval(50,82,4,4,P.goldD); oval(50,81.4,3.3,3.3,P.goldL); oval(50,81,1.8,1.8,P.c0);
+  ctx.restore();
+}
+
 function paintPortrait(ctx, g, o) {
   const G = portraitGeometry(g, o), P = palette(g, o, G);
   const rng = new RNG(hash(g.seed, 77));
@@ -538,6 +579,8 @@ function paintPortrait(ctx, g, o) {
 
   drawBackground(ctx, G, P, o);
 
+  if (o.age < 3) cradle(ctx, P, o.age);
+  else {
   const headRot = (c, fn) => { c.save(); c.translate(G.ncx, G.C + 4); c.rotate(g.tilt); c.translate(-G.ncx, -(G.C + 4)); fn(); c.restore(); };
 
   headRot(ctx, () => { drawBackHair(ctx, G, P, rng.fork('bh')); drawHeadwearBack(ctx, G, P); });
@@ -551,6 +594,7 @@ function paintPortrait(ctx, g, o) {
     drawFrontHair(ctx, G, P, rng.fork('fh'));
     drawHeadwear(ctx, G, P, rng.fork('hw'));
   });
+  }
   if (o.dead) drawDeath(ctx, G, P);
   finishing(ctx, G, P, o);
   ctx.restore();
