@@ -1,6 +1,6 @@
 import { t as Tt } from '../i18n/index.js';
 import { xpForLevel } from '../data/skills.js';
-import { freeParty } from './annals.js';
+import { freeParty, recordDeed } from './annals.js';
 import { DAYS_PER_SEASON, addTroops } from './game.js';
 import { playerClan, playerHero, changeRelation, addRenown, heirsOf } from './player.js';
 
@@ -12,6 +12,8 @@ export { PREGNANCY };
 export function familyMoment(g, kind, a, b, child) {
   const p = g.player;
   if (!p || (kind !== 'wedding' && a.id !== p.heroId && b?.id !== p.heroId)) return;
+  if (kind === 'wedding') recordDeed(g, a.name+' ile '+b.name+' evlendi.',a.name+' and '+b.name+' married.',p.heroId,'family');
+  if (kind === 'birth') recordDeed(g, child.name+' dünyaya geldi.',child.name+' was born.',p.heroId,'family');
   (p.familyMoments ??= []).push({kind, day:g.day, a:a.id, b:b?.id, child:child?.id});
 }
 
@@ -138,7 +140,7 @@ export function designate(g, h) {
 }
 
 export function canStudy(g, h) {
-  return member(g, h) && h !== playerHero(g) && !h.education &&
+  return member(g, h) && h !== playerHero(g) && !h.education && g.age(h) >= 6 &&
     (g.age(h) < 16 || (g.player.successor === h.id && (h.lessons || 0) < 4));
 }
 

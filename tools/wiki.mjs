@@ -17,6 +17,8 @@ import {STANCES,SPECIAL_COST,MAX_EXCHANGES} from '../src/sim/tourney.js';
 import {DIFFICULTY} from '../src/sim/difficulty.js';
 import {SCHOOLS} from '../src/sim/dynasty.js';
 import {BUILDINGS} from '../src/sim/fief.js';
+import {ATTIRE} from '../src/sim/attire.js';
+import {TIER_RENOWN} from '../src/sim/player.js';
 import {LAWS} from '../src/sim/council.js';
 import {FOUNDATIONS} from '../src/sim/endowment.js';
 import {SHIPS} from '../src/sim/maritime.js';
@@ -47,7 +49,7 @@ function add(slug,title,body,files=[]){
   pages.set(slug,{title,body:body.trim()+tail});
 }
 const rules={DAYS_PER_YEAR,DAYS_PER_SEASON,PREGNANCY,MONTH,HEAL_PER,SPECIAL_COST,MAX_EXCHANGES};
-for(const name of ['founding','sovereign','army','lender','camp','saray','enlist','council','hunt','yurt','bounty','sagas']){
+for(const name of ['attire','founding','sovereign','army','lender','camp','saray','enlist','council','hunt','yurt','bounty','sagas']){
   const mod=await import('../src/sim/'+name+'.js');
   for(const [k,v] of Object.entries(mod)) if(typeof v==='number') rules[name+'.'+k]=v;
 }
@@ -104,13 +106,15 @@ add('Meydan','Zorluklar, taktik kartları ve turnuva',
  '\n\n## Turnuva duruşları\n\n'+table(['Duruş','Üstün geldiği','Nefes','Etkisi'],values(STANCES).map(v=>[v.name,STANCES[v.beats].name,v.cost,v.desc]))+
  '\n\n## Hizmet rütbeleri\n\n'+table(['Rütbe','Tecrübe','Ücret'],RANKS.map(r=>[r.name,r.xp,r.wage])),['sim/difficulty','sim/combat','sim/tourney','sim/enlist']);
 add('Diyar','Diyarın kurumları',
- '## Fermanlar\n\n'+table(['Yasa','Sonuç'],values(LAWS).map(x=>[x.name,x.desc]))+
+ '## Hanedan katmanları\n\n'+table(['Katman','Ün eşiği'],TIER_RENOWN.map((n,i)=>[i,n]))+
+ '\n\n## Kılık ve pazar\n\n'+table(['Kılık','Alış çarpanı','Satış çarpanı','Karşılanma'],values(ATTIRE).map(x=>[x.name,x.buy,x.sell,x.seen]))+
+ '\n\n## Fermanlar\n\n'+table(['Yasa','Sonuç'],values(LAWS).map(x=>[x.name,x.desc]))+
  '\n\n## Tımar inşaatı\n\n'+table(['Yapı','Temel iş','Üst seviye','Getiri'],values(BUILDINGS).map(x=>[x.name,x.cost,x.max,x.desc]))+
  '\n\n## Vakıf\n\n'+table(['Tür','Kuruluş','Etki'],values(FOUNDATIONS).map(x=>[x[0],x[2],x[3]]))+
  '\n\n## Köy yatırımları\n\n'+table(['Mülk','Bedel','Günlük taban','Tanım'],values(HOLDINGS).map(x=>[x.name,x.cost,x.daily,x.desc]))+
  '\n\n## Elçiler\n\n'+table(['Teklif','Açıklama'],values(PACTS).map(x=>[x.name[0],x.text[0]]))+
  '\n\n## Buhranlar\n\n'+table(['Buhran','Yardım','Destek'],values(CRISES).map(x=>[x.name[0],x.aid[0],x.fund[0]])),
- ['sim/council','sim/fief','sim/endowment','sim/homestead','sim/pacts','sim/crises']);
+ ['sim/player','sim/attire','sim/council','sim/fief','sim/endowment','sim/homestead','sim/pacts','sim/crises']);
 add('Yol','Keşifler, gemiler ve eğitim',
  table(['İz','Hüner','Eylem'],values(LORE).map(x=>[x.name,skill(x.skill),x.action]))+
  '\n\n'+table(['Gemi','Altın','Kapasite','Hız'],values(SHIPS).map(x=>[x.name[0],x.cost,x.berths,x.speed]))+

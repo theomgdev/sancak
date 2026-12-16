@@ -9,6 +9,7 @@ export function stay(ctx, hours, heal = false) {
   const start=g.day*24+g.hour, elapsed=()=>g.day*24+g.hour-start;
   let interrupt=null;
   const waiting=pl.waiting;
+  g._staying=true;
   pl.waiting=true;
   try {
     for(let t=0;t<hours;t+=2) {
@@ -18,7 +19,7 @@ export function stay(ctx, hours, heal = false) {
       interrupt=sim.advance(step);
       if(interrupt || !g.heroes[pl.heroId]?.alive || (heal && pl.familyMoments?.length)) break;
     }
-  } finally { pl.waiting=waiting; }
+  } finally { pl.waiting=waiting; delete g._staying; }
   return {start, hours:elapsed(), interrupt};
 }
 

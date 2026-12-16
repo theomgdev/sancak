@@ -55,6 +55,8 @@ test('nine months, two milestones and a single birth across save boundaries',()=
   }
   const child=g.heroes[me.children[0]];
   assert.equal(child.father,partner.id);
+  assert.equal(teach(g,child,'saddle'),false);
+  assert.equal(g.player.annals.filter(row=>row.kind==='family').length,2);
   assert.equal(child.birthDay,day+63);
   assert.equal(g.age(child),1/84);
   assert.deepEqual(g.player.familyMoments.map(e=>e.kind),['wedding','expecting','near','birth']);
@@ -78,6 +80,7 @@ test('odd hours, early interruption and exceptions never strand a party waiting'
   assert.equal(stay({g,sim},12).hours,.25);
   assert.throws(()=>stay({g,sim:{advance(){throw Error('stop');}}},24));
   assert.equal(g.player.waiting,false);
+  assert.ok(!g._staying);
 });
 test('a designated heir studies through a save, never earns lessons twice, and keeps skills on succession', () => {
   let g = family();

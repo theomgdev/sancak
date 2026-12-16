@@ -21,6 +21,6 @@ Tarihler gebeliğin başlangıcından sayılır. Oyuncunun anne veya baba olduğ
 
 ## Veliaht yetiştirmek
 
-- Hür bir çocuğa **Usta tut**. Bir yıllık ders 120 altın. Her mevsim iki hüner de üçer puan kazanır. Eğitim sınırı 90. Okulları [[Yol]] tablosundan karşılaştır. Esaret dersi erteler.
+- Altı yaşını doldurmuş hür bir çocuğa **Usta tut**. Bir yıllık ders 120 altın. Her mevsim iki hüner de üçer puan kazanır. Eğitim sınırı 90. Okulları [[Yol]] tablosundan karşılaştır. Esaret dersi erteler.
 - Hür aile üyeleri 16 yaşından itibaren veraset adayı olabilir. **Veliaht ilan et** öncelik verir. Ölümde son seçimi uygun adaylar arasından yaparsın. Aday kalmadıysa o hanedanın hikâyesi bitebilir.
-- **B → Vakanüvis** ile kuşakların kaydına bak. **Yadigâr** sayfasında aile hatırasını takip et. **Kan ve vefa** iki hanenin geçmişini bugünkü ilişkilerle birlikte okumaya yarar. Bir kararı geri almak istiyorsan önceden dışarıya yedek al.
+- **B → Vakanüvis** ile kuşakların, nikâhların ve kendi çocuklarının doğum kayıtlarına bak. **Yadigâr** sayfasında aile hatırasını takip et. **Kan ve vefa** iki hanenin geçmişini bugünkü ilişkilerle birlikte okumaya yarar. Bir kararı geri almak istiyorsan önceden dışarıya yedek al.

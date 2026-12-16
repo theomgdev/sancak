@@ -479,6 +479,9 @@ function inside(ctx, s) {
       try {
         const {start,hours,interrupt} = stay(ctx, requested, heal);
         if (!hours && !interrupt) return toast('Yaralın yok.');
+        // The daily callback ran while the stay still held the clock. Save
+        // the final time before the player can skip, leave or close the tab.
+        if (!interrupt && me.alive) ctx.save?.();
         if (requested >= 12 && !interrupt && me.alive) await restDial(s.name,start,hours);
         if (closed) return;
         if (interrupt) { close(); ctx.handleInterrupt?.(interrupt); return; }

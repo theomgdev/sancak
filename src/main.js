@@ -279,7 +279,11 @@ async function continueGame(id) {
   if (!g) { await showTitle(); toast('Kayıt okunamadı.', 'war'); return; }
   // Settlement overlays are not part of a save. Resume visibly at the gate.
   const party = playerParty(g);
-  if (party.inSettlement && !party.prisonerHold && !g.player.enlisted) party.inSettlement = null;
+  if (party.inSettlement && !party.prisonerHold && !g.player.enlisted) {
+    party.inSettlement = null;
+    // Old checkpoints could capture the temporary rest flag at midnight.
+    if (!g.player.founding) g.player.waiting = false;
+  }
   startGame(g);
   toast(T('Kaldığın yerden devam ediyorsun.'), 'good');
 }
@@ -393,7 +397,7 @@ function openRef(ref) {
 }
 
 const autosave = coalesce(async () => {
-  if (ctx.g?._sailing) return false;
+  if (ctx.g?._sailing || ctx.g?._staying) return false;
   try {
     const ok = await saveGame(ctx.g);
     if (ok) hud.flashSave();
@@ -1012,6 +1016,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (g._sailing) {e.preventDefault();return;}
+  if (document.querySelector('.sk-rest,.sk-household') && e.key !== 'F5') return;
   if (e.key === 'F5') { e.preventDefault(); autosave().then(ok => { if (ok) toast('Oyun kaydedildi.', 'good'); }); return; }
   // Tester's shortcut, only with ?dev=1 in the address: F9 grants the nearest town and some gold.
   if (e.key === 'F9' && /[?&]dev=1/.test(location.search)) {

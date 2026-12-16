@@ -38,6 +38,9 @@ def run(browser, url, lang, w, h, reduced):
         assert p.evaluate("__sancak.g.player.familyMoments[0].kind")==kind
         assert sheet.evaluate('e=>e.querySelector(".sk-panel__body").scrollWidth<=e.clientWidth')
         shot(kind)
+        p.keyboard.press('i')
+        p.wait_for_timeout(150)
+        assert not p.locator('.sk-panel.skinv').count(), 'hidden inventory behind family event'
         sheet.locator('button.primary').click()
         sheet.wait_for(state='detached')
     p.evaluate("""async()=>{
@@ -51,10 +54,18 @@ def run(browser, url, lang, w, h, reduced):
     p.locator('.sk-rest').wait_for(timeout=3000)
     p.wait_for_timeout(200 if reduced else 800)
     shot('rest')
+    p.keyboard.press('i')
+    p.wait_for_timeout(100)
+    assert not p.locator('.sk-panel.skinv').count()
     if not reduced:
         p.locator('.sk-rest button.small').click()
     p.locator('.sk-rest').wait_for(state='detached')
     assert p.evaluate('[__sancak.g.day,__sancak.g.hour]')==[day+1,14]
+    p.wait_for_function("""async()=> {
+      const {loadGame}=await import('./src/sim/save.js');
+      const g=await loadGame(__sancak.g.player.campaignId);
+      return g?.day===__sancak.g.day && g.hour===14 && !g.player.waiting && !g.player.familyMoments?.length;
+    }""",timeout=6500)
     assert not errors,errors
     print(lang,w,h,'OK')
     p.close()

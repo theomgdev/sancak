@@ -129,5 +129,6 @@ export function showMoment(ctx) {
   p.body.append(canvas, el('h3',{text:child?.name || names}),
     child ? el('div.gold',{text:names}) : '', el('p',{},story[e.kind]),
     el('button.sk-btn.primary',{onclick:p.close},t('Devam','Continue')));
+  if(e.kind==='wedding') ctx.save?.();
   release=miniature(canvas,g,e,a,b,child);
 }
