@@ -5,6 +5,7 @@ The hosted game has no dependency on this tool.
 
 import argparse
 import json
+import os
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,33 @@ class Files(SimpleHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+def prepare_journey(page, lang, errors, label):
+    """Use the player's atlas preference for CPU-only CI journeys. Keep scenes in 3D."""
+    page.set_default_timeout(45000)
+    page.add_init_script(f"localStorage.setItem('sancak.lang','{lang}')")
+    if os.getenv("SANCAK_QA_ATLAS") == "1":
+        page.add_init_script("localStorage.setItem('sancak.mapMode','atlas')")
+
+    def report(message):
+        errors.append(message)
+        print(label, message, flush=True)
+
+    page.on("pageerror", lambda e: report(str(e)))
+    page.on("console", lambda m: report(m.text[:500]) if m.type == "error" else None)
+
+
+def capture_failure(browser):
+    """Retain the last open test page without hiding the original exception."""
+    folder = ROOT / "test-results" / "failures"
+    for context in browser.contexts:
+        for page in context.pages:
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=folder / f"{Path(sys.argv[0]).stem}.png", timeout=10000)
+            except Exception as exc:
+                print("Screenshot failed:", exc)
 
 
 def check(browser, lang, width, height, reduced, quick=False, fallback=False):
@@ -367,6 +395,9 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(headless=True, args=flags)
         try:
             check(browser, args.lang, args.width, args.height, args.reduced, args.quick, args.canvas)
+        except Exception:
+            capture_failure(browser)
+            raise
         finally:
             browser.close()
             server.shutdown()

@@ -38,6 +38,9 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    env:
+      SANCAK_QA_ATLAS: '1'
+      PYTHONUNBUFFERED: '1'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

@@ -1,6 +1,6 @@
 """Check live ledger pages and optional pre-ledger saves in an isolated browser."""
 import argparse
-from stages import Files, ROOT, SEED, Thread, partial, ThreadingHTTPServer, sync_playwright
+from stages import Files, ROOT, SEED, Thread, partial, ThreadingHTTPServer, sync_playwright, prepare_journey, capture_failure
 
 
 def verify(browser, url, lang, width, height, legacy):
@@ -8,18 +8,12 @@ def verify(browser, url, lang, width, height, legacy):
     folder.mkdir(exist_ok=True, parents=True)
     errors = []
     page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda m: errors.append(m.text[:240]) if m.type=="error" else None)
-    page.add_init_script(f"localStorage.setItem('sancak.lang','{lang}')")
+    prepare_journey(page, lang, errors, f"ledger-{lang}-{width}")
     page.goto(url+f'?quick=1&dev=1&seed={SEED}',wait_until="domcontentloaded")
-    try:
-        page.wait_for_function('window.__sancak?.g?.player && __sancak.map',timeout=45000)
-    except Exception:
-        print(errors)
-        raise
+    page.wait_for_function('window.__sancak?.g?.player && __sancak.map')
     page.evaluate("document.fonts.ready.then(()=>true)")
-    page.locator('.sk-menu.book').click(timeout=8000)
-    page.wait_for_selector('.df-side button', timeout=6000)
+    page.locator('.sk-menu.book').click()
+    page.wait_for_selector('.df-side button')
     if legacy:
         page.evaluate("""async data=>{
             const g=(await import('./src/sim/save.js')).deserialize(data);
@@ -58,9 +52,7 @@ def voyage(browser, url, lang):
     folder = ROOT / 'test-results' / 'campaign'
     page = browser.new_page(viewport=dict(width=1366, height=860))
     errors = []
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda m: errors.append(m.text[:240]) if m.type == 'error' else None)
-    page.add_init_script(f"localStorage.setItem('sancak.lang','{lang}')")
+    prepare_journey(page, lang, errors, f"voyage-{lang}")
     page.goto(url+'?quick=1&dev=1&seed=89', wait_until='domcontentloaded')
     page.wait_for_function('window.__sancak?.g?.player && __sancak.map')
     origin = page.evaluate("""async () => {
@@ -78,7 +70,6 @@ def voyage(browser, url, lang):
     }""")
     assert origin
     page.evaluate("document.fonts.ready.then(()=>true)")
-    page.set_default_timeout(12000)
 
     def capture(name):
         page.wait_for_timeout(450)
@@ -128,6 +119,9 @@ if __name__=='__main__':
             if errors: raise AssertionError(errors)
             states = [voyage(browser, f'http://127.0.0.1:{server.server_port}/', lang) for lang in ('tr','en')]
             if states[0] != states[1]: raise AssertionError(states)
+        except Exception:
+            capture_failure(browser)
+            raise
         finally:
             browser.close()
             server.shutdown()

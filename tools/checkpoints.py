@@ -1,16 +1,13 @@
 """Real IndexedDB and localStorage recovery checks in disposable Chromium profiles."""
-from stages import Files, ROOT, Thread, ThreadingHTTPServer, partial, sync_playwright
+from stages import Files, ROOT, Thread, ThreadingHTTPServer, partial, sync_playwright, prepare_journey, capture_failure
 
 
 def exercise(browser, url, lang, fallback):
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
-    page.add_init_script(f"localStorage.setItem('sancak.lang','{lang}')")
+    prepare_journey(page, lang, errors, f"checkpoint-{lang}")
     if fallback:
         page.add_init_script("Object.defineProperty(window, 'indexedDB', {value: undefined})")
-    page.set_default_timeout(16000)
     page.goto(url+"?quick=1&dev=1&seed=89", wait_until="domcontentloaded")
     ready = 'window.__sancak?.map && __sancak.g?.player'
     page.wait_for_function(ready)
@@ -58,6 +55,9 @@ if __name__ == '__main__':
         try:
             for lang, fallback in [('tr', False), ('en', True)]:
                 exercise(browser, f'http://127.0.0.1:{server.server_port}/', lang, fallback)
+        except Exception:
+            capture_failure(browser)
+            raise
         finally:
             browser.close()
             server.shutdown()
