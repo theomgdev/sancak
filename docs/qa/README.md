@@ -49,6 +49,8 @@ Use `--browser firefox --label firefox` for an independent mix report. A build w
 
 The columns are sample peak, whole-take RMS, loudest non-overlapping 100 ms RMS and mono fold-down RMS in dBFS. These are digital levels. They cannot predict headphone loudness. A displayed −120 is the reporting floor. Silence checks use exact zero. Offline scheduling bypasses the live voice cap because sources cannot end until the graph starts rendering. The menu pass separately checks the live scheduler, duplicate cues and cleanup after a victory.
 
+The 34-second `strings-reed` take covers the first two phrases before percussion enters. Check its RMS above 3 kHz for excess treble and listen for noise under sustained notes. In a full run, compare `score-only`, each isolated `cover-*` and the corresponding `mix-*` at the same playback level. Cover sounds follow the ambience control. To hear a moving scene, open `?dev=1&cover=camp&seed=25` or `?dev=1&cover=forge&seed=25`, interact once and close any dialog. Check the toast or copper strike against the picture. Still frames and reduced motion use a separate sound clock.
+
 ### Reproduce a simulation failure
 
 Use the seed and number of iterations printed with the error. In PowerShell, a longer local run looks like this.

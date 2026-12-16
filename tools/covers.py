@@ -77,6 +77,11 @@ def check(browser, url, width, height, lang, frame, gallery):
         print('Title updates/s',round(fps,1))
         page.locator('.sk-title__menu button').last.click()
         page.locator('.sk-panel').wait_for()
+        page.evaluate("""async () => {
+          const {_debug} = await import('./src/audio/audio.js');
+          window.liveAudio = _debug.engine;
+          if (liveAudio && liveAudio.amb.kind !== 'cover:camp') throw Error('wrong cover sound');
+        }""")
         page.evaluate('paintTimes.length=0')
         page.wait_for_timeout(310)
         assert not page.evaluate('paintTimes.length'), 'motion behind dialog'
@@ -96,6 +101,7 @@ def check(browser, url, width, height, lang, frame, gallery):
         page.evaluate('paintTimes.length=0')
         page.wait_for_timeout(180)
         assert not page.evaluate('paintTimes.length'), 'animation after title removal'
+        assert not page.evaluate("!!window.liveAudio?.amb.cover"), 'cover audio after title removal'
     assert not errors,errors
     page.close()
 

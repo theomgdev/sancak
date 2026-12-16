@@ -8,7 +8,7 @@ import wave
 from stages import Files, ROOT, Thread, ThreadingHTTPServer, partial, sync_playwright
 
 RENDER = """async ([seconds, opts, exportSamples]) => {
-  const { _renderTest } = await import('/src/audio/audio.js');
+  const { _renderTest, _debug: {coef, Biq} } = await import('/src/audio/audio.js');
   const {buffer, peak, rms, nan} = await _renderTest(seconds, opts);
   const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
   let loudest = 0, sum = 0, mono = 0, data = '';
@@ -26,7 +26,22 @@ RENDER = """async ([seconds, opts, exportSamples]) => {
     for (let i=0; i<bytes.length; i+=24576)
       data += btoa(String.fromCharCode(...bytes.subarray(i, i+24576)));
   }
-  return {peak, rms, nan, loudest, mono:Math.sqrt(mono/left.length), rate:buffer.sampleRate, data};
+  // Eighth-order Butterworth high-pass. Before the first drum, the title
+  // exposes both string attacks and long reed notes without percussion.
+  let treble = null;
+  if (opts.mood === 'title' && !opts.ambience && seconds === 34) {
+    let power = 0;
+    for (const a of [left, right]) {
+      const hp = [1,3,5,7].map(k => new Biq(coef('hp', 3000, .5/Math.cos(k*Math.PI/16), buffer.sampleRate)));
+      for (let i=0; i<a.length; i++) {
+        let v = a[i];
+        for (const filter of hp) v = filter.run(v);
+        power += v*v;
+      }
+    }
+    treble = Math.sqrt(power/(2*left.length));
+  }
+  return {peak, rms, nan, loudest, treble, mono:Math.sqrt(mono/left.length), rate:buffer.sampleRate, data};
 }"""
 
 
@@ -35,6 +50,15 @@ def cases(page, full):
       const { _debug, SFX_NAMES } = await import('/src/audio/audio.js');
       return [Object.keys(_debug.MOODS), SFX_NAMES, Object.keys(_debug.STYLES)];
     }""")
+    covers = page.evaluate("async () => (await import('/src/ui/titleScene.js')).COVERS")
+    yield 'strings-reed', 34, dict(mood='title', ambience=None)
+    if full:
+        yield 'score-only', 14, dict(mood='title', ambience=None)
+    for cover in covers:
+        yield 'cover-' + cover, 14, dict(mood=None, ambience='cover:' + cover)
+        if full:
+            yield 'mix-' + cover, 14, dict(mood='title', ambience='cover:' + cover)
+    yield 'silent-cover', 6, dict(mood=None, ambience='cover:forge', volumes=dict(ambience=0))
     if full:
         yield 'aksam-gocu', 112, dict(mood='title', ambience=None)
     for mood in moods + ['victory', 'defeat']:
@@ -101,6 +125,7 @@ def menu(browser, url, out):
             page.close()
             return False
         page.wait_for_function("sound.audio.ready && sound._debug.engine.current?.mood === 'title'", timeout=8000)
+        assert page.evaluate("sound._debug.engine.amb.kind === 'cover:camp'")
         assert page.evaluate("sound.audio.muted") == (width == 1024)
         assert not dialog.evaluate("(e) => [...e.querySelectorAll('.sk-volume')].some(r=>r.scrollWidth>r.clientWidth+1)")
         page.wait_for_timeout(300)
@@ -117,11 +142,12 @@ def menu(browser, url, out):
         page.keyboard.press('Escape')
         dialog.wait_for(state='detached')
     assert not page.evaluate("sound._debug.engine.cache.has('cheer:0:0')"), 'battle preload on title'
+    page.wait_for_function("sound._debug.engine.active.amb > 0", timeout=8000)
     # Exercise real transitions, including an immediate repeated cue.
     assert page.evaluate("""() => {
       const {audio, _debug:{engine:e}} = sound;
       audio.music('battle', 'desert'); audio.ambience('battle'); audio.music('battle');
-      if (e.current.culture !== 'desert' || e.dying.length !== 1) return false;
+      if (e.amb.cover || e.sceneCues.size || e.current.culture !== 'desert' || e.dying.length !== 1) return false;
       if (!audio.sfx('march') || audio.sfx('march') || !e.sceneCues.size) return false;
       audio.music('victory');
       if (e.stinger?.culture !== 'desert') return false;
@@ -164,10 +190,16 @@ def main():
                     w.writeframes(base64.b64decode(result['data']))
             levels = {key: db(result[key]) for key in ('peak', 'rms', 'loudest', 'mono')}
             print(f'{name:16}', *(f'{n:7.1f}' for n in levels.values()), flush=True)
+            if result['treble'] is not None:
+                levels['above3k'] = db(result['treble'])
+                print('  RMS above 3 kHz', levels['above3k'], 'dBFS')
             report[name] = levels
             assert not result['nan'] and result['peak'] < 1, name
             if name.startswith('silent-'):
                 assert result['peak'] == 0, name
+            elif name.startswith('cover-'):
+                assert -76 < levels['rms'] < -46 and levels['loudest'] < -37, name
+                assert levels['mono'] >= levels['rms'] - 5, name
             elif name != 'maximum':
                 # Firefox's compressor fades in on its first non-silent samples.
                 # A single 5 ms hover has very low RMS over a 3 s take.
@@ -175,7 +207,11 @@ def main():
                 assert levels['mono'] >= levels['rms'] - 5, name
             else:
                 assert levels['peak'] <= -1, name
+        assert report['strings-reed']['above3k'] < -78
         assert -39 < report['title']['rms'] < -28
+        for name, levels in report.items():
+            if name.startswith('mix-'):
+                assert abs(levels['rms'] - report['score-only']['rms']) < .5, name
         assert report['title']['rms'] <= report['map']['rms'] + 2
         assert report['fx-horn']['loudest'] < -18
         assert report['storm']['rms'] < -28

@@ -114,6 +114,7 @@ const backupText = () => LANG === 'en' ? 'Backups' : 'Yedekler';
 const campaignName = c => c.copy ? c.name + ' · #' + c.copy : c.name;
 
 function removeTitle(t) {
+  audio.ambience(null);
   t.querySelector('.sk-horizon')?.dispose();
   t.remove();
 }
@@ -133,8 +134,9 @@ async function showTitle() {
       await showTitle();
     } });
   };
+  const horizon = panorama();
   const t = el('div.sk-title', {},
-    panorama(),
+    horizon,
     el('div.sk-title__inner', {},
       seal(),
       el('h1', {}, 'Sancak'),
@@ -157,6 +159,7 @@ async function showTitle() {
     ));
   document.body.append(t);
   audio.music('title', 'steppe');
+  audio.ambience('cover:' + horizon.dataset.cover, horizon.playhead);
 }
 // language picker: the choice is kept in the browser and the page reloads in the new language
 function langSelect(before = null) {

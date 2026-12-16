@@ -102,6 +102,8 @@ export function panorama() {
   view.setAttribute('aria-hidden','true');
   view.dataset.cover=id;
   let plate,scale,flattened=false,raf=0,last=0,next=0,seconds=still??2.6,dead=false;
+  // Sound follows the painted frame, including pauses behind a dialog.
+  view.playhead=()=>motion.matches||still!==null ? null : seconds;
   function resize() {
     // Four cached surfaces at most, independent of the number of stories.
     const resolution=Math.min(1.5,Math.max(.8,Math.ceil(4*devicePixelRatio*Math.max(innerWidth/W,innerHeight/H))/4));

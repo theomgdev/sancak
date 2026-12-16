@@ -5,6 +5,7 @@
 // Imports and no-ops cleanly in Node (no AudioContext): every entry point checks at call time.
 import { RNG, hashStr, clamp } from '../core/rng.js';
 
+import { CoverAmbience, coverId } from './coverAmbience.js';
 import { titleBar } from './titleScore.js';
 
 const TAU = Math.PI * 2;
@@ -181,7 +182,7 @@ const METERS = {
   'k9': [2, 2, 2, 3], 's9': [3, 3, 3], '10/8': [3, 2, 2, 3], '2/4': [2, 2],
 };
 const TIMBRES = {
-  divan: { t60: 3.5, bright: .19, pos: .23, S: .46, courses: [-2, 2], peaks: [[195, 1.2, 2], [640, 1, -1]], lp: 3100, hp: 68, pick: .11, dur: 3.8 },
+  divan: { t60: 3.5, bright: .19, pos: .23, S: .46, courses: [-2, 2], peaks: [[195, 1.2, 2], [640, 1, -1]], lp: 3100, hp: 68, pick: 0, dur: 3.8 },
   oud: { t60: 1.5, bright: 0.5, pos: 0.16, S: 0.5, courses: [-1.5, 1.5], peaks: [[100, 1.4, 5], [230, 1.2, 4], [1250, 1.5, -3]], lp: 3800, hp: 60, pick: 0.3, dur: 2.2 },
   saz: { t60: 2.0, bright: 0.63, pos: 0.14, S: 0.32, courses: [-4, 4], oct: 0.28, peaks: [[280, 1.1, 3], [1900, 1.3, 1.5]], lp: 5100, hp: 90, pick: 0.19, dur: 2.4, trim: 1.12 },
   lute: { t60: 1.7, bright: 0.6, pos: 0.2, S: 0.48, courses: [-1.5, 1.5], peaks: [[160, 1.4, 4], [480, 1.1, 2]], lp: 5000, hp: 70, pick: 0.15, dur: 2.2, trim: 1.25 },
@@ -190,11 +191,11 @@ const TIMBRES = {
   gusli: { t60: 2.4, bright: 0.7, pos: 0.22, S: 0.4, courses: [-2.5, 2.5], peaks: [[350, 1.2, 3], [2200, 1.5, 3]], lp: 6500, hp: 90, pick: 0.12, dur: 2.6 },
 };
 const LEADS = {
-  ney: { kind: 'wind', wave: 'triangle', breath: 0.34, h2: 0.12, lp: 3200, vib: 12, vibRate: 4.8, att: 0.07, gain: 0.31 },
-  svirel: { kind: 'wind', wave: 'triangle', breath: 0.22, h2: 0.18, lp: 4200, vib: 10, vibRate: 5.6, att: 0.04, gain: 0.28 },
-  recorder: { kind: 'wind', wave: 'triangle', breath: 0.12, h2: 0.25, lp: 4800, vib: 6, vibRate: 5.2, att: 0.03, gain: 0.26 },
-  flute: { kind: 'wind', wave: 'triangle', breath: 0.18, h2: 0.1, lp: 4200, vib: 9, vibRate: 5.0, att: 0.05, gain: 0.28 },
-  whistle: { kind: 'wind', wave: 'sine', breath: 0.1, h2: 0.06, lp: 6500, vib: 8, vibRate: 6.0, att: 0.02, gain: 0.24 },
+  ney: { kind: 'wind', h2: 0.12, lp: 3200, vib: 12, vibRate: 4.8, att: 0.07, gain: 0.31 },
+  svirel: { kind: 'wind', h2: 0.18, lp: 4200, vib: 10, vibRate: 5.6, att: 0.04, gain: 0.28 },
+  recorder: { kind: 'wind', h2: 0.25, lp: 4800, vib: 6, vibRate: 5.2, att: 0.03, gain: 0.26 },
+  flute: { kind: 'wind', h2: 0.1, lp: 4200, vib: 9, vibRate: 5.0, att: 0.05, gain: 0.28 },
+  whistle: { kind: 'wind', h2: 0.06, lp: 6500, vib: 8, vibRate: 6.0, att: 0.02, gain: 0.24 },
   bowedDark: { kind: 'bow', lp: 1900, f1: 700, f2: 1700, vib: 18, vibRate: 5.5, att: 0.09, gain: 0.4, det: 5 },
   lyra: { kind: 'bow', lp: 3400, f1: 1000, f2: 2800, vib: 16, vibRate: 6.2, att: 0.06, gain: 0.34, det: 4 },
   fiddle: { kind: 'bow', lp: 3000, f1: 850, f2: 2400, vib: 14, vibRate: 5.8, att: 0.07, gain: 0.34, det: 6 },
@@ -294,7 +295,90 @@ function crowdVoice(a, sr, rng, o) {
 }
 function birdNotes(a, sr, rng, notes) { for (const n of notes) addTone(a, sr, n.t, n.d, u => n.f0 + (n.f1 - n.f0) * (n.shape === 'arch' ? Math.sin(Math.PI * u) : u), u => n.a * Math.pow(Math.sin(Math.PI * u), 0.5), n.h || [1, 0.08]); }
 
+// Short foreground details for the title plates. Each is baked once on
+// demand. A slow release and a small attack keep both ends free of ticks.
+function detail(seconds, draw) {
+  return [seconds, 1, 22050, ([a], sr, rng) => {
+    draw(a, sr, rng);
+    fadeEdges(a, sr, .004, .09);
+    normalize(a, .62);
+  }];
+}
+
 const GEN = {
+  pennant: detail(1.42, (a, sr, r) => {
+    for (const [t, f, g] of [[0, 210, .7], [.17, 280, .5], [.63, 160, .9], [.91, 320, .35]]) {
+      burst(a, sr, t, r, 'bp', f, .8, .084, g, .039);
+      burst(a, sr, t + .053, r, 'bp', 770, 1.2, .032, g * .22, .006);
+    }
+  }),
+  silk: detail(1.38, (a, sr, r) => {
+    for (let i = 0; i < 19; i++) {
+      const t = i * .052;
+      burst(a, sr, t, r, 'bp', 460 + 380 * Math.sin(3*t), 1.3, .041, Math.sin(6*t)**2, .022);
+    }
+  }),
+  embers: detail(1.5, (a, sr, r) => {
+    burst(a, sr, 0, r, 'bp', 315, .83, .36, .21, .16);
+    const n = r.int(5, 13);
+    for (let i = 0; i < n; i++) {
+      const t = r.float(.02, 1.25), f = r.float(680, 2950);
+      burst(a, sr, t, r, 'bp', f, .82, r.float(.004, .023), r.float(.14, .52), .0015);
+      burst(a, sr, t + .01, r, 'bp', 360, .76, .05, .11);
+    }
+  }),
+  hoofbeats: detail(2.8, (a, sr, r) => {
+    for (let i = 0; i < 9; i++) {
+      const t = .024 + i * .29 + (i % 2 ? -.054 : 0) + r.float(-.018, .018);
+      const g = (.38 + .54 * Math.sin(i * Math.PI / 8)) * r.float(.68, 1);
+      membrane(a, sr, t, 210, 97, .018, .043, g * .7);
+      membrane(a, sr, t + .035, 305, 143, .009, .037, g * .57);
+      burst(a, sr, t + .038, r, 'bp', 760, .8, .04, g * 1.8, .004);
+      addPartials(a, sr, t, [[370, .27*g, .022], [620, .25*g, .014]]);
+    }
+  }),
+  packBell: detail(2, (a, sr) => {
+    for (const [t, g] of [[0, 1], [.31, .47], [.85, .36]])
+      addPartials(a, sr, t, [[872, g, .22], [886, g*.5, .28], [1560, g*.42, .15], [2357, g*.2, .07]]);
+  }),
+  buckle: detail(.86, (a, sr) => {
+    for (const t of [0, .058, .17])
+      addPartials(a, sr, t, [[610, .4, .026], [1260, .6, .087], [1950, .27, .053]]);
+  }),
+  lapping: detail(2.35, (a, sr, r) => {
+    // A short bow wave followed by little rising bubble resonances.
+    burst(a, sr, 0, r, 'bp', 280, .74, .44, .78, .31);
+    burst(a, sr, .64, r, 'bp', 435, .67, .33, .37, .13);
+    for (let i = 0; i < 36; i++) {
+      const t = r.float(.18, 1.69), f = r.float(340, 1820);
+      burst(a, sr, t, r, 'bp', f, 2.1, r.float(.013, .048), .14 * (1 - .42*t), .007);
+      addTone(a, sr, t, r.float(.01, .033), u => f * (1 + .14*u),
+        u => .023 * Math.sin(u * Math.PI) * (1 - .48*t));
+    }
+  }),
+  timber: detail(1.1, (a, sr, r) => {
+    for (let i = 0; i < 16; i++) {
+      const f = 153 + 28 * Math.sin(i * .25), g = Math.sin(i * Math.PI / 16);
+      const t = .029*i + .0012*i*i + r.float(0, .015);
+      addPartials(a, sr, t, [[f, .46*g, .025], [f*2.8, .38*g, .018], [f*4.2, .22*g, .022]]);
+      burst(a, sr, t, r, 'bp', 605, 1.5, .023, g);
+    }
+  }),
+  cranes: detail(2, (a, sr) => {
+    for (const [t, f, g] of [[0, 478, 1], [.24, 405, .62], [.95, 463, .75]])
+      addTone(a, sr, t, .42, u => f*(.96 + .11*Math.sin(u*4) + .012*Math.sin(115*u)),
+        u => g * Math.sin(Math.PI*u)**.83 * (.76 + .24*Math.cos(108*u)), [.38, .85, 1, .62, .41, .21]);
+  }),
+  copper: detail(1.6, (a, sr, r) => {
+    membrane(a, sr, 0, 270, 125, .009, .043, .62);
+    burst(a, sr, .004, r, 'bp', 1500, .95, .016, .88);
+    addPartials(a, sr, 0, [[585, .56, .19], [591, .36, .24], [1377, .46, .13], [2230, .34, .09]]);
+  }),
+  soundboard: detail(2.9, (a, sr) => {
+    // Open courses tuned to the tonic and fifth of Akşam Göçü.
+    addPartials(a, sr, 0, [[146.83, .8, .46], [294, .4, .36], [439, .25, .27]]);
+    addPartials(a, sr, .087, [[220, .7, .57], [220.8, .54, .49], [440, .29, .26]]);
+  }),
   // ── noise beds (loops)
   rainfall: [5.3, 2, 22050, (channels, sr, r) => {
     // Fine spray behind scattered drops. Different impacts at each ear
@@ -315,7 +399,6 @@ const GEN = {
     }
     return end;
   }],
-  white: [2, 1, 0, (c, sr, r) => { const a = c[0]; for (let i = 0; i < a.length; i++) a[i] = rnd(r) * 0.6; return loopify(a, sr); }],
   pink: [4, 2, 0, (c, sr, r) => { let n = 0; for (const a of c) { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0; for (let i = 0; i < a.length; i++) { const w = rnd(r); b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; a[i] = (b0 + b1 + b2 + b3 + b4 + b5 + w * 0.5362) * 0.11; } n = loopify(a, sr, 0.5); } return n; }],
   brown: [4, 2, 0, (c, sr, r) => { let n = 0; for (const a of c) { let y = 0; for (let i = 0; i < a.length; i++) { y = (y + 0.02 * rnd(r)) / 1.02; a[i] = y * 3.2; } filt(a, 'hp', 20, 0.7, sr); n = loopify(a, sr, 0.5); normalize(a, 0.7); } return n; }],
   murmur: [7, 2, 22050, (c, sr, r) => { let n = 0; for (const a of c) { for (let v = 0; v < 6; v++) crowdVoice(a, sr, r, { gain: r.float(0.5, 1) }); filt(a, 'lp', 2800, 0.7, sr); filt(a, 'hp', 110, 0.7, sr); n = loopify(a, sr, 0.6); normalize(a, 0.7); } return n; }],
@@ -468,7 +551,7 @@ class Engine {
     this.verbIn = this._gain(1);
     const vhp = this._filter('highpass', 170, 0.6); this.verbIn.connect(vhp);
     this.verb = c.createConvolver(); this.verb.buffer = this._impulse(2.9); vhp.connect(this.verb);
-    this.verb.connect(this._gain(0.85, this.mix));
+    this.verb.connect(this._filter('lowpass', 3800, .707, this._gain(.85, this.mix)));
     // buses (volume is post-fader; reverb sends follow it)
     this.musicIn = this._gain(1); this.musicVol = this._gain(0.5, this.mix); this.musicIn.connect(this.musicVol);
     this.musicVol.connect(this._gain(0.45, this.verbIn));
@@ -539,7 +622,9 @@ class Engine {
     if (T.pick) burst(a, sr, 0, r, 'bp', 2500, 0.7, 0.004, T.pick, 0.0003);
     for (const p of T.peaks) filt(a, 'peak', p[0], p[1], sr, p[2]);
     filt(a, 'lp', T.lp, 0.707, sr); filt(a, 'hp', T.hp, 0.707, sr);
-    squash(a, sr); fadeEdges(a, sr, soft ? .009 : .002, 0.3); normLoud(a, sr, 0.5, 0.25);
+    // Tame the short broadband edge left by the initial string excitation.
+    if (soft) filt(a, 'lp', 1750, .707, sr);
+    squash(a, sr); fadeEdges(a, sr, soft ? .012 : .002, 0.3); normLoud(a, sr, 0.5, 0.25);
     for (let i = 0; i < a.length; i++) if (a[i] !== a[i]) a[i] = 0;
     C.set(key, b); if (C.size > 56) C.delete(C.keys().next().value);
     return b;
@@ -642,7 +727,13 @@ class Engine {
   style() { return STYLES[this.culture] || STYLES._; }
 }
 
-// ── persistent monophonic lead: reed/flute (osc + tracked breath + chiff) or bowed (detuned saws + body formants)
+// Keep the sustained voices harmonic. Finite partials leave quiet passages
+// clean even when a player listens with the ambience fader all the way down.
+function harmonics(ctx, partials) {
+  return ctx.createPeriodicWave(new Float32Array(partials.length), Float32Array.from(partials), { disableNormalization: true });
+}
+
+// ── persistent monophonic lead: reed/flute or bowed pair with body formants
 class LeadVoice {
   constructor(eng, dest, type, t) {
     const c = eng.ctx, L = LEADS[type] || LEADS.flute; this.L = L; this.eng = eng; this.type = type;
@@ -654,12 +745,16 @@ class LeadVoice {
     const osc = (type, m) => { const o = c.createOscillator(); o.type = type; o.frequency.value = 220 * m; this.vibG.connect(o.detune); this.params.push([o.frequency, m]); this.nodes.push(o); return o; };
     const lp = eng._filter('lowpass', L.lp, 0.7, this.amp);
     if (L.kind === 'wind') {
-      const o1 = osc(L.wave, 1); o1.connect(lp);
-      const o2 = osc('sine', 2), g2 = eng._gain(L.h2, lp); o2.connect(g2);
-      this.ns = c.createBufferSource(); this.ns.buffer = eng.bake('white'); this.ns.loop = true;
-      const tb = eng._filter('bandpass', 220, 9); this.params.push([tb.frequency, 1]); this.ns.connect(tb); tb.connect(eng._gain(L.breath * 1.6, lp));
-      const cb = eng._filter('bandpass', 2400, 0.7); this.ns.connect(cb); this.chiff = eng._gain(0, lp); cb.connect(this.chiff);
-      this.nodes.push(this.ns);
+      // The start of a breath briefly brightens the second harmonic. The
+      // envelope and delayed vibrato carry the rest, without a looping hiss.
+      const pipe = osc('sine', 1);
+      if (type !== 'whistle') {
+        eng.pipeWave ??= harmonics(c, [0, .82, 0, -.086, 0, .024, 0, -.007]);
+        pipe.setPeriodicWave(eng.pipeWave);
+      }
+      pipe.connect(lp);
+      this.overtone = eng._gain(L.h2, lp);
+      osc('sine', 2).connect(this.overtone);
     } else {
       const f1 = eng._filter('peaking', L.f1, 1.2); f1.gain.value = 4;
       const f2 = eng._filter('peaking', L.f2, 1.5); f2.gain.value = 2.5;
@@ -673,9 +768,6 @@ class LeadVoice {
       }
       for (const o of [o1, o2]) o.setPeriodicWave(eng.bowWave);
       o1.connect(eng._gain(.59, f1)); o2.connect(eng._gain(.29, f1));
-      this.ns = c.createBufferSource(); this.ns.buffer = eng.bake('white'); this.ns.loop = true;
-      const bb = eng._filter('bandpass', 3200, 1); this.ns.connect(bb); this.chiff = eng._gain(0, lp); bb.connect(this.chiff);
-      this.nodes.push(this.ns);
     }
     t = Math.max(0, t);
     for (const n of this.nodes) if (n.start) n.start(t);
@@ -691,15 +783,17 @@ class LeadVoice {
     }
     if (!o.tied) {
       setP(A, peak, t, L.att);
-      setP(this.chiff.gain, vel * (L.kind === 'wind' ? L.breath * 1.4 : 0.06), t, 0.006);
-      setP(this.chiff.gain, vel * (L.kind === 'wind' ? L.breath * 0.39 : 0.015), t + 0.05, 0.06);
+      if (this.overtone) {
+        setP(this.overtone.gain, L.h2 * (1 + .65 * vel), t, .014);
+        setP(this.overtone.gain, L.h2, t + .055, .065);
+      }
     } else setP(A, peak, t, 0.05);
     // Let a sustained breath bloom, then taper before the player inhales.
     if (L.kind === 'wind' && dur > .45)
       setP(A, peak * .63, t + dur * .43, dur * .29);
     setP(this.vibG.gain, 0, t, 0.03);
     if (dur > 0.3) setP(this.vibG.gain, L.vib * (o.vib ?? 1), t + Math.min(0.28, dur * 0.4), 0.18);
-    if (!o.legato) { const r = t + dur * 0.9; setP(A, 0, r, L.kind === 'wind' ? 0.05 : 0.09); setP(this.chiff.gain, 0, r, 0.04); }
+    if (!o.legato) { const r = t + dur * 0.9; setP(A, 0, r, L.kind === 'wind' ? 0.05 : 0.09); }
     this.lastF = f;
   }
   stop(t) { setP(this.amp.gain, 0, t, 0.1); for (const n of [...this.nodes, this.vib]) { try { n.stop(t + 1); } catch (e) { } } }
@@ -715,6 +809,10 @@ class Drone {
     const sum = eng._gain(1, lp);
     for (const [m, g] of D.parts) for (const d of [-D.det, D.det]) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * m; o.detune.value = d;
+      if (type === 'soft') {
+        eng.softWave ??= harmonics(c, [0, .46, .19, .095, .044, .019, .006]);
+        o.setPeriodicWave(eng.softWave);
+      }
       o.connect(eng._gain(g * 0.5, sum)); this.oscs.push([o, m]);
     }
     if (D.overtone) { this.ov = eng._filter('bandpass', f * 8, 28); sum.connect(this.ov); this.ov.connect(eng._gain(2.2, this.out)); this.harm = 8; }
@@ -1090,7 +1188,7 @@ const EMIT = {
   shield: ['shield', 0.05, 0.12, 2000, 0.08], hammer: ['hammer', 0.04, 0.08, 2600, 0.03], door: ['door', 0.04, 0.07, 2200, 0.05],
 };
 const BEDS = {
-  wind: ['pink', [['bandpass', 500, 0.8]]], whistle: ['white', [['bandpass', 1200, 16]]], leaves: ['white', [['highpass', 2500, 0.7], ['lowpass', 7500, 0.7]]],
+  wind: ['pink', [['bandpass', 500, 0.8]]], whistle: ['pink', [['bandpass', 1200, 12]]], leaves: ['pink', [['highpass', 800, .7], ['lowpass', 3300, .7]]],
   rain: ['rainfall', [['highpass', 210, 0.7], ['lowpass', 7000, 0.7]]], waves: ['brown', [['lowpass', 380, 0.7]]], murmur: ['murmur', [['lowpass', 2500, 0.7]]],
   room: ['brown', [['lowpass', 160, 0.7]]], fire: ['brown', [['bandpass', 250, 0.6]]],
 };
@@ -1114,16 +1212,18 @@ class Ambience {
     this.eng = eng; this.r = new RNG(0xa3b1); this.kind = null; this.biome = 'plains'; this.weather = 'clear'; this.hour = 12;
     this.beds = {}; this.em = {}; this.crickets = []; this.p = null; this.nextCtl = 0; this.gust = 0.5; this.zoom = 160; this.rainStart = null; this.waveNext = 0;
   }
-  set(kind) {
-    const next = AMB_KINDS.includes(kind) ? kind : null;
+  set(kind, clock) {
+    const id = coverId(kind);
+    const next = (id || AMB_KINDS.includes(kind)) ? kind : null;
     if (next !== this.kind) {
       this.eng.leaveScene();
       this.em = {}; this.crickets.length = 0;
       this.kind = next; this.p = null;
+      this.cover = id ? new CoverAmbience(id, this.eng.now, clock) : null;
     }
   }
   params() {
-    const k = this.kind; if (!k) return null;
+    const k = this.kind; if (!k || this.cover) return null;
     const h = ((fin(this.hour, 12) % 24) + 24) % 24;
     const day = smoothstep(4.8, 7, h) * (1 - smoothstep(18.5, 20.5, h)), night = 1 - day, dawn = Math.exp(-((h - 6.2) ** 2) / 1.5), m = 0.35 + 0.65 * day;
     const indoor = k === 'tavern' || k === 'hall';
@@ -1195,7 +1295,8 @@ class Ambience {
     const rain = shower(t - (this.rainStart ?? t), this.weather === 'storm');
     this._bed('wind', Z.wind * g * (Z.rain ? .62 + .38 * rain : 1), t, b => setP(b.fs[0].frequency, Z.windF * (0.75 + 0.5 * this.gust), t, 0.8));
     this._bed('whistle', Z.whistle * g * g, t, b => setP(b.fs[0].frequency, 900 + 900 * this.gust + r.float(-80, 80), t, 1));
-    this._bed('leaves', Z.leaves * .61 * g * g, t);
+    const rustle = .5 + .5 * Math.sin(t * .87 + 1.1 * Math.cos(t * .46));
+    this._bed('leaves', Z.leaves * (.09 + .72 * rustle ** 2) * g, t);
     this._bed('rain', Z.rain * .68 * rain * r.float(.92, 1.04), t, b => setP(b.fs[1].frequency, Z.rainLP * (.5 + .5 * rain), t, .36));
     this._bed('murmur', Z.murmur * r.float(0.85, 1.15), t, b => { setP(b.fs[0].frequency, Z.murmurLP, t, 0.5); setP(b.src.playbackRate, Z.murmurRate || 1, t, 0.5); });
     this._bed('room', Z.room, t);
@@ -1225,6 +1326,10 @@ class Ambience {
     e.play(e.bakeV(E[0]), t, { gain: r.float(E[1], E[2]), lp: E[3], pan: r.float(-0.85, 0.85), rate: r.float(1 - E[4], 1 + E[4]), cat: 'amb', dest });
   }
   tick(now, horizon) {
+    if (this.cover) {
+      this.cover.tick(this.eng, now, horizon);
+      if (!Object.keys(this.beds).length) return;
+    }
     if (this.nextCtl < now - 1) this.nextCtl = now;
     let g = 0; while (this.nextCtl < horizon && g++ < 400) { this.control(Math.max(now, this.nextCtl)); this.nextCtl += 0.5; }
     const P = this.p || (this.p = this.params()); if (!P) { this.em = {}; this.crickets.length = 0; return; }
@@ -1340,7 +1445,7 @@ function prewarm(list) { let i = 0; const step = () => { if (!st.eng || i >= lis
 function warmGame(e) {
   if (e.warming || st.muted || !st.want.mood || st.want.mood === 'title') return;
   e.warming = true;
-  const pw = [['click', 0], ['click', 1], ['click', 2], ['hover'], ['open'], ['close'], ['page', 0], ['coins', 0], ['white'], ['pink'], ['brown'], ['error'],
+  const pw = [['click', 0], ['click', 1], ['click', 2], ['hover'], ['open'], ['close'], ['page', 0], ['coins', 0], ['pink'], ['brown'], ['error'],
     ['coinsPouch'], ['coinDrop'], ['murmur'], ['choirSwell', 0, Math.round(e.style().tonic * 2)], ['horn', 0, 110], ['bell', 0, 196], ['cheer'], ['cymbal']];
   for (const k of ['davulDum', 'davulTek', 'frameDum', 'frameTek', 'tabor', 'taborLow', 'bodhran', 'bodhranTek', 'sword', 'step', 'coins', 'hammer', 'jingle'])
     for (let v = 0; v < (VARIANTS[k] || 1); v++) pw.push([k, v]);
@@ -1365,7 +1470,7 @@ export const audio = {
     try { st.eng = new Engine(st.ctx); } catch (e) { guard(() => { throw e; }); try { st.ctx.close && st.ctx.close(); } catch (e2) { } st.ctx = null; st.eng = null; return false; }
     const e = st.eng;
     e.setVolumes(st.vol, st.muted); e.timeScale = st.timeScale;
-    Object.assign(e.amb, { zoom: st.amb.zoom, biome: st.amb.biome, weather: st.amb.weather, hour: st.amb.hour }); e.amb.set(st.amb.kind);
+    Object.assign(e.amb, { zoom: st.amb.zoom, biome: st.amb.biome, weather: st.amb.weather, hour: st.amb.hour }); e.amb.set(st.amb.kind, st.amb.clock);
     if (st.want.mood) e.setMusic(st.want.mood, st.want.culture, 2);
     if (st.ctx.resume) { try { const p = st.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e2) { } }
     st.timer = setInterval(tick, TICK_MS);
@@ -1406,10 +1511,12 @@ export const audio = {
       tick();
     });
   },
-  ambience(kind = null) {
-    st.amb.kind = AMB_KINDS.includes(kind) ? kind : null;
+  ambience(kind = null, clock = null) {
+    const id = coverId(kind);
+    st.amb.kind = (id || AMB_KINDS.includes(kind)) ? kind : null;
+    st.amb.clock = id ? clock : null;
     if (!st.eng) { arm(); return; }
-    guard(() => st.eng.amb.set(st.amb.kind));
+    guard(() => st.eng.amb.set(st.amb.kind, st.amb.clock));
   },
   setMapZoom(zoom) {
     st.amb.zoom = fin(zoom, 160);
