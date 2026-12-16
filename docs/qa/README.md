@@ -33,6 +33,8 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `npm run test:visual` | Drawing, terrain geometry, anatomy, ledger and modal controls |
 | `npm run test:campaign` | Deterministic campaign actions with a temporary in-memory world |
 | `python tools/checkpoints.py` | Buy an heirloom, reload, return from town, delete the test slot. Uses a fresh profile for each storage engine |
+| `python tools/archive.py chromium firefox webkit` | Download in each engine. Test cancel, collision, damaged file and transfer from Chromium to fresh profiles under /sancak/. Includes a simulated install prompt and two Chromium tabs |
+| `python tools/app_icon.py` | Regenerate the three install icons locally with Chromium |
 | `python tools/ledger.py` | Visit the ledger at three viewport sizes and compare a bilingual island crossing |
 | `python tools/ledger.py --legacy test-results/old.json` | Also supply a local pre-ledger serialized fixture for the English desktop pass |
 | `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |
@@ -50,5 +52,7 @@ npm run test:campaign
 ```
 
 The bot opens a guild and inn, tries round-trip trades and island visits when available, and restores a serialized checkpoint every third iteration. It checks gold, stocks, crew, troop counts, wounds, experience, active sieges and random state. It runs daily updates directly between voyages. Voyages also advance ordinary game hours. Iterations are therefore not a measure of wall time or of hours spent playing. Timing excludes direct browser rendering. Use a physical GPU to evaluate frame delivery.
+
+Install all three Playwright engines for the transfer check with `python -m playwright install chromium firefox webkit`. The standalone flag and native prompt are simulated. Also test a real Home Screen launch on iOS before relying on platform-specific behavior.
 
 Pull requests and pushes to main run the suite, deployment stamp check, short campaign and isolated browser journeys. On CI, `SANCAK_QA_ATLAS=1` selects the in-game atlas for storage, ledger and crossing tests to limit software rendering overhead. The scene checks still use the default map and exercise the Canvas battle fallback. Leave the variable unset locally to test the default map throughout. The weekly run increases the campaign seeds and days. Manual runs and failures retain browser evidence for seven days. A successful CI job does not replace the desktop visual review.

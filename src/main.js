@@ -1,4 +1,5 @@
 // Sancak — boot, main loop, map wiring and HUD.
+import { installLink } from './ui/install.js';
 import { insignia } from './ui/insignia.js';
 import { recordDeed } from './sim/annals.js';
 import { shore } from './sim/coast.js';
@@ -23,7 +24,7 @@ import { renderPortrait } from './gfx/portrait.js';
 import { renderBanner, renderShield, makeBanner, bannerColors } from './gfx/heraldry.js';
 import { REALM_CELL } from './world/worldgen.js';
 import { CULTURES } from './data/cultures.js';
-import { coalesce, saveGame, loadGame, deleteSave, listCampaigns, newCampaignId, resetCraftedItems } from './sim/save.js';
+import { coalesce, saveGame, loadGame, deleteSave, retireCampaign, SaveConflict, listCampaigns, newCampaignId, resetCraftedItems } from './sim/save.js';
 import { DIFFICULTY } from './sim/difficulty.js';
 import { openSettlement } from './ui/settlement.js';
 import { openEncounter, openPlayerCaptured } from './ui/encounter.js';
@@ -109,9 +110,24 @@ async function boot() {
   showTitle();
 }
 
+const backupText = () => LANG === 'en' ? 'Backups' : 'Yedekler';
+const campaignName = c => c.copy ? c.name + ' · #' + c.copy : c.name;
+
 async function showTitle() {
   const [camps, { panorama, seal }] = await Promise.all([listCampaigns(), import('./ui/frontispiece.js')]);
   const last = camps[0];
+  let remind = !!last;
+  try { if (Date.now() - Number(localStorage.getItem('sancak.backupHint')) < 7 * 86400000) remind = false; } catch {}
+  const backups = async () => {
+    const { openArchive } = await import('./ui/archive.js');
+    const campaigns = await listCampaigns();
+    if (!t.isConnected || anyPanel()) return;
+    openArchive({ campaigns, onImport:async () => {
+      if (!t.isConnected) return;
+      t.remove();
+      await showTitle();
+    } });
+  };
   const t = el('div.sk-title', {},
     panorama(Math.floor(Date.now() / 86400000)),
     el('div.sk-title__inner', {},
@@ -119,13 +135,17 @@ async function showTitle() {
       el('h1', {}, 'Sancak'),
       el('p.sk-title__sub', {}, 'Sonu olmayan bir dünyada kılıç, ticaret ve hanedan'),
       el('div.sk-title__menu', {},
-        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, T('Devam et: {name}', { name: last.name })) : null,
+        last ? el('button.sk-btn.primary', { onclick: async () => { audio.init(); t.remove(); await continueGame(last.id); } }, T('Devam et: {name}', { name: campaignName(last) })) : null,
         el('button.sk-btn' + (last ? '' : '.primary'), { onclick: async () => { audio.init(); const d = await pickDifficulty(); if (d == null) return; t.remove(); newGame(false, d); } }, 'Yeni sefer'),
         camps.length ? el('button.sk-btn', { onclick: () => showCampaigns(t) }, camps.length > 1 ? T('Bütün seferler ({n})', { n: camps.length }) : 'Seferler') : null,
         el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında ve emeği geçenler'),
       ),
+      el('div.sk-title__tools', {},
+        el('button.sk-backups', { onclick:backups }, backupText()), installLink(last ? backups : null)),
       el('p.sk-title__age', {}, '18 yaş ve üzeri içindir. Savaş, şiddet, esaret, entrika ve yetişkin temaları içerir; bunlar açık sahnelerle değil, anlatı ve sonuçlarla işlenir.'),
-      el('p.sk-title__foot', {}, 'Her dünya bir tohumdan doğar; ufka yürüdükçe yeni krallıklar belirir.'),
+      el('p.sk-title__foot', {}, remind
+        ? (LANG === 'en' ? 'Before a long break, download a copy under Backups.' : 'Uzun bir mola öncesi Yedekler’den seferini indir.')
+        : 'Her dünya bir tohumdan doğar; ufka yürüdükçe yeni krallıklar belirir.'),
       el('div.sk-title__lang', {}, langSelect()),
     ));
   document.body.append(t);
@@ -156,13 +176,13 @@ async function showCampaigns(titleEl) {
     for (const c of camps) {
       const d = DIFFICULTY[c.difficulty ?? 1];
       p.body.append(el('div.sk-camp', {},
-        el('div.sk-camp__who', {}, el('b', {}, c.name), el('span.muted', {}, [c.clan, Tt('{p1}. gün', { p1: c.day || 0 }), d ? d.name : null, c.renown ? Tt('{p1} ün', { p1: fmt(c.renown) }) : null].filter(Boolean).join(' · '))),
+        el('div.sk-camp__who', {}, el('b', {text:campaignName(c)}), el('span.muted', {}, [c.clan, Tt('{p1}. gün', { p1: c.day || 0 }), d ? d.name : null, c.renown ? Tt('{p1} ün', { p1: fmt(c.renown) }) : null].filter(Boolean).join(' · '))),
         el('div.sk-camp__acts', {},
           el('button.sk-btn.primary.small', { onclick: async () => { audio.init(); p.close(); titleEl.remove(); await continueGame(c.id); } }, 'Yükle'),
           el('button.sk-btn.danger.small', { onclick: async () => {
-            const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: esc(c.name) }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
+            const ok = await choice('Seferi sil', Tt('<p>{p1} adlı karakterin kaydı kalıcı olarak silinecek. Bu geri alınamaz.</p>', { p1: esc(campaignName(c)) }), [{ label: 'Sil', danger: true, value: 1 }, { label: 'Vazgeç', value: 0 }]);
             if (!ok) return;
-            if (!await deleteSave(c.id)) { toast('Kayıt silinemedi.', 'war'); return; }
+            if (!await deleteSave(c.id, c.at)) { toast('Kayıt silinemedi.', 'war'); return; }
             // Rebuild Continue as well as the list after deleting the latest slot.
             p.close(); titleEl.remove(); await showTitle();
           } }, 'Sil'))));
@@ -368,7 +388,14 @@ const autosave = coalesce(async () => {
     if (ok) hud.flashSave();
     else toast('Kayıt yazılamadı: tarayıcı depolama alanı dolu olabilir.', 'war');
     return !!ok;
-  } catch (e) { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); return false; }
+  } catch (e) {
+    if (e instanceof SaveConflict) {
+      ctx.paused = true;
+      toast(LANG === 'en' ? 'This save changed in another window. Export your progress in Settings → Backups.'
+        : 'Kayıt başka pencerede değişti. İlerlemeni Ayarlar → Yedekler’den indir.', 'war');
+    } else { console.warn('save failed', e); toast('Kayıt sırasında bir hata oluştu.', 'war'); }
+    return false;
+  }
 });
 ctx.save = autosave;
 let pendingLedgerSave = 0;
@@ -540,7 +567,7 @@ function playerDied() {
   const st = g.player.stats || {};
   ctx.paused = true; hud.refresh();
   if (!heirs.length) {
-    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: esc(dead.name), p2: yrs, p3: esc(TXm(c.name)), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140), locked: true }).then(async () => { await deleteSave(g.player.campaignId); location.reload(); });
+    choice('Son', Tt('<p>{p1} {p2} yaşında hayatını kaybetti. {p3} sancağını devralacak kimse kalmadı; hanedanın hikâyesi burada bitiyor.</p><p class="muted">{p4} gün · {p5} zafer · {p6} ün</p>', { p1: esc(dead.name), p2: yrs, p3: esc(TXm(c.name)), p4: st.days || 0, p5: st.won || 0, p6: fmt(c.renown) }), [{ label: 'Yeni sefer', primary: true }], { portrait: heroPortrait(dead, 140), locked: true }).then(async () => { await retireCampaign(g); location.reload(); });
     return;
   }
   const P = panel(Tt('{p1} öldü', { p1: dead.name }), { wide: true, cls: 'sk-heir', locked: true });
@@ -923,6 +950,10 @@ function openSettings() {
     el('div.sk-section', {}, 'Oyun'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       el('button.sk-btn', { onclick: async () => { if (await autosave()) toast('Oyun kaydedildi.', 'good'); } }, 'Şimdi kaydet'),
+      el('button.sk-btn.sk-backups', { onclick: async () => {
+        const { openArchive } = await import('./ui/archive.js');
+        if (!p.root.inert && p.root.isConnected) openArchive({game:ctx.g});
+      } }, backupText()),
       el('button.sk-btn', { onclick: () => showAbout() }, 'Hakkında'),
       el('button.sk-btn', { onclick: async () => { if (await choice('Ana menü', '<p>Sefer kaydedilip ana menüye dönülecek. Başka bir karakterle sürdürebilir ya da yeni bir sefere çıkabilirsin.</p>', [{ label: 'Kaydet ve ana menüye dön', primary: true, value: 1 }, { label: 'Vazgeç', value: 0 }])) { if (await autosave()) location.reload(); } } }, 'Ana menüye dön')),
     el('p.muted', { style: { fontSize: '.85rem', marginTop: '.6rem' } }, T('Yol: {name}. Bu karakterin tek kaydı var; savaşlardan, esaretten ve büyük kararlardan sonra kendiliğinden yazılır.', { name: T(DIFFICULTY[ctx.g.player.difficulty ?? 1].name) })),

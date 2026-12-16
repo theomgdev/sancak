@@ -16,6 +16,16 @@ Sancak, Anadolu’dan esinlenen tek oyunculu bir ortaçağ rol yapma oyunu. Java
 
 **B** ile Sancak defterini aç. Gazilerinden birini yoldaşlığa yükselt, bir vakıf kur ya da Limanlar sayfasından ilk ada seferini planla. **J** doğrudan vakayinameyi açar.
 
+## Ana ekrana ekleme ve sefer yedekleri
+
+**Sancak’ı ekle** ile desteklenen cihazlarda oyunu ayrı bir pencereden açabilirsin. Kurulum isteğe bağlıdır. Açılışta internet gerekir. Özellikle Safari’de uygulama ile tarayıcı farklı kayıt alanları kullanabilir.
+
+1. Kurulumdan veya uzun bir aradan önce **Yedekler** → **.sancak indir** ile seferini sakla. Oyundayken **Ayarlar** → **Yedekler** o anki ilerlemeyi indirir.
+2. Dosyanın kaydedildiğini kontrol et. Cihaz değiştiriyorsan dosyayı yeni cihaza taşı.
+3. Hedefte ana menüden **Yedekler** → **Dosya seç** ile kendi dosyanı aç. Adı, hanedanı, günü ve tohumu kontrol et. **Yeni sefer olarak ekle** her zaman ayrı bir kayıt oluşturur.
+
+Bulut eşitlemesi yoktur. Site verileri silinirse yeniden yükleyebilmek için dosyayı tarayıcının dışında sakla. Dosya şifrelenmez. Aktarım için HTTPS veya localhost gerekir.
+
 ## Neler var
 
 - **Sonsuz dünya.** Her sefer bir tohumdan doğar. Ufka yürüdükçe yeni krallıklar, kültürler, şehirler ve yollar belirir.

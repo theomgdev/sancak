@@ -16,6 +16,16 @@ Press **H** to pause and hide the interface, **M** for the atlas and **F** to fi
 
 Press **B** to open the house ledger. Promote a veteran to companion, establish an endowment or plan your first island crossing from Harbours. **J** opens the chronicle directly.
 
+## Installation and campaign backups
+
+**Add Sancak** lets you launch the game in a separate window on supported devices. Installation is optional. Opening the game requires internet access. Safari and the installed app in particular may use separate storage.
+
+1. Before installing or taking a long break, use **Backups** → **Download .sancak**. During play, **Settings** → **Backups** exports your live progress.
+2. Check that the download finished. If changing devices, transfer the file yourself.
+3. On the destination title screen, use **Backups** → **Choose file**. Check the hero, clan, day and seed. **Add as new campaign** always creates a separate save.
+
+There is no cloud sync. Keep your own file outside the browser in case site data is cleared. Backups are unencrypted. Transfer requires HTTPS or localhost.
+
 ## What it is
 
 - **An infinite world.** Every campaign grows from a seed. Walk towards the horizon and new kingdoms, cultures, towns and roads appear.

@@ -178,6 +178,32 @@
 .sk-camp__who { display: flex; flex-direction: column; gap: .15rem; }
 .sk-camp__who b { color: var(--vellum); font-size: 1.05rem; }
 .sk-camp__acts { display: flex; gap: .4rem; }
+.sk-camp { flex-wrap: wrap; overflow-wrap: anywhere; }
+.sk-title__menu .sk-btn { overflow-wrap: anywhere; }
+.sk-title__tools { margin: .6rem auto 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.sk-title__tools button, .sk-archive__link {
+  cursor: pointer; padding: .5rem .8rem; border: none; background: transparent;
+  color: #eac789; font-size: 1rem; text-decoration: underline; text-decoration-color: #b8903e77; text-underline-offset: .25rem;
+}
+.sk-title__tools button + button { border-left: 1px solid #b8903e66; }
+.sk-title__tools button:hover, .sk-archive__link:hover { color: #fff0bf; }
+.sk-title .sk-title__tools + .sk-title__age { margin-top: .7rem; }
+.sk-archive .sk-panel__sheet { width: min(610px,96vw); }
+.sk-archive .sk-panel__body { overflow-wrap: anywhere; }
+.sk-archive h3 { color: var(--gold-hi); font-size: 1.18rem; }
+.sk-archive p { margin: .35rem 0; color: var(--vellum-2); }
+.sk-archive p:empty { display: none; }
+.sk-archive__lead { display:flex; gap: 1rem; align-items:center; margin-bottom:1rem; }
+.sk-archive__lead img { width: clamp(52px,12vw,74px); border: 1px solid var(--gold); border-radius: 14%; box-shadow: 0 3px 9px #0006; }
+.sk-archive__card { margin-bottom: .85rem; padding: .9rem 1rem; border: 1px solid #b8903e60; background: #100f0b54; }
+.sk-archive__card .sk-select { display:block; width:100%; margin:.55rem 0; text-overflow:ellipsis; }
+.sk-archive__actions { display: flex; flex-wrap:wrap; gap: .5rem .8rem; align-items:center; }
+.sk-archive__actions a { text-decoration:none; }
+.sk-archive__actions p { font-size:.94rem; }
+.sk-archive__preview { border-top:1px solid #b8903e66; margin-top:.65rem; padding-top:.65rem; }
+.sk-archive__preview strong { color:var(--gold-hi); }
+.sk-archive__link { padding-left:0; }
+.sk-archive :focus-visible, .sk-title__tools button:focus-visible { outline:2px solid var(--gold-hi); outline-offset:2px; }
 .sk-center { font-size: 1.15rem; line-height: 1; padding: .2rem .5rem; }
 .sk-diff { margin: .3rem 0; font-size: .92rem; color: var(--vellum-dim); } .sk-diff b { color: var(--gold-hi); font-weight: 600; }
 

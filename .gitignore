@@ -6,6 +6,7 @@ package-lock.json
 
 # Logs, caches and test output
 *.log
+*.sancak
 .cache/
 .eslintcache
 .nyc_output/

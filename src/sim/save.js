@@ -197,11 +197,12 @@ export function deserialize(json) {
 // second slot to fall back on, so a lost battle stays lost: the road remembers.
 const LIST = 'sancak.campaigns';
 const slotKey = id => 'camp_' + id;
-function readList() {
+function readList(strict = false) {
   try {
     const list = JSON.parse(localStorage.getItem(LIST) || '[]');
-    return Array.isArray(list) ? list.filter(entry => entry?.id) : [];
-  } catch { return []; }
+    if (!Array.isArray(list) || (strict && list.some(e => !e?.id))) throw Error('Invalid campaign list');
+    return list.filter(e => e?.id);
+  } catch (err) { if (strict) throw err; return []; }
 }
 function writeList(l) {
   try { localStorage.setItem(LIST, JSON.stringify(l)); return true; }
@@ -225,14 +226,29 @@ const idbPut = (key, data) => transaction('readwrite', store => store.put(data, 
 const idbGet = key => transaction('readonly', store => store.get(key));
 const idbDel = key => transaction('readwrite', store => store.delete(key));
 export function newCampaignId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-// the old single slot becomes the first campaign in the list
+// Keep the index and each payload in sync across tabs. Older engines still
+// serialize writes in this document and check the last observed revision.
+let pending = Promise.resolve();
+function exclusive(job) {
+  let locks;
+  try { locks = globalThis.navigator?.locks; } catch { /* Storage restricted by browser. */ }
+  if (locks?.request) return locks.request('sancak.campaigns', job);
+  const next = pending.then(job);
+  pending = next.catch(() => {});
+  return next;
+}
+const revisions = new WeakMap();
+export class SaveConflict extends Error {}
+
 let migration;
 function migrate() {
-  return migration ||= migrateSlot().finally(() => { migration = null; });
+  return migration ||= exclusive(migrateSlot).finally(() => { migration = null; });
 }
 async function migrateSlot() {
   let meta = null; try { meta = JSON.parse(localStorage.getItem(META) || 'null'); } catch (e) { }
   if (!meta) return;
+  let list;
+  try { list = readList(true); } catch { return; }
   let data = null;
   try { data = await idbGet(KEY); } catch (e) { }
   if (!data) try { data = localStorage.getItem(LS); } catch (e) { }
@@ -247,7 +263,7 @@ async function migrateSlot() {
     } catch { return; }
     try { await idbPut(slotKey(id), data); } catch (e) { try { localStorage.setItem('sancak.' + slotKey(id), data); } catch (e2) { return; } }
     // Keep the source until both the slot and its menu entry are durable.
-    if (!writeList([{ id, name: meta.name || 'Adsız', day: meta.day || 0, at: meta.at || Date.now() }, ...readList()])) {
+    if (!writeList([{ id, name: meta.name || 'Adsız', day: meta.day || 0, at: meta.at || Date.now() }, ...list])) {
       try { localStorage.removeItem('sancak.' + slotKey(id)); } catch {}
       try { await idbDel(slotKey(id)); } catch {}
       return;
@@ -282,12 +298,44 @@ export function coalesce(job) {
     return running;
   };
 }
-export async function saveGame(g) {
-  const pl = g.player; if (!pl) return;
-  pl.campaignId ||= newCampaignId();
-  const data = serialize(g);
+function describe(g) {
+  const pl = g.player;
   const h = g.heroes[pl.heroId], c = g.clans[pl.clan];
-  const entry = { id: pl.campaignId, name: h?.name || 'Adsız', clan: c?.name || '', day: g.day, at: Date.now(), difficulty: pl.difficulty ?? 1, renown: Math.round(c?.renown || 0), female: !!h?.female };
+  return { id: pl.campaignId, name: h?.name || 'Adsız', clan: c?.name || '', day: g.day, at: Date.now(), difficulty: pl.difficulty ?? 1, renown: Math.round(c?.renown || 0), female: !!h?.female };
+}
+
+export async function saveGame(g) {
+  if (!g.player) return false;
+  g.player.campaignId ||= newCampaignId();
+  const data = serialize(g), entry = describe(g);
+  return exclusive(async () => {
+    const old = readList(true).find(c => c.id === entry.id);
+    if (old?.at !== revisions.get(g)) throw new SaveConflict();
+    entry.at = Math.max(Date.now(), (old?.at || 0) + 1);
+    if (old?.copy) entry.copy = old.copy;
+    if (!await writeSlot(entry, data, !old)) return false;
+    revisions.set(g, entry.at);
+    return true;
+  });
+}
+
+// Only accepts packed data already checked by the archive reader. Never use a
+// filename, character name or a foreign campaign ID to choose a destination.
+export function addCampaignCopy(packed) {
+  return exclusive(async () => {
+    const list = readList(true);
+    const id = globalThis.crypto?.randomUUID?.() || newCampaignId();
+    if (list.some(c => c.id === id)) throw new SaveConflict();
+    const g = { ...packed, player: { ...packed.player, campaignId: id } };
+    const entry = describe(g);
+    const fold = s => String(s).normalize().trim().toLocaleLowerCase('tr');
+    const names = list.filter(c => fold(c.name) === fold(entry.name));
+    if (names.length) entry.copy = names.reduce((n,c) => Math.max(n, c.copy || 1), 1) + 1;
+    return await writeSlot(entry, JSON.stringify(g), true) ? entry : null;
+  });
+}
+
+async function writeSlot(entry, data, fresh) {
   const key = slotKey(entry.id);
   // Persist the chosen backend. A failed cleanup must never resurrect stale data.
   try { await idbPut(key, data); entry.store = 'db'; }
@@ -295,15 +343,25 @@ export async function saveGame(g) {
     try { localStorage.setItem('sancak.' + key, data); entry.store = 'local'; }
     catch (e2) { console.error('Save failed in both IndexedDB and localStorage:', e, e2); return false; }
   }
-  if (!writeList([entry, ...readList().filter(x => x.id !== entry.id)])) return false;
+  let listed = false;
+  try {
+    listed = writeList([entry, ...readList(true).filter(x => x.id !== entry.id)]);
+  } finally {
+    if (!listed && fresh) {
+      try {
+        if (entry.store === 'db') await idbDel(key);
+        else localStorage.removeItem('sancak.' + key);
+      } catch { /* No index points at an incomplete import. */ }
+    }
+  }
+  if (!listed) return false;
   try {
     if (entry.store === 'db') localStorage.removeItem('sancak.' + key);
     else await idbDel(key);
   } catch { /* stale backend is ignored by loadGame */ }
   return true;
 }
-export async function loadGame(id) {
-  await migrate();
+async function snapshot(id) {
   const list = readList();
   const entry = id ? list.find(x => x.id === id) : list.sort((a,b) => b.at-a.at)[0];
   id ||= entry?.id;
@@ -311,20 +369,45 @@ export async function loadGame(id) {
   let data;
   if (entry?.store !== 'local') try { data = await idbGet(slotKey(id)); } catch {}
   if (!data && entry?.store !== 'db') try { data = localStorage.getItem('sancak.' + slotKey(id)); } catch {}
-  if (!data) return null;
+  return data ? { id, data, entry } : null;
+}
+
+export async function campaignSnapshot(id) {
+  await migrate();
+  return exclusive(() => snapshot(id));
+}
+
+export async function loadGame(id) {
+  const saved = await campaignSnapshot(id);
+  if (!saved) return null;
+  const { data, entry } = saved;
   try {
     const o = JSON.parse(data), p = o?.player;
     if (!p || !o.heroes?.[p.heroId] || !o.parties?.[p.partyId] || !o.clans?.[p.clan] ||
         !p.inventory || !Number.isFinite(o.seed) || (o.v || 1) > 2) return null;
     const g = deserialize(o);
-    g.player.campaignId = id;
+    g.player.campaignId = saved.id;
+    revisions.set(g, entry?.at);
     return g;
   } catch { return null; }
 }
 export function hasSave() { try { return readList().length > 0 || !!localStorage.getItem(META); } catch (e) { return false; } }
-export async function deleteSave(id) {
-  if (!id || !writeList(readList().filter(x => x.id !== id))) return false;
-  try { localStorage.removeItem('sancak.' + slotKey(id)); } catch (e) { }
-  try { await idbDel(slotKey(id)); } catch (e) { }
-  return true;
+function removeCampaign(id, canDelete) {
+  return exclusive(async () => {
+    let list;
+    try { list = readList(true); } catch { return false; }
+    const entry = list.find(c => c.id === id);
+    if (!entry || !canDelete(entry)) return false;
+    if (!writeList(list.filter(x => x.id !== id))) return false;
+    try { localStorage.removeItem('sancak.' + slotKey(id)); } catch (e) { }
+    try { await idbDel(slotKey(id)); } catch (e) { }
+    return true;
+  });
+}
+export function deleteSave(id, expected) {
+  return removeCampaign(id, entry => expected === undefined || entry.at === expected);
+}
+export function retireCampaign(g) {
+  // Read the revision only once earlier queued saves have finished.
+  return removeCampaign(g.player.campaignId, entry => revisions.has(g) && entry.at === revisions.get(g));
 }

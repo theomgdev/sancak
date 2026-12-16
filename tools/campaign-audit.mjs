@@ -6,6 +6,7 @@ import { Game } from '../src/sim/game.js';
 import { Sim } from '../src/sim/sim.js';
 import { playerDaily, playerParty, createPlayer, buyGood, sellGood, foodDays } from '../src/sim/player.js';
 import { serialize, deserialize } from '../src/sim/save.js';
+import { packageCampaign, previewCampaign } from '../src/sim/archive.js';
 import { commission } from '../src/sim/annals.js';
 import { enterGuild, crafts } from '../src/sim/guild.js';
 import { buildSaray } from '../src/sim/saray.js';
@@ -101,6 +102,9 @@ async function run(seed){
     }
   }
   assert.ok(trades>0 && reloads>0);
+  const file = await packageCampaign(serialize(g));
+  const preview = await previewCampaign(file.blob);
+  assert.deepEqual([preview.seed,preview.day,preview.name],[g.seed,g.day,g.heroes[g.player.heroId].name]);
   return {seed,days,trades,visits,reloads,setupMs:Math.round(setupMs),bytes:Buffer.byteLength(serialize(g))};
 }
 for(const seed of seeds)summary.push(await run(seed));
