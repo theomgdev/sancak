@@ -31,8 +31,8 @@ console.log('import map: ' + files.length + ' modules');
 // supersede the last complete release. The manifest is local to each fork.
 const bundle = {};
 for (const path of ['index.html','manifest.webmanifest',
-  ...['icons','css'].flatMap(dir => readdirSync(join(root,dir)).sort()
-    .filter(file => /\.(png|css)$/.test(file)).map(file => dir+'/'+file)),
+  ...['icons','css','fonts'].flatMap(dir => readdirSync(join(root,dir)).sort()
+    .filter(file => /\.(png|css|woff2)$/.test(file)).map(file => dir+'/'+file)),
   ...Object.keys(imports).map(k => k.slice(2))]) {
   bundle[path] = createHash('sha1').update(readFileSync(join(root,path))).digest('hex');
 }

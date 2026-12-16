@@ -35,6 +35,10 @@ def check(engine, url):
     assert page.evaluate('__sancak.save()')
     state = page.evaluate(STATE)
     # Every lazy import, CSS file and worker must be reachable on its original URL.
+    page.evaluate("""async()=>{for(const name of ['Cormorant SC','EB Garamond']){
+        const faces=await document.fonts.load('500 16px "'+name+'"','İıŞşÇağ');
+        if(faces.length<2) throw Error(name);
+    }}""")
     count = page.evaluate("""async () => {
       const paths = Object.values(JSON.parse(document.querySelector('script[type=importmap]').textContent).imports);
       paths.push('./src/render/atlasWorker.js','manifest.webmanifest',...Array.from(document.styleSheets,s=>s.href).filter(u=>u?.startsWith(location.origin)));
