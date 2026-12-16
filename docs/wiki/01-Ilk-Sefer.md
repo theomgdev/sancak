@@ -15,6 +15,9 @@ Karakterini ve yolunu seç. Destan öğrenirken daha hafif ücret ve kayıp geti
 | Tuş | İş |
 | --- | --- |
 | Boşluk | Zamanı durdur veya sürdür |
+| 1 / 2 / 3 | Haritada zamanı 1×, 3× veya 8× hızla ilerlet |
+| T | Beklemeye başla veya beklemeyi bitir |
+| F5 | Seferi kaydet |
 | F / M / H | Bölüğe dön, atlası değiştir, manzarayı seyret |
 | C / P / I | Karakter, bölük, envanter |
 | Q / N | Görevler ve ansiklopedi |

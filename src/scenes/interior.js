@@ -1164,6 +1164,25 @@ function woven(c, x, y, w, h, cols, r, motif = 'kilim') {
   for (let i = 0; i <= 24; i++) { const fx = x + i * w / 24; line(c, fx, y + h, fx + (r.next() - 0.5) * 2, y + h + h * 0.05, frc, frw); }
 }
 
+// Warm reflected light under the crust, cool shadow at the contact edge.
+function loaf(c,x,y,r) {
+  ell(c,x,y-r*.25,r*.86,r*.33,-.04);
+  c.fillStyle=ramp(c,x,y-r*.6,x,y,'#ffe2a1','#bd7038','#62341f');c.fill();
+  for(const j of [-1,0,1]){
+    const u=x+j*r*.34;
+    line(c,u-r*.1,y-r*.27,u+r*.05,y-r*.48,'#8b4928',r*.1);
+    line(c,u-r*.075,y-r*.21,u+r*.09,y-r*.46,'#f5c378',r*.062);
+  }
+}
+function orchardFruit(c,x,y,r,col) {
+  ell(c,x,y,r,r*.94);
+  c.fillStyle=rg(c,x-r*.34,y-r*.41,0,r*1.34,[[0,'#ffeab5'],[.26,css(mixc(col,'#ffbb5b',.26))],[.52,css(col)],[1,css(mulc(col,.42))]]);
+  c.fill();
+  if(r>4){
+    line(c,x,y-r*.79,x+1,y-r*1.23,'#57402a',1.2);
+    ell(c,x+r*.35,y-r*1.1,r*.37,r*.16,-.47);c.fillStyle='#788343';c.fill();
+  }
+}
 // table top items
 function tableItems(c, p, E, topY, w, th) {
   const h = p.h, r = new RNG(p.seed ^ 0xabc), pal = E.pal, it = p.items, rich = E.rich;
@@ -1179,11 +1198,13 @@ function tableItems(c, p, E, topY, w, th) {
     const y = topY + th * 0.5, rx = Math.min(w * 0.06, h * 0.34) * s;
     ell(c, x, y, rx, rx * 0.28); c.fillStyle = css(rich > 0.55 ? pal.gold : mixc(pal.steel, pal.woodL, 0.4)); c.fill();
     ell(c, x, y - rx * 0.05, rx * 0.8, rx * 0.2); c.fillStyle = css(rich > 0.55 ? pal.goldHi : pal.steel, 0.6); c.fill();
-    if (food === 'bread') { ell(c, x - rx * 0.1, y - rx * 0.22, rx * 0.5, rx * 0.24); c.fillStyle = css('#a8713a'); c.fill(); line(c, x - rx * 0.4, y - rx * 0.3, x + rx * 0.2, y - rx * 0.32, '#d8a868', rx * 0.05); }
+    if (food === 'bread') loaf(c,x,y,rx*.82);
     else if (food === 'roast') { ell(c, x, y - rx * 0.28, rx * 0.62, rx * 0.34); c.fillStyle = lg(c, 0, y - rx * 0.6, 0, y, [[0, '#a85a2a'], [1, '#5a2a12']]); c.fill(); line(c, x + rx * 0.5, y - rx * 0.35, x + rx * 0.85, y - rx * 0.55, '#e8dcc0', rx * 0.1); }
-    else { for (let i = 0; i < 6; i++) { ell(c, x + (r.next() - 0.5) * rx, y - rx * 0.2 - r.next() * rx * 0.2, rx * 0.17, rx * 0.17); c.fillStyle = css(r.pick(['#8a2a1a', '#a8862a', '#5a6a2a', '#6a2a4a'])); c.fill(); } }
+    else for (let i=0;i<6;i++) orchardFruit(c,x+(r.next()-.5)*rx,y-rx*.2-r.next()*rx*.2,rx*.18,r.pick(['#8a2a1a','#a8862a','#5a6a2a','#6a2a4a']));
   };
-  const goblet = x => { const y = topY + th * 0.5, s = Math.min(w * 0.018, h * 0.05); c.fillStyle = css(rich > 0.45 ? pal.gold : pal.steel); poly(c, [x - s * 1.4, y - s * 6, x + s * 1.4, y - s * 6, x + s * 0.5, y - s * 3.5, x + s * 0.3, y - s * 0.6, x + s * 1.2, y, x - s * 1.2, y, x - s * 0.3, y - s * 0.6, x - s * 0.5, y - s * 3.5]); c.fill(); };
+  const goblet = x => { const y = topY + th * 0.5, s = Math.min(w * 0.018, h * 0.05); c.fillStyle = cylinderGrad(c,x-s*1.4,x+s*1.4,rich>.45?pal.gold:pal.steel,.56); poly(c, [x - s * 1.4, y - s * 6, x + s * 1.4, y - s * 6, x + s * 0.5, y - s * 3.5, x + s * 0.3, y - s * 0.6, x + s * 1.2, y, x - s * 1.2, y, x - s * 0.3, y - s * 0.6, x - s * 0.5, y - s * 3.5]); c.fill();
+    ell(c,x,y-s*6,s*1.4,s*.37);c.fillStyle='#571d27';c.fill();c.strokeStyle='#ffdf99';c.lineWidth=.8;c.stroke();
+  };
   if (it === 'tankards') {
     // Leave a central place for the food and a hand's width around each cup.
     const slots = [-.36,-.20,.20,.36];
@@ -1195,8 +1216,9 @@ function tableItems(c, p, E, topY, w, th) {
   else if (it === 'feast') {
     const n = Math.round(4 + rich * 5);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * w * 0.88; plate(x, 1.1 - (i % 2) * 0.25, i % 3 === 0 ? 'roast' : i % 3 === 1 ? 'fruit' : 'bread'); }
-    for (let i = 0; i < n + 2; i++) goblet((r.next() - 0.5) * w * 0.9);
-    if (rich > 0.5) { const s = Math.min(w * 0.025, h * 0.07); c.fillStyle = css(pal.gold); poly(c, [-s * 2, topY - th * 0.2, s * 2, topY - th * 0.2, s, topY - s * 6, -s, topY - s * 6]); c.fill(); }
+    // Leave the centres of the platters clear.
+    for (let i=0;i<n-1;i++) goblet(((i+.5)/(n-1)-.5)*w*.88);
+    if (rich>.5) vessel(c,-w*.488,topY+th*.46,Math.min(w*.048,h*.17),h*.46,pal.gold,true);
   } else if (it === 'goblets') { for (let i = 0; i < 4; i++) goblet((i / 3 - 0.5) * w * 0.7); plate(0, 1, 'fruit'); }
   else if (it === 'sword') {
     tank(-w * 0.32); tank(w * 0.34, 0.9);
@@ -1713,9 +1735,21 @@ const DRAW = {
       else if (g === 'fish') {
         const fy = -h * .7 + (i % 2) * h * .1;
         line(c, x, -h * .785, x, fy, '#b99261', 1.1);
-        ell(c, x, fy, w * .04, h * .02, .5); c.fillStyle = css('#8a9aa0'); c.fill();
+        c.save();c.translate(x,fy);c.rotate(.5);
+        poly(c,[-w*.03,0,-w*.063,-h*.023,-w*.06,h*.023]);c.fillStyle='#75808a';c.fill();
+        ell(c,0,0,w*.04,h*.021);c.fillStyle=ramp(c,0,-h*.021,0,h*.021,'#354454','#889e9f','#e3d4ac');c.fill();
+        ell(c,w*.026,-.8,1.1,1.1);c.fillStyle='#241c1b';c.fill();c.restore();
       }
-      else { ell(c, x, y - h * 0.05, w * 0.05, h * 0.05); c.fillStyle = css(r.pick(['#8a2a1a', '#b8862a', '#6a7a2a', '#a8642a', '#5a2a3a'])); c.fill(); }
+      else {
+        const col=r.pick(['#8a2a1a','#b8862a','#6a7a2a','#a8642a','#5a2a3a']);
+        if (g==='bread') loaf(c,x,y,w*.065);
+        else if (g==='spice') vessel(c,x,y,w*.078,h*(.16+.04*(i%2)),col,true);
+        else {
+          const radius=w*.025;
+          for(const d of [-1,1])orchardFruit(c,x+d*radius,y-radius,radius,col);
+          orchardFruit(c,x,y-radius*2.66,radius,col);
+        }
+      }
     }
     c.fillStyle = ramp(c, 0, -h * .8, 0, ct, '#100b0cd9', '#25191700'); c.fillRect(-w * .47, -h * .8, w * .94, h * .8 + ct);
     // striped awning

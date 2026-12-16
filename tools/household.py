@@ -52,14 +52,23 @@ def run(browser, url, lang, w, h, reduced):
     day=p.evaluate('__sancak.g.day')
     p.locator('.sk-town button').filter(has_text='Bir gün dinlen' if lang=='tr' else 'Rest a day').first.click(timeout=5000)
     p.locator('.sk-rest').wait_for(timeout=3000)
-    p.wait_for_timeout(200 if reduced else 800)
+    # Capture a complete transition without racing a timed button on CI.
     shot('rest')
-    p.keyboard.press('i')
-    p.wait_for_timeout(100)
-    assert not p.locator('.sk-panel.skinv').count()
-    if not reduced:
-        p.locator('.sk-rest button.small').click()
     p.locator('.sk-rest').wait_for(state='detached')
+    if not reduced:
+        # Test skip and the shortcut guard on a separate stay. Trigger both
+        # in one browser task, before an expensive paint can advance the clock.
+        p.locator('.sk-town button').filter(has_text='Bir gün dinlen').first.click()
+        assert p.evaluate("""()=>{
+          const btn=document.querySelector('.sk-rest button.small');
+          if(!btn)return false;
+          window.dispatchEvent(new KeyboardEvent('keydown',{key:'i',bubbles:true}));
+          btn.click();
+          return true;
+        }""")
+        day+=1
+        p.locator('.sk-rest').wait_for(state='detached')
+        assert not p.locator('.sk-panel.skinv').count()
     assert p.evaluate('[__sancak.g.day,__sancak.g.hour]')==[day+1,14]
     p.wait_for_function("""async()=> {
       const {loadGame}=await import('./src/sim/save.js');

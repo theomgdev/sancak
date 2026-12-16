@@ -6,7 +6,32 @@ const prefix = 'sancak:' + scope + ':';
 const name = prefix + self.release;
 const paths = new Map(Object.entries(self.bundle).map(([file, hash]) => [new URL(file, scope).href, hash]));
 const home = new URL('index.html', scope).href;
+// Reuse verified files across updates. On first visit most modules are
+// already in the HTTP cache under their stamped URL.
+async function verified(url, hash, previous) {
+  const stamped = url + '?v=' + hash.slice(0,10);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      let response = !attempt && previous && await previous.match(url,{ignoreVary:true});
+      if (!response || response.url !== stamped) {
+        response = await fetch(stamped, {cache:attempt?'reload':'force-cache',redirect:'error',signal:controller.signal});
+      }
+      if (!response.ok) throw Error(url);
+      const bytes = await response.clone().arrayBuffer();
+      const sum = new Uint8Array(await crypto.subtle.digest('SHA-1', bytes));
+      if (Array.from(sum, n => n.toString(16).padStart(2,'0')).join('') !== hash) throw Error('Mixed release '+url);
+      return response;
+    } catch (err) {
+      if (attempt) throw err;
+    } finally { clearTimeout(timer); }
+  }
+}
+
 async function install() {
+  const prior = (await caches.keys()).find(k => k.startsWith(prefix) && k !== name);
+  const previous = prior && await caches.open(prior);
   const cache = await caches.open(name);
   const queue = [...paths];
   let failure;
@@ -14,12 +39,7 @@ async function install() {
     while (queue.length && !failure) {
       const [url, hash] = queue.pop();
       try {
-        const response = await fetch(url + '?v=' + hash.slice(0,10), {cache:'reload',redirect:'error'});
-        if (!response.ok) throw Error(url);
-        const bytes = await response.clone().arrayBuffer();
-        const sum = new Uint8Array(await crypto.subtle.digest('SHA-1', bytes));
-        if (Array.from(sum, n => n.toString(16).padStart(2,'0')).join('') !== hash) throw Error('Mixed release '+url);
-        await cache.put(url, response);
+        await cache.put(url, await verified(url, hash, previous));
       } catch (err) { failure = err; }
     }
   }

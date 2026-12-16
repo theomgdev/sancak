@@ -32,7 +32,11 @@ async function prepare() {
     reg.active.postMessage('complete',[channel.port2]);
   }
   function watch() {
-    reg.installing?.addEventListener('statechange',check);
+    const worker = reg.installing;
+    worker?.addEventListener('statechange',()=>{
+      if(worker.state === 'redundant' && !reg.active) show('unavailable');
+      else check();
+    });
     check();
   }
   reg.addEventListener('updatefound',watch);
