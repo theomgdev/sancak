@@ -1,3 +1,4 @@
+import { showOnMap } from './navigation.js';
 import { el, toast, fmt } from './ui.js';
 import { LANG, tx } from '../i18n/index.js';
 import { support, merit, holdings, agents, appoint, POSTS, LIMITS } from '../sim/expedition.js';
@@ -28,7 +29,7 @@ export function expeditionPage(ctx,root,refresh) {
   const near=Math.hypot(pos.x-s.x,pos.y-s.y)<6;
   const place=(title,x)=>el('div.df-card',{},el('small.gold',{},title),el('h3',{},x.name),
     el('p',{},g.kingdomOfSettlement(x)?.name,' · ',Math.round(Math.hypot(x.x-pos.x,x.y-pos.y)),L(' fersah',' leagues')),
-    el('button.sk-btn.small',{onclick:()=>{root.closest('.sk-panel').querySelector('.sk-x').click();ctx.focusMap(x.x,x.y);}},L('Haritada göster','Show on map')));
+    el('button.sk-btn.small',{onclick:()=>{showOnMap(ctx, x.x,x.y);}},L('Haritada göster','Show on map')));
   root.append(el('div.df-row',{},el('strong.gold',{},a.end-g.day,L(' gün kaldı',' days left')),el('span',{},L('Katkı ','Merit '),merit(a))),
     el('div.df-grid',{},place(L('Toplanma yeri','Rally point'),s),place(L('Hedef','Objective'),target)),
     note(L('Hedefi al, toplanma yerini elde tut. Bölgede yenilen her düşman beyi +2 (en çok üç), hedefi bizzat almak +4, destek verdiğin kuşatmayı atlatmak +3 katkı. Barış veya taraf değişikliği seferi bitirir.',

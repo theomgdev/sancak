@@ -1,3 +1,4 @@
+import { showOnMap, setOut } from './navigation.js';
 import { clock } from './rest.js';
 import { brush } from '../gfx/folio.js';
 import { el, panel, toast, fmt } from './ui.js';
@@ -104,9 +105,9 @@ export function maritimePage(ctx,root,refresh){
     for(const dest of near){
       root.append(el('div.df-entry',{},el('span.gold',{},Math.round(Math.hypot(q.x-dest.x,q.y-dest.y)),L(' fersah',' leagues')),
         el('div.df-row',{},dest.name,button(L('Haritada göster','On map'),()=>{
-          root.closest('.sk-panel').querySelector('.sk-x').click();ctx.focusMap(dest.x,dest.y);
+          showOnMap(ctx, dest.x,dest.y);
         },!!ctx.inTown),button(L('Yola çık','Travel'),()=>{
-          root.closest('.sk-panel').querySelector('.sk-x').click();ctx.goTo(dest);
+          setOut(ctx, dest);
         },!!ctx.inTown||p.enlisted||q.besieging||q.prisonerHold))));
     }
     return;

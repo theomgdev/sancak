@@ -4,7 +4,7 @@ import { breachAgainst } from '../sim/pacts.js';
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
 import { openSarraf, collectorAtGate } from './lender.js';
 import { sarrafOf } from '../sim/lender.js';
-import { t as Tt, tx } from '../i18n/index.js';
+import { LANG, t as Tt, tx } from '../i18n/index.js';
 import { t as T } from '../i18n/index.js';
 import { plagued } from '../sim/plague.js';
 import { featuresNear } from '../world/features.js';
@@ -28,7 +28,7 @@ import { GOODS } from '../data/goods.js';
 import { TROOPS, BANDIT_TYPES } from '../data/troops.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { openLordTalk, ransomFor } from './talk.js';
-import { offerQuest, questActionsAt, questsOnHideoutCleared } from './quests.js';
+import { offerQuest, questFor, questActionsAt, questsOnHideoutCleared } from './quests.js';
 import { taleActionsAt, talesOnHideout } from './tales.js';
 import { sagaOfferAt, sagaActionAt, sagaOnHideout } from './sagas.js';
 import { fight, declareHostile, chiefDown } from './encounter.js';
@@ -169,7 +169,8 @@ function inside(ctx, s) {
     const head = el('header.sk-town__head');
     root.append(head, el('div.sk-town__body', {}, rail, stageHost, side));
     document.body.append(root);
-    let scene = null, venue = null, sceneDay, sceneHour, sceneSeason;
+    let scene = null, venue = null, sceneDay, sceneHour, sceneSeason, sceneTournament;
+    const arrivalTimers = [];
     ctx.inTown = { s, root, syncClock, refreshTime() {
       if (closed) return;
       syncClock(); drawHead(); drawSide(); drawRail(); refreshPeople();
@@ -177,7 +178,7 @@ function inside(ctx, s) {
     const localWeather = () => g.weatherAt(s.x, s.y);
     function syncClock() {
       if (!scene || (sceneHour === g.hour && sceneDay === g.day)) return;
-      if (sceneSeason !== g.season) { go(venue); return; }
+      if (sceneSeason !== g.season || (venue === 'arena' && sceneTournament !== isTournament(g, s))) { go(venue); return; }
       sceneDay = g.day; sceneHour = g.hour;
       scene.setTime(g.hour, localWeather());
     }
@@ -185,6 +186,7 @@ function inside(ctx, s) {
     let closed = false, resting = false;
     function close() {
       if (closed) return; closed = true;
+      for (const timer of arrivalTimers) clearTimeout(timer);
       removeEventListener('keydown', onKey);
       if (scene) scene.close(); scene = null;
       root.classList.add('closing'); setTimeout(() => root.remove(), 220);
@@ -327,7 +329,7 @@ function inside(ctx, s) {
       // notables
       if (s.notables?.length) {
         side.append(el('div.sk-section', {}, 'İleri gelenler'));
-        for (const n of s.notables) side.append(el('button.sk-town__who', { onclick: () => notableTalk(ctx, s, n).then(() => { drawSide(); refreshPeople(); }) }, notablePortrait(g, n, 40), el('div', {}, el('b', {}, n.name), el('div.muted', {}, Tt('{p1} · güç {p2} · ilişki {p3}', { p1: NOTABLE_NAME[n.type] || n.type, p2: n.power, p3: n.relation })))));
+        for (const n of s.notables) side.append(el('button.sk-town__who', { onclick: () => person('n:' + n.id) }, notablePortrait(g, n, 40), el('div', {}, el('b', {}, n.name), el('div.muted', {}, Tt('{p1} · güç {p2} · ilişki {p3}', { p1: NOTABLE_NAME[n.type] || n.type, p2: n.power, p3: n.relation })))));
       }
       const lords = lordsIn(g, s);
       if (lords.length && s.kind !== 'village') {
@@ -403,7 +405,7 @@ function inside(ctx, s) {
       const list = [];
       if (v === 'market') list.push(H('trade', 'trade', 'Tezgâhlar'), H('recruit', 'recruit', 'Gönüllüler'), H('notice', 'notice', 'İlan tahtası'));
       if (v === 'village') list.push(H('trade', 'trade', 'Ambar'), H('recruit', 'recruit', 'Köy gençleri'), H('notice', 'notice', 'Muhtarın kapısı'), H('rest', 'rest', 'Dinlen'));
-      if (v === 'tavern') list.push(H('listen', 'listen', 'Kulak misafiri ol'), H('gamble', 'gamble', 'Zar masası'), H('upstairs', 'rest', 'Merdivenden üst kata çık'), H('recruit', 'recruit', 'Paralı askerler'));
+      if (v === 'tavern') list.push(H('listen', 'listen', Tt('Kulak misafiri ol') + (LANG === 'en' ? ' · up to 2 gold' : ' · en çok 2 altın')), H('gamble', 'gamble', 'Zar masası'), H('upstairs', 'rest', 'Merdivenden üst kata çık'), H('recruit', 'recruit', 'Paralı askerler'));
       if (v === 'loft') list.push(H('rest', 'rest', 'Odada uyu (20 altın)'), H('hightable', 'gamble', 'Yüksek masa'), H('wall', 'listen', 'İnce duvar'));
       if (v === 'hall' || v === 'keep') list.push(H('throne', 'throne', 'Taht'), H('notice', 'notice', 'Divan'));
       if (v === 'court') list.push(H('recruit', 'recruit', 'Kışla'), H('storage', 'storage', 'Cephanelik'));
@@ -421,7 +423,7 @@ function inside(ctx, s) {
       venue = v;
       if (scene) scene.close();
       clear(stageHost);
-      sceneDay = g.day; sceneHour = g.hour; sceneSeason = g.season;
+      sceneDay = g.day; sceneHour = g.hour; sceneSeason = g.season; sceneTournament = isTournament(g, s);
       const weather = localWeather();
       scene = openInterior(stageHost, {
         kind: v, culture, wealth: Math.min(1, (s.kind === 'village' ? s.hearth / 700 : s.prosperity / 7000)), timeOfDay: g.hour,
@@ -453,7 +455,7 @@ function inside(ctx, s) {
       else if (rid === 'attendant') await soak(ctx, s, () => { drawHead(); drawSide(); });
       else if (rid === 'barber') await barberChair(ctx, s, () => { drawHead(); drawSide(); });
       else if (rid === 'guard') { if (await guardTalk(ctx, s, venue) === 'out') { toast('Muhafızlar seni kapı dışarı etti.', 'war'); return go(venueList(g, s).find(x => x.id === 'market' || x.id === 'village')?.id || venueList(g, s)[0].id); } }
-      drawSide(); drawHead(); refreshPeople(); ctx.refresh();
+      drawRail(); drawSide(); drawHead(); refreshPeople(); ctx.refresh();
     }
     async function hotspot(id) {
       if (id === 'exit') return close();
@@ -488,6 +490,9 @@ function inside(ctx, s) {
         const receipt=await passage(ctx,kind,requested,{heal,handle:true,paid:kind==='room'?20:0});
         if (!receipt || closed || !me.alive) return;
         if (receipt.interrupt) { close(); ctx.handleInterrupt?.(receipt.interrupt); return; }
+        if (heal && g.player.familyMoments?.length && p.troops.some(t => t.wounded > 0)) {
+          return toast(LANG === 'en' ? 'Recovery paused for a family event.' : 'Bir aile olayı nedeniyle nekahete ara verildi.');
+        }
         if (!receipt.hours) return toast('Yaralın yok.');
         if (heal && p.troops.some(t=>t.wounded>0)) toast(Tt('Yaralı: {p1}',{p1:p.troops.reduce((a,t)=>a+t.wounded,0)}));
       } finally { resting = false; }
@@ -495,13 +500,31 @@ function inside(ctx, s) {
     function waitHeal() { return wait(HOURS.recovery, true, 'recovery'); }
     drawHead(); drawSide();
     go(venueList(g, s)[0]?.id || 'market');
-    { const fest = festivalAt(g, s);
-      if (fest && !joinedFeast(g, s, fest)) setTimeout(() => toast(Tt('{p1}: {p2}', { p1: Tt(fest.name), p2: Tt(fest.line) }), 'good', () => feast(ctx, s, fest).then(() => { drawRail(); drawHead(); drawSide(); })), 900);
-      else if (isMarketDay(g, s)) setTimeout(() => toast(Tt('Bugün {p1} pazar günü: tezgâhlar dolu, alıcı çok.', { p1: s.name })), 900); }
-    if (s.kind === 'town' && isTournament(g, s)) setTimeout(() => toast(Tt('{p1} meydanında turnuva var!', { p1: s.name }), 'good', () => go('arena')), 600);
+    // Toast actions can outlive the visit, and the calendar may have changed while resting.
+    const announceVisit = (delay, valid, text, run) => {
+      const current = () => !closed && p.inSettlement === s.id && valid();
+      arrivalTimers.push(setTimeout(() => {
+        if (current()) toast(text, run ? 'good' : 'info', run && (() => current() && run()));
+      }, delay));
+    };
+    const fest = festivalAt(g, s);
+    if (fest && !joinedFeast(g, s, fest)) {
+      announceVisit(900, () => {
+        const current = festivalAt(g, s);
+        return current?.id === fest.id && current.year === fest.year && !joinedFeast(g, s, fest);
+      }, Tt('{p1}: {p2}', { p1: Tt(fest.name), p2: Tt(fest.line) }), async () => {
+        await feast(ctx, s, fest);
+        drawRail(); drawHead(); drawSide();
+      });
+    } else if (isMarketDay(g, s)) {
+      announceVisit(900, () => isMarketDay(g, s), Tt('Bugün {p1} pazar günü: tezgâhlar dolu, alıcı çok.', { p1: s.name }));
+    }
+    if (isTournament(g, s)) {
+      announceVisit(600, () => isTournament(g, s), Tt('{p1} meydanında turnuva var!', { p1: s.name }), () => go('arena'));
+    }
   });
 }
-function hasQuest(g, n) { const period = Math.floor(g.day / 7); return !(g.player.offered || {})[n.id + ':' + period] && ((hash(hashStr(n.id), period, 77) % 100) < 72); }
+function hasQuest(g, n) { return !!questFor(g, { type: 'notable', notable: n }, true); }
 
 // --------------------------------------------------------------------------------------------
 async function notableTalk(ctx, s, n) {
@@ -518,7 +541,7 @@ async function notableTalk(ctx, s, n) {
       { label: 'Adamlarından gönüllü var mı?', value: 'recruit' },
       n.relation < 30 ? { label: 'Hediye ver (100 altın)', value: 'gift', disabled: g.player.gold < 100, tip: Tt('İlişki +{n}', { n: Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0) }) + (isClean(g) ? ' ' + Tt('(temiz ve tıraşlı gelişin hoşuna gidiyor)') : '') } : null,
       { label: 'Hoşça kal', value: 'bye' }].filter(Boolean), { portrait: notablePortrait(g, n, 140) });
-    if (v === 'quest') { const q = await offerQuest(ctx, { type: 'notable', notable: n }); if (!q) await choice(n.name, '<p><i>“Şimdilik sana verecek bir işim yok. Haftaya uğra.”</i></p>', [{ label: 'Peki', primary: true }], { portrait: notablePortrait(g, n, 140) }); }
+    if (v === 'quest') { const q = await offerQuest(ctx, { type: 'notable', notable: n }); if (q == null) await choice(n.name, '<p><i>“Şimdilik sana verecek bir işim yok. Haftaya uğra.”</i></p>', [{ label: 'Peki', primary: true }], { portrait: notablePortrait(g, n, 140) }); }
     else if (v === 'recruit') { ctx.openRecruit(s); return; }
     else if (v === 'gift') { g.player.gold -= 100; changeRelation(g, n, Math.max(2, Math.round(4 * giftMul(per))) + (isClean(g) ? 1 : 0)); addTrait(g, 'generosity', 2); toast(Tt('{p1} hediyeni memnuniyetle kabul etti.', { p1: n.name }), 'good'); }
     else if (v === 'gossip') { n.lastGossip = g.day; const gold = g.player.gold; g.player.gold += 2; await rumor(ctx, s); g.player.gold = gold; }
@@ -639,7 +662,7 @@ async function bard(ctx, s) {
   for (const c of cands) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
   const song = rng.pick(pick.pool).map(l => fill(l, pick.vars)).join('<br>');
   if (g.player.gold >= 10) { g.player.gold -= 10; }
-  await choice('Ozan', Tt('<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">{p1}</blockquote>{p2}', { p1: song, p2: pick.note || '' }), [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
+  await choice('Ozan', Tt('<p>Ozan sazını akort edip boğuk bir sesle başlıyor:</p><blockquote class="sk-song">{p1}</blockquote>{p2}', { p1: song, p2: pick.note || '' }), [{ label: 'Bir altın da benden (ün +1)', value: 'tip', primary: true, disabled: g.player.gold < 1 }, { label: 'Dinledim', value: 'x' }]).then(v => { if (v === 'tip' && g.player.gold >= 1) { g.player.gold -= 1; addRenown(g, 1); } });
 }
 // The table a day: a winner the town has had enough of, or a cheat it caught, finds no one to play with until tomorrow.
 const DICE_CAP = 250;
@@ -699,14 +722,19 @@ async function dungeonView(ctx, s) {
   const g = ctx.g;
   const mine = s.owner === g.player.clan;
   const p = playerParty(g);
+  const ph = (s.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
+  const count = (s.prisoners || []).reduce((sum, t) => sum + t.count, 0);
   const lines = [];
+  if (ph.length) lines.push(Tt('Karanlık hücrelerde soylu esirler var: {p1}', { p1: ph.map(h => h.name).join(', ') }));
+  if (count) lines.push(LANG === 'en' ? `Captive soldiers · ${count}` : `Esir askerler · ${count}`);
+  if (!lines.length) lines.push(Tt('Hücreler nemli ve boş. Fareler bile gitmiş.'));
+  const cells = '<p>' + lines.join('<br>') + '</p>';
   if (mine && p.prisoners.length) {
-    const v = await choice('Zindan', Tt('<p>Zindancı anahtarlarını şıngırdatıyor. {p1}</p>', { p1: mine ? 'Bu senin zindanın.' : '' }), [{ label: 'Esirleri zindana kapat', value: 'drop', primary: true }, { label: 'Vazgeç', value: 'x' }]);
+    const v = await choice('Zindan', Tt('<p>Zindancı anahtarlarını şıngırdatıyor. {p1}</p>', { p1: Tt('Bu senin zindanın.') }) + cells, [{ label: 'Esirleri zindana kapat', value: 'drop', primary: true }, { label: 'Vazgeç', value: 'x' }]);
     if (v === 'drop') { s.prisoners = s.prisoners || []; for (const t of p.prisoners) addTroops({ troops: s.prisoners }, t.id, t.count); p.prisoners = []; toast('Esirler zindana kapatıldı.'); }
     return;
   }
-  const ph = (s.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
-  await choice('Zindan', `<p>${ph.length ? Tt('Karanlık hücrelerde soylu esirler var: {p1}', { p1: ph.map(h => h.name).join(', ') }) : Tt('Hücreler nemli ve boş. Fareler bile gitmiş.')}</p>`, [{ label: 'Çık', primary: true }]);
+  await choice('Zindan', cells, [{ label: 'Çık', primary: true }]);
 }
 async function arena(ctx, s) {
   const g = ctx.g;
@@ -781,19 +809,45 @@ async function hideout(ctx, s) {
   ctx.save?.();
 }
 
+// Round the cumulative fit headcount so mixed stacks give the advertised half.
+function transferHalf(source, target) {
+  let fit = 0, moved = 0;
+  for (const t of source) {
+    fit += t.count - (t.wounded || 0);
+    const count = Math.floor(fit / 2) - moved;
+    if (!count) continue;
+    const xp = Math.round((t.xp || 0) * count / t.count);
+    t.count -= count; t.xp = (t.xp || 0) - xp;
+    addTroops({ troops: target }, t.id, count, 0, xp);
+    moved += count;
+  }
+  return source.filter(t => t.count > 0);
+}
+
 async function manageFief(ctx, s, redraw) {
   const g = ctx.g, p = playerParty(g);
   const garrison = s.garrison.reduce((a, t) => a + t.count, 0);
-  const v = await choice(Tt('{p1} · Tımar', { p1: s.name }), Tt('<p>Garnizon: {p1} · Sadakat {p2} · Refah {p3}</p>', { p1: garrison, p2: Math.round(s.loyalty), p3: fmt(s.prosperity) }), [
-    { label: 'Bölükten garnizona asker bırak (sağlamların yarısı)', value: 'drop', disabled: healthyCount(p) < 2 },
-    { label: 'Garnizondan asker al (yarısı)', value: 'take', disabled: garrison < 2 },
+  const drop = Math.floor(healthyCount(p) / 2);
+  const take = Math.floor(s.garrison.reduce((sum, t) => sum + t.count - (t.wounded || 0), 0) / 2);
+  const after = troopCount(p) + take, limit = partyLimit(g).total;
+  const warning = take && after > limit ? (LANG === 'en'
+    ? ' · Over capacity. Speed and morale may drop.'
+    : ' · Bölük sınırı aşılacak. Hız ve moral düşebilir.') : '';
+  const loyalty = s.loyalty ?? 50;
+  const gain = Math.min(10, 100 - loyalty);
+  const feastLabel = LANG === 'en'
+    ? `Throw a feast for the people (300 gold, loyalty +${Number(gain.toFixed(2))})`
+    : `Halka şölen ver (300 altın, sadakat +${Number(gain.toFixed(2)).toLocaleString('tr-TR')})`;
+  const v = await choice(Tt('{p1} · Tımar', { p1: s.name }), Tt('<p>Garnizon: {p1} · Sadakat {p2} · Refah {p3}</p>', { p1: garrison, p2: Math.round(loyalty), p3: fmt(s.prosperity) }), [
+    { label: Tt('Bölükten garnizona asker bırak (sağlamların yarısı)') + ' · ' + drop, value: 'drop', disabled: !drop },
+    { label: Tt('Garnizondan asker al (yarısı)') + ` · +${take} → ${after}/${limit}` + warning, value: 'take', disabled: !take },
     s.kind !== 'village' ? { label: Tt('Surları güçlendir ({p1} altın)', { p1: fmt(2000 * (s.wallLevel || 1)) }), value: 'wall', disabled: (s.wallLevel || 1) >= 3 || g.player.gold < 2000 * (s.wallLevel || 1) } : null,
-    { label: 'Halka şölen ver (300 altın, sadakat +10)', value: 'feast', disabled: g.player.gold < 300 },
+    { label: feastLabel, value: 'feast', disabled: g.player.gold < 300 },
     { label: 'Kapat', value: 'x' }].filter(Boolean));
-  if (v === 'drop') { for (const t of p.troops) { const m = Math.floor((t.count - t.wounded) / 2); if (m > 0) { t.count -= m; const st = s.garrison.find(x => x.id === t.id); if (st) st.count += m; else s.garrison.push({ id: t.id, count: m, wounded: 0, xp: 0 }); } } p.troops = p.troops.filter(t => t.count > 0); toast('Askerler garnizona yerleşti.'); }
-  if (v === 'take') { for (const t of s.garrison) { const m = Math.floor(t.count / 2); if (m > 0) { t.count -= m; addTroops(p, t.id, m); } } s.garrison = s.garrison.filter(t => t.count > 0); toast('Garnizondan asker aldın.'); }
+  if (v === 'drop') { p.troops = transferHalf(p.troops, s.garrison); toast('Askerler garnizona yerleşti.'); }
+  if (v === 'take') { s.garrison = transferHalf(s.garrison, p.troops); toast('Garnizondan asker aldın.'); }
   if (v === 'wall') { g.player.gold -= 2000 * (s.wallLevel || 1); s.wallLevel = (s.wallLevel || 1) + 1; toast('Ustalar surlara yeni taşlar örüyor.', 'good'); }
-  if (v === 'feast') { g.player.gold -= 300; s.loyalty = Math.min(100, (s.loyalty || 50) + 10); addTrait(g, 'generosity', 4); toast('Şölen günlerce konuşuldu.', 'good'); }
+  if (v === 'feast') { g.player.gold -= 300; s.loyalty = loyalty + gain; addTrait(g, 'generosity', 4); toast('Şölen günlerce konuşuldu.', 'good'); }
   redraw && redraw(); ctx.refresh();
 }
 

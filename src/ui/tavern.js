@@ -1,7 +1,7 @@
 import { passage, HOURS, costTime } from './rest.js';
 // Tavern screens: the innkeeper's counter (drinks, feasts, the back door), the bard who sings about
 // you, and the odd visitors a town turns up. Adult matters stay off-stage: a line, a cost, a consequence.
-import { t as Tt } from '../i18n/index.js';
+import { LANG, tx, t as Tt } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, addRenown, addTrait, giveSkillXp, partyLimit } from '../sim/player.js';
 import { troopCount, addTroops } from '../sim/game.js';
@@ -11,11 +11,11 @@ import { chiefRumors, bounty, famed, TEMPERS } from '../sim/chiefs.js';
 import { fill } from '../data/flavor.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import {
-  roundCost, feastCost, canRound, buyRound, canFeast, holdFeast, songworthyDeed, commissionSong, knownSong,
+  roundCost, feastCost, canRound, buyRound, canFeast, holdFeast, songOffer, commissionSong, knownSong,
   hasPleasureHouse, pleasureCost, sendMenToHouse, visitorsAt, sorcererTell, SORCERY, sorceryOutcome, swindleOutcome,
 } from '../sim/tavern.js';
 
-import { GOSSIP, gossipCost, spreadGossip, INTEL_COST, buyIntel, canSpy, sendSpy, spyOdds, SPY_DAYS } from '../sim/intrigue.js';
+import { GOSSIP, gossipCost, gossipWait, spreadGossip, INTEL_COST, buyIntel, canSpy, sendSpy, spyOdds, SPY_DAYS } from '../sim/intrigue.js';
 
 const KIND_TR = { fraud: 'şarlatan', novice: 'acemi', renowned: 'namlı' };
 
@@ -24,7 +24,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
   while (true) {
     const r = canRound(g, s), f = canFeast(g, s), men = troopCount(playerParty(g));
     const opts = [
-      { label: 'Dedikodu var mı?', value: 'rumor' },
+      { label: Tt('Dedikodu var mı?') + ' · ' + tx(g.player.gold >= 2 ? '2 altın' : '0 altın'), value: 'rumor' },
       { label: Tt('Bölüğe bir tur ısmarla ({p1} altın)', { p1: fmt(roundCost(g)) })+costTime(HOURS.round), value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : Tt('{p1} adama bir kadeh. Moral birkaç gün yüksek kalır.', { p1: men }) },
       s.kind === 'town' ? { label: Tt('Şölen ver ({p1} altın)', { p1: fmt(feastCost(g)) })+costTime(HOURS.banquet), value: 'feast', disabled: !f.ok, tip: f.wait ? Tt('Son şölenin üstünden bir hafta geçmedi ({p1} gün kaldı).', { p1: f.wait }) : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
       hasPleasureHouse(s) && upstairs ? { label: 'Arka sokaktaki evi kim işletiyor?', value: 'up', tip: 'Hancı başıyla merdiveni gösteriyor: evin hanımı üst katta, paravananın ardında oturur. Adamların için kapıyı o aralar; dostluğunu kazanırsan fiyatı da yumuşar.' }
@@ -94,9 +94,11 @@ function lordsAround(g, s) {
 async function whisper(ctx, s) {
   const g = ctx.g, lords = lordsAround(g, s);
   const comps = (g.player.companions || []).map(id => g.heroes[id]).filter(c => c?.alive && c.wanderer);
+  const wait = gossipWait(g, s);
+  const delay = wait ? Tt('Hancı bir hafta dolmadan yeni bir söz yaymaz. {p1} gün bekle.', { p1: wait }) : '';
   const v = await choice('Hancı', '<p>Hancı bezini omzuna atıp sesini alçaltıyor: <i>“Ne lazım?”</i></p>', [
-    { label: Tt('{p1} ({p2} altın)', { p1: GOSSIP.praise.label, p2: fmt(gossipCost(g, 'praise')) }), value: 'praise', disabled: g.player.gold < gossipCost(g, 'praise'), tip: GOSSIP.praise.tip },
-    { label: Tt('{p1} ({p2} altın)', { p1: GOSSIP.slander.label, p2: fmt(gossipCost(g, 'slander')) }), value: 'slander', disabled: !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: GOSSIP.slander.tip },
+    { label: Tt('{p1} ({p2} altın)', { p1: tx(GOSSIP.praise.label), p2: fmt(gossipCost(g, 'praise')) }), value: 'praise', disabled: !!wait || g.player.gold < gossipCost(g, 'praise'), tip: delay || GOSSIP.praise.tip },
+    { label: Tt('{p1} ({p2} altın)', { p1: tx(GOSSIP.slander.label), p2: fmt(gossipCost(g, 'slander')) }), value: 'slander', disabled: !!wait || !lords.length || g.player.gold < gossipCost(g, 'slander'), tip: delay || GOSSIP.slander.tip },
     { label: Tt('Bir beyin nerede olduğunu sor ({p1} altın)', { p1: INTEL_COST }), value: 'intel', disabled: !lords.length || g.player.gold < INTEL_COST, tip: 'Hancının müdavimleri bir beyin nerede olduğunu, yanında kaç adam olduğunu ve adamlarının derdini bilir. Bedava değil.' },
     { label: 'Bir yoldaşını bir beyin hanesine sok', value: 'spy', disabled: !lords.length || !comps.length, tip: comps.length ? Tt('Yoldaşın {p1}–{p2} gün bölükten ayrılır. Dönerse bir sır getirebilir; yakalanırsa yaralı ve eli boş döner.', { p1: SPY_DAYS[0], p2: SPY_DAYS[1] }) : 'Bunun için güvendiğin bir yoldaş gerek.' },
     { label: 'Boş ver', value: 'x' }], { cls: 'sk-enc' });
@@ -111,7 +113,12 @@ async function whisper(ctx, s) {
     const r = spreadGossip(g, s, 'slander', t); if (!r) return;
     if (r.soon) { toast(Tt('Hancı bir hafta dolmadan yeni bir söz yaymaz. {p1} gün bekle.', { p1: r.soon }), 'info'); return; }
     addTrait(g, 'honor', -2);
-    await choice('Hancı', Tt('<p>Birkaç gün içinde {p1} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">{p2} hanedanı nüfuz kaybetti (−{p3}).</p>{p4}', { p1: t.name, p2: t.name, p3: r.loss, p4: r.traced ? Tt('<p class="neg">Sözün kaynağı sana kadar izlendi. {p1} bunu öğrendi.</p>', { p1: t.name }) : '' }), [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
+    const clan = g.clans[t.clan]?.name || t.name;
+    const result = LANG === 'en'
+      ? `<p>Within days, ugly words about ${t.name} spread from market to palace.</p><p class="muted">${clan} · Influence −${r.loss}</p>`
+      : `<p>Birkaç gün içinde ${t.name} hakkında çirkin sözler çarşıdan saraya kadar uzanıyor.</p><p class="muted">${clan} · Nüfuz −${r.loss}</p>`;
+    const traced = r.traced ? Tt('<p class="neg">Sözün kaynağı sana kadar izlendi. {p1} bunu öğrendi.</p>', { p1: t.name }) : '';
+    await choice('Hancı', result + traced, [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
   } else if (v === 'intel') {
     const t = await pickLord('Kimi soruyorsun?'); if (!t) return;
     const r = buyIntel(g, t); if (!r) return;
@@ -143,10 +150,10 @@ function innLine(g, s) {
 export async function bardTalk(ctx, s, { oldBard }) {
   const g = ctx.g;
   const known = knownSong(g, s);
-  const deed = songworthyDeed(g);
-  const opts = [{ label: 'Bir şey çal', value: 'play', primary: !known }];
+  const offer = songOffer(g);
+  const opts = [{ label: Tt('Bir şey çal') + ' · ' + tx(g.player.gold >= 10 ? '10 altın' : '0 altın'), value: 'play', primary: !known }];
   if (known) opts.unshift({ label: 'Benim türkümü çal', value: 'mine', primary: true });
-  if (deed) opts.push({ label: Tt('Son zaferimi türküye dök')+costTime(HOURS.song), value: 'commission', tip: 'Ozana para verip bir zaferini türkü yaptır. Türkü kasabadan kasabaya yürür; gittiği yerde adını taşır.' });
+  if (offer) opts.push({ label: Tt('{p1} ({p2} altın)', { p1: LANG === 'en' ? 'Commission a song · ' + offer.deed.foe : 'Türkü yazdır · ' + offer.deed.foe, p2: fmt(offer.cost) }) + costTime(HOURS.song), value: 'commission', disabled: g.player.gold < offer.cost, tip: 'Ozana para verip bir zaferini türkü yaptır. Türkü kasabadan kasabaya yürür; gittiği yerde adını taşır.' });
   opts.push({ label: 'Hoşça kal', value: 'bye' });
   const intro = known && known.town !== s.id ? `<p>Ozan seni görünce gülümsüyor: <i>“Senin türkün buraya senden önce geldi, yolcu.”</i></p>` : '<p>Ozan sazının tellerini yokluyor.</p>';
   const v = await choice('Ozan', intro, opts, { cls: 'sk-enc' });
@@ -156,7 +163,7 @@ export async function bardTalk(ctx, s, { oldBard }) {
     const bday = (g.player.bardSongDay ||= {});
     const fresh = bday[s.id] !== g.day;
     if (fresh) { bday[s.id] = g.day; addRenown(g, 1); }
-    await choice('Senin türkün', Tt('<blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2}</p>', { p1: lines, p2: fresh ? 'Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.' : 'Türkü yeniden çalınıyor; meyhanedekiler bugün zaten yeterince dinledi.' }), [{ label: 'Bir altın da benden', primary: true, value: 'tip' }, { label: 'Dinledim', value: 'x' }])
+    await choice('Senin türkün', Tt('<blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2}</p>', { p1: lines, p2: fresh ? 'Meyhanedekiler sana dönüp bakıyor. Bazıları kadehini kaldırıyor.' : 'Türkü yeniden çalınıyor; meyhanedekiler bugün zaten yeterince dinledi.' }), [{ label: 'Bir altın da benden', primary: true, value: 'tip', disabled: g.player.gold < 1 }, { label: 'Dinledim', value: 'x' }])
       .then(r => { if (r === 'tip' && g.player.gold >= 1) g.player.gold -= 1; });
     return;
   }
@@ -166,7 +173,7 @@ export async function bardTalk(ctx, s, { oldBard }) {
     if (res.already) return choice('Ozan', '<p><i>“O zaferin türküsü zaten yazıldı. Yeni bir şey yap ki yeni bir şey yazayım.”</i></p>', [{ label: 'Haklısın', primary: true }]);
     if (res.poor) return choice('Ozan', Tt('<p><i>“Türkü ucuz değildir, yolcu. {p1} altın getir, ömür boyu söylensin.”</i></p>', { p1: fmt(res.cost) }), [{ label: 'Sonra', primary: true }]);
     addRenown(g, 2); giveSkillXp(g, 'charm', 20);
-    await passage(ctx,'song');
+    await passage(ctx,'song',HOURS.song,{paid:res.cost});
     await choice('Yeni bir türkü', Tt('<p>Ozan bir gece boyunca seni dinliyor, sorular soruyor, sonra sabaha karşı sazını alıp ilk kez söylüyor:</p><blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2} altın. Türkü bu kasabadan başlayıp yollara düşecek.</p>', { p1: songLines(g, res.song), p2: fmt(res.cost) }), [{ label: 'Güzel olmuş', primary: true }]);
   }
 }
@@ -193,7 +200,8 @@ export async function visitorTalk(ctx, s, v) {
   if (v.id === 'sorcerer') {
     const wits = Math.max(h.skills.roguery || 0, h.skills.charm || 0);
     const tell = sorcererTell(v, wits);
-    const opts = Object.entries(SORCERY).map(([id, sv]) => ({ label: Tt('{p1} ({p2} altın)', { p1: sv.label, p2: fmt(sv.cost) }), value: id, disabled: g.player.gold < sv.cost || met[key + ':' + id], tip: met[key + ':' + id] ? 'Bu hafta bunu zaten yaptırdın.' : sv.desc }));
+    const wounded = playerParty(g).troops.some(t => t.wounded > 0);
+    const opts = Object.entries(SORCERY).map(([id, sv]) => ({ label: Tt('{p1} ({p2} altın)', { p1: tx(sv.label), p2: fmt(sv.cost) }), value: id, disabled: (id === 'healing' && !wounded) || g.player.gold < sv.cost || met[key + ':' + id], tip: id === 'healing' && !wounded ? 'Yaralın yok.' : met[key + ':' + id] ? 'Bu hafta bunu zaten yaptırdın.' : sv.desc }));
     opts.push({ label: 'Uzak dur', value: 'bye' });
     const k = await choice('Büyücü', Tt('<p>Köşedeki masada, tütsünün mavi dumanı arasında bir adam oturuyor. Önünde kum dolu bir tepsi, kemikler, küçük şişeler.</p><p class="muted"><i>{p1}</i></p>', { p1: tell }), opts, { cls: 'sk-enc' });
     if (!SORCERY[k]) return;
@@ -220,9 +228,9 @@ export async function visitorTalk(ctx, s, v) {
     ctx.refresh(); return;
   }
   if (v.id === 'deserter') {
-    const p = playerParty(g), full = troopCount(p) >= partyLimit(g);
+    const p = playerParty(g), full = troopCount(p) >= partyLimit(g).total;
     const r = await choice('Asker kaçağı', '<p>Masaya eğilip fısıldıyor: <i>“Beyimin ordusundan kaçtım. Ücret yok, ekmek yok. Seninle gelirim, beş altına; ya da kılıcımı satarım.”</i></p>',
-      [{ label: 'Bölüğe al (5 altın)', value: 'join', disabled: g.player.gold < 5 || met[key] || full, tip: full ? 'Bölük dolu.' : null }, { label: 'Kılıcını al (40 altın)', value: 'sword', disabled: g.player.gold < 40 || met[key] }, { label: 'Git başımdan', value: 0, primary: true }], { cls: 'sk-enc' });
+      [{ label: 'Bölüğe al (5 altın)', value: 'join', disabled: g.player.gold < 5 || met[key] || full, tip: full ? 'Bölük dolu.' : null }, { label: Tt('Kılıcını al (40 altın)') + (LANG === 'en' ? ' · Tools ×1' : ' · Alet ×1'), value: 'sword', disabled: g.player.gold < 40 || met[key] }, { label: 'Git başımdan', value: 0, primary: true }], { cls: 'sk-enc' });
     if (!r) return;
     met[key] = true;
     if (r === 'join') {
@@ -237,8 +245,9 @@ export async function visitorTalk(ctx, s, v) {
   }
   if (v.id === 'physician') {
     const p = playerParty(g), wounded = p.troops.reduce((a, t) => a + t.wounded, 0);
+    if (!wounded) return choice('Gezgin hekim', '<p>' + Tt('Yaralın yok.') + '</p>', [{ label: 'Tamam', primary: true }]);
     const cost = 20 + wounded * 6;
-    const r = await choice('Gezgin hekim', `<p><i>“Yaralıların var. Kemik sararım, yara dikerim; büyü yapmam.”</i></p>`, [{ label: Tt('Yaralılara baktır ({p1} altın)', { p1: fmt(cost) }), value: 1, disabled: !wounded || g.player.gold < cost || met[key] }, { label: 'Sonra', value: 0, primary: true }], { cls: 'sk-enc' });
+    const r = await choice('Gezgin hekim', `<p><i>“Yaralıların var. Kemik sararım, yara dikerim; büyü yapmam.”</i></p>`, [{ label: Tt('Yaralılara baktır ({p1} altın)', { p1: fmt(cost) }), value: 1, disabled: g.player.gold < cost || met[key] }, { label: 'Sonra', value: 0, primary: true }], { cls: 'sk-enc' });
     if (!r) return;
     g.player.gold -= cost; met[key] = true;
     let healed = 0; for (const t of p.troops) { const k = Math.ceil(t.wounded * 0.6); t.wounded -= k; healed += k; }

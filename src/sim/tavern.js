@@ -50,15 +50,21 @@ export function holdFeast(g, s, withBard = false) {
 
 // ---- the bard: a song about you ----------------------------------------------------------------
 // A song is made once from a real deed and then travels: bards in other towns may know it later.
-export function songworthyDeed(g) {
-  const deeds = (g.player.deeds || []).filter(d => g.day - d.day < 90);
+export function songworthyDeed(g, unsung = false) {
+  const deeds = (g.player.deeds || []).filter(d => g.day - d.day < 90 &&
+    (!unsung || !(g.player.songs || []).some(x => x.day === d.day && x.foe === d.foe)));
   if (!deeds.length) return null;
   return deeds.slice().sort((a, b) => (b.strong ? 2 : 0) + b.count / 40 - ((a.strong ? 2 : 0) + a.count / 40))[0];
 }
+export function songOffer(g) {
+  const deed = songworthyDeed(g, true);
+  return deed ? { deed, cost: 80 + Math.min(200, deed.count * 2) } : null;
+}
 export function commissionSong(g, s) {
-  const deed = songworthyDeed(g); if (!deed) return null;
-  if ((g.player.songs || []).some(x => x.day === deed.day && x.foe === deed.foe)) return { already: true };
-  const cost = 80 + Math.min(200, deed.count * 2); if (g.player.gold < cost) return { cost, poor: true };
+  const offer = songOffer(g);
+  if (!offer) return songworthyDeed(g) ? { already: true } : null;
+  const { deed, cost } = offer;
+  if (g.player.gold < cost) return { cost, poor: true };
   g.player.gold -= cost;
   const song = { ...deed, made: g.day, town: s.id, townName: s.name };
   (g.player.songs ||= []).push(song); if (g.player.songs.length > 12) g.player.songs.shift();

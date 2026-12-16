@@ -1,5 +1,6 @@
+import { showOnMap, setOut } from './navigation.js';
 import { locale,t } from '../i18n/index.js';
-import { el,fmt,choice,closeAllPanels } from './ui.js';
+import { el,fmt,choice } from './ui.js';
 import { GOODS } from '../data/goods.js';
 import { freeParty } from '../sim/annals.js';
 import { CRISES, crisisReason, reliefTerms, intervene } from '../sim/crises.js';
@@ -19,9 +20,9 @@ const impact={
 function travel(ctx,s) {
   const g=ctx.g,p=g.parties[g.player.partyId];
   return el('div.df-row',{},
-    ctx.focusMap?el('button.sk-btn.small',{onclick:()=>{closeAllPanels();ctx.focusMap(s.x,s.y);}},L('Haritada gör','Show on map')):null,
+    ctx.focusMap?el('button.sk-btn.small',{onclick:()=>{showOnMap(ctx, s.x,s.y);}},L('Haritada gör','Show on map')):null,
     ctx.goTo && freeParty(g) && !p.inSettlement && !p.besieging?
-      el('button.sk-btn.small',{onclick:()=>{closeAllPanels();ctx.goTo(s);}},L('Yola çık','Ride there')):null);
+      el('button.sk-btn.small',{onclick:()=>{setOut(ctx, s);}},L('Yola çık','Ride there')):null);
 }
 
 function appeal(ctx,e,refresh) {

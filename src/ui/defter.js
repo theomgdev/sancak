@@ -1,3 +1,4 @@
+import { showOnMap } from './navigation.js';
 import { el, panel, clear, fmt, topPanel, choice } from './ui.js';
 import { LANG } from '../i18n/index.js';
 import { START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
@@ -132,8 +133,7 @@ function annalsPage(ctx,root) {
     for (const [i,node] of lines(slice).entries()) {
       const a=slice[i], hero=g.heroes[a.heroId];
       if (a.site) node.lastChild.append(el('button.sk-btn.small',{onclick:()=>{
-        root.closest('.sk-panel').querySelector('.sk-x').click();
-        ctx.focusMap(a.site.x,a.site.y);
+        showOnMap(ctx, a.site.x,a.site.y);
       }},L('Haritaya git','Show on map')));
       if(hero?.genes && a.heroId!==list.value)node.firstChild.append(el('div',{},ctx.heroPortrait(hero,48)));
       body.append(node);

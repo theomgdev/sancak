@@ -1,4 +1,5 @@
-import { el, closeAllPanels } from './ui.js';
+import { showOnMap, setOut } from './navigation.js';
+import { el } from './ui.js';
 import { locale, t } from '../i18n/index.js';
 import { circuit, standings, qualified, entered, fanBonus, FINAL_GOLD, FINAL_RENOWN } from '../sim/circuit.js';
 import { DAYS_PER_SEASON, START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
@@ -35,8 +36,8 @@ function itinerary(ctx,c) {
       if (stop.final && ready) details.append(el('div.pos',{},L('Finale kaldın!', 'You qualified!')));
       const actions = el('div.df-row');
       if (ctx.goTo && freeParty(g) && !pp.inSettlement && !pp.besieging)
-        actions.append(el('button.sk-btn.small',{onclick:()=>{ closeAllPanels(); ctx.goTo(town); }},L('Yola çık','Ride there')));
-      if (ctx.focusMap) actions.append(el('button.sk-btn.small',{onclick:()=>{ closeAllPanels(); ctx.focusMap(town.x,town.y); }},L('Haritada gör','Show on map')));
+        actions.append(el('button.sk-btn.small',{onclick:()=>{ setOut(ctx, town); }},L('Yola çık','Ride there')));
+      if (ctx.focusMap) actions.append(el('button.sk-btn.small',{onclick:()=>{ showOnMap(ctx, town.x,town.y); }},L('Haritada gör','Show on map')));
       details.append(actions);
       if (!townOpen(g,town))
         details.append(el('small.neg',{},town.siege?L('Kuşatma altında', 'Under siege'):

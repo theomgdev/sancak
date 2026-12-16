@@ -1,6 +1,7 @@
 // Quests: offered by notables and lords, tracked in the journal, resolved on arrival or victory.
+import { showOnMap, setOut } from './navigation.js';
 import { sagaJournal } from './sagas.js';
-import { t as Tt } from '../i18n/index.js';
+import { LANG, t as Tt, tx } from '../i18n/index.js';
 import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
 import { playerHero, playerParty, playerClan, partyLimit, addRenown, changeRelation, giveSkillXp, addTrait, findNotable, perkEffects } from '../sim/player.js';
 import { troopCount, healthyCount, addTroops, removeTroops } from '../sim/game.js';
@@ -22,7 +23,7 @@ function giverInfo(g, giver) {
   return { id: n.id, name: n.name, kind: 'notable', role: n.type, settlement: s, culture: n.culture, rel: n };
 }
 
-export function questFor(g, giver) {
+export function questFor(g, giver, preview = false) {
   const gi = giverInfo(g, giver); if (!gi.settlement) return null;
   const period = Math.floor(g.day / PERIOD);
   const key = gi.id + ':' + period;
@@ -35,7 +36,9 @@ export function questFor(g, giver) {
   const kinds = IMPLEMENTED.filter(k => QUESTS[k].givers.includes(gi.role) && !(k === 'caravan_guard' && (honor < -1 || g.player.escort)));
   if (!kinds.length) return null;
   const kind = rng.pick(kinds);
-  return buildQuest(g, rng, kind, gi, key);
+  const q = buildQuest(g, rng, kind, gi, key);
+  if (q && !preview) q.id = g.uid('q');
+  return q;
 }
 
 function buildQuest(g, rng, kind, gi, key) {
@@ -45,7 +48,7 @@ function buildQuest(g, rng, kind, gi, key) {
   const villages = g.settlementsNear(s.x, s.y, 300, ['village']).filter(t => t.id !== s.id);
   const hideouts = g.settlementsNear(s.x, s.y, 360, ['hideout']).filter(t => !t.cleared);
   const castles = g.settlementsNear(s.x, s.y, 300, ['castle']);
-  const q = { id: g.uid('q'), kind, giver: gi.id, giverKind: gi.kind, giverName: gi.name, from: s.id, status: 'active', stage: 'go', start: g.day, deadline: g.day + days, offerKey: key };
+  const q = { kind, giver: gi.id, giverKind: gi.kind, giverName: gi.name, from: s.id, status: 'active', stage: 'go', start: g.day, deadline: g.day + days, offerKey: key };
   const vars = { days, town: '', village: '', good: '', count: 0, gold: 0, bandits: '', relative: rng.pick(RELATIVES), target: '', castle: castles[0]?.name || s.name, troops: 'acemi', enemy: 'düşman', item: rng.pick(RELICS) };
   const near = arr => arr.sort((a, b) => dist(a, s) - dist(b, s))[rng.int(0, Math.min(arr.length - 1, 3))];
   switch (kind) {
@@ -146,9 +149,10 @@ export async function offerQuest(ctx, giver) {
   const acceptOpts = roomShort
     ? [{ label: 'Reddet', value: 'n', primary: true }]
     : [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }];
-  const v = await choice(q.title, `<p><i>“${q.desc}”</i></p><p class="muted">${extra.join('<br>')}</p>`, acceptOpts, { portrait: art, cls: 'sk-questoffer' });
-  if (!roomShort) (g.player.offered ||= {})[q.offerKey] = true;
-  if (v !== 'y') return null;
+  const v = await choice(q.title, `<p><i>“${questDescription(q)}”</i></p><p class="muted">${extra.join('<br>')}</p>`, acceptOpts, { portrait: art, cls: 'sk-questoffer' });
+  // A dismissed offer can be revisited. Only an explicit refusal spends it.
+  if (!roomShort && (v === 'y' || v === 'n')) (g.player.offered ||= {})[q.offerKey] = true;
+  if (v !== 'y') return false;
   accept(ctx, q);
   return q;
 }
@@ -214,10 +218,11 @@ function finish(ctx, q, ok, opts = {}) {
 }
 
 // called before the settlement screen opens
-export async function questsOnArrive(ctx, s) {
+export async function questsOnArrive(ctx, s, only = null) {
   const g = ctx.g, p = playerParty(g), h = playerHero(g);
   const inv = g.player.inventory.goods;
   for (const q of active(g)) {
+    if (only && only !== q) continue;
     const giver = q.giverKind === 'hero' ? g.heroes[q.giver] : findNotable(g, q.giver);
     const gName = q.giverName;
     if (q.kind === 'deliver_goods' && q.to === s.id) {
@@ -235,7 +240,7 @@ export async function questsOnArrive(ctx, s) {
       const rog = h.skills.roguery || 0; const rng = new RNG(hash(hashStr(q.id), g.day));
       const bCost = Math.max(15, Math.round(60 * Math.max(0.4, 1 + (perkEffects(g).bribe || 0))));
       const v = await choice(q.title, `<p>Kapıdaki muhafızlar arabaları tek tek arıyor. Sandık hâlâ yükün altında.</p>`, [{ label: Tt('Gözlerinden kaçır (Hilekârlık {p1})', { p1: rog }), value: 'sneak', primary: true }, { label: Tt('Muhafıza {p1} altın rüşvet ver', { p1: bCost }), value: 'bribe', disabled: g.player.gold < bCost }, { label: 'Sandığı yol kenarına at', value: 'drop', danger: true }], { locked: true });
-      if (v === 'sneak') { giveSkillXp(g, 'roguery', 60); if (rng.int(0, 100) < 40 + rog * 0.4) { await choice(q.title, Tt('<p>Sandık kimsenin dikkatini çekmeden içeri girdi.</p><p><i>“{p1}”</i></p>', { p1: q.successText }), [{ label: 'Tamam', primary: true }]); finish(ctx, q, true); addTrait(g, 'honor', -3); } else { g.player.gold = Math.max(0, g.player.gold - 150); g.player.crimes ||= {}; const kid = g.kingdomOfSettlement(s)?.id; if (kid) g.player.crimes[kid] = (g.player.crimes[kid] || 0) + 15; await choice(q.title, `<p>Muhafızlar sandığı buldu. 150 altın ceza ödedin ve adın kara listeye yazıldı.</p>`, [{ label: 'Lanet olsun', primary: true }]); finish(ctx, q, false); } }
+      if (v === 'sneak') { giveSkillXp(g, 'roguery', 60); if (rng.int(0, 100) < 40 + rog * 0.4) { await choice(q.title, Tt('<p>Sandık kimsenin dikkatini çekmeden içeri girdi.</p><p><i>“{p1}”</i></p>', { p1: q.successText }), [{ label: 'Tamam', primary: true }]); finish(ctx, q, true); addTrait(g, 'honor', -3); } else { const fine = Math.min(150, g.player.gold); g.player.gold -= fine; g.player.crimes ||= {}; const kid = g.kingdomOfSettlement(s)?.id; if (kid) g.player.crimes[kid] = (g.player.crimes[kid] || 0) + 15; await choice(q.title, LANG === 'en' ? `<p>The guards found the crate. You paid a fine of ${fmt(fine)} gold and were blacklisted.</p>` : `<p>Muhafızlar sandığı buldu. ${fmt(fine)} altın ceza ödedin ve adın kara listeye yazıldı.</p>`, [{ label: 'Lanet olsun', primary: true }]); finish(ctx, q, false); } }
       else if (v === 'bribe') { g.player.gold -= bCost; finish(ctx, q, true); addTrait(g, 'honor', -4); }
       else finish(ctx, q, false);
     }
@@ -261,34 +266,69 @@ export async function questsOnArrive(ctx, s) {
     }
     else if (q.from === s.id && q.stage === 'return') {
       if (q.kind === 'retrieve_debt') {
-        const v = await choice(q.title, Tt('<p>{p1} tahsil ettiğin parayı bekliyor: {p2} altın.</p>', { p1: gName, p2: fmt(q.carry) }), [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }], { locked: true });
-        if (v === 'y') { g.player.gold -= q.carry; finish(ctx, q, true, { gold: Math.round(q.carry * 0.15) }); addTrait(g, 'honor', 2); }
-        else { addTrait(g, 'honor', -12); finish(ctx, q, false); if (giver) changeRelation(g, giver, -25); }
+        const v = await choice(q.title, Tt('<p>{p1} tahsil ettiğin parayı bekliyor: {p2} altın.</p>', { p1: gName, p2: fmt(q.carry) }), [{ label: 'Parayı teslim et', value: 'y', primary: true, disabled: g.player.gold < q.carry }, { label: 'Henüz değil', value: 'later' }, { label: 'Parayı kendine sakla', value: 'keep', danger: true }]);
+        if (v === 'y') { g.player.gold -= q.carry; finish(ctx, q, true, { gold: questReward(q) }); addTrait(g, 'honor', 2); }
+        else if (v === 'keep') { addTrait(g, 'honor', -12); finish(ctx, q, false); if (giver) changeRelation(g, giver, -25); }
       } else {
         await choice(q.title, `<p><i>“${q.successText}”</i></p>`, [{ label: 'Tamam', primary: true }], {}); finish(ctx, q, true);
       }
     }
-    else if (q.from === s.id && q.kind === 'train_militia') {
-      const ok = p.troops.filter(t => (TROOPS[t.id]?.tier || 1) >= 2).reduce((a, t) => a + t.count - t.wounded, 0);
-      if (ok >= q.count) {
-        const v = await choice(q.title, Tt('<p>{p1} eğittiğin gençleri görmek istiyor ({p2} kişi, en az 2. kademe).</p>', { p1: gName, p2: q.count }), [{ label: 'Teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
-        if (v === 'y') { let left = q.count; for (const t of [...p.troops].sort((a, b) => (TROOPS[a.id]?.tier || 1) - (TROOPS[b.id]?.tier || 1))) { if (left <= 0) break; if ((TROOPS[t.id]?.tier || 1) < 2) continue; const m = Math.min(left, t.count - t.wounded); removeTroops(p, t.id, m); left -= m; } s.militia = (s.militia || 0) + q.count; finish(ctx, q, true); }
+    else if (q.from === s.id && (q.kind === 'train_militia' || q.kind === 'recruit_troops')) {
+      const transfer = handover(p, q);
+      if (transfer.ready < q.count) continue;
+      const militia = q.kind === 'train_militia';
+      const prompt = militia
+        ? Tt('<p>{p1} eğittiğin gençleri görmek istiyor ({p2} kişi, en az 2. kademe).</p>', { p1: gName, p2: q.count })
+        : Tt('<p>{p1} sancağına {p2} tecrübeli asker bekliyor.</p>', { p1: gName, p2: q.count });
+      const names = transfer.stacks.map(t => tx(TROOPS[t.id].name) + ' ×' + t.count).join(', ');
+      const v = await choice(q.title, prompt + '<p class="muted">' + names + '</p>', [{ label: militia ? 'Teslim et' : 'Askerleri teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
+      if (v !== 'y') continue;
+      for (const t of transfer.stacks) {
+        removeTroops(p, t.id, t.count);
+        if (!militia && s.garrison) addTroops({ troops: s.garrison }, t.id, t.count);
       }
-    }
-    else if (q.from === s.id && q.kind === 'recruit_troops') {
-      const ok = p.troops.filter(t => (TROOPS[t.id]?.tier || 1) >= q.tier).reduce((a, t) => a + t.count - t.wounded, 0);
-      if (ok >= q.count) {
-        const v = await choice(q.title, Tt('<p>{p1} sancağına {p2} tecrübeli asker bekliyor.</p>', { p1: gName, p2: q.count }), [{ label: 'Askerleri teslim et', value: 'y', primary: true }, { label: 'Henüz değil', value: 'n' }]);
-        if (v === 'y') { let left = q.count; for (const t of [...p.troops]) { if (left <= 0) break; if ((TROOPS[t.id]?.tier || 1) < q.tier) continue; const m = Math.min(left, t.count - t.wounded); removeTroops(p, t.id, m); left -= m; s.garrison && s.garrison.push({ id: t.id, count: m, wounded: 0, xp: 0 }); } finish(ctx, q, true); }
-      }
+      if (militia) s.militia = (s.militia || 0) + q.count;
+      finish(ctx, q, true);
     }
   }
 }
 
-// actions inside the settlement menu (rival dispute etc.)
+// Preserve the existing order of selection and show the very same stacks in the confirmation.
+function handover(p, q) {
+  const tier = q.tier || 2, stacks = [];
+  const troops = p.troops.filter(t => TROOPS[t.id]?.tier >= tier);
+  if (q.kind === 'train_militia') troops.sort((a, b) => TROOPS[a.id].tier - TROOPS[b.id].tier);
+  let ready = 0;
+  for (const t of troops) {
+    const fit = t.count - t.wounded, count = Math.min(q.count - ready, fit);
+    if (count > 0) stacks.push({ id: t.id, count });
+    ready += fit;
+  }
+  return { tier, ready, stacks };
+}
+function questDescription(q) {
+  // Existing saves carry the original, already localised contract text.
+  if (q.kind !== 'retrieve_debt') return q.desc;
+  return (q.desc || '').replace('onda birini sana bırakırım', 'tahsil ettiğinin yüzde on beşini sana bırakırım')
+    .replace("I'll leave you a tenth", "I'll leave you 15% of what you collect");
+}
+
+function questReward(q) {
+  return q.kind === 'retrieve_debt' && q.carry != null ? Math.round(q.carry * 0.15) : q.gold;
+}
+
 export function questActionsAt(ctx, s) {
   const g = ctx.g;
-  return active(g).filter(q => q.kind === 'rival_dispute' && q.to === s.id && q.stage === 'go').map(q => ({ label: Tt('{p1} ile hesaplaş', { p1: q.person }), run: () => rivalDispute(ctx, q) }));
+  const actions = [];
+  for (const q of active(g)) {
+    if (q.kind === 'rival_dispute' && q.to === s.id && q.stage === 'go') {
+      actions.push({ label: Tt('{p1} ile hesaplaş', { p1: q.person }), run: () => rivalDispute(ctx, q) });
+    } else if ((q.kind === 'deliver_goods' && q.to === s.id) ||
+               (q.kind === 'retrieve_debt' && q.from === s.id && q.stage === 'return')) {
+      actions.push({ label: Tt('Teslim et') + ' · ' + q.title, run: () => questsOnArrive(ctx, s, q) });
+    }
+  }
+  return actions;
 }
 async function rivalDispute(ctx, q) {
   const g = ctx.g, h = playerHero(g), p = playerParty(g);
@@ -307,7 +347,7 @@ async function rivalDispute(ctx, q) {
 export function questsOnVictory(ctx, party) {
   const g = ctx.g;
   for (const q of active(g)) {
-    if ((q.kind === 'hunt_bandits' || q.kind === 'protect_village') && party.kind === 'bandit') {
+    if (q.stage !== 'return' && (q.kind === 'hunt_bandits' || q.kind === 'protect_village') && party.kind === 'bandit') {
       const s = g.settlements[q.from];
       if ((q.parties || []).includes(party.id) || (s && dist(s, party) < q.radius)) {
         q.done = (q.done || 0) + 1;
@@ -345,8 +385,12 @@ function questProgress(g, q) {
     case 'find_person': return q.stage === 'return' ? Tt('{p1} ile {p2} yerleşimine dön.', { p1: q.person, p2: from?.name }) : Tt('{p1} kişisini {p2} şehrinde bul.', { p1: q.person, p2: to?.name });
     case 'retrieve_debt': return q.stage === 'return' ? Tt('{p1} altını {p2} yerleşimine götür.', { p1: fmt(q.carry), p2: from?.name }) : Tt('{p1} kişisinden borcu {p2} yerleşiminde tahsil et.', { p1: q.person, p2: to?.name });
     case 'relic_retrieval': return q.stage === 'return' ? Tt('{p1} eşyasını {p2} yerleşimine götür.', { p1: q.item, p2: from?.name }) : Tt('{p1} sığınağını temizle.', { p1: to?.name });
-    case 'train_militia': return Tt('{p1} adamı 2. kademeye yükselt ve {p2} yerleşimine getir.', { p1: q.count, p2: from?.name });
-    case 'recruit_troops': return Tt('{p1} tecrübeli askeri {p2} yerleşimine getir.', { p1: q.count, p2: from?.name });
+    case 'train_militia': case 'recruit_troops': {
+      const { tier, ready } = handover(playerParty(g), q);
+      return LANG === 'en'
+        ? `Bring ${q.count} fit soldiers of tier ${tier} or higher to ${from?.name}. Ready ${ready}/${q.count}.`
+        : `${from?.name} yerleşimine ${tier}. kademe veya üstü ${q.count} sağlam asker getir. Hazır ${ready}/${q.count}.`;
+    }
     case 'rival_dispute': return Tt('{p1} ile {p2} şehrinde hesaplaş.', { p1: q.person, p2: from?.name });
   }
   return '';
@@ -368,17 +412,17 @@ export function openQuests(ctx) {
       const left = q.deadline - g.day;
       const tgt = questTarget(g, q);
       box.append(el('div.sk-card.sk-qcard', { class: q.status },
-        el('div.sk-qcard__head', {}, el('b', {}, q.title), el('span.sk-chip', { class: left <= 2 && q.status === 'active' ? 'red' : '' }, q.status === 'active' ? Tt('{p1} gün', { p1: left }) : q.status === 'done' ? 'Tamamlandı' : 'Başarısız')),
-        el('div.muted', {}, Tt('{p1} · {p2} · Ödül {p3} altın', { p1: q.giverName, p2: g.settlements[q.from]?.name || '', p3: fmt(q.gold) })),
-        el('p', {}, el('i', {}, `“${q.desc}”`)),
+        el('div.sk-qcard__head', {}, el('b', {}, q.title), el('span.sk-chip', { class: left <= 2 && q.status === 'active' ? 'red' : '' }, q.status === 'active' ? (left === 0 ? (LANG === 'en' ? 'Last day' : 'Son gün') : Tt('{p1} gün', { p1: left })) : q.status === 'done' ? 'Tamamlandı' : 'Başarısız')),
+        el('div.muted', {}, Tt('{p1} · {p2} · Ödül {p3} altın', { p1: q.giverName, p2: g.settlements[q.from]?.name || '', p3: fmt(questReward(q)) })),
+        el('p', {}, el('i', {}, `“${questDescription(q)}”`)),
         q.status === 'active' ? el('div.sk-qcard__prog', {}, '➤ ', questProgress(g, q)) : null,
-        q.status === 'active' && tgt ? el('button.sk-btn.small', { onclick: () => { pn.close(); ctx.focusMap(tgt.x, tgt.y); } }, 'Haritada göster') : null,
-        q.status === 'active' && tgt ? el('button.sk-btn.small.primary', { onclick: () => { pn.close(); ctx.goTo && ctx.goTo(tgt); } }, 'Oraya git') : null,
+        q.status === 'active' && tgt ? el('button.sk-btn.small', { onclick: () => showOnMap(ctx, tgt.x, tgt.y) }, 'Haritada göster') : null,
+        q.status === 'active' && tgt ? el('button.sk-btn.small.primary', { onclick: () => setOut(ctx, tgt) }, 'Oraya git') : null,
       ));
     }
     return box;
   };
-  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Destanlar', render: () => sagaJournal(ctx, () => pn.close()) }, { label: 'Geçmiş', render: () => draw('old') }], 0);
+  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Destanlar', render: () => sagaJournal(ctx) }, { label: 'Geçmiş', render: () => draw('old') }], 0);
   pn.body.append(t.el);
 }
 

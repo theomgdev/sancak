@@ -1,3 +1,4 @@
+import { showOnMap, setOut } from './navigation.js';
 import { passage, costTime } from './rest.js';
 // Sancak — the screens of a culture saga: the old voice that tells it, each place on the trail, the ending, and
 // the pages of the journal where finished sagas are kept.
@@ -61,7 +62,7 @@ export async function runSagaStep(ctx, s) {
   const v = await choice(Tt(step.title), `<p>${fillP(r.after, s)}</p>${tail}`,
     [{ label: r.last ? 'Destanı kapat' : 'Yola devam', value: 'go', primary: true }, ...(next ? [{ label: 'Haritada göster', value: 'map' }] : [])],
     { sub: Tt(S.title) });
-  if (v === 'map' && next) ctx.map?.focus(next.x, next.y);
+  if (v === 'map' && next) showOnMap(ctx, next.x, next.y);
   ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   toast(r.last ? Tt('“{p1}” tamamlandı.', { p1: Tt(S.title) }) : Tt('“{p1}”: {p2}/{p3}', { p1: Tt(S.title), p2: n, p3: of }), 'good');
 }
@@ -73,7 +74,7 @@ export async function openSaga(ctx, id) {
     const p = g.settlements[st.place];
     const v = await choice(Tt(S.title), `<p>${p ? Tt('Sıradaki durak: {p1} ({p2}/{p3}).', { p1: p.name, p2: st.step + 1, p3: S.steps.length }) : Tt('İz şimdilik kayıp; yola devam et, bulunur.')}</p>`,
       [{ label: 'Haritada göster', value: 'map', primary: true, disabled: !p }, { label: 'Destanı bırak', value: 'drop' }, { label: 'Kapat', value: 'x' }]);
-    if (v === 'map' && p) ctx.map?.focus(p.x, p.y);
+    if (v === 'map' && p) showOnMap(ctx, p.x, p.y);
     if (v === 'drop') {
       const sure = await choice(Tt(S.title), `<p>${Tt('Bırakırsan bu destanın izi bir daha açılmaz.')}</p>`, [{ label: 'Bırak', value: 'y' }, { label: 'Vazgeç', value: 'n', primary: true }]);
       if (sure === 'y') { giveUpSaga(g, id); toast('Destanı bıraktın.', 'info'); }
@@ -84,7 +85,7 @@ export async function openSaga(ctx, id) {
 }
 
 // journal tab: one card per saga you have heard
-export function sagaJournal(ctx, close) {
+export function sagaJournal(ctx) {
   const g = ctx.g, box = el('div.sk-qlist');
   const rows = sagaLedger(g);
   if (!rows.length) box.append(el('p.muted', {}, Tt('Henüz bir destan dinlemedin. Adın duyulunca ({p1} ün) şehirlerin yaşlıları kendi kültürlerinin eski hikâyesini anlatır.', { p1: 50 })));
@@ -97,8 +98,8 @@ export function sagaJournal(ctx, close) {
       el('p', {}, el('i', {}, Tt(r.S.intro))),
       path.length ? el('ol.sk-saga__path', {}, ...path.map(x => el('li', {}, x))) : null,
       r.stage === 'go' && p ? el('div.sk-qcard__prog', {}, '➤ ', Tt('{p1}: {p2}', { p1: Tt(r.S.steps[r.step].title), p2: p.name })) : null,
-      r.stage === 'go' && p ? el('button.sk-btn.small', { onclick: () => { close(); ctx.focusMap(p.x, p.y); } }, 'Haritada göster') : null,
-      r.stage === 'go' && p ? el('button.sk-btn.small.primary', { onclick: () => { close(); ctx.goTo && ctx.goTo(p); } }, 'Oraya git') : null,
+      r.stage === 'go' && p ? el('button.sk-btn.small', { onclick: () => { showOnMap(ctx, p.x, p.y); } }, 'Haritada göster') : null,
+      r.stage === 'go' && p ? el('button.sk-btn.small.primary', { onclick: () => { setOut(ctx, p); } }, 'Oraya git') : null,
     ));
   }
   return box;

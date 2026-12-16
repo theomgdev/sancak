@@ -73,6 +73,11 @@ jobs:
         run: python tools/checkpoints.py
       - name: Walk the ledger and compare crossings in Turkish and English
         run: python tools/ledger.py
+      - name: Check creator, notices, reading history and touch controls
+        run: |
+          python tools/ux_welcome.py
+          python tools/readers.py
+          python tools/ux_market.py
       - name: Check scenes with reduced motion
         run: python tools/stages.py --quick --width 1024 --height 768 --lang en --reduced --canvas
       - name: Keep render evidence on failures or manual runs

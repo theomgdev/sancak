@@ -177,7 +177,7 @@ export async function openLordTalk(ctx, h, opt = {}) {
       if (r === 'y' && acceptDefection(g, ctx.sim, h)) { giveSkillXp(g, 'charm', 80); toast(Tt('{p1} sancağına katıldı.', { p1: o.clan.name }), 'good'); return; }
     } else if (v === 'quest') {
       const q = ctx.offerQuest ? await ctx.offerQuest({ type: 'hero', hero: h }) : null;
-      if (!q) await choice(title, '<p><i>“Şu an sana verebileceğim bir iş yok.”</i></p>', [{ label: 'Tamam.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
+      if (q == null) await choice(title, '<p><i>“Şu an sana verebileceğim bir iş yok.”</i></p>', [{ label: 'Tamam.', primary: true }], { portrait: ctx.heroPortrait(h, 140) });
     } else if (v === 'ransom') {
       const total = theirMen.reduce((a, x) => a + ransomFor(g, x), 0);
       const r = await choice(title, Tt('<p>{p1} için <b>{p2}</b> altın fidye öneriyor.</p>', { p1: theirMen.map(x => x.name).join(', '), p2: fmt(total) }), [{ label: 'Kabul et', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);

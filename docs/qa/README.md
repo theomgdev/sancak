@@ -2,6 +2,10 @@
 
 [English developer guide](#developer-commands) · [Katkı rehberi](../../CONTRIBUTING_TR.md) · [Çizim atölyesi](../../tools/studio.html)
 
+## Oyuncu yolculukları
+
+[125 bulgu ve düzeltme](journeys.md) ilk açılıştan eski kayıtla sefere dönmeye, görev tekliflerinden pazar işlemlerine, bölük ve hanedan yönetiminden Kodeks aramalarına uzanır.
+
 ## Oyuncunun göreceği değişiklikler
 
 Önce kayıt bütünlüğü ve geri alınamayan kararları, ardından ekonomi, görevler, arayüz ve çizimleri inceledik. Örneğin bir lonca ustasının kâr tahmini artık pazardaki malı değiştiremiyor. Bir şehir düşerken kıyısına varırsan liman tekrar denetleniyor. Bir yoldaşın sancağı devralırsa önceki kervan görevi sona eriyor.
@@ -37,6 +41,9 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `python tools/soundcheck.py` | Check the bilingual mixer, persistence and scene transitions. Render music, ambience and every effect in Chromium, including silence and maximum settings |
 | `python tools/soundcheck.py --full --wav` | Add a whole title cycle, all cultures and fallback instruments. Listen to the stereo takes under `test-results/audio/mix/` |
 | `python tools/app_icon.py` | Regenerate the three install icons locally with Chromium |
+| `python tools/ux_welcome.py` | Create and cancel a character, migrate a save and exercise map controls |
+| `python tools/ux_market.py` | Check keyboard, touch, party actions and market prices at narrow widths |
+| `python tools/readers.py` | Replay codex history, notices, tab order, clan and treasury in both languages |
 | `python tools/ledger.py` | Visit the ledger at three viewport sizes and compare a bilingual island crossing |
 | `python tools/ledger.py --legacy test-results/old.json` | Also supply a local pre-ledger serialized fixture for the English desktop pass |
 | `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |

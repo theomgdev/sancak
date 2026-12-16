@@ -3,7 +3,7 @@ import { present } from '../sim/presence.js';
 // Sancak — the forge. Three benches: the furnace (charcoal, smelting, refining), the melting pot
 // (break down weapons you carry, learning their parts) and the anvil (assemble a weapon part by
 // part, watch it take shape, name it). Each smith (you or a companion) has their own stamina.
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, locale } from '../i18n/index.js';
 import { el, panel, toast, fmt, clear, choice, tabs, bar, esc } from './ui.js';
 import { MATERIALS, MATERIAL_RECIPES, CRAFT_PARTS, CRAFT_PART_INDEX, validateCraft, craftCost, craftWeapon, smeltYield, ITEMS, itemPower, ARMOR_PIECES, ARMOR_STYLES, ARMOR_METALS, armorCost, craftArmor } from '../data/items.js';
 import { playerHero, giveSkillXp, perkEffects, addItem, removeItem, marketPrice } from '../sim/player.js';
@@ -176,9 +176,15 @@ export function openSmithy(ctx, s) {
   const st = smithState(g);
   let smithId = g.player.heroId;
   const sel = { blade: null, head: null, guard: null, grip: null, pommel: null };
-  let slot = 'blade', customName = '';
+  let slot = 'blade';
+  const names = { armour: '', anvil: '' };
+  const nameInput = (key, preview) => el('input.sk-sm__name', {
+    placeholder: Tt(preview.name), value: names[key], maxlength: 32,
+    'aria-label': locale().startsWith('en') ? 'Item name (up to 32 characters)' : 'Eşya adı (en fazla 32 karakter)',
+    oninput: e => { names[key] = e.target.value.slice(0, 32); },
+  });
   const arm = { piece: 'body', style: 'leather', metal: 'wrought_iron' };
-  const P = panel(`${s.name} Demirhanesi`, { wide: true, sub: 'Kömür, demir, sabır' });
+  const P = panel(locale().startsWith('en') ? `${s.name} Smithy` : `${s.name} Demirhanesi`, { wide: true, sub: 'Kömür, demir, sabır' });
   const smiths = () => [g.player.heroId, ...g.player.companions].map(id => g.heroes[id]).filter(h => present(g,h));
   const skill = () => g.heroes[smithId]?.skills?.smithing || 0;
   // Materials are trade goods now: the forge buys and sells at this town's market price.
@@ -193,17 +199,26 @@ export function openSmithy(ctx, s) {
     col.append(el('div.sk-section', {}, 'Demirci'));
     for (const h of smiths()) {
       const mx = maxStamina(g, h.id), cur = stamina(g, h.id);
-      col.append(el('div.sk-sm__mat', { style: { cursor: 'pointer', opacity: smithId === h.id ? 1 : .6 }, onclick: () => { smithId = h.id; draw(); } },
+      col.append(el('button.sk-sm__mat', {
+        style: { width: '100%', background: 'none', color: 'inherit', border: 'none', fontFamily: 'inherit', cursor: 'pointer', opacity: smithId === h.id ? 1 : .75 },
+        'aria-pressed': String(smithId === h.id),
+        onclick: () => { smithId = h.id; draw(); P.body.querySelector('button.sk-sm__mat[aria-pressed="true"]')?.focus({ preventScroll: true }); },
+      },
         el('span', {}, (smithId === h.id ? '⚒ ' : '') + h.name), el('span.muted', {}, Tt('Demircilik {p1}', { p1: h.skills?.smithing || 0 }))));
       if (smithId === h.id) col.append(el('div.sk-sm__stam', {}, el('div.lbl', {}, Tt('Dayanıklılık {p1}/{p2}', { p1: Math.round(cur), p2: mx })), bar(cur, mx)));
     }
-    col.append(el('div.sk-section', {}, 'Malzeme'));
+    col.append(el('div.sk-section', {}, 'Malzeme'), el('div.sk-sm__mat', {}, el('span', {}, 'Kese'),
+      el('b', {}, Tt('{p1} altın', { p1: fmt(g.player.gold) }))));
     for (const id of Object.keys(MATERIALS)) {
       const n = matCount(g, id), pr = matPrice(id), sp = matSell(id);
       const townStock = s.kind === 'town' && s.market ? Math.floor(s.market[id] || 0) : 99;
-      col.append(el('div.sk-sm__mat', { tip: MATERIALS[id].desc }, el('span', {}, MATERIALS[id].name, ' ', el('b', {}, '×' + n)),
-        el('span', {}, el('button.sk-btn.small', { disabled: g.player.gold < pr || townStock < 1 ? true : null, onclick: () => { if (g.player.gold < pr || townStock < 1) return; g.player.gold -= pr; addMat(g, id, 1); if (s.market) s.market[id] = Math.max(0, (s.market[id] || 0) - 1); ctx.refresh(); draw(); }, tip: townStock < 1 ? Tt('Pazarda kalmadı') : Tt('{p1} altın (pazar: {p2})', { p1: pr, p2: townStock }) }, '+'),
-          el('button.sk-btn.small', { disabled: n < 1 ? true : null, onclick: () => { if (n < 1) return; g.player.gold += sp; addMat(g, id, -1); if (s.market) s.market[id] = (s.market[id] || 0) + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: sp }) }, '−'))));
+      col.append(el('div.sk-sm__mat', { tip: MATERIALS[id].desc, style: { flexWrap: 'wrap' } }, el('span', {}, MATERIALS[id].name, ' ', el('b', {}, '×' + n)),
+        el('span', { style: { display: 'flex', gap: '2px', marginLeft: 'auto' } }, el('button.sk-btn.small', {
+          'aria-label': [Tt('Al'), Tt(MATERIALS[id].name), Tt('{p1} altın', { p1: fmt(pr) })].join(' · '),
+          disabled: g.player.gold < pr || townStock < 1 ? true : null, onclick: () => { if (P.root.inert || !col.isConnected || g.player.gold < pr || townStock < 1) return; g.player.gold -= pr; addMat(g, id, 1); if (s.market) s.market[id] = Math.max(0, (s.market[id] || 0) - 1); ctx.refresh(); draw(); }, tip: townStock < 1 ? Tt('Pazarda kalmadı') : Tt('{p1} altın (pazar: {p2})', { p1: pr, p2: townStock }) }, Tt('Al'), ' ', fmt(pr)),
+          el('button.sk-btn.small', {
+            'aria-label': [Tt('Sat'), Tt(MATERIALS[id].name), Tt('{p1} altın', { p1: fmt(sp) })].join(' · '),
+            disabled: n < 1 ? true : null, onclick: () => { if (P.root.inert || !col.isConnected || n < 1) return; g.player.gold += sp; addMat(g, id, -1); if (s.market) s.market[id] = (s.market[id] || 0) + 1; ctx.refresh(); draw(); }, tip: Tt('{p1} altına sat', { p1: sp }) }, Tt('Sat'), ' ', fmt(sp)))));
     }
     col.append(el('p.muted', { style: { fontSize: '.82rem' } }, 'Malzemeler heybende durur: pazarda satılır, pazardan alınır. Dayanıklılık günde 15 dolar; yoldaşların da örsün başına geçebilir.'));
     return col;
@@ -304,8 +319,7 @@ export function openSmithy(ctx, s) {
     stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, Tt('{p1} (sen {p2})', { p1: cost.difficulty, p2: skill() }))));
     stats.append(el('div', {}, el('span.muted', {}, 'Dayanıklılık'), el('b', {}, sc)));
     col.append(stats);
-    const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
-    col.append(nm);
+    col.append(nameInput('armour', preview));
     col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(GOODS[m]?.name || m)).join(', ') }) : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, Tt('⚒ Biç ve döv')+costTime(HOURS.armour)));
     return col;
   }
@@ -315,7 +329,7 @@ export function openSmithy(ctx, s) {
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
     const q = edge < -1 ? 'crude' : edge < 0.6 ? 'normal' : edge < 1.4 ? 'fine' : edge < 2.2 ? 'masterwork' : 'legendary';
-    const cleanName = customName.replace(/[<>]/g, '').trim();
+    const cleanName = names.armour.replace(/[<>]/g, '').trim();
     const item = craftArmor(arm.piece, arm.style, metal, { quality: q, name: cleanName || undefined });
     if (!item) return;
     if (cleanName) item.id = item.id + '_' + hashStr(cleanName).toString(36);
@@ -328,7 +342,7 @@ export function openSmithy(ctx, s) {
     const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
     await passage(ctx,'armour');
     choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: esc(item.name), p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
-    customName = ''; draw(); ctx.refresh?.();
+    names.armour = ''; draw(); ctx.refresh?.();
   }
 
   function right() {
@@ -353,8 +367,7 @@ export function openSmithy(ctx, s) {
       stats.append(el('div', {}, el('span.muted', {}, 'Zorluk'), el('b', { class: cost.difficulty > skill() ? 'neg' : 'pos' }, Tt('{p1} (sen {p2})', { p1: cost.difficulty, p2: skill() }))));
       stats.append(el('div', {}, el('span.muted', {}, 'Dayanıklılık'), el('b', {}, sc)));
       col.append(stats);
-      const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
-      col.append(nm);
+      col.append(nameInput('anvil', preview));
       col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(MATERIALS[m].name)).join(', ') }) : null, onclick: () => forge(ids, cost, sc, cv) }, Tt('⚒ Döv')+costTime(HOURS.forge)));
     } else col.append(el('div.sk-sm__err', {}, err));
     return col;
@@ -366,7 +379,7 @@ export function openSmithy(ctx, s) {
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
     const q = edge < -1 ? 'crude' : edge < 0.6 ? 'normal' : edge < 1.4 ? 'fine' : edge < 2.2 ? 'masterwork' : 'legendary';
-    const cleanName = customName.replace(/[<>]/g, '').trim();
+    const cleanName = names.anvil.replace(/[<>]/g, '').trim();
     const item = craftWeapon(Object.values(ids), { quality: q, name: cleanName || undefined });
     if (!item) return;
     if (cleanName) item.id = item.id + '_' + hashStr(cleanName).toString(36);
@@ -381,7 +394,7 @@ export function openSmithy(ctx, s) {
     const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
     await passage(ctx,'forge');
     choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: esc(item.name), p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' ' + Tt('Dövdükçe öğrendin: {p1}.', { p1: learned.map(p => Tt(p.name)).join(', ') }) : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
-    customName = '';
+    names.anvil = '';
   }
 
   let tabIndex = 2;

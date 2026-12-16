@@ -32,7 +32,7 @@ export const fmt = n => Math.round(n).toLocaleString(locale());
 export const sign = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 
 // ----- tooltips: value may be string | Node | () => string|Node -----------------------------
-let tipEl = null, tipFor = null, tipWatch = 0, tipMoved = 0, tipMouse = true;
+let tipEl = null, tipFor = null, tipWatch = 0, tipMoved = 0, tipMouse = true, tipKeyboard = false;
 // A tooltip stays only while its element is in the page and under the pointer. The usual way one got
 // stuck: the element was re-rendered or removed while hovered, so 'pointerleave' never came. A light
 // watchdog checks that, and as a last fallback hides a tip the pointer has not touched for 15 s.
@@ -40,19 +40,26 @@ function watchTip() {
   clearInterval(tipWatch);
   tipWatch = setInterval(() => {
     const f = tipFor;
-    if (!f || !f.isConnected || (tipMouse && !f.matches(':hover')) || performance.now() - tipMoved > (tipMouse ? 15000 : 4000)) hideTip();
+    if (!f || !f.isConnected || (tipMouse && !f.matches(':hover')) || (tipKeyboard ? document.activeElement !== f : performance.now() - tipMoved > (tipMouse ? 15000 : 4000))) hideTip();
   }, 250);
 }
 if (typeof addEventListener !== 'undefined') {
   addEventListener('pointerdown', e => { if (!tipFor || !tipFor.contains(e.target)) hideTip(); }, true);
   addEventListener('wheel', () => hideTip(), { passive: true, capture: true });
   addEventListener('blur', () => hideTip());
-  addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); }, true);
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    if (tipFor && tipKeyboard) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    hideTip();
+  }, true);
 }
 export function tip(target, content) {
   target._tip = content;
   target.addEventListener('pointerenter', showTip);
-  target.addEventListener('pointerleave', hideTip);
+  target.addEventListener('pointerleave', () => { if (!tipKeyboard && tipFor === target) hideTip(); });
   target.addEventListener('pointermove', moveTip);
   target.addEventListener('focus', () => {
     if (!target.matches(':focus-visible')) return;
@@ -63,8 +70,11 @@ export function tip(target, content) {
 }
 function showTip(ev) {
   const c = ev.currentTarget._tip; if (!c) return;
-  if (!tipEl) { tipEl = el('div.sk-tip'); document.body.append(tipEl); }
+  if (tipFor) hideTip();
+  if (!tipEl) { tipEl = el('div.sk-tip', { id:'sk-explanation', role:'tooltip' }); document.body.append(tipEl); }
   tipFor = ev.currentTarget; tipMouse = ev.pointerType === 'mouse';
+  tipKeyboard = ev.pointerType === 'keyboard';
+  if (tipKeyboard) tipFor.setAttribute('aria-describedby', [tipFor.getAttribute('aria-describedby'), tipEl.id].filter(Boolean).join(' '));
   const v = typeof c === 'function' ? c() : c;
   clear(tipEl); if (v instanceof Node) tipEl.append(v); else tipEl.innerHTML = txHtml(v);
   tipEl.classList.add('on'); tipMoved = performance.now(); moveTip(ev); watchTip();
@@ -80,7 +90,16 @@ function moveTip(ev) {
   y = Math.max(8, Math.min(y, innerHeight - h - 8));
   tipEl.style.transform = `translate(${x}px,${y}px)`;
 }
-export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; clearInterval(tipWatch); tipWatch = 0; }
+export function hideTip() {
+  if (tipEl) tipEl.classList.remove('on');
+  if (tipKeyboard && tipFor) {
+    const ids = (tipFor.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== tipEl.id);
+    if (ids.length) tipFor.setAttribute('aria-describedby', ids.join(' '));
+    else tipFor.removeAttribute('aria-describedby');
+  }
+  tipFor = null; tipKeyboard = false;
+  clearInterval(tipWatch); tipWatch = 0;
+}
 // breakdown tooltip: title + [[label, value]] rows + total
 export function breakdown(title, rows, total, unit = '') {
   return el('div.sk-bd', {}, el('div.sk-bd__t', {}, title),
@@ -135,12 +154,24 @@ export function panel(title, { wide = false, onClose = null, cls = '', sub = '',
 }
 export function topPanel() { return stack[stack.length - 1]; }
 export function closeAllPanels() { for (const p of stack.slice()) p.close(); }
+export function hasDecision() {
+  return stack.some(p => p.locked || p.root.classList.contains('sk-choice'));
+}
 export function anyPanel() { return stack.length > 0; }
 if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => {
   const top = topPanel();
   if (!top || e.isComposing) return;
   if (e.key === 'Escape') {
     e.stopPropagation();
+    // A populated search field gets the first Escape, including in WebKit.
+    if (e.target?.type === 'search' && e.target.value) {
+      e.preventDefault();
+      if (!e.repeat) {
+        e.target.value = '';
+        e.target.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     if (!top.locked && !e.repeat) top.close();
     return;
   }
@@ -158,16 +189,28 @@ if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => {
 // ----- tabs ---------------------------------------------------------------------------------
 export function tabs(defs, initial = 0, onChange = null) {
   const bar = el('div.sk-tabs'), host = el('div.sk-tabhost');
-  const btns = defs.map((d, i) => el('button.sk-tab', { onclick: () => show(i) }, d.label));
+  const btns = defs.map((d, i) => el('button.sk-tab', { onclick: () => { if (cur !== i) show(i); } }, d.label));
   bar.append(...btns);
+  const offsets = [];
+  bar.addEventListener('keydown', e => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const at = btns.indexOf(e.target);
+    if (at < 0) return;
+    const next = { Home: 0, End: btns.length - 1, ArrowLeft: (at + btns.length - 1) % btns.length, ArrowRight: (at + 1) % btns.length }[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    btns[next].focus();
+    btns[next].click();
+  });
   let cur = -1;
   function show(i) {
+    if (cur >= 0) offsets[cur] = host.scrollTop;
     cur = i;
     btns.forEach((b, j) => {
       b.classList.toggle('on', j === i);
       b.setAttribute('aria-pressed',String(j === i));
     });
-    clear(host); host.append(defs[i].render()); onChange && onChange(i);
+    clear(host); host.append(defs[i].render()); host.scrollTop = offsets[i] || 0; onChange && onChange(i);
   }
   show(initial);
   return { el: el('div.sk-tabwrap', {}, bar, host), show, get current() { return cur; } };
@@ -178,33 +221,61 @@ let toastHost = null;
 // Two levels: a plain toast slides in at the side; an important one ({ big: true }) is announced once in
 // the middle of the screen, large and readable, then settles into the side list like any other.
 export function toast(text, kind = 'info', onClick = null, opts = null) {
-  if (opts && opts.big) announce(text, kind, onClick);
   if (!toastHost) { toastHost = el('div.sk-toasts', { 'aria-live':'polite', 'aria-relevant':'additions' }); document.body.append(toastHost); }
-  const t = el('div.sk-toast.' + kind, { onclick: () => { onClick && onClick(); t.remove(); } }, el('i.sk-toast__mark'), el('span', {}, text));
+  const pair = opts?.big ? {} : null;
+  let taken = false, hovering = false, timer, removeTimer;
+  const activate = () => {
+    if (taken) return;
+    taken = true;
+    if (pair) { pair.read = true; pair.dismiss?.(); }
+    cancel();
+    t.remove();
+    onClick?.();
+  };
+  const t = el((onClick ? 'button' : 'div') + '.sk-toast.' + kind, { onclick: activate }, el('i.sk-toast__mark'), el('span', {}, text));
+  const cancel = () => { clearTimeout(timer); clearTimeout(removeTimer); t.classList.remove('fade'); };
+  const schedule = () => {
+    cancel();
+    if (taken || document.activeElement === t || hovering) return;
+    timer = setTimeout(() => {
+      t.classList.add('fade');
+      removeTimer = setTimeout(() => t.remove(), 800);
+    }, 6500);
+  };
+  t.addEventListener('focus', cancel);
+  t.addEventListener('blur', schedule);
+  t.addEventListener('pointerenter', () => { hovering = true; cancel(); });
+  t.addEventListener('pointerleave', () => { hovering = false; schedule(); });
   toastHost.prepend(t);
-  while (toastHost.children.length > 6) toastHost.lastChild.remove();
-  setTimeout(() => t.classList.add('fade'), 6500); setTimeout(() => t.remove(), 7300);
+  while (toastHost.children.length > 6) {
+    const last = toastHost.lastChild;
+    (last === document.activeElement ? last.previousElementSibling : last).remove();
+  }
+  schedule();
+  if (pair) announce(text, kind, activate, pair);
 }
 
 // ----- announcements: one important line at a time, centred over the map ---------------------
 const annQueue = []; let annOn = false;
 const ANN_HEAD = { war: 'Haber', peace: 'Barış', family: 'Hanedan', good: 'Müjde', info: 'Haber' };
-export function announce(text, kind = 'info', onClick = null) {
+export function announce(text, kind = 'info', onClick = null, pair = null) {
   if (annQueue.length >= 3) return; // a burst becomes plain toasts; the side list already has them
-  annQueue.push({ text, kind, onClick }); if (!annOn) nextAnnounce();
+  annQueue.push({ text, kind, onClick, pair }); if (!annOn) nextAnnounce();
 }
 function nextAnnounce() {
   const a = annQueue.shift(); if (!a) { annOn = false; return; }
+  if (a.pair?.read) return nextAnnounce();
   annOn = true;
   const plain = String(a.text).replace(/<[^>]*>/g, '');
   const ms = Math.min(6000, 2600 + plain.length * 35);
-  const box = el('div.sk-announce.' + a.kind, { role: 'status', 'aria-live': 'polite', onclick: () => { a.onClick && a.onClick(); done(); } },
+  const box = el('div.sk-announce.' + a.kind, { role: 'status', 'aria-live': 'polite', onclick: () => { if (!gone) { done(); a.onClick?.(); } } },
     el('div.sk-announce__band', {},
       el('div.sk-announce__head', {}, ANN_HEAD[a.kind] || ANN_HEAD.info),
       el('div.sk-announce__text', {}, a.text)));
   document.body.append(box);
   let gone = false;
   const done = () => { if (gone) return; gone = true; box.classList.add('out'); setTimeout(() => { box.remove(); nextAnnounce(); }, 450); };
+  if (a.pair) a.pair.dismiss = done;
   setTimeout(done, ms);
 }
 

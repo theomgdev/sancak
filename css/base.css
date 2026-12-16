@@ -116,6 +116,8 @@ html:lang(tr) :where(
 .sk-toast { pointer-events: auto; cursor: pointer; display: flex; gap: .6rem; align-items: flex-start; padding: .5rem .75rem; font-size: .92rem;
   background: rgba(21,19,15,.94); box-shadow: inset 3px 0 0 var(--gold), 0 0 0 1px rgba(184,144,62,.22), 0 6px 18px rgba(0,0,0,.5);
   animation: skt-in .25s cubic-bezier(.2,.8,.25,1) both; transition: opacity .7s, transform .7s; }
+button.sk-toast { border:0; color:var(--vellum); text-align:left; font-family:inherit; line-height:inherit; }
+button.sk-toast::after { content:'›'; color:var(--gold-hi); margin-left:auto; }
 .sk-toast.fade { opacity: 0; transform: translateX(20px); pointer-events:none; }
 .sk-toast.war { box-shadow: inset 3px 0 0 var(--oxblood-hi), 0 0 0 1px rgba(163,58,42,.35), 0 6px 18px rgba(0,0,0,.5); }
 .sk-toast.peace { box-shadow: inset 3px 0 0 var(--verdigris-hi), 0 0 0 1px rgba(95,154,134,.3), 0 6px 18px rgba(0,0,0,.5); }

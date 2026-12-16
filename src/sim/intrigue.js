@@ -89,13 +89,17 @@ export const GOSSIP = {
   slander: { label: 'Bir bey hakkında kara çaldır', cost: 160, tip: 'Seçtiğin beyin hanedanı nüfuz kaybeder. İz sürülürse bey sana ağır düşman olur.' },
 };
 export function gossipCost(g, kind) { return Math.round(GOSSIP[kind].cost * (1 + (g.clans[g.player.clan]?.tier || 0) * 0.15)); }
+export function gossipWait(g, s) {
+  const last = g.player.gossipAt?.[s.id];
+  return last == null ? 0 : Math.max(0, 7 - (g.day - last));
+}
 export function spreadGossip(g, s, kind, target) {
   if (kind === 'slander' && !target) return null;
   const cost = gossipCost(g, kind);
   if (g.player.gold < cost) return null;
-  const last = (g.player.gossipAt ||= {})[s.id];
-  if (last != null && g.day - last < 7) return { soon: 7 - (g.day - last) };
-  g.player.gossipAt[s.id] = g.day; g.player.gold -= cost;
+  const soon = gossipWait(g, s);
+  if (soon) return { soon };
+  (g.player.gossipAt ||= {})[s.id] = g.day; g.player.gold -= cost;
   const rng = roll(g, s.id + kind, 3);
   if (kind === 'praise') {
     const renown = rng.int(3, 7);
@@ -104,7 +108,8 @@ export function spreadGossip(g, s, kind, target) {
     return { cost, renown };
   }
   const tc = g.clans[target.clan];
-  const loss = rng.int(15, 35); if (tc) tc.influence = Math.max(0, (tc.influence || 0) - loss);
+  const loss = Math.min(tc?.influence || 0, rng.int(15, 35));
+  if (tc) tc.influence = (tc.influence || 0) - loss;
   const traced = rng.next() < clamp(0.3 - (hero(g).skills?.roguery || 0) / 700, 0.05, 0.3);
   if (traced) { rel(target, -20); remember(g, target, 'slandered'); }
   return { cost, loss, traced, target };

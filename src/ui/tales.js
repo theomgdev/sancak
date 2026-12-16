@@ -1,3 +1,4 @@
+import { showOnMap } from './navigation.js';
 import { passage, costTime } from './rest.js';
 // Sancak — the screens of a companion's wish: the evening they ask, and the day you stand at the place together.
 import { t as Tt } from '../i18n/index.js';
@@ -20,7 +21,7 @@ export async function openTale(ctx, heroId) {
       { label: 'Bu yük senin, benim değil', value: 'no' },
     ], { portrait: port, sub: h.title || '' });
     if (v === 'yes') { acceptTale(g, h); toast(Tt('{p1} sana minnetle baktı. {p2} yolunda buluşacağız.', { p1: h.name, p2: s?.name || '' }), 'good'); s && ctx.map?.focus(s.x, s.y); ctx.markSettlementsDirty && ctx.markSettlementsDirty(); }
-    else if (v === 'map') { s && ctx.map?.focus(s.x, s.y); }
+    else if (v === 'map' && s) showOnMap(ctx, s.x, s.y);
     else if (v === 'no') { declineTale(g, h); toast(Tt('{p1} başını salladı ve ateşe döndü.', { p1: h.name }), 'info'); }
     return;
   }
@@ -28,7 +29,7 @@ export async function openTale(ctx, heroId) {
     const left = Math.max(0, (t.until || g.day) - g.day);
     const v = await choice(Tt(T.short), `<p>${Tt('{p1} ile {p2} yerine gitmeye söz verdin. {p3} gün kaldı.', { p1: h.name, p2: s?.name || '', p3: left })}</p>${s?.kind === 'hideout' ? `<p class="muted">${Tt('Önce yuvayı dağıtmanız gerek.')}</p>` : ''}`, [
       { label: 'Haritada göster', value: 'map', primary: true }, { label: 'Kapat', value: 'x' }], { portrait: port });
-    if (v === 'map' && s) ctx.map?.focus(s.x, s.y);
+    if (v === 'map' && s) showOnMap(ctx, s.x, s.y);
   }
 }
 

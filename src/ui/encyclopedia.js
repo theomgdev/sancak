@@ -1,3 +1,4 @@
+import { showOnMap, setOut, mapBlock } from './navigation.js';
 // Sancak — Kodeks: the illuminated encyclopedia of everything currently known in the world.
 // Left: a leather-bound index (search, categories, sub-filters). Right: a vellum page per entity
 // with history (back / forward). Every name on every page is a link that turns the page.
@@ -43,7 +44,8 @@ export function ensureCodexCss() {
 const E = (...a) => UI.el(...a);
 const fmt = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString(locale());
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const trLower = s => String(s || '').toLocaleLowerCase('tr');
+// Keep the spelling on the card, accept a plain keyboard or a decomposed dotted I.
+export const searchKey = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ı','i');
 const dpr = () => Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
 const refKey = r => r ? r.type + ':' + (r.id ?? '') : '';
 const vals = o => Object.values(o || {});
@@ -318,14 +320,19 @@ function facts(rows) {
 function sec(title, ...kids) { return E('section.cx-sec', {}, E('h3.cx-sec__t', {}, title), ...kids); }
 function empty(text) { return E('p.cx-empty', {}, text); }
 function stars(n, max = 6) { return E('span.cx-stars', { tip: `Katman ${n}` }, '◆'.repeat(clamp(n | 0, 0, max)), E('i', {}, '◇'.repeat(Math.max(0, max - (n | 0))))); }
-function mapBtn(ctx, x, y, label = 'Haritada göster') {
+export function mapBtn(ctx, x, y, label = 'Haritada göster') {
   if (!ctx.focusMap || !isFinite(x) || !isFinite(y)) return null;
-  return E('button.sk-btn.small.cx-mapbtn', { onclick: e => { e.stopPropagation(); ctx.focusMap(x, y); } }, kindIcon('village', 'cx-ico cx-ico--pin'), label);
+  return E('button.sk-btn.small.cx-mapbtn', { onclick: e => { e.stopPropagation(); showOnMap(ctx, x, y); } }, kindIcon('village', 'cx-ico cx-ico--pin'), label);
 }
 // set off for a place from the book itself: closes the windows and marches
 export function travelBtn(ctx, s) {
-  if (!ctx.goTo || !s || ctx.g?.player?.prisonerOf) return null;
-  return E('button.sk-btn.small.cx-mapbtn', { title: 'Bölüğün oraya yola çıkar', onclick: e => { e.stopPropagation(); UI?.closeAllPanels?.(); ctx.goTo(s); } }, '➜ Yola çık');
+  if (!ctx.goTo || !s) return null;
+  const why = mapBlock(ctx, true);
+  return E('button.sk-btn.small.cx-mapbtn', {
+    title: why || 'Bölüğün oraya yola çıkar', disabled: !!why,
+    onclick: e => { e.stopPropagation(); setOut(ctx, s); }
+  }, why || '➜ Yola çık');
+
 }
 
 // ----- links ------------------------------------------------------------------------------------
@@ -369,7 +376,7 @@ function linkTip(ctx, ref) {
     case 'troop':
       return E('div', {}, E('h4', {}, x.name), E('div', {}, `${ROMAN[x.tier]}. kademe ${CLASS_NAMES[x.cls] || ''}`), E('div.muted', {}, Tt('Can {p1} · Saldırı {p2} · Savunma {p3}{p4}', { p1: x.hp, p2: x.atk, p3: x.def, p4: x.rng ? ' · Menzil ' + x.rng : '' })));
     case 'item':
-      return E('div', {}, E('h4', {}, x.name), E('div', {}, `${TYPE_ONE[x.type] || ''} · ${fmt(x.price)} dinar`), x.desc ? E('div.muted', {}, x.desc) : null);
+      return E('div', {}, E('h4', {}, x.name), E('div', {}, `${TYPE_ONE[x.type] || ''} · ${Tt('{p1} altın', {p1:fmt(x.price)})}`), x.desc ? E('div.muted', {}, x.desc) : null);
     case 'culture':
       return E('div', {}, E('h4', {}, x.name), E('div', {}, x.people), E('div.muted', {}, `${CX(x.rulerTitle)} · ${CX(x.lordTitle)}`));
   }
@@ -438,7 +445,7 @@ function entriesFor(ctx, cat, sub) {
   } else if (cat === 'item') {
     for (const id of ITEM_IDS) {
       const it = ITEMS[id];
-      out.push({ ref: { type: 'item', id }, name: it.name, sub: `${'◆'.repeat(clamp(it.tier | 0, 0, 6)) || '◇'} · ${fmt(it.price)} dinar`, group: TYPE_NAMES[it.type] || it.type, go: ITEM_TYPES.indexOf(it.type), tier: it.tier, icon: () => kindIcon('item') });
+      out.push({ ref: { type: 'item', id }, name: it.name, sub: `${'◆'.repeat(clamp(it.tier | 0, 0, 6)) || '◇'} · ${Tt('{p1} altın', {p1:fmt(it.price)})}`, group: TYPE_NAMES[it.type] || it.type, go: ITEM_TYPES.indexOf(it.type), tier: it.tier, icon: () => kindIcon('item') });
     }
     out.sort((a, b) => a.go - b.go || a.tier - b.tier || byName(a, b));
   } else if (cat === 'culture') {
@@ -472,16 +479,17 @@ function openNow(ctx, ref) {
 function build(ctx, ref, carried) {
   const g = ctx.g;
   const st = { ctx, hist: carried?.hist || [], hi: (carried?.hist?.length || 0) - 1, cat: carried?.cat || 'kingdom', sub: { hero: 'lords', settlement: 'all', troop: 'all' }, q: '', limit: 160, p: null, api: null };
-  let keyFn = null;
-  const p = UI.panel('Kodeks', { wide: true, cls: 'cx', sub: 'Bilinen dünyanın resimli defteri · ' + (g.dateText ? g.dateText() : ''), onClose: () => { if (keyFn) removeEventListener('keydown', keyFn, true); if (CUR === st) CUR = null; } });
+  let keyFn = null, qTimer = 0;
+  const views = new WeakMap();
+  const p = UI.panel('Kodeks', { wide: true, cls: 'cx', sub: 'Bilinen dünyanın resimli defteri · ' + (g.dateText ? g.dateText() : ''), onClose: () => { clearTimeout(qTimer); if (keyFn) removeEventListener('keydown', keyFn, true); if (CUR === st) CUR = null; } });
   st.p = p;
 
   // ----- index column
   const search = E('input.cx-search__in', { type: 'search', placeholder: 'Ara: ad, hanedan, şehir…', spellcheck: 'false', 'aria-label': 'Kodekste ara' });
-  const searchCount = E('span.cx-search__n');
-  const catBar = E('nav.cx-cats');
+  const searchCount = E('span.cx-search__n', { role:'status' });
+  const catBar = E('nav.cx-cats', { 'aria-label': PL('Bölümler','Sections') });
   const subBar = E('div.cx-subs');
-  const list = E('div.cx-list', { role: 'listbox' });
+  const list = E('div.cx-list', { role: 'listbox', 'aria-label': PL('Kayıtlar','Entries') });
   const idx = E('aside.cx-idx', {}, E('div.cx-search', {}, kindIcon('item', 'cx-ico cx-ico--glass'), search, searchCount), catBar, subBar, list);
 
   // ----- page column
@@ -489,7 +497,7 @@ function build(ctx, ref, carried) {
   const fwdB = E('button.cx-nav', { title: 'İleri (Alt+→)', 'aria-label': 'İleri', onclick: () => api.forward() }, '›');
   const homeB = E('button.cx-nav.cx-nav--home', { title: 'Önsöz', 'aria-label': 'Önsöz', onclick: () => api.go({ type: 'home' }) }, kindIcon('culture'));
   const crumbs = E('div.cx-crumbs');
-  const page = E('article.cx-page');
+  const page = E('article.cx-page', { tabindex:-1 });
   const main = E('section.cx-main', {}, E('div.cx-bar', {}, backB, fwdB, homeB, crumbs), E('div.cx-sheet', {}, page));
   p.body.classList.add('cx-body');
   p.body.append(E('div.cx-wrap', {}, idx, main));
@@ -497,44 +505,94 @@ function build(ctx, ref, carried) {
   const nav = r => api.go(r);
   const L = (r, t) => codexLink(ctx, r, t, nav);
   const memo = new Map();
-  const ents = (cat, sub) => { const key = cat + '|' + sub; let v = memo.get(key); if (!v) memo.set(key, v = entriesFor(ctx, cat, sub)); return v; };
+  // The campaign is paused while reading. Index translations once per section,
+  // not for every keystroke, and keep only the current query's hit lists.
+  function ents(cat, sub) {
+    const key = cat + '|' + sub;
+    if (!memo.has(key)) memo.set(key, entriesFor(ctx, cat, sub));
+    return memo.get(key);
+  }
+  const results = new Map();
+  function hits(cat) {
+    const q = searchKey(st.q);
+    if (results.get(cat)?.q !== q) {
+      const items = ents(cat, 'all').filter(x => {
+        x.keys ??= [...new Set([searchKey(x.name), searchKey(TX(x.name))])];
+        return x.keys.some(k => k.includes(q));
+      });
+      results.set(cat, { q, items });
+    }
+    return results.get(cat).items;
+  }
 
   function catCounts() {
-    const q = trLower(st.q);
+    const q = searchKey(st.q);
     for (const b of catBar.children) {
       const cid = b.dataset.cat;
-      const all = ents(cid, q ? 'all' : st.sub[cid]);
-      const n = q ? all.filter(x => trLower(x.name).includes(q)).length : all.length;
+      const n = q ? hits(cid).length : ents(cid, st.sub[cid]).length;
       const c = b.querySelector('.cx-cat__n'); if (c) c.textContent = fmt(n);
       b.classList.toggle('on', cid === st.cat);
+      b.setAttribute('aria-pressed', String(cid === st.cat));
+      if (cid === st.cat && catBar.scrollWidth > catBar.clientWidth)
+        b.scrollIntoView({block:'nearest',inline:'nearest'});
     }
   }
   function renderCats() {
     UI.clear(catBar);
-    for (const c of CATS) catBar.append(E('button.cx-cat', { dataset: { cat: c.id }, title: c.label, onclick: () => { st.cat = c.id; st.limit = 160; renderSubs(); renderList(); catCounts(); } }, kindIcon(c.icon), E('span.cx-cat__l', {}, c.label), E('span.cx-cat__n')));
+    for (const c of CATS) catBar.append(E('button.cx-cat', { dataset: { cat: c.id }, title: c.label, onclick: () => { st.cat = c.id; st.limit = 160; renderSubs(); renderList(true); catCounts(); } }, kindIcon(c.icon), E('span.cx-cat__l', {}, c.label), E('span.cx-cat__n')));
   }
   function renderSubs() {
     UI.clear(subBar);
     const defs = SUBS[st.cat]; subBar.classList.toggle('hidden', !defs || !!st.q);
     if (!defs) return;
-    for (const [id, label] of defs) subBar.append(E('button.cx-subb' + (st.sub[st.cat] === id ? '.on' : ''), { onclick: () => { st.sub[st.cat] = id; st.limit = 160; renderSubs(); renderList(); catCounts(); } }, label));
+    for (const [id, label] of defs) subBar.append(E('button.cx-subb' + (st.sub[st.cat] === id ? '.on' : ''), {
+      'aria-pressed': String(st.sub[st.cat] === id),
+      onclick: e => {
+        st.sub[st.cat] = id; st.limit = 160;
+        for (const b of subBar.children) {
+          b.classList.toggle('on', b === e.currentTarget);
+          b.setAttribute('aria-pressed', String(b === e.currentTarget));
+        }
+        renderList(true); catCounts();
+      }
+    }, label));
   }
   function currentEntries() {
-    const q = trLower(st.q);
-    let out = ents(st.cat, q ? 'all' : st.sub[st.cat]);
-    if (q) out = out.filter(x => trLower(x.name).includes(q)).sort((a, b) => (trLower(a.name).startsWith(q) ? 0 : 1) - (trLower(b.name).startsWith(q) ? 0 : 1) || byName(a, b));
-    return out;
+    const q = searchKey(st.q);
+    if (!q) return ents(st.cat, st.sub[st.cat]);
+    const rank = x => x.keys.some(k => k === q) ? 0 : x.keys.some(k => k.startsWith(q)) ? 1 : 2;
+    return hits(st.cat).slice().sort((a,b) => rank(a) - rank(b) || byName(a,b));
   }
-  // A search that finds nothing in the open tab jumps to the first tab that has hits,
-  // so a town search never lands on an empty "Kingdoms" list.
-  function hitsIn(cid) { const q = trLower(st.q); return ents(cid, 'all').filter(x => trLower(x.name).includes(q)).length; }
+  const hitsIn = cat => hits(cat).length;
   function pickCatWithHits() {
     if (!st.q || hitsIn(st.cat)) return;
     const c = CATS.find(c => hitsIn(c.id));
     if (c) st.cat = c.id;
   }
   function totalHits() { return CATS.reduce((n, c) => n + hitsIn(c.id), 0); }
-  function renderList() {
+  function focusEntry(node) {
+    if (!node) return;
+    const old = list.querySelector('.cx-it[tabindex="0"]');
+    if (old) old.tabIndex = -1;
+    node.tabIndex = 0;
+    node.focus({preventScroll:true});
+    node.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  list.addEventListener('keydown', e => {
+    if (e.isComposing || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+    const items = Array.from(list.querySelectorAll('.cx-it')), i = items.indexOf(e.target);
+    if (i < 0) return;
+    const to = {Home:0, End:items.length-1, ArrowDown:i+1, ArrowUp:i-1}[e.key];
+    if (Number.isInteger(to)) {
+      e.preventDefault();
+      if (to === items.length && list.querySelector('.cx-more')) list.querySelector('.cx-more').click();
+      else focusEntry(items[to]);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) e.target.click();
+    }
+  });
+  function renderList(reset = false, more = -1) {
     UI.clear(list);
     const items = currentEntries();
     const curK = refKey(st.hist[st.hi]);
@@ -547,24 +605,43 @@ function build(ctx, ref, carried) {
       const x = items[i];
       if (!st.q && x.group && x.group !== grp) { grp = x.group; list.append(E('div.cx-grp', {}, grp)); }
       const on = refKey(x.ref) === curK;
-      const it = E('div.cx-it' + (on ? '.on' : '') + (x.dim ? '.dim' : ''), { role: 'option', onclick: () => nav(x.ref) },
+      const it = E('div.cx-it' + (on ? '.on' : '') + (x.dim ? '.dim' : ''), {
+        role:'option', 'aria-selected': String(on), tabindex:i === Math.max(0, ai) ? 0 : -1,
+        'aria-posinset': i + 1, 'aria-setsize': items.length,
+        onclick: () => nav(x.ref)
+      },
         x.icon ? E('span.cx-it__i', {}, x.icon()) : E('span.cx-it__i', {}, E('i.cx-sw', { style: { background: x.swatch || '#6f6550' } })),
         E('span.cx-it__t', {}, E('b', {}, x.name), x.sub ? E('small', {}, x.sub) : null));
       if (on) active = it;
       list.append(it);
     }
     if (!items.length) list.append(E('p.cx-list__none', {}, st.q ? Tt('“{p1}” için kayıt bulunamadı.', { p1: st.q }) : 'Bu bölümde henüz kayıt yok.'));
-    if (items.length > n) list.append(E('button.sk-btn.small.block.cx-more', { onclick: () => { st.limit += 240; renderList(); } }, Tt('Daha fazla göster ({p1})', { p1: fmt(items.length - n) })));
-    if (active && active.scrollIntoView) try { active.scrollIntoView({ block: 'nearest' }); } catch (e) { /* noop */ }
+    if (items.length > n) list.append(E('button.sk-btn.small.block.cx-more', { onclick: () => { st.limit += 240; renderList(false, n); } }, Tt('Daha fazla göster ({p1})', { p1: fmt(items.length - n) })));
+    if (more >= 0) focusEntry(list.querySelectorAll('.cx-it')[more]);
+    else if (reset) list.scrollTop = 0;
+    else active?.scrollIntoView?.({ block:'nearest' });
   }
-  let qTimer = 0;
+  function query() {
+    st.q = search.value.trim();
+    st.limit = 160;
+    pickCatWithHits();
+    renderSubs(); renderList(true); catCounts();
+  }
   search.addEventListener('input', () => {
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { st.q = search.value.trim(); st.limit = 160; pickCatWithHits(); renderSubs(); renderList(); catCounts(); }, 90);
+    if (!search.value) query();
+    else qTimer = setTimeout(query, 90);
   });
   search.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { clearTimeout(qTimer); st.q = search.value.trim(); pickCatWithHits(); renderSubs(); renderList(); catCounts(); const first = currentEntries()[0]; if (first) nav(first.ref); }
-    else if (e.key === 'Escape' && search.value) { e.stopPropagation(); search.value = ''; st.q = ''; renderSubs(); renderList(); catCounts(); }
+    if (e.isComposing) return;
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      clearTimeout(qTimer);
+      query();
+      const first = list.querySelector('.cx-it');
+      if (e.key === 'ArrowDown') focusEntry(first);
+      else first?.click();
+    }
   });
 
   function renderCrumbs() {
@@ -574,26 +651,47 @@ function build(ctx, ref, carried) {
       const r = st.hist[i]; if (!r) continue;
       if (i > from) crumbs.append(E('span.cx-crumbs__sep', {}, '›'));
       const name = r.type === 'home' ? 'Önsöz' : refName(g, r);
-      crumbs.append(i === st.hi ? E('b', {}, name) : E('a.cx-crumbs__a', { href: '#', onclick: e => { e.preventDefault(); st.hi = i; show(); } }, name));
+      crumbs.append(i === st.hi ? E('b', {}, name) : E('a.cx-crumbs__a', { href: '#', onclick: e => { e.preventDefault(); restore(i); } }, name));
     }
     backB.disabled = st.hi <= 0; fwdB.disabled = st.hi >= st.hist.length - 1;
   }
-  function show() {
-    UI.hideTip(); memo.clear();
+  function remember() {
+    const current = st.hist[st.hi];
+    if (current) views.set(current, {
+      q:st.q, cat:st.cat, sub:{...st.sub}, limit:st.limit,
+      index:list.scrollTop, sheet:page.parentNode.scrollTop
+    });
+  }
+  function restore(i) {
+    remember();
+    st.hi = i;
+    show(views.get(st.hist[i]));
+  }
+  function show(view) {
+    clearTimeout(qTimer);
+    const restoreList = list.contains(document.activeElement);
+    const restorePage = page.contains(document.activeElement) || crumbs.contains(document.activeElement);
+    UI.hideTip();
     const r = st.hist[st.hi] || { type: 'home' };
     const cat = CAT_OF[r.type];
-    if (cat && cat !== st.cat) {
+    if (view) {
+      st.cat = view.cat; st.q = view.q; st.limit = view.limit; st.sub = {...view.sub};
+    } else if (cat) {
       st.cat = cat;
-      // a link led into a section the search does not cover: drop the search, so the list beside the page is not empty
-      if (st.q && !hitsIn(cat)) { st.q = ''; search.value = ''; st.limit = 160; renderList(); catCounts(); }
-      renderSubs();
+      if (st.q && !hits(cat).some(x => refKey(x.ref) === refKey(r))) {
+        st.q = ''; st.limit = 160;
+      }
+      if (!st.q && cat === 'troop' && !ents(cat, st.sub.troop).some(x => x.ref.id === r.id))
+        st.sub.troop = 'all';
     }
-    if (r.type === 'hero' || r.type === 'notable') {
+    search.value = st.q;
+    renderSubs();
+    if (!view && (r.type === 'hero' || r.type === 'notable')) {
       const h = resolve(g, r); const sub = st.sub.hero;
       const fits = r.type === 'notable' ? (sub === 'notables' || sub === 'all') : sub === 'all' || (sub === 'dead' ? h && !h.alive : sub === 'wanderers' ? h && h.alive && (h.wanderer || h.companionOf) : sub === 'lords' ? h && h.alive && h.clan && !(h.wanderer || h.companionOf) : false);
       if (!fits && !st.q) { st.sub.hero = r.type === 'notable' ? 'notables' : h && !h.alive ? 'dead' : (h && (h.wanderer || h.companionOf)) ? 'wanderers' : 'all'; renderSubs(); }
     }
-    if (r.type === 'settlement') { const s = resolve(g, r); if (s && st.sub.settlement !== 'all' && st.sub.settlement !== s.kind) { st.sub.settlement = 'all'; renderSubs(); } }
+    if (!view && r.type === 'settlement') { const s = resolve(g, r); if (s && st.sub.settlement !== 'all' && st.sub.settlement !== s.kind) { st.sub.settlement = 'all'; renderSubs(); } }
     UI.clear(page);
     let content;
     try { content = (PAGES[r.type] || pageMissing)(ctx, r, L, nav); }
@@ -601,23 +699,30 @@ function build(ctx, ref, carried) {
     page.append(content);
     page.scrollTop = 0; if (page.parentNode) page.parentNode.scrollTop = 0;
     renderCrumbs(); renderList(); catCounts();
+    if (view) {
+      list.scrollTop = view.index;
+      page.parentNode.scrollTop = view.sheet;
+    }
+    if (restoreList) focusEntry(list.querySelector('.cx-it.on'));
+    else if (restorePage) page.focus({preventScroll:true});
   }
   const api = {
     root: p.root,
     go(r) {
       if (!r) return;
       if (refKey(r) === refKey(st.hist[st.hi])) { show(); return; }
+      remember();
       st.hist = st.hist.slice(0, st.hi + 1); st.hist.push({ type: r.type, id: r.id }); if (st.hist.length > 120) st.hist.shift();
       st.hi = st.hist.length - 1; show();
     },
-    back() { if (st.hi > 0) { st.hi--; show(); } },
-    forward() { if (st.hi < st.hist.length - 1) { st.hi++; show(); } },
+    back() { if (st.hi > 0) restore(st.hi - 1); },
+    forward() { if (st.hi < st.hist.length - 1) restore(st.hi + 1); },
     close() { p.close(); },
     get current() { return st.hist[st.hi] || null; },
   };
   st.api = api;
   keyFn = e => {
-    if (UI.topPanel() !== p) return;
+    if (UI.topPanel() !== p || e.isComposing || e.ctrlKey || e.metaKey) return;
     if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); api.back(); }
     else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); api.forward(); }
     else if (e.key === '/' && document.activeElement !== search) { e.preventDefault(); search.focus(); }
@@ -921,7 +1026,7 @@ PAGES.settlement = (ctx, r, L, nav) => {
     const rows = [];
     for (const gid of GOOD_IDS) { let pr = 0; try { pr = ctx.sim.price(s, gid); } catch (e) { continue; } rows.push({ gid, pr, ratio: pr / (GOODS[gid].basePrice || 1), stock: s.market[gid] || 0 }); }
     rows.sort((a, b) => a.ratio - b.ratio);
-    const gl = x => E('li', { tip: GOODS[x.gid].desc }, E('span', {}, GOODS[x.gid].name), E('small.muted', {}, ' ' + Tt('{p1} adet', { p1: fmt(x.stock) })), E('b.' + (x.ratio < 0.9 ? 'pos' : x.ratio > 1.15 ? 'neg' : ''), {}, `${fmt(x.pr)} d`));
+    const gl = x => E('li', { tip: GOODS[x.gid].desc }, E('span', {}, GOODS[x.gid].name), E('small.muted', {}, ' ' + Tt('{p1} adet', { p1: fmt(x.stock) })), E('b.' + (x.ratio < 0.9 ? 'pos' : x.ratio > 1.15 ? 'neg' : ''), {}, Tt('{p1} altın', {p1:fmt(x.pr)})));
     market = sec('Pazar', E('div.cx-dip', {}, E('div', {}, E('h4.cx-h4', {}, 'Ucuz olanlar'), E('ul.cx-goods', {}, rows.slice(0, 6).map(gl))), E('div', {}, E('h4.cx-h4', {}, 'Pahalı olanlar'), E('ul.cx-goods', {}, rows.slice(-6).reverse().map(gl)))),
       s.visited || (g.player?.priceMemory?.[s.id]) ? null : E('p.cx-small.muted', {}, 'Fiyatlar tüccarların ağzından derlenmiştir; yerinde görmeden emin olma.'));
   }
@@ -1006,7 +1111,7 @@ export function troopGraph(ids, focusId = null, onPick = null) {
   const fam = t => t.mounted ? 'mount' : ['arc', 'xbow', 'skirm'].includes(t.cls) ? 'rng' : 'foot';
   for (const id of list) {
     const t = TROOPS[id]; const p = xy(id);
-    const n = E('div.cx-tg__n.' + fam(t) + (t.noble ? '.noble' : '') + (id === focusId ? '.focus' : '') + (focusId && !hot.has(id) ? '.cold' : ''), {
+    const n = E((onPick ? 'button' : 'div') + '.cx-tg__n.' + fam(t) + (t.noble ? '.noble' : '') + (id === focusId ? '.focus' : '') + (focusId && !hot.has(id) ? '.cold' : ''), {
       style: { left: p.x + 'px', top: p.y + 'px', width: NW + 'px', height: NH + 'px' },
       tip: () => E('div', {}, E('h4', {}, t.name), E('div', {}, `${Tt('{p1}. kademe', { p1: ROMAN[t.tier] })} ${Tt(CLASS_NAMES[t.cls] || '')}${t.noble ? ' · ' + Tt('soylu hat') : ''}`), E('div.muted', {}, Tt('Can {p1} · Saldırı {p2} · Savunma {p3}{p4} · Ücret {p5}', { p1: t.hp, p2: t.atk, p3: t.def, p4: t.rng ? ' · ' + Tt('Menzil {p1}', { p1: t.rng }) : '', p5: t.wage }))),
       onclick: () => onPick && onPick({ type: 'troop', id }),

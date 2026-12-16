@@ -148,10 +148,13 @@ export function pickStartingKit(culture, background = []) {
   return [...new Set(kit.filter(id => id && ITEMS[id]))].slice(0, 5);
 }
 
+const validName = s => !!String(s || '').trim() && !/[<>]/.test(s);
+const cleanName = s => String(s || '').replace(/[<>]/g, '').trim();
+const language = (tr, en) => LANGk === 'en' ? en : tr;
+
 export function buildCreatorResult(st) {
   const background = chosenBackground(st.culture, st.picks);
   const totals = backgroundTotals(background);
-  const cleanName = s => String(s || '').replace(/[<>]/g, '').trim();
   return {
     culture: st.culture, female: !!st.female, age: Math.round(clamp(st.age ?? 22, 18, 40)),
     name: cleanName(st.name) || 'Adsız', clanName: cleanName(st.clanName) || 'Adsız Hanedan',
@@ -214,7 +217,8 @@ const TERRAIN = {
 // =============================================================================================
 function makeBackdrop(canvas, seed) {
   const ctx = canvas.getContext('2d');
-  const reduced = !!(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const motion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = !!motion?.matches;
   let W = 1, H = 1, dpr = 1, rs = 1, set = null, prev = null, fade = 1, culture = 'steppe', bannerCv = null;
   let mx = 0.5, my = 0.5, smx = 0.5, smy = 0.5, pan = 0, panT = 0, raf = 0, last = 0, t = 0, alive = true;
   const embers = []; let stars = []; const er = new RNG(hash(seed, 5));
@@ -352,10 +356,11 @@ function makeBackdrop(canvas, seed) {
     stars = []; const N = reduced ? 70 : 150;
     for (let i = 0; i < N; i++) stars.push({ x: r.next(), y: Math.pow(r.next(), 1.6) * 0.55, a: r.float(0.15, 0.8), tw: r.float(0.5, 3), ph: r.float(0, 6.28), s: r.chance(0.08) ? 1.6 : 1 });
     set = build(culture); prev = null; fade = 1;
+    repaint();
   }
-  function setCulture(cid) { if (cid === culture && set) return; culture = cid; if (!set) return; prev = set; set = build(cid); fade = 0; }
+  function setCulture(cid) { if (cid === culture && set) return; culture = cid; if (!set) return; prev = reduced ? null : set; set = build(cid); fade = reduced ? 1 : 0; repaint(); }
   function setStep(i) { panT = i; }
-  function setBanner(spec) { try { bannerCv = spec ? renderBanner(spec, 64, 96) : null; } catch (e) { bannerCv = null; } }
+  function setBanner(spec) { try { bannerCv = spec ? renderBanner(spec, 64, 96) : null; } catch (e) { bannerCv = null; } repaint(); }
   function onMove(e) { mx = e.clientX / W; my = e.clientY / H; }
 
   // horizontal offset of a layer: margin, pointer parallax and a slow pan as chapters advance
@@ -435,7 +440,7 @@ function makeBackdrop(canvas, seed) {
   function stepEmbers(dt, S) {
     if (!S._fire) return;
     const [fx, fy] = S._fire;
-    const rate = reduced ? 3 : 14;
+    const rate = 14;
     if (er.next() < rate * dt) embers.push({ x: fx + (er.next() - 0.5) * 8, y: fy - 6, vx: (er.next() - 0.5) * 14, vy: -22 - er.next() * 30, life: 0, max: 1.6 + er.next() * 2.4 });
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let i = embers.length - 1; i >= 0; i--) {
@@ -449,10 +454,20 @@ function makeBackdrop(canvas, seed) {
     if (embers.length > 80) embers.splice(0, embers.length - 80);
   }
 
+  function repaint() {
+    if (alive && !raf) raf = requestAnimationFrame(frame);
+  }
+  function changeMotion() {
+    reduced = motion.matches;
+    last = 0;
+    if (reduced) { prev = null; embers.length = 0; smx = smy = 0.5; pan = t = 0; }
+    repaint();
+  }
   function frame(now) {
+    raf = 0;
     if (!alive) return;
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now; t += dt;
+    if (!reduced) repaint();
+    const dt = reduced ? 0 : Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now; t += dt;
     const ease = 1 - Math.pow(0.001, dt);
     smx = lerp(smx, mx, ease * 0.6); smy = lerp(smy, my, ease * 0.6); pan = lerp(pan, panT, ease * 0.5);
     if (fade < 1) fade = Math.min(1, fade + dt / 0.9);
@@ -463,7 +478,7 @@ function makeBackdrop(canvas, seed) {
     drawFlames(set);
     if (prev && fade < 1) { drawSet(prev, 1 - fade); }
     else prev = null;
-    stepEmbers(dt, set);
+    if (!reduced) stepEmbers(dt, set);
     // vignette
     const vg = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.3, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,5,4,0.72)');
@@ -471,10 +486,10 @@ function makeBackdrop(canvas, seed) {
   }
   resize();
   addEventListener('resize', resize); addEventListener('pointermove', onMove);
-  raf = requestAnimationFrame(frame);
+  motion?.addEventListener?.('change', changeMotion);
   return {
     setCulture, setStep, setBanner,
-    destroy() { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('pointermove', onMove); },
+    destroy() { alive = false; cancelAnimationFrame(raf); motion?.removeEventListener?.('change', changeMotion); removeEventListener('resize', resize); removeEventListener('pointermove', onMove); },
   };
 }
 
@@ -487,10 +502,10 @@ function ensureCss() {
   document.head.append(l);
 }
 
-export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
+export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = false } = {}) {
   if (!HAS_DOM || !UI) throw new Error('openCreator needs a DOM');
   ensureCss();
-  const { el, clear, fmt, canvasCopy, hideTip, anyPanel } = UI;
+  const { el, clear, fmt, canvasCopy, hideTip, anyPanel, choice } = UI;
   seed = (seed >>> 0) || 1;
   let rc = 0; const rr = (tag) => new RNG(hash(seed, ++rc, hashStr(tag)));
 
@@ -514,6 +529,11 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   const rail = el('ol.skc-steps');
   const head = el('header.skc-head');
   const stage = el('div.skc-stage');
+  // Pointer choices leave Enter available for Next. Keyboard activation keeps
+  // the selected button focused across the editor's synchronous redraw.
+  stage.addEventListener('click', e => {
+    if (e.detail > 0) e.target.closest('button')?.blur();
+  }, true);
   const backBtn = el('button.sk-btn.skc-back', { onclick: () => back() }, el('span.sk-key', {}, '⌫'), 'Geri');
   const nextBtn = el('button.sk-btn.primary.skc-next', { onclick: () => next() });
   const footInfo = el('div.skc-footinfo');
@@ -550,7 +570,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     if (o.renown) out.push(el('span.sk-chip.skc-chip--gold', {}, Tt('+{p1} şöhret', { p1: o.renown })));
     if (o.troops > 0) out.push(el('span.sk-chip.green', {}, Tt('+{p1} asker', { p1: o.troops })));
     if (o.troops < 0) out.push(el('span.sk-chip.red', {}, Tt('−{p1} asker', { p1: -o.troops })));
-    for (const [k, v] of Object.entries(o.goods || {})) if (v > 0) out.push(el('span.sk-chip', {}, `+${v} ${TXk(GOODS[k]?.name || k)}`));
+    for (const [k, v] of Object.entries(o.goods || {})) if (v) out.push(el('span.sk-chip' + (v < 0 ? '.red' : ''), {},
+      (v < 0 ? '−' : '+') + Math.abs(v) + ' ' + TXk(GOODS[k]?.name || k)));
     if (o.kitTier > 1) out.push(el('span.sk-chip.skc-chip--gold', {}, 'İyi teçhizat'));
     if (o.kit) out.push(el('span.sk-chip.red', {}, 'Paçavra ve sopa'));
     const box = el('div.skc-chips', {}, out);
@@ -612,7 +633,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
           st.picks[cur.id] = o.id;
           // later stages stay; simply move on after a short beat
           refresh();
-          setTimeout(() => { if (st.step === 1 && STAGE_IDS[st.stage] === cur.id && st.stage < stages.length - 1) { st.stage++; refresh(); } }, 320);
+          if (st.stage < stages.length - 1) advanceTimer = setTimeout(next, 320);
         },
       },
         el('div.skc-bgcard__num', {}, cur.options.length > 1 ? String(i + 1) : '❧'),
@@ -732,6 +753,10 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function renderArms() {
     const spec = st.banner;
     const set = (field, value) => { st.banner = mutateBanner(st.banner, field, value); bd.setBanner(st.banner); refresh(); };
+    const option = (field, value, label) => ({
+      'aria-label': label, 'aria-pressed': String(spec[field] === value),
+      dataset: { edit: field + ':' + value }, onclick: () => set(field, value),
+    });
     const big = shieldCanvas(spec, 240, 'skc-arms__shield');
     let flag; try { flag = canvasCopy(renderBanner(spec, 200, 300), 200, 300, 'skc-arms__flag'); } catch (e) { flag = el('canvas', { width: 200, height: 300 }); }
     const ok = tinctureRuleOK(spec);
@@ -745,22 +770,22 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     const right = el('div.skc-arms__right');
     // divisions with live thumbnails
     right.append(el('div.skc-mini', {}, 'Bölünme'), el('div.skc-divs', {}, BANNER_OPTIONS.divisions.map(d =>
-      el('button' + (spec.division === d.id ? '.on' : ''), { tip: d.name, onclick: () => set('division', d.id) }, shieldCanvas(mutateBanner(spec, 'division', d.id), 34)))));
+      el('button' + (spec.division === d.id ? '.on' : ''), { tip: d.name, ...option('division', d.id, d.name) }, shieldCanvas(mutateBanner(spec, 'division', d.id), 34)))));
     const tRow = (label, field, show = true) => !show ? null : el('div.skc-trow', {}, el('span', {}, label), el('div.skc-swatches', {}, BANNER_OPTIONS.tinctures.map(t =>
-      el('button.skc-sw.skc-sw--' + t.type + (spec[field] === t.id ? '.on' : ''), { style: { background: t.id === 'ermine' ? undefined : t.hex }, tip: `${t.name} (${t.type === 'metal' ? 'maden' : t.type === 'fur' ? 'kürk' : 'renk'})`, onclick: () => set(field, t.id) }))));
+      el('button.skc-sw.skc-sw--' + t.type + (spec[field] === t.id ? '.on' : ''), { style: { background: t.id === 'ermine' ? undefined : t.hex }, tip: `${t.name} (${t.type === 'metal' ? 'maden' : t.type === 'fur' ? 'kürk' : 'renk'})`, ...option(field, t.id, TXk(label) + ' · ' + TXk(t.name)) }))));
     right.append(...[el('div.skc-mini', {}, 'Renkler'),
       tRow('Zemin', 'field'), tRow('İkinci zemin', 'field2', spec.division !== 'plain'), tRow('Figür', 'chargeT', spec.charge !== 'none'), tRow('Kuşak', 'ordinaryT', spec.ordinary !== 'none')].filter(Boolean));
     right.append(el('div.skc-mini', {}, 'Figür'), el('div.skc-charges', {}, BANNER_OPTIONS.charges.map(c => {
       let ic; if (c.id === 'none') ic = el('span.skc-none', {}, '∅');
       else { try { ic = canvasCopy(renderCharge(c.id, 40, spec.chargeT || 'or'), 40, 40); } catch (e) { ic = el('span', {}, c.name[0]); } }
-      return el('button' + (spec.charge === c.id ? '.on' : ''), { tip: c.name, onclick: () => set('charge', c.id) }, ic);
+      return el('button' + (spec.charge === c.id ? '.on' : ''), { tip: c.name, ...option('charge', c.id, c.name) }, ic);
     })));
     if (spec.charge !== 'none') right.append(el('div.skc-mini', {}, 'Diziliş'), el('div.skc-tags', {}, BANNER_OPTIONS.arrangements.map(a =>
-      el('button' + (spec.arrange === a.id ? '.on' : ''), { onclick: () => set('arrange', a.id) }, a.name))));
+      el('button' + (spec.arrange === a.id ? '.on' : ''), option('arrange', a.id, a.name), a.name))));
     right.append(el('div.skc-mini', {}, 'Kuşak'), el('div.skc-tags', {}, BANNER_OPTIONS.ordinaries.map(o =>
-      el('button' + (spec.ordinary === o.id ? '.on' : ''), { onclick: () => set('ordinary', o.id) }, o.name)),
+      el('button' + (spec.ordinary === o.id ? '.on' : ''), option('ordinary', o.id, o.name), o.name)),
       ['per pale', 'per fess', 'per bend', 'quarterly'].includes(spec.division) && spec.charge !== 'none'
-        ? el('button' + (spec.counter ? '.on' : ''), { onclick: () => set('counter', !spec.counter), tip: 'Figür, bölünmenin iki yanında renk değiştirir.' }, 'Karşıt renk') : null));
+        ? el('button' + (spec.counter ? '.on' : ''), { 'aria-pressed': String(!!spec.counter), onclick: () => set('counter', !spec.counter), tip: 'Figür, bölünmenin iki yanında renk değiştirir.' }, 'Karşıt renk') : null));
     return el('div.skc-pane-arms', {}, left, right);
   }
   function mutateOnce() {
@@ -795,8 +820,8 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       el('p.skc-page__story', {}, el('span.skc-drop', {}, story.charAt(0)), story.slice(1)),
       el('div.skc-page__seal', {}, el('span', {}, Tt('{p1} yaşında · {p2}', { p1: st.age, p2: CXk(C.people) }))));
     const fields = el('div.skc-fields', {},
-      el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; syncSub(plate.textContent); updateFoot(); } }, '⚄'))),
-      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); updateFoot(); } }, '⚄'))));
+      el('label.skc-field', {}, el('span', {}, 'Adın'), el('div.skc-field__row', {}, nameIn, el('button.sk-btn.small', { 'aria-label':language('Rastgele ad','Random name'), onclick: () => { rollName(true); st.nameTouched = false; nameIn.value = st.name; plate.textContent = st.name; syncSub(plate.textContent); updateFoot(); } }, '⚄'))),
+      el('label.skc-field', {}, el('span', {}, 'Hanedanın'), el('div.skc-field__row', {}, clanIn, el('button.sk-btn.small', { 'aria-label':language('Rastgele hanedan adı','Random clan name'), onclick: () => { rollClan(true); st.clanTouched = false; clanIn.value = TXk(st.clanName); clanPlate.textContent = TXk(st.clanName); updateFoot(); } }, '⚄'))));
     const attrs = el('div.skc-sumattrs', {}, ATTRIBUTES.map(a => el('div', { tip: a.desc }, el('b', {}, tot.attrs[a.id]), el('span', {}, a.name))));
     const skills = el('div.skc-sumskills', {}, SKILLS.map(s => {
       const v = tot.skills[s.id], f = tot.focus[s.id];
@@ -804,19 +829,23 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     }));
     const kitEl = el('div.skc-kit', {}, kit.map(id => { const it = ITEMS[id]; return el('div.skc-kit__it', { tip: it.desc }, el('span', {}, it.name), el('small', {}, typeLabel(it.type))); }),
       el('div.skc-kit__gold', {}, el('span', {}, 'Kese'), el('b', {}, fmt(tot.gold) + ' altın')));
-    setTimeout(() => { if (nameIn.isConnected && !st.nameTouched) { nameIn.focus(); nameIn.select(); } }, 350);
-    return el('div.skc-pane-sum', {}, page, el('div.skc-sumright', {}, fields,
-      el('div.skc-mini', {}, 'Nitelikler'), attrs, el('div.skc-mini', {}, 'Beceriler'), skills, el('div.skc-mini', {}, 'Heybende'), kitEl));
+    const provisions = el('div.skc-chips', {},
+      el('span.sk-chip', {}, TXk('Asker') + ' ' + tot.troops),
+      el('span.sk-chip', {}, TXk('Ün') + ' ' + tot.renown),
+      Object.entries(tot.goods).map(([k,v]) => el('span.sk-chip', {}, TXk(GOODS[k]?.name || k) + ' × ' + v)));
+    return el('div.skc-pane-sum', {}, page, el('div.skc-sumright', {},
+      el('div.skc-warning', { role:'status' }), fields,
+      el('div.skc-mini', {}, 'Nitelikler'), attrs, el('div.skc-mini', {}, 'Beceriler'), skills, el('div.skc-mini', {}, 'Heybende'), kitEl, provisions));
   }
   function typeLabel(t) { return { '1h': 'Tek el', '2h': 'Çift el', polearm: 'Mızrak', bow: 'Yay', xbow: 'Arbalet', throw: 'Fırlatma', ammo: 'Mühimmat', shield: 'Kalkan', head: 'Baş', body: 'Gövde', hands: 'Eller', legs: 'Bacaklar', cape: 'Omuz', horse: 'At', harness: 'Koşum' }[t] || t; }
 
   // =========================================================================================
   // navigation
   const RENDER = [renderCulture, renderBackground, renderFace, renderArms, renderSummary];
-  let pane = null;
+  let pane = null, advanceTimer;
   function stepValid(i) {
     if (i === 1) return STAGE_IDS.slice(1).every(id => st.picks[id]);
-    if (i === 4) return !!(st.name || '').trim() && !!(st.clanName || '').trim();
+    if (i === 4) return validName(st.name) && validName(st.clanName);
     return true;
   }
   function ageSubtitle() {
@@ -840,24 +869,45 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     clear(nextBtn); nextBtn.append(TXk(last ? 'Yolculuğa başla' : 'İleri'), el('span.sk-key', {}, '↵'));
     nextBtn.classList.toggle('skc-go', last);
     nextBtn.disabled = st.step === 1 ? !(st.stage === 0 || st.picks[STAGE_IDS[st.stage]]) : !stepValid(st.step);
-    backBtn.disabled = st.step === 0 && st.stage === 0;
+    backBtn.disabled = !onCancel && st.step === 0;
+    if (st.step === 0 && onCancel) backBtn.textContent = language('Ana menü','Main menu');
+    else backBtn.replaceChildren(el('span.sk-key', {}, '⌫'), TXk('Geri'));
+    if (last) {
+      for (const field of pane.querySelectorAll('.skc-input')) field.setAttribute('aria-invalid', String(!validName(field.value)));
+      pane.querySelector('.skc-warning').textContent = nextBtn.disabled
+        ? language('İki adı da gir. < ve > işaretlerini kaldır.', 'Fill in both names. Remove < and >.') : '';
+    }
     clear(footInfo);
     footInfo.append(el('div.skc-dots', {}, STEPS.map((_, i) => el('i' + (i === st.step ? '.on' : i < st.step ? '.done' : '')))));
     if (st.step === 1 && !st.picks[STAGE_IDS[st.stage]] && st.stage > 0) footInfo.append(el('span.muted', {}, 'Bir yol seç'));
   }
   function refresh(animate = false) {
+    clearTimeout(advanceTimer);
     hideTip();
     const s = STEPS[st.step];
     clear(head); head.append(el('div.skc-head__num', {}, ROMAN[st.step]), el('div', {}, el('h2', {}, s.title), el('p', {}, s.lead)));
-    const keepScroll = !animate && pane ? pane.scrollTop : 0;
+    const stepId = st.step + ':' + st.stage;
+    const sameStep = pane?.dataset.step === stepId;
+    const keepScroll = sameStep ? pane.scrollTop : 0;
+    const active = document.activeElement;
+    const buttonIndex = sameStep ? [...pane.querySelectorAll('button')].indexOf(active) : -1;
     const fresh = el('div.skc-pane' + (animate ? '.enter' : ''), {}, RENDER[st.step]());
+    fresh.dataset.step = stepId;
     if (pane) {
       const old = pane;
-      if (animate) { old.classList.add('leave'); setTimeout(() => old.remove(), 380); } else old.remove();
+      if (animate) { old.inert = true; old.classList.add('leave'); setTimeout(() => old.remove(), 380); } else old.remove();
     }
     pane = fresh; stage.append(fresh); fresh.scrollTop = keepScroll;
     if (animate) requestAnimationFrame(() => requestAnimationFrame(() => fresh.classList.remove('enter')));
     renderRail(); updateFoot();
+    if (buttonIndex >= 0) {
+      const controls = [...fresh.querySelectorAll('button')];
+      const target = active.dataset.edit ? controls.find(b => b.dataset.edit === active.dataset.edit) : controls[buttonIndex];
+      target?.focus({ preventScroll:true });
+    } else if (st.step === 4 && !st.nameTouched) {
+      const field = fresh.querySelector('.skc-input');
+      field.focus(); field.select();
+    }
     if (rail.scrollWidth > rail.clientWidth) {
       rail.querySelector('li.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
@@ -871,7 +921,19 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
     if (st.step === STEPS.length - 1) { finish(); return; }
     go(st.step + 1);
   }
-  function back() {
+  async function back() {
+    if (st.step === 0 && onCancel) {
+      if (root.inert) return;
+      root.inert = true;
+      const exit = await choice(language('Ana menüye dön','Return to main menu'),
+        language('Bu karakter için yaptığın seçimler silinecek.', 'Your choices for this character will be lost.'),
+        [{ label: language('Düzenlemeye dön','Keep editing'), value:false, primary:true },
+          { label: language('Ana menüye dön','Return to main menu'), value:true, danger:true }], { cls:'skc-exit' });
+      if (st.done) return;
+      if (!exit) { root.inert = false; backBtn.focus(); return; }
+      st.done = true; cleanup(); root.remove(); await onCancel();
+      return;
+    }
     if (st.step === 1 && st.stage > 0) { st.stage--; refresh(); return; }
     if (st.step > 0) go(st.step - 1);
   }
@@ -885,7 +947,11 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
   function onKey(e) {
     if (!root.isConnected || st.done || (anyPanel && anyPanel())) return;
     const tg = e.target, isText = tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && tg.type === 'text'));
-    if (e.isComposing) return;
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (e.repeat) {
+      if (e.key === 'Enter' || (!isText && e.key === 'Backspace')) e.preventDefault();
+      return;
+    }
     if (e.key === 'Enter') {
       if (tg?.tagName === 'BUTTON' && root.contains(tg)) return;
       e.preventDefault();
@@ -903,7 +969,7 @@ export function openCreator({ seed = 1, onDone = null, auto = false } = {}) {
       if (o && stg.id !== 'origin') { e.preventDefault(); pane.querySelectorAll('.skc-bgcard')[+e.key - 1]?.click(); }
     }
   }
-  function cleanup() { clearTimeout(agesTimer); removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
+  function cleanup() { clearTimeout(agesTimer); clearTimeout(advanceTimer); removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }
   addEventListener('keydown', onKey);
   refresh(false);
   root.classList.add('on');

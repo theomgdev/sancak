@@ -1,9 +1,10 @@
 // Sancak — character sheet: attributes & skills, perk trees, equipment, personality & family.
 // openCharacter(ctx, heroId) works for the player, companions and (read-only) any other hero.
 import { t as Tt } from '../i18n/index.js';
+import { present } from '../sim/presence.js';
 import { clamp } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
-import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX, PERK_INDEX, MAX_ATTR, MAX_FOCUS, describeEffect, learningLimit, learningRate, xpForLevel, characterLevelXp } from '../data/skills.js';
+import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX, PERK_INDEX, MAX_ATTR, MAX_FOCUS, MAX_SKILL, describeEffect, learningLimit, learningRate, xpForLevel, characterLevelXp } from '../data/skills.js';
 import { ITEMS, itemPower } from '../data/items.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomputePower, perkEffects, heroExperience } from '../sim/player.js';
 import { renderPortrait } from '../gfx/portrait.js';
@@ -43,11 +44,11 @@ export function skillView(h, sid) {
   const level = Math.floor(h.skills?.[sid] || 0), attr = h.attrs?.[sk.attr] || 0, focus = h.focus?.[sid] || 0;
   const limit = learningLimit(attr, focus), rate = learningRate(attr, focus, level);
   const lo = xpForLevel(level), hi = xpForLevel(level + 1);
-  const xp = h.skillXp ? (h.skillXp[sid] ?? lo) : lo;
+  const xp = Math.max(lo, h.skillXp?.[sid] || 0);
   const pct = hi > lo ? clamp((xp - lo) / (hi - lo), 0, 1) : 1;
   const nextPerk = sk.perks.find(p => p.level > level)?.level ?? null;
   const openPerks = sk.perks.filter(p => level >= p.level && !(h.perks || []).includes(p.a.id) && !(h.perks || []).includes(p.b.id)).length;
-  return { id: sid, name: sk.name, attrId: sk.attr, level, attr, focus, limit, rate, xp, lo, hi, pct, nextPerk, openPerks, nearLimit: level >= limit - 10 };
+  return { id: sid, name: sk.name, attrId: sk.attr, level, attr, focus, limit, rate, xp, lo, hi, pct, nextPerk, openPerks, capped: level >= MAX_SKILL, nearLimit: level < MAX_SKILL && level >= limit - 10 };
 }
 // Row states for a perk tree: chosen | barred | avail | locked
 export function perkTreeState(h, sid) {
@@ -98,6 +99,15 @@ export function slotFor(h, it, preferred = null) {
   return ok.find(s => !h.equip?.[s]) || ok[0] || null;
 }
 
+// Make the slot label a real control alongside the independent remove button.
+export function slotLabel(slot, item, active) {
+  const text = item ? item.name : SLOT_NAMES[slot];
+  return UI.el('button.skch-slot__lab', {
+    dataset: { slot }, 'aria-pressed': String(active), 'aria-label': item ? tx(SLOT_NAMES[slot]) + ' · ' + tx(text) : text,
+    style: { background: 'none', border: 'none', padding: '0', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' },
+  }, text);
+}
+
 // little engraved icons per item type / slot (24×24, stroke only)
 const ICONS = {
   '1h': '<path d="M8 16L19 5v2.5L10 16.5M6 14l4 4M8 16l-3 3"/><circle cx="4.5" cy="19.5" r="1"/>',
@@ -134,8 +144,8 @@ export function openCharacter(ctx, heroId = null) {
   const { el, clear, fmt, sign, panel, tabs, tip, breakdown, toast, choice, bar, canvasCopy, hideTip } = UI;
   const g = ctx?.g; if (!g) return null;
   let h = g.heroes[heroId || g.player?.heroId]; if (!h) return null;
-  const isMe = h.id === g.player?.heroId;
-  const p = panel(h.name, { wide: true, cls: 'skch', sub: isMe ? 'Aynada gördüğün yüz, yolda kazandığın ad' : 'Yüzü, yolu ve hüneri' });
+  const subtitle = () => h.id === g.player?.heroId ? 'Aynada gördüğün yüz, yolda kazandığın ad' : 'Yüzü, yolu ve hüneri';
+  const p = panel(h.name, { wide: true, cls: 'skch', sub: subtitle() });
   let curTab = 0, selSkill = null, selSlot = null, invFilter = 'all', famInfo = null;
 
   const editable = () => isPlayerSide(g, h) && h.alive !== false;
@@ -165,6 +175,7 @@ export function openCharacter(ctx, heroId = null) {
   function build() {
     clear(p.body);
     p.setTitle(h.name);
+    p.root.querySelector('.sk-panel__sub').textContent = tx(subtitle());
     const tb = tabs([
       { label: 'Nitelikler', render: renderAttrs },
       { label: 'Yetenekler', render: renderPerks },
@@ -220,7 +231,7 @@ export function openCharacter(ctx, heroId = null) {
     if (ids.length < 2) return null;
     return el('div.skch-roster', {}, el('div.skch-mini', {}, 'Bölükteki kahramanlar'), el('div.skch-roster__row', {}, ids.map(id => {
       const x = g.heroes[id];
-      return el('button.skch-roster__b' + (x.id === h.id ? '.on' : ''), { tip: x.name, onclick: () => { if (x.id === h.id) return; h = x; selSkill = null; selSlot = null; famInfo = null; build(); } }, portraitOf(x, 48));
+      return el('button.skch-roster__b' + (x.id === h.id ? '.on' : ''), { 'aria-label': x.name, 'aria-pressed': String(x.id === h.id), tip: x.name, onclick: () => { if (x.id === h.id) return; h = x; selSkill = null; selSlot = null; famInfo = null; build(); } }, portraitOf(x, 48));
     })));
   }
 
@@ -250,7 +261,7 @@ export function openCharacter(ctx, heroId = null) {
   }
   function skillRow(s, ed) {
     const v = skillView(h, s.id);
-    const canF = ed && (h.unspentFocus || 0) > 0 && v.focus < MAX_FOCUS && h.focus;
+    const canF = ed && !v.capped && (h.unspentFocus || 0) > 0 && v.focus < MAX_FOCUS && h.focus;
     const tipFn = () => el('div.skch-tip', {},
       el('h4', {}, `${s.name} · ${v.level}`), el('div', {}, s.desc),
       el('div.sk-bd', { style: { marginTop: '.45rem' } },
@@ -258,7 +269,7 @@ export function openCharacter(ctx, heroId = null) {
         el('div.sk-bd__r', {}, el('span', {}, 'Odak'), el('b', {}, `${v.focus} / ${MAX_FOCUS}`)),
         el('div.sk-bd__r', {}, el('span', {}, 'Öğrenme hızı'), el('b', { class: v.rate < 0.3 ? 'neg' : 'pos' }, '×' + v.rate.toFixed(2))),
         el('div.sk-bd__r', {}, el('span', {}, 'Öğrenme sınırı'), el('b', {}, v.limit)),
-        el('div.sk-bd__r', {}, el('span', {}, 'Tecrübe'), el('b', {}, `${fmt(v.xp - v.lo)} / ${fmt(v.hi - v.lo)}`)),
+        el('div.sk-bd__r', {}, el('span', {}, 'Tecrübe'), el('b', {}, v.capped ? (locale().startsWith('en') ? 'Maximum level' : 'Son seviye') : `${fmt(v.xp - v.lo)} / ${fmt(v.hi - v.lo)}`)),
         v.nextPerk ? el('div.sk-bd__r', {}, el('span', {}, 'Sonraki yetenek'), el('b', {}, v.nextPerk)) : null),
       v.nearLimit ? el('div.neg', { style: { marginTop: '.35rem' } }, 'Sınıra yaklaştın: bu beceri artık çok yavaş gelişir. Odak ya da nitelik puanı sınırı yükseltir.') : null);
     return el('div.skch-skill' + (v.nearLimit ? '.near' : '') + (v.openPerks ? '.perk' : ''), { tip: tipFn },
@@ -350,18 +361,21 @@ export function openCharacter(ctx, heroId = null) {
       compareTo ? el('div.muted', { style: { marginTop: '.3rem' } }, Tt('Karşılaştırma: {p1}', { p1: compareTo.name })) : null);
   }
   function renderGear() {
-    const ed = editable() && !!g.player;
+    const ed = editable() && (h.id === g.player.heroId || present(g, h));
     if (ed) h.equip ||= {};
     const eq = h.equip || {};
     const slotBox = (s) => {
       const it = ITEMS[eq[s]];
       return el('div.skch-slot' + (it ? '.full' : '') + (selSlot === s ? '.on' : '') + ('.t' + Math.min(6, it?.tier ?? 0)), {
         tip: it ? () => itemTip(it) : SLOT_NAMES[s],
-        onclick: () => { selSlot = selSlot === s ? null : s; rerender(); },
+        onclick: ed ? () => {
+          selSlot = selSlot === s ? null : s; rerender();
+          p.body.querySelector(`[data-slot="${s}"]`)?.focus({ preventScroll: true });
+        } : null,
         oncontextmenu: (e) => { e.preventDefault(); if (ed && it && unequip(g, h.id, s)) changed(); },
       },
         el('div.skch-slot__ic', { html: iconSvg(it ? it.type : SLOT_ICON[s]) }),
-        el('div.skch-slot__lab', {}, it ? it.name : SLOT_NAMES[s]),
+        ed ? slotLabel(s, it, selSlot === s) : el('div.skch-slot__lab', {}, it ? it.name : SLOT_NAMES[s]),
         it ? el('div.skch-slot__st', {}, keyStat(it)) : null,
         ed && it ? el('button.skch-slot__x', { title: 'Çıkar', onclick: e => { e.stopPropagation(); if (unequip(g, h.id, s)) changed(); } }, '×') : null);
     };
@@ -385,7 +399,7 @@ export function openCharacter(ctx, heroId = null) {
       const fdef = FILTERS.find(f => f[0] === invFilter) || FILTERS[0];
       const shown = items.filter(x => selSlot ? slotAccepts(selSlot, x.it) : fdef[2](x.it)).sort((a, b) => itemPower(b.it) - itemPower(a.it));
       inv.append(el('div.skch-inv__head', {},
-        selSlot ? el('div.skch-inv__slot', {}, el('span', {}, Tt('{p1} yuvasına uygun', { p1: SLOT_NAMES[selSlot] })), el('button.sk-btn.small', { onclick: () => { selSlot = null; rerender(); } }, 'Tümünü göster'))
+        selSlot ? el('div.skch-inv__slot', {}, el('span', {}, Tt('{p1} yuvasına uygun', { p1: SLOT_NAMES[selSlot] })), el('button.sk-btn.small', { onclick: () => { selSlot = null; invFilter = 'all'; rerender(); } }, 'Tümünü göster'))
           : el('div.skch-seg', {}, FILTERS.map(([id, lab]) => el('button' + (invFilter === id ? '.on' : ''), { onclick: () => { invFilter = id; rerender(); } }, lab)))));
       if (!shown.length) inv.append(el('div.muted.skch-inv__empty', {}, items.length ? 'Bu yuvaya uyan eşya yok.' : 'Heybende kuşanılacak eşya yok. Kentlerdeki demircilere uğra.'));
       for (const { e, it } of shown) {

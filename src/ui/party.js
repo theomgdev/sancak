@@ -16,7 +16,7 @@ import { taleLine, openTale } from './tales.js';
 import { veteransOf, syncVeterans, veteranTitle, veteranTip, SCARS } from '../sim/veterans.js';
 import audio from '../audio/audio.js';
 import {
-  playerHero, playerParty, playerClan, perkEffects, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
+  playerHero, playerParty, playerClan, roleHolder, perkEffects, openSlots, playerRecruitCost, partyLimit, recruit, upgradeTroops, upgradeable, dismiss,
   ransomValue, sellPrisoners, wageBreakdown, incomeBreakdown, moraleBreakdown, foodDays, foodDaysText,
 } from '../sim/player.js';
 import { ensureTradeCss, troopBadge, glyphURL } from './trade.js';
@@ -45,11 +45,7 @@ export function assignRole(g, heroId, role) {
   if (role) r[role] = heroId;
   return r;
 }
-export function roleHolder(g, role) {
-  const id = g.player.roles?.[role];
-  const h = id && g.heroes[id];
-  return h && h.alive !== false ? h : playerHero(g);
-}
+export { roleHolder };
 // Mirrors player.js upgradeTroops' price so the button never lies.
 export function upgradeCostOf(fromId, toId, g) {
   const base = TROOPS[fromId]?.upgradeCost || 10;
@@ -89,9 +85,10 @@ export function slotFactors(g, n) {
 export function slotRequirement(g, n, i) {
   const open = openSlots(g, n);
   if (i < open) return { open: true };
-  const base0 = openSlots(g, { ...n, relation: 0 });
-  if (i < base0) return { open: false, need: 0, text: 'İlişkiniz olumsuz. Bu sıra için en az 0 ilişki gerekir.' };
-  const need = (i - base0 + 1) * 20;
+  // The clamped zero-relation count loses bonuses above six and penalties below zero.
+  // The simulation only changes its relation contribution at multiples of twenty.
+  let need = -100;
+  while (need <= 100 && openSlots(g, { ...n, relation: need }) <= i) need += 20;
   if (need > 100) return { open: false, need, text: 'İlişki tek başına yetmez: önderliğini geliştir ya da bu yerin krallığına bağlan.' };
   return { open: false, need, text: Tt('Bu sırayı açmak için ilişkiniz en az {p1} olmalı (şimdi {p2}).', { p1: need, p2: n.relation || 0 }) };
 }
@@ -111,6 +108,19 @@ export function recruitAll(g, sim, notables, { respectLimit = true } = {}) {
   }
   return { n, spent, full: false };
 }
+// A recruit may raise leadership, changing later prices and open slots. Run the
+// same transaction on copies of just the state modified by recruit().
+function previewRecruitment(g, sim, notables) {
+  const h = playerHero(g), p = playerParty(g);
+  const preview = Object.assign(Object.create(g), {
+    player: { ...g.player },
+    heroes: { ...g.heroes, [h.id]: { ...h, skills: { ...h.skills }, skillXp: { ...h.skillXp } } },
+    parties: { [p.id]: { ...p, troops: p.troops.map(t => ({ ...t })) } },
+    notify() {},
+  });
+  return recruitAll(preview, sim, notables.map(nb => ({ ...nb, slots: nb.slots.slice() })));
+}
+
 export function notableTypeName(t) { return NOTABLE_TYPES.find(x => x.id === t)?.name || 'Eşraf'; }
 export function relationName(rel) { const id = relationBand(rel || 0); return RELATION_BANDS.find(b => b.id === id)?.name || ''; }
 function partyStats(g, sim) {
@@ -121,7 +131,7 @@ function partyStats(g, sim) {
   const mor = moraleBreakdown(g, sim);
   return {
     men: troopCount(p), wounded: p.troops.reduce((a, t) => a + t.wounded, 0), limit: lim, wages, income, net, morale: Math.round(p.morale), moraleTarget: mor,
-    food: foodDays(g), speed: sim.partySpeed(p), prisoners: p.prisoners.reduce((a, t) => a + t.count, 0),
+    food: foodDays(g), speed: sim.partySpeed(p), prisoners: p.prisoners.reduce((a, t) => a + t.count, 0) + (g.player.prisonerHeroes || []).filter(id => g.heroes[id]).length,
   };
 }
 
@@ -265,8 +275,10 @@ export function openParty(ctx) {
     for (const R of ROLES) {
       const h = roleHolder(g, R.id), assigned = !!g.player.roles?.[R.id] && h && !h.isPlayer;
       const sk = h?.skills?.[R.skill] || 0;
+      const deputy = !assigned && g.heroes[g.player.roles?.[R.id]];
+      const note = deputy ? (locale().startsWith('en') ? 'Temporarily covering for ' : 'Geçici olarak yerine baktığın kişi · ') + deputy.name : null;
       roles.append(el('div.pt-role' + (assigned ? '.set' : ''), { tip: Tt('{p1} Atanmamışsa bu işi sen üstlenirsin. Beceri: {p2}.', { p1: R.desc, p2: SKILL_INDEX[R.skill]?.name || R.skill }) },
-        el('span.pt-role__n', {}, R.name), el('span.pt-role__h', {}, assigned ? h.name : 'Sen'), el('span.pt-role__s', {}, `${SKILL_INDEX[R.skill]?.name || ''} ${sk}`)));
+        el('span.pt-role__n', {}, R.name), el('span.pt-role__h', {}, assigned ? h.name : 'Sen'), el('span.pt-role__s', { tip: note }, `${TXp(SKILL_INDEX[R.skill]?.name || '')} ${sk}`, deputy ? ' ⏳' : null)));
     }
     compBox.append(roles);
     syncVeterans(g, playerParty(g));
@@ -284,9 +296,9 @@ export function openParty(ctx) {
     if (!comps.length) { compBox.append(el('div.tr-empty', {}, 'Yanında yoldaş yok. Şehir hanlarında iş arayan maceracılar bulunur.')); return; }
     for (const h of comps) {
       const cur = roleOf(g, h.id);
-      const sel = el('select.pt-sel', { 'aria-label': 'Görev' },
-        el('option', { value: '' }, '— görev yok —'),
-        ROLES.map(R => el('option', { value: R.id, selected: cur === R.id ? true : null }, `${R.name} (${SKILL_INDEX[R.skill]?.name || ''} ${h.skills?.[R.skill] || 0})`)));
+      const sel = el('select.pt-sel', { 'aria-label': h.name + ' · ' + (locale().startsWith('en') ? 'Role' : 'Görev') },
+        el('option', { value: '' }, locale().startsWith('en') ? '— no role —' : '— görev yok —'),
+        ROLES.map(R => el('option', { value: R.id, selected: cur === R.id ? true : null }, `${TXp(R.name)} (${TXp(SKILL_INDEX[R.skill]?.name || '')} ${h.skills?.[R.skill] || 0})`)));
       sel.addEventListener('change', () => {
         const role = sel.value || null;
         const prev = role && g.player.roles?.[role] && g.heroes[g.player.roles[role]];
@@ -300,7 +312,7 @@ export function openParty(ctx) {
         el('div.pt-comp__m', {},
           el('div.pt-comp__n', {}, el('b', {}, h.name), h.title ? el('span.muted', {}, ' · ' + h.title) : null),
           (() => { const tl = taleLine(g, h); return tl ? el('div.pt-comp__tale' + (h.tale.stage === 'done' ? '.done' : ''), { onclick: h.tale.stage === 'done' ? null : () => openTale(ctx, h.id), tip: h.tale.stage === 'done' ? null : 'Konuşmak için tıkla' }, '✧ ' + tl) : null; })(),
-          el('div.pt-comp__s', {}, `${h.level || 1}. seviye · `, top.map(([k, v]) => el('span.sk-chip', {}, `${SKILL_INDEX[k]?.name || k} ${v}`))),
+          el('div.pt-comp__s', {}, Tt('{p1}. seviye', { p1: h.level || 1 }) + ' · ', top.map(([k, v]) => el('span.sk-chip', {}, `${SKILL_INDEX[k]?.name || k} ${v}`))),
           el('div.pt-comp__r', {}, el('div.pt-hp', { tip: Tt('Sağlık: {p1}/100', { p1: Math.round(h.hp ?? 100) }) }, bar(h.hp ?? 100, 100, (h.hp ?? 100) < 35 ? 'red' : 'green')), sel))));
     }
   }
@@ -320,7 +332,8 @@ export function openParty(ctx) {
   function renderPrisoners() {
     const p = playerParty(g);
     clear(prisBox);
-    const total = p.prisoners.reduce((a, t) => a + ransomValue(t.id) * t.count, 0);
+    const base = p.prisoners.reduce((a, t) => a + ransomValue(t.id) * t.count, 0);
+    const total = Math.round(base * (1 + Math.max(0, perkEffects(g).ransom || 0)));
     const here = p.inSettlement && g.settlements[p.inSettlement];
     prisBox.append(el('div.sk-section', {}, 'Tutsaklar'));
     const ph = (g.player.prisonerHeroes || []).map(id => g.heroes[id]).filter(Boolean);
@@ -328,6 +341,7 @@ export function openParty(ctx) {
     if (ph.length && !p.prisoners.length) return;
     if (!p.prisoners.length) { prisBox.append(el('div.tr-empty', {}, 'Zincirde kimse yok.')); return; }
     prisBox.append(el('div.pt-pris__sum', {}, el('span', {}, (Tt('{p1} tutsak · fidye değeri', { p1: fmt(p.prisoners.reduce((a, t) => a + t.count, 0)) }) + ' ')), el('span.tr-gold', {}, el('i.tr-coin'), fmt(total)),
+      total > base ? el('small.pos', {}, TXp('Yetenekler') + ' +' + fmt(total - base)) : null,
       here?.kind === 'town' ? el('button.sk-btn.small.primary', { tip: Tt('{p1} fidyecilerine bütün tutsakları sat.', { p1: here.name }), onclick: () => {
         const r = sellPrisoners(g); sfx('coins'); toast(Tt('{p1} tutsak fidyecilere satıldı: +{p2} altın.', { p1: fmt(r.n), p2: fmt(r.total) }), 'good'); changed();
       } }, 'Fidyecilere sat') : el('span.muted.pt-pris__hint', {}, 'Bir şehirde fidyecilere satabilirsin.')));
@@ -361,20 +375,29 @@ export function openRecruit(ctx, settlement) {
   render(); sfx('open');
   return pan;
 
+  function bulk(notables, cls) {
+    const quote = previewRecruitment(g, sim, notables);
+    const label = locale().startsWith('en') ? `Recruit ${fmt(quote.n)}` : `${fmt(quote.n)} gönüllü al`;
+    const limit = quote.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor ya da gönüllü kalmadı.';
+    return el('button.sk-btn.' + cls, {
+      disabled: quote.n ? null : true, tip: quote.n ? null : limit,
+      onclick: () => {
+        const r = recruitAll(g, sim, notables);
+        if (!r.n) { sfx('error'); toast(limit, 'war'); return; }
+        sfx('drum'); toast(Tt('{p1} gönüllü sancağına katıldı ({p2} altın).{p3}', { p1: fmt(r.n), p2: fmt(r.spent), p3: r.full ? TXp(' Bölük sınırına ulaştın.') : '' }), 'good'); changed();
+      },
+    }, quote.n ? label : limit, quote.n ? ' · ' + Tt('{p1} altın', { p1: fmt(quote.spent) }) : null);
+  }
+
   function render() {
     const p = playerParty(g), lim = partyLimit(g, sim).total, men = troopCount(p);
     const notables = settlement.notables || [];
     const avail = notables.reduce((a, n) => a + n.slots.slice(0, openSlots(g, n)).filter(Boolean).length, 0);
-    const allCost = notables.reduce((a, n) => a + n.slots.slice(0, openSlots(g, n)).filter(Boolean).reduce((b, id) => b + playerRecruitCost(g, id), 0), 0);
     clear(head).append(
       statCell('Asker', el('span', { class: men >= lim ? 'neg' : '' }, `${fmt(men)} / ${fmt(lim)}`), () => breakdown('Bölük sınırı', partyLimit(g, sim).rows, lim), men >= lim ? 'warn' : ''),
       statCell('Kese', el('span.tr-gold', {}, el('i.tr-coin'), fmt(g.player.gold)), 'Her gönüllüye bir defalık bağlanma akçesi ödenir.'),
       statCell('Hazır', fmt(avail), 'Sana açık sıralarda bekleyen gönüllüler. Eşraf her gün yeni gönüllü bulabilir; bekleyenler zamanla tecrübe kazanır.'),
-      el('div.pt-head__acts', {}, el('button.sk-btn.primary', { disabled: avail ? null : true, tip: Tt('Açık sıralardaki bütün gönüllüleri al (yaklaşık {p1} altın). Bölük sınırında durur.', { p1: fmt(allCost) }), onclick: () => {
-        const r = recruitAll(g, sim, notables);
-        if (!r.n) { sfx('error'); toast(r.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor ya da gönüllü kalmadı.', 'war'); return; }
-        sfx('drum'); toast(Tt('{p1} gönüllü sancağına katıldı ({p2} altın).{p3}', { p1: fmt(r.n), p2: fmt(r.spent), p3: r.full ? ' Bölük sınırına ulaştın.' : '' }), 'good'); changed();
-      } }, 'Hepsini al')));
+      el('div.pt-head__acts', {}, bulk(notables, 'primary')));
     clear(grid);
     if (!notables.length) { grid.append(el('div.tr-empty', {}, 'Burada sözü geçen kimse yok.')); return; }
     for (const n of notables) grid.append(card(n));
@@ -413,10 +436,6 @@ export function openRecruit(ctx, settlement) {
             el('span', {}, 'İlişki'), el('div.rc-relbar', {}, el('i', { style: { left: relPct + '%' } })), el('b', { class: rel < 0 ? 'neg' : rel >= 10 ? 'pos' : '' }, `${rel > 0 ? '+' : ''}${rel}`), el('span.muted', {}, relationName(rel))),
           el('div.rc-open', {}, Tt('{p1} / 6 sıra açık', { p1: open })))),
       slots,
-      mine.length > 1 ? el('button.sk-btn.small.block', { onclick: () => {
-        const r = recruitAll(g, sim, [n]);
-        if (!r.n) { sfx('error'); toast(r.full ? 'Bölük sınırına ulaştın.' : 'Kesen yetmiyor.', 'war'); return; }
-        sfx('drum'); toast(Tt('{p1}: {p2} gönüllü katıldı ({p3} altın).', { p1: n.name, p2: fmt(r.n), p3: fmt(r.spent) }), 'good'); changed();
-      } }, `${n.name.split(' ')[0]} bekleyenlerini al`) : null);
+      mine.length > 1 ? bulk([n], 'small.block') : null);
   }
 }
