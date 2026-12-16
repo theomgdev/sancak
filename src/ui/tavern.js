@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 // Tavern screens: the innkeeper's counter (drinks, feasts, the back door), the bard who sings about
 // you, and the odd visitors a town turns up. Adult matters stay off-stage: a line, a cost, a consequence.
 import { t as Tt } from '../i18n/index.js';
@@ -24,13 +25,13 @@ export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
     const r = canRound(g, s), f = canFeast(g, s), men = troopCount(playerParty(g));
     const opts = [
       { label: 'Dedikodu var mı?', value: 'rumor' },
-      { label: Tt('Bölüğe bir tur ısmarla ({p1} altın)', { p1: fmt(roundCost(g)) }), value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : Tt('{p1} adama bir kadeh. Moral birkaç gün yüksek kalır.', { p1: men }) },
-      s.kind === 'town' ? { label: Tt('Şölen ver ({p1} altın)', { p1: fmt(feastCost(g)) }), value: 'feast', disabled: !f.ok, tip: f.wait ? Tt('Son şölenin üstünden bir hafta geçmedi ({p1} gün kaldı).', { p1: f.wait }) : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
+      { label: Tt('Bölüğe bir tur ısmarla ({p1} altın)', { p1: fmt(roundCost(g)) })+costTime(HOURS.round), value: 'round', disabled: !r.ok, tip: r.soon ? 'Bugün zaten bir tur ısmarladın; yarın yine.' : Tt('{p1} adama bir kadeh. Moral birkaç gün yüksek kalır.', { p1: men }) },
+      s.kind === 'town' ? { label: Tt('Şölen ver ({p1} altın)', { p1: fmt(feastCost(g)) })+costTime(HOURS.banquet), value: 'feast', disabled: !f.ok, tip: f.wait ? Tt('Son şölenin üstünden bir hafta geçmedi ({p1} gün kaldı).', { p1: f.wait }) : 'Kuzu çevirme, testi testi şarap. Adamların bir hafta coşkulu kalır, ileri gelenler seni hatırlar.' } : null,
       hasPleasureHouse(s) && upstairs ? { label: 'Arka sokaktaki evi kim işletiyor?', value: 'up', tip: 'Hancı başıyla merdiveni gösteriyor: evin hanımı üst katta, paravananın ardında oturur. Adamların için kapıyı o aralar; dostluğunu kazanırsan fiyatı da yumuşar.' }
-      : hasPleasureHouse(s) ? { label: Tt('Adamlara arka sokaktaki evin yolunu göster ({p1} altın)', { p1: fmt(pleasureCost(g)) }), value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
+      : hasPleasureHouse(s) ? { label: Tt('Adamlara arka sokaktaki evin yolunu göster ({p1} altın)', { p1: fmt(pleasureCost(g)) })+costTime(HOURS.house), value: 'house', tip: 'Moral yükselir. Kavga, hastalık ve yankesicilik de çıkabilir. Bazıları bunu duyunca kaşlarını çatar.' } : null,
       chiefRumors(g, s.x, s.y).length ? { label: 'Başına ödül konmuş biri var mı?', value: 'heads', tip: 'Adı duyulmuş haydut reisleri, başlarındaki ödül ve yuvalarının kabaca nerede olduğu.' } : null,
       { label: 'Kulağına eğil...', value: 'whisper', tip: 'Para karşılığı dedikodu yaydırmak, bir beyin izini sürmek, birini bir sarayın içine sokmak.' },
-      { label: 'Oda tut (20 altın)', value: 'rest', disabled: g.player.gold < 20 },
+      { label: Tt('Oda tut (20 altın)')+costTime(HOURS.room), value: 'rest', disabled: g.player.gold < 20 },
       { label: 'Hoşça kal', value: 'bye' },
     ].filter(Boolean);
     const v = await choice('Hancı', `<p><i>“${innLine(g, s)}”</i></p>`, opts, { cls: 'sk-enc' });
@@ -38,6 +39,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
     if (v === 'round') {
       const res = buyRound(g, s); if (!res) continue;
       ctx.audio?.sfx?.('coins');
+      await passage(ctx,'round');
       await choice('Bir tur', Tt('<p>Hancı fıçının tıpasını çekiyor. Kadehler masadan masaya geçiyor; biri bir türkü tutturuyor, ötekiler eşlik ediyor. Adamların adını bağırarak kadeh kaldırıyor.</p><p class="muted">{p1} altın harcadın. Moral birkaç gün yüksek.</p>', { p1: fmt(res.cost) }), [{ label: 'Şerefe', primary: true }]);
       ctx.refresh(); continue;
     }
@@ -48,6 +50,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
       const res = holdFeast(g, s, bard === 1); if (!res) continue;
       addRenown(g, res.renown); addTrait(g, 'generosity', 6);
       ctx.audio?.sfx?.('coins');
+      await passage(ctx,'banquet');
       await choice('Şölen', Tt('<p>Avluya uzun sofralar kuruluyor. Ateşin başında kuzular dönüyor, şarap testileri boşaldıkça doluyor.{p1} Gece yarısı {p2} sokaklarında hâlâ senin sofrandan söz ediliyor.</p>{p3}<p class="muted">{p4} altın. Adamların bir hafta coşkulu, ünün +{p5}.</p>', { p1: bard === 1 ? ' Ozan sazını göğsüne bastırıp senin adını anıyor; kalabalık nakarata katılıyor.' : '', p2: s.name, p3: res.touched.length ? Tt('<p class="muted">{p1} sofrana uğradı.</p>', { p1: res.touched.join(', ') }) : '', p4: fmt(res.cost), p5: res.renown }), [{ label: 'Gece uzun olsun', primary: true }]);
       ctx.refresh(); continue;
     }
@@ -59,6 +62,7 @@ export async function innkeeperTalk(ctx, s, { rumor, rest, upstairs }) {
       if (res.fight) lines.push('<p class="neg">Gece yarısı bir kavga çıktı; şehir bekçileri araya girdi. Kasabanın ileri gelenleri bunu duydu; adın biraz lekelendi.</p>');
       if (res.sick) lines.push(Tt('<p class="neg">{p1} adam halsiz döndü; birkaç gün sırt üstü yatacaklar.</p>', { p1: res.sick }));
       if (res.robbed) lines.push(Tt('<p class="neg">Biri kesesini unuttu, biri de seninkinden {p1} altın çaldırdı.</p>', { p1: fmt(res.robbed) }));
+      await passage(ctx,'house');
       await choice('Gece', lines.join('') + Tt('<p class="muted">{p1} altın. Moral birkaç gün yüksek.</p>', { p1: fmt(res.cost) }), [{ label: 'Yeni gün', primary: true }]);
       ctx.refresh(); continue;
     }
@@ -142,7 +146,7 @@ export async function bardTalk(ctx, s, { oldBard }) {
   const deed = songworthyDeed(g);
   const opts = [{ label: 'Bir şey çal', value: 'play', primary: !known }];
   if (known) opts.unshift({ label: 'Benim türkümü çal', value: 'mine', primary: true });
-  if (deed) opts.push({ label: 'Son zaferimi türküye dök', value: 'commission', tip: 'Ozana para verip bir zaferini türkü yaptır. Türkü kasabadan kasabaya yürür; gittiği yerde adını taşır.' });
+  if (deed) opts.push({ label: Tt('Son zaferimi türküye dök')+costTime(HOURS.song), value: 'commission', tip: 'Ozana para verip bir zaferini türkü yaptır. Türkü kasabadan kasabaya yürür; gittiği yerde adını taşır.' });
   opts.push({ label: 'Hoşça kal', value: 'bye' });
   const intro = known && known.town !== s.id ? `<p>Ozan seni görünce gülümsüyor: <i>“Senin türkün buraya senden önce geldi, yolcu.”</i></p>` : '<p>Ozan sazının tellerini yokluyor.</p>';
   const v = await choice('Ozan', intro, opts, { cls: 'sk-enc' });
@@ -162,6 +166,7 @@ export async function bardTalk(ctx, s, { oldBard }) {
     if (res.already) return choice('Ozan', '<p><i>“O zaferin türküsü zaten yazıldı. Yeni bir şey yap ki yeni bir şey yazayım.”</i></p>', [{ label: 'Haklısın', primary: true }]);
     if (res.poor) return choice('Ozan', Tt('<p><i>“Türkü ucuz değildir, yolcu. {p1} altın getir, ömür boyu söylensin.”</i></p>', { p1: fmt(res.cost) }), [{ label: 'Sonra', primary: true }]);
     addRenown(g, 2); giveSkillXp(g, 'charm', 20);
+    await passage(ctx,'song');
     await choice('Yeni bir türkü', Tt('<p>Ozan bir gece boyunca seni dinliyor, sorular soruyor, sonra sabaha karşı sazını alıp ilk kez söylüyor:</p><blockquote class="sk-song">{p1}</blockquote><p class="muted">{p2} altın. Türkü bu kasabadan başlayıp yollara düşecek.</p>', { p1: songLines(g, res.song), p2: fmt(res.cost) }), [{ label: 'Güzel olmuş', primary: true }]);
   }
 }

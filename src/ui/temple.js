@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 // Screens for the town's temple and bathhouse, and the feast calendar. The rules live in sim/faith.js and sim/bath.js;
 // this file only asks, shows and reports.
 import { t as Tt, tx } from '../i18n/index.js';
@@ -60,12 +61,12 @@ export async function altar(ctx, s, redraw = () => {}) {
   const cost = offeringCost(g);
   const v = await choice(Tt('{p1} sunağı', { p1: Tt(f.name) }),
     `<p>${Tt(f.hall)}</p>${own ? '' : `<p class="muted">${Tt('Senin halkının inancı değil; ama yabancının adağı burada hep konuşulur.')}</p>`}`, [
-      { label: 'Dua et', value: 'pray', disabled: !canPray(g, s), tip: canPray(g, s) ? 'Bölüğe iki günlük küçük bir huzur. Günde bir.' : 'Bugün burada dua ettin.' },
-      { label: Tt('Adak sun ({p1} altın)', { p1: fmt(cost) }), value: 'offer', primary: canOffer(g, s), disabled: !canOffer(g, s) || g.player.gold < cost, tip: canOffer(g, s) ? Tt('Bir hafta boyunca “{p1}”: moral yükselir.{p2}', { p1: Tt(f.blessing), p2: own ? '' : ' ' + Tt('İleri gelenler de unutmaz.') }) : 'Bu hafta adağını sundun.' },
+      { label: Tt('Dua et')+costTime(HOURS.prayer), value: 'pray', disabled: !canPray(g, s), tip: canPray(g, s) ? 'Bölüğe iki günlük küçük bir huzur. Günde bir.' : 'Bugün burada dua ettin.' },
+      { label: Tt('Adak sun ({p1} altın)', { p1: fmt(cost) })+costTime(HOURS.offering), value: 'offer', primary: canOffer(g, s), disabled: !canOffer(g, s) || g.player.gold < cost, tip: canOffer(g, s) ? Tt('Bir hafta boyunca “{p1}”: moral yükselir.{p2}', { p1: Tt(f.blessing), p2: own ? '' : ' ' + Tt('İleri gelenler de unutmaz.') }) : 'Bu hafta adağını sundun.' },
       { label: 'Vazgeç', value: 0 },
     ]);
-  if (v === 'pray' && pray(g, s).ok) { ctx.audio?.sfx?.('bell'); toast(Tt('Diz çöküp sessizce dua ettin. Adamların bir süre daha sakin.'), 'good'); }
-  if (v === 'offer') { const r = makeOffering(g, s); if (r.ok) { ctx.audio?.sfx?.('coins'); toast(Tt('Adağın sunağa kondu: {p1}.', { p1: Tt(f.blessing) }) + (r.own ? '' : ' ' + Tt('Kasabanın ileri gelenleri bunu duydu.')), 'good'); } }
+  if (v === 'pray' && pray(g, s).ok) { await passage(ctx,'prayer'); ctx.audio?.sfx?.('bell'); toast(Tt('Diz çöküp sessizce dua ettin. Adamların bir süre daha sakin.'), 'good'); }
+  if (v === 'offer') { const r = makeOffering(g, s); if (r.ok) { await passage(ctx,'offering',HOURS.offering,{paid:cost}); ctx.audio?.sfx?.('coins'); toast(Tt('Adağın sunağa kondu: {p1}.', { p1: Tt(f.blessing) }) + (r.own ? '' : ' ' + Tt('Kasabanın ileri gelenleri bunu duydu.')), 'good'); } }
   redraw();
 }
 
@@ -74,10 +75,11 @@ export async function infirmary(ctx, s) {
   const g = ctx.g, n = woundedCount(g), cost = healCost(g);
   if (!n) return choice('Şifahane', '<p>Sedirler boş. Bölüğünde yaralı yok; rahipler buna da şükrediyor.</p>', [{ label: 'Tamam', primary: true }]);
   const ok = await choice('Şifahane', Tt('<p>Rahipler yaraları sirkeyle yıkar, merhemler ve dualarla sarar. {p1} yaralın var; adam başı {p2} altın.</p><p class="muted">Çoğu birkaç saat içinde ayağa kalkar, ağır yaralılar biraz daha yatar.</p>', { p1: n, p2: HEAL_PER }), [
-    { label: Tt('Yaralıları bırak ({p1} altın)', { p1: fmt(cost) }), value: 1, primary: true, disabled: g.player.gold < cost },
+    { label: Tt('Yaralıları bırak ({p1} altın)', { p1: fmt(cost) })+costTime(HOURS.heal), value: 1, primary: true, disabled: g.player.gold < cost },
     { label: 'Vazgeç', value: 0 }]);
   if (!ok) return;
   const r = healWounded(g);
+  if (r.ok) await passage(ctx,'heal',HOURS.heal,{paid:cost});
   if (r.ok) toast(Tt('{p1} adamın sargıları değişti, ayağa kalktı.', { p1: r.healed }), 'good');
 }
 
@@ -86,11 +88,11 @@ export async function almsBox(ctx, s, redraw = () => {}) {
   const g = ctx.g, pi = penanceInfo(g, s), can = canAlms(g, s);
   const names = ['Bir avuç sikke', 'Bir kese', 'Bir sandık ekmek ve odun'];
   const opts = ALMS.map((a, i) => ({ label: Tt('{p1} ({p2} altın)', { p1: Tt(names[i]), p2: a }), value: 'a' + i, disabled: !can || g.player.gold < a, tip: can ? Tt('Cömertlik +{p1}; kasabanın ileri gelenleri duyar.', { p1: (i + 1) * 2 }) : 'Bu hafta sadakanı verdin.' }));
-  if (pi.crime > 0) opts.push({ label: Tt('Kefaret öde ({p1} altın)', { p1: fmt(pi.cost) }), value: 'pen', danger: false, disabled: !pi.ready || g.player.gold < pi.cost, tip: pi.ready ? Tt('{p1} defterindeki suçun {p2} puan hafifler. Haftada bir.', { p1: pi.k.name, p2: pi.cut }) : 'Bu hafta kefaretini ödedin.' });
+  if (pi.crime > 0) opts.push({ label: Tt('Kefaret öde ({p1} altın)', { p1: fmt(pi.cost) })+costTime(HOURS.penance), value: 'pen', danger: false, disabled: !pi.ready || g.player.gold < pi.cost, tip: pi.ready ? Tt('{p1} defterindeki suçun {p2} puan hafifler. Haftada bir.', { p1: pi.k.name, p2: pi.cut }) : 'Bu hafta kefaretini ödedin.' });
   opts.push({ label: 'Vazgeç', value: 0 });
   const v = await choice('Sadaka sandığı', `<p>${Tt('Demir kuşaklı bir sandık. Üstündeki yarığın kenarı, yıllardır atılan sikkelerden parlamış.')}</p>${pi.crime > 0 ? `<p class="muted">${Tt('Bu diyarın defterinde adın {p1} suç puanıyla yazılı. Rahipler bağışla birlikte yapılan tövbeyi kadıya da duyurur.', { p1: pi.crime })}</p>` : ''}`, opts);
   if (typeof v === 'string' && v[0] === 'a') { const r = giveAlms(g, s, ALMS[+v.slice(1)]); if (r.ok) { ctx.audio?.sfx?.('coins'); toast('Sandığın içinde sikkelerin sesi. Kapıdaki dilenciler seni gözleriyle uğurluyor.', 'good'); } }
-  if (v === 'pen') { const r = doPenance(g, s); if (r.ok) toast(r.left ? Tt('Kefaretin kabul edildi. Defterde hâlâ {p1} puan var.', { p1: r.left }) : 'Kefaretin kabul edildi. Bu diyarın defterinde adın temizlendi.', 'good'); }
+  if (v === 'pen') { const r = doPenance(g, s); if (r.ok) await passage(ctx,'penance'); if (r.ok) toast(r.left ? Tt('Kefaretin kabul edildi. Defterde hâlâ {p1} puan var.', { p1: r.left }) : 'Kefaretin kabul edildi. Bu diyarın defterinde adın temizlendi.', 'good'); }
   redraw();
 }
 
@@ -100,11 +102,11 @@ export async function library(ctx, s) {
   while (true) {
     const books = libraryOf(g, s);
     const v = await choice(k.spot, `<p>${Tt(k.intro)}</p>`, [
-      ...books.map(b => ({ label: `${Tt(b.title)}${b.read ? ' ✓' : ''}`, value: b.key, disabled: b.read, tip: b.read ? k.heard : Tt('{p1} +{p2} deneyim. Yarım gün.', { p1: skillName(b.skill), p2: BOOK_XP }) })),
+      ...books.map(b => ({ label: `${Tt(b.title)}${b.read ? ' ✓' : costTime(HOURS.book)}`, value: b.key, disabled: b.read, tip: b.read ? k.heard : skillName(b.skill)+' +'+BOOK_XP+' XP'+costTime(HOURS.book) })),
       { label: k.leave, value: 0 }]);
     if (!v) return;
     const r = readBook(g, s, v);
-    if (r.ok) { ctx.sim?.advance?.(6); toast(Tt(k.done, { p1: Tt(r.book.title), p2: skillName(r.book.skill) }), 'good'); }
+    if (r.ok) { await passage(ctx,'book'); toast(Tt(k.done, { p1: Tt(r.book.title), p2: skillName(r.book.skill) }), 'good'); }
   }
 }
 
@@ -118,11 +120,12 @@ export async function feast(ctx, s, f) {
   if (a.prize) bits.push(Tt('kazanana {p1} altın', { p1: a.prize }));
   if (a.hurt) bits.push(Tt('kaybedersen hırpalanırsın'));
   const v = await choice(Tt(f.name), `<p>${Tt(f.line)}</p>${f.left > 1 ? `<p class="muted">${Tt('Bayram {p1} gün daha sürecek.', { p1: f.left })}</p>` : `<p class="muted">${Tt('Bugün bayramın son günü.')}</p>`}${bits.length ? `<p class="muted">${bits.join(' · ')}</p>` : ''}`, [
-    { label: Tt(a.label), value: 1, primary: true, disabled: !chk.ok, tip: chk.ok ? null : Tt(chk.why) },
+    { label: Tt(a.label)+costTime(HOURS.feast), value: 1, primary: true, disabled: !chk.ok, tip: chk.ok ? null : Tt(chk.why) },
     { label: 'Uzaktan izle', value: 0 }]);
   if (!v) return;
   const r = joinFeast(g, s, f);
   if (!r.ok) return;
+  await passage(ctx,'feast');
   ctx.audio?.sfx?.(a.odds ? 'dice' : 'coins');
   let msg;
   if (a.odds) msg = r.won ? Tt('Kazandın! Kalabalık adını haykırıyor.{p1}', { p1: r.gold ? ' ' + Tt('{p1} altın senin.', { p1: r.gold }) : '' }) : (r.hurt ? 'Bu sefer olmadı; biraz hırpalandın ama herkes cesaretini konuştu.' : 'Bu sefer olmadı. Kalabalık yine de sana bir kadeh uzatıyor.');
@@ -151,25 +154,26 @@ export async function feastCalendar(ctx, s = null) {
 export async function soak(ctx, s, redraw = () => {}) {
   const g = ctx.g, st = bathStyle(s), cost = bathCost(g);
   const v = await choice(Tt(bathName(s)), `<p>${Tt(BATH_LINE[st])}</p><p class="muted">${Tt('Bütün bölük sırayla yıkanır, çamaşırlar kaynatılır.')}</p>`, [
-    { label: Tt('Bölüğü yıkat ({p1} altın)', { p1: fmt(cost) }), value: 1, primary: true, disabled: !canBathe(g, s) || g.player.gold < cost, tip: canBathe(g, s) ? 'Moral yükselir, küçük yaralar kapanır; birkaç gün temiz görünürsün.' : 'Bugün yıkandınız.' },
+    { label: Tt('Bölüğü yıkat ({p1} altın)', { p1: fmt(cost) })+costTime(HOURS.bath), value: 1, primary: true, disabled: !canBathe(g, s) || g.player.gold < cost, tip: canBathe(g, s) ? 'Moral yükselir, küçük yaralar kapanır; birkaç gün temiz görünürsün.' : 'Bugün yıkandınız.' },
     { label: 'Vazgeç', value: 0 }]);
   if (!v) return;
   const r = bathe(g, s);
-  if (r.ok) { ctx.sim?.advance?.(2); toast(Tt('Sıcak su, sabun, temiz çamaşır. Adamların gülüyor.{p1}', { p1: r.healed ? ' ' + Tt('{p1} yaralı ayağa kalktı.', { p1: r.healed }) : '' }), 'good'); }
+  if (r.ok) { await passage(ctx,'bath',HOURS.bath,{paid:cost}); toast(Tt('Sıcak su, sabun, temiz çamaşır. Adamların gülüyor.{p1}', { p1: r.healed ? ' ' + Tt('{p1} yaralı ayağa kalktı.', { p1: r.healed }) : '' }), 'good'); }
   redraw();
 }
 export async function barberChair(ctx, s, redraw = () => {}) {
   const g = ctx.g;
   const v = await choice('Berber', `<p>${Tt('Berber usturasını kayışa sürterken seni baştan aşağı süzüyor. “Sakal mı, saç mı, ikisi birden mi? Yol tozu da bedava.”')}</p>`, [
-    { label: Tt('Tıraş ol ({p1} altın)', { p1: BARBER_COST }), value: 1, primary: true, disabled: !canBarber(g, s) || g.player.gold < BARBER_COST, tip: canBarber(g, s) ? 'Beş gün temiz ve derli toplu görünürsün: ileri gelenler hediyeni daha sıcak karşılar.' : 'Bugün tıraş oldun.' },
+    { label: Tt('Tıraş ol ({p1} altın)', { p1: BARBER_COST })+costTime(HOURS.barber), value: 1, primary: true, disabled: !canBarber(g, s) || g.player.gold < BARBER_COST, tip: canBarber(g, s) ? 'Beş gün temiz ve derli toplu görünürsün: ileri gelenler hediyeni daha sıcak karşılar.' : 'Bugün tıraş oldun.' },
     { label: 'Vazgeç', value: 0 }]);
-  if (v && barber(g, s).ok) { ctx.audio?.sfx?.('coins'); toast('Ustura iki kez kayıştan geçti, bir kez yüzünden. Aynada başka biri var.', 'good'); }
+  if (v && barber(g, s).ok) { await passage(ctx,'barber',HOURS.barber,{paid:BARBER_COST}); ctx.audio?.sfx?.('coins'); toast('Ustura iki kez kayıştan geçti, bir kez yüzünden. Aynada başka biri var.', 'good'); }
   redraw();
 }
 export async function bathBench(ctx, s, { rumor, redraw = () => {} } = {}) {
   const g = ctx.g;
   if (!canBench(g, s)) return choice('Sıcak taş', '<p>Bugün yeterince ter döktün. Taş seni tanıyor artık.</p>', [{ label: 'Tamam', primary: true }]);
   const m = sitOnBench(g, s);
+  await passage(ctx,'bench');
   if (m) {
     const n = m.notable;
     await choice(n.name, `<p>${Tt(BENCH_LINES[m.line])}</p><p class="muted">${Tt('{p1} ile buharın içinde uzun uzun konuştun. Burada kimse unvanını giymiyor.', { p1: n.name })}</p>`, [{ label: 'Kalkmadan önce bir şey daha sor', value: 1, primary: true }]);

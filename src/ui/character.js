@@ -5,7 +5,7 @@ import { clamp } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
 import { ATTRIBUTES, ATTRIBUTE_INDEX, SKILLS, SKILL_INDEX, PERK_INDEX, MAX_ATTR, MAX_FOCUS, describeEffect, learningLimit, learningRate, xpForLevel, characterLevelXp } from '../data/skills.js';
 import { ITEMS, itemPower } from '../data/items.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomputePower, perkEffects } from '../sim/player.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, equipItem, unequip, heroArmor, recomputePower, perkEffects, heroExperience } from '../sim/player.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { ATTIRE, attireOf } from '../sim/attire.js';
 import { renderBanner, renderShield, bannerColors } from '../gfx/heraldry.js';
@@ -186,7 +186,7 @@ export function openCharacter(ctx, heroId = null) {
   function renderSide() {
     const c = clanOf(h), C = CULTURES[h.culture] || CULTURES.west, k = c && g.kingdoms?.[c.kingdom];
     const lvl = h.level || 1;
-    const lo = characterLevelXp(lvl), hi = characterLevelXp(lvl + 1), xp = h.xp || 0;
+    const lo = characterLevelXp(lvl), hi = characterLevelXp(lvl + 1), xp = heroExperience(h);
     const xpPct = hi > lo ? clamp((xp - lo) / (hi - lo), 0, 1) : 1;
     const hp = clamp(h.hp ?? 100, 0, 100);
     let ban = null;

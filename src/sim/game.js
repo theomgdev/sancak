@@ -58,7 +58,7 @@ export class Game {
   }
   get isNight() { return this.hour < 5 || this.hour >= 20; }
   dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : Tt('{p1}, {p2}. gün, {p3}', { p1: SEASON_TR[this.season], p2: this.dayOfSeason, p3: this.year }); }
-  age(h) { return (this.day - h.birthDay) / DAYS_PER_YEAR; }
+  age(h) { return ((h.alive === false ? h.deathDay ?? this.day : this.day) - h.birthDay) / DAYS_PER_YEAR; }
 
   // big: an important line that is also announced in the middle of the screen (see ui/ui.js announce)
   notify(text, kind = 'info', ref = null, big = false) {

@@ -1,3 +1,4 @@
+import { present } from './presence.js';
 // World simulation: movement, AI, encounters, economy, politics, life.
 import { expeditionDay, writsDay } from './expedition.js';
 import { pactsDay, pactWar, hasPact } from './pacts.js';
@@ -64,16 +65,21 @@ export class Sim {
   // ---------------- time ----------------
   advance(dtHours) {
     const g = this.g;
+    if (!Number.isFinite(dtHours) || dtHours < 0) throw RangeError('Invalid duration');
     let remaining = dtHours;
-    while (remaining > 0) {
-      const step = Math.min(remaining, 0.25);
+    while (remaining > 1e-10) {
+      // Decisions, wages and birthdays belong to the boundary itself.
+      const untilHour = Math.floor(g.hour) + 1 - g.hour;
+      const step = Math.min(remaining, 0.25, untilHour);
       remaining -= step;
       this.moveAll(step);
       const before = Math.floor(g.hour);
       g.hour += step;
+      if (Math.ceil(g.hour) - g.hour < 1e-10) g.hour = Math.ceil(g.hour);
       if (Math.floor(g.hour) !== before) {
         if (g.hour >= 24) { g.hour -= 24; g.day++; this.daily(); }
         this.hourly();
+        if (g.heroes?.[g.player?.heroId]?.alive === false) return null;
       }
       // surface interrupts after every step, not only on the hour: when the player reaches a
       // settlement mid-hour its path is empty, the game loop stops advancing time, and an arrival
@@ -143,7 +149,7 @@ export class Sim {
     for (const p of Object.values(g.parties)) {
       p._px = p.x; p._py = p.y;
       if (p.inSettlement || p.besieging || p.prisonerHold) { p.moving = false; continue; }
-      if (p.kind === 'player' && g.player.waiting) { p.moving = false; continue; }
+      if (p.kind === 'player' && (g._staying || g.player.waiting)) { p.moving = false; continue; }
       // follow moving targets
       if (p.target && p.target.type === 'party') {
         const q = g.parties[p.target.id];
@@ -183,6 +189,19 @@ export class Sim {
         p.heading = Math.atan2(wy - p.y, wx - p.x);
         p.x = nx; p.y = ny; budget -= m;
         if (m >= d - 1e-6) p.path.shift();
+      }
+      if (p.kind === 'player' && (p.x !== p._px || p.y !== p._py)) {
+        g.player.marchHours = (g.player.marchHours || 0) + dt;
+        giveSkillXp(g, 'riding', dt * 0.6);
+        if (g.player.marchHours >= 1) {
+          g.player.marchHours -= 1;
+          const scout = roleHolder(g, 'scout');
+          if (scout) giveSkillXp(g, 'scouting', .5, scout.id);
+          for (const id of g.player.companions || []) {
+            const c = g.heroes[id];
+            if (present(g,c) && c.hp > 20) giveSkillXp(g, c.equip?.horse?'riding':'athletics', .3, id);
+          }
+        }
       }
       p.moving = true;
       if (!p.path || !p.path.length) { p.moving = false; this.arrived(p); }
@@ -1146,13 +1165,8 @@ export class Sim {
       if (p.leader) { const h = g.heroes[p.leader]; if (h) h.hp = Math.min(100, h.hp + 8); }
       if (p.morale < 15 && this.rng.chance(0.3)) { const lose = Math.ceil(troopCount(p) * 0.05); for (let i = 0; i < lose; i++) { const t = this.rng.pick(p.troops); if (t) removeTroops(p, t.id, 1); } }
     }
-    // scouting XP for player scout role while travelling + prisonerEscape perk for player-held noble prisoners
+    // Travel practice is settled in moveAll. Check prisoner escape once per day.
     if (g.player) {
-      const pp = g.parties[g.player.partyId];
-      if (pp && !pp.inSettlement) {
-        const sc = roleHolder(g, 'scout');
-        if (sc) giveSkillXp(g, 'scouting', 6, sc.id);
-      }
       const escMul = Math.max(0.25, 1 + (perkEffects(g).prisonerEscape || 0));
       for (const pid of (g.player.prisonerHeroes || []).slice()) {
         const h = g.heroes[pid];

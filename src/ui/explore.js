@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 import { t, tx } from '../i18n/index.js';
 import { LORE, explore, withinReach } from '../sim/explore.js';
 import { SKILL_INDEX } from '../data/skills.js';
@@ -14,15 +15,16 @@ export async function inspectLandmark(ctx, site) {
   const gain = site.kind === 'shrine' ? tx('Pınarda soluklan · +4 moral') : t('Eski keseyi al · +{gold} altın', { gold: site.gold });
   if (done) text.append(el('p.muted', {}, t('Buradan {day}. gün geçtin.', { day: done.day })));
   const actions = !here ? [{ label: 'Yola koyul', value: 'go' }] : done ? [] : [
-    { label: tx(info.action) + ' · ' + skill + ' +65 XP · ' + tx('Ün') + ' +1', value: 'study' },
-    { label: gain, value: 'purse' },
+    { label: tx(info.action) + ' · ' + skill + ' +65 XP · ' + tx('Ün') + ' +1'+costTime(HOURS.explore), value: 'study' },
+    { label: gain+costTime(HOURS.shrine), value: 'purse' },
   ];
   const answer = await choice(site.name, text, [...actions, { label: 'Dön', value: null }]);
   if (answer === 'go') ctx.visitLandmark(site);
   else if (explore(g, site, answer)) {
+    await passage(ctx,answer==='study'?'explore':'shrine',undefined,{place:site.name});
     ctx.audio?.sfx(answer === 'purse' && site.kind !== 'shrine' ? 'coins' : 'click');
     toast(answer === 'study' ? tx(info.action) + ' · ' + skill : gain, 'good');
-    ctx.markSettlementsDirty(); ctx.refresh(); ctx.save();
+    ctx.markSettlementsDirty(); ctx.refresh();
   }
 }
 

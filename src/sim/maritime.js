@@ -131,7 +131,7 @@ export async function sail(g,sim,id,shelter=true,frame=null){
       q.tx=q.x;q.ty=q.y;
       f.port=target.id;
       p.known[target.id]=true;
-      p.safeUntil=g.day*24+g.hour+1;
+      p.safeUntil=Math.max(p.safeUntil||0,g.day*24+g.hour+1);
       recordDeed(g,s.name+' → '+target.name+' · '+cost.miles+' fersah deniz yolculuğu.',s.name+' → '+target.name+' · '+cost.miles+' leagues sailed.');
     }
     f.miles+=cost.miles;

@@ -9,6 +9,7 @@
     "build": "node --check server.js",
     "lint": "node --check server.js",
     "test": "node --test tests/*.mjs",
+    "test:time": "node tools/time-audit.mjs",
     "test:campaign": "node tools/campaign-audit.mjs",
     "test:qa": "node --test tests/qa*.test.mjs",
     "test:visual": "node --test tests/stages.test.mjs tests/interior.test.mjs tests/garments.test.mjs tests/interiorVisual.test.mjs tests/portraitVisual.test.mjs tests/settlementVisual.test.mjs tests/tourneyVisual.test.mjs tests/civic.test.mjs tests/ambitions.test.mjs tests/portVisual.test.mjs tests/harbourArt.test.mjs tests/qaVisualMeshes.test.mjs tests/qaVisualPanels.test.mjs"

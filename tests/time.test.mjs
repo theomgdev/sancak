@@ -1,0 +1,141 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, DAYS_PER_YEAR } from '../src/sim/game.js';
+import { Sim } from '../src/sim/sim.js';
+import { createPlayer, playerDaily, playerParty, playerHero, giveSkillXp, battlePractice, roleHolder, heroExperience } from '../src/sim/player.js';
+import { serialize, deserialize } from '../src/sim/save.js';
+import { characterLevelXp, xpForLevel } from '../src/data/skills.js';
+import { spendTime, HOURS, now } from '../src/sim/time.js';
+import { barber, bathe } from '../src/sim/bath.js';
+import { clock, duration } from '../src/ui/rest.js';
+
+function setup() {
+  const g=new Game(89);
+  g.ensureRealmsAround(0,0);
+  const town=Object.values(g.settlements).find(s=>s.kind==='town');
+  createPlayer(g,{name:'Ayla',culture:'steppe',x:town.x,y:town.y,gold:5000});
+  const sim=new Sim(g), p=playerParty(g);
+  p.inSettlement=town.id;
+  g.on('day',()=>playerDaily(g,sim));
+  return {g,sim,p,town};
+}
+function recruit(g) {
+  const h=g.makeHero(g.simRng.fork('journey'),{culture:'steppe',age:29});
+  Object.assign(h,{level:8,xp:0,companionOf:g.player.clan,party:g.player.partyId,focus:{athletics:5,oneHanded:5}});
+  h.skills.oneHanded=58; h.skills.athletics=1;
+  h.skillXp=Object.fromEntries(Object.entries(h.skills).map(([k,v])=>[k,xpForLevel(v)]));
+  g.player.companions.push(h.id);
+  return h;
+}
+test('fractional campaign clock visits each boundary once, even at year end',()=>{
+  const ctx=setup(), {g}=ctx;
+  g.day=DAYS_PER_YEAR-1;g.hour=23.75;
+  const year=g.year, age=g.age(playerHero(g)), hours=[];
+  g.on('hour',()=>hours.push([g.day,g.hour]));
+  const r=spendTime(ctx,HOURS.bath);
+  assert.deepEqual(hours,[[84,0],[84,1]]);
+  assert.equal(g.year,year+1);
+  assert.ok(Math.abs(g.age(playerHero(g))-age-1/84)<1e-9);
+  assert.equal(r.hours,2);
+  assert.equal(clock(now(g)),'01:45');
+  assert.equal(duration(.25),'15 dk');
+  assert.throws(()=>ctx.sim.advance(Infinity));
+  assert.throws(()=>spendTime(ctx,-1));
+  assert.equal(g.age({alive:false,birthDay:-84,deathDay:0}),1);
+});
+test('a day in town runs the same world, prices, wages, food and injuries as the map',()=>{
+  const a=setup(),b=setup();
+  const {g,p}=a;
+  const pos=[p.x,p.y], start=g.player.gold;
+  const before=Object.values(g.parties).filter(q=>q.kind==='lord').map(q=>[q.id,q.x,q.y]);
+  g.player.safeUntil=b.g.player.safeUntil=100;
+  spendTime(a,24);
+  for(let i=0;i<96;i++) b.sim.advance(.25);
+  assert.deepEqual(pos,[p.x,p.y]);
+  assert.ok(before.some(([id,x,y])=>g.parties[id] && Math.hypot(g.parties[id].x-x,g.parties[id].y-y)>1));
+  assert.equal(g.player.safeUntil,100);
+  assert.equal(g.player.gold,b.g.player.gold);
+  assert.notEqual(g.player.gold,start);
+  assert.deepEqual(g.player.inventory,b.g.player.inventory);
+  assert.deepEqual(a.town.market,b.town.market);
+  assert.deepEqual(p.troops,b.p.troops);
+  const other=deserialize(serialize(g));
+  assert.equal(other.hour,8);assert.equal(other.day,1);
+  assert.equal(other.player.waiting,false);
+});
+test('recovery stops at the first midnight with no injuries',()=>{
+  const ctx=setup(),{g,p}=ctx;
+  g.hour=23.75;
+  p.troops[0].wounded=1;
+  const r=spendTime(ctx,HOURS.recovery,{heal:true});
+  assert.equal(r.hours,.25);
+  assert.equal(r.healed,1);
+  assert.equal(spendTime(ctx,HOURS.recovery,{heal:true}).hours,0);
+});
+test('activities freeze route, never gain travel XP, never pitch camp or confer immunity',()=>{
+  const ctx=setup(),{g,p}=ctx;
+  p.inSettlement=null;
+  p.path=[[p.x+10,p.y]];
+  const pos=[p.x,p.y],h=playerHero(g);
+  const skills={...h.skillXp},c=recruit(g), old={...c.skillXp};
+  g.player.safeUntil=3;
+  const r=spendTime(ctx,12);
+  assert.equal(r.hours,12);
+  assert.deepEqual(pos,[p.x,p.y]);
+  assert.equal(p.path.length,1);
+  assert.deepEqual(h.skillXp,skills);
+  assert.deepEqual(c.skillXp,old);
+  assert.equal(g.player.safeUntil,3);
+  assert.equal(g.player.waiting,false);
+  assert.equal(g._staying,undefined);
+  assert.equal(g.player.marchHours,undefined);
+  p.path=[[p.x+.01,p.y]];
+  ctx.sim.moveAll(.25);
+  assert.ok(h.skillXp.riding>skills.riding);
+});
+test('battle participation, role eligibility and legacy companion progression survive a reload',()=>{
+  let {g}=setup();
+  let c=recruit(g);
+  g.player.roles={surgeon:c.id};
+  assert.equal(heroExperience(c),characterLevelXp(8));
+  const old={...c.skillXp};
+  for(const key of ['mission','caravan','prisonerOf','governorOf','party']){
+    c[key]='distant';
+    battlePractice(g,150);
+    assert.equal(roleHolder(g,'surgeon'),playerHero(g));
+    assert.deepEqual(c.skillXp,old);
+    c[key]=null;
+  }
+  c.hp=10;battlePractice(g,150);
+  assert.deepEqual(c.skillXp,old);
+  c.hp=100; battlePractice(g,150);
+  assert.ok(c.skillXp.athletics>old.athletics);
+  assert.equal(c.xp,characterLevelXp(8)+(c.skills.athletics-1+c.skills.oneHanded-58)*40);
+  const xp=c.xp;
+  g=deserialize(serialize(g)); c=g.heroes[c.id];
+  giveSkillXp(g,'athletics',.1,c.id);
+  assert.equal(c.xp,xp);
+  giveSkillXp(g,'athletics',20000,c.id);
+  assert.ok(c.level>8);
+  assert.equal(c.unspentFocus,c.level-8);
+  assert.equal(c.unspentAttr,Math.floor(c.level/3)-2);
+  assert.equal(heroExperience(c),c.xp);
+  assert.equal(roleHolder(g,'surgeon'),c);
+});
+test('barber plus bath never shortens grooming, repeated or unaffordable actions cost nothing',()=>{
+  const ctx=setup(),{g,town}=ctx;
+  const act=(f,h)=>f(g,town).ok && spendTime(ctx,h);
+  const before=now(g);
+  g.player.gold=0;
+  assert.equal(act(barber,1),false);
+  g.player.gold=500;
+  act(barber,HOURS.barber);
+  const until=g.player.cleanUntil;
+  assert.equal(act(barber,1),false);
+  act(bathe,HOURS.bath);
+  const gold=g.player.gold;
+  assert.equal(act(bathe,2),false);
+  assert.equal(gold,g.player.gold);
+  assert.equal(g.player.cleanUntil,until);
+  assert.equal(now(g)-before,3);
+});

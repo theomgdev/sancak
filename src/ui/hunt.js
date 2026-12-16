@@ -1,3 +1,4 @@
+import { passage } from './rest.js';
 // The hunt card: what the ground holds, the odds, half a day gone, and what came home.
 import { t as Tt } from '../i18n/index.js';
 import { choice, toast } from './ui.js';
@@ -31,8 +32,8 @@ export async function openHunt(ctx) {
     { label: 'Vazgeç', value: 0 },
   ], { cls: 'sk-enc' });
   if (!v) return;
-  const step = 2;
-  for (let t = 0; t < HUNT_HOURS; t += step) { g.player.safeUntil = g.day * 24 + g.hour + 3; ctx.sim.advance(step); }
+  const spent=await passage(ctx,G.fish?'fish':'hunt',HUNT_HOURS,{save:false});
+  if(spent?.interrupt || !h.alive) return;
   const r = hunt(g, p, biome, sk.value);
   giveSkillXp(g, 'scouting', r.ok ? 40 : 20, sk.who ? sk.who.id : h.id);
   if (!r.fish) giveSkillXp(g, 'bow', 15);
@@ -44,6 +45,6 @@ export async function openHunt(ctx) {
   if (got) text += `<p>Heybeye: <b>${got}</b>.</p>`;
   if (r.hurt) text += Tt('<p class="muted">Köşeye sıkışan bir yaban hayvanı seni yaraladı (−{p1} can).</p>', { p1: r.hurt });
   if (r.dogHurt) text += Tt('<p class="muted">{p1} önüne atıldı; bacağı sarılı ama kuyruğunu sallıyor.</p>', { p1: g.player.dog.name });
-  ctx.refresh?.();
+  ctx.refresh?.(); ctx.save?.();
   await choice(r.ok ? 'Av döndü' : 'Boş dönüş', text, [{ label: 'Ordugâha dön', primary: true }], { cls: 'sk-enc' });
 }

@@ -1,3 +1,5 @@
+import { clock } from './rest.js';
+import { brush } from '../gfx/folio.js';
 import { el, panel, toast, fmt } from './ui.js';
 import { LANG } from '../i18n/index.js';
 import { ports } from '../sim/coast.js';
@@ -14,11 +16,27 @@ const gold=n=>fmt(n)+L(' altın',' gold');
 function sailChart(route){
   const cv=el('canvas',{width:1100,height:210,style:{width:'100%',display:'block'}});
   const c=cv.getContext('2d');
-  const draw=t=>{
-    c.fillStyle='#182f31';c.fillRect(0,0,1100,210);
+  const {box,poly,grad,glow,line,dot,star}=brush(c);
+  const draw=(t,hour)=>{
+    const angle=(hour-12)*Math.PI/12, light=Math.max(0,Math.cos(angle));
+    box(grad(0,107,'#101932','#394857','#bd7959'),0,0,1100,210);
+    for(let i=0;i<66;i++)star(i*179%1100,i*27%79,i%3,'#ffefc974');
+    c.globalAlpha=light;box(grad(0,107,'#365f77','#d6c09b','#fab16c'),0,0,1100,210);c.globalAlpha=1;
+    const xSky=550+378*Math.sin(angle), ySky=87-53*Math.abs(Math.cos(angle));
+    glow(xSky,ySky,98,'#ffd698',.68);dot('#ffeeae',xSky,ySky,20);
+    if(!light)dot('#273547',xSky+8,ySky-4,16);
+    for(let j=0;j<22;j++){
+      const x=j*56-t*35;
+      poly('#172f39',x-70,112,x,86-23*Math.cos(j*7),x+92,112);
+    }
+    box(grad(98,210,'#49686b','#264e53','#102937'),0,98,1100,112);
+    for(let j=0;j<14;j++){
+      const x=xSky+Math.sin(j*8+t*24)*18;
+      line('#ffe0a156',2,x-14-j*1.4,102+j*8,x+16+j*1.4,102+j*8);
+    }
     for(let j=0;j<8;j++){
       c.beginPath();
-      for(let x=0;x<=1100;x+=8)c.lineTo(x,30*j+5*Math.sin(.04*x+j*2));
+      for(let x=0;x<=1100;x+=8)c.lineTo(x,105+15*j+4*Math.sin(.04*x+j*2-t*32));
       c.lineWidth=1.5;c.strokeStyle='#8bbbb22a';c.stroke();
     }
     c.strokeStyle='#ecc681';c.lineWidth=2;c.setLineDash([9,8]);c.beginPath();c.moveTo(64,145);c.lineTo(1036,145);c.stroke();c.setLineDash([]);
@@ -26,32 +44,49 @@ function sailChart(route){
       c.fillStyle='#ffc773';c.beginPath();c.arc(x,145,8,0,7);c.fill();
     }
     const x=64+972*t;
-    c.fillStyle='#e7c88a';c.beginPath();c.moveTo(x-37,112);c.lineTo(x+38,112);c.lineTo(x+22,131);c.lineTo(x-25,131);c.fill();
+    c.save();
+    c.translate(x,112+Math.sin(18*t)*3);c.rotate(.04*Math.sin(15*t));c.translate(-x,-112);
+    c.fillStyle=grad(112,132,'#e7c88a','#693825','#ad6e46');c.beginPath();c.moveTo(x-37,112);c.lineTo(x+38,112);c.lineTo(x+22,131);c.lineTo(x-25,131);c.fill();
+    for(let j=0;j<5;j++)dot('#fee8b1',x-20+10*j,118,2);
+    line('#413022',1.5,x-35,112,x,33,x+31,112);
+    poly('#992d2c',x,33,x+29,29+Math.sin(19*t)*5,x,19);
     c.fillRect(x-1,33,3,80);c.fillStyle='#e2d6af';c.beginPath();c.moveTo(x-5,37);c.lineTo(x-5,106);c.lineTo(x-49,99);c.fill();
     c.fillStyle='#c36449';c.beginPath();c.moveTo(x+5,49);c.lineTo(x+5,106);c.lineTo(x+32,103);c.fill();
+    line('#eacb9a',1,x-9,55,x-18,98,x-43,98);
+    star(x+14,92,7,'#fcd891');
+    c.restore();
   };
-  draw(0);
+  draw(0,12);
   return {cv,draw};
 }
 async function crossing(ctx,root,refresh,r,cost,shelter){
   const chart=sailChart(r), label=el('p.gold');
   const sheet=panel(r.name,{locked:true});
-  sheet.body.append(chart.cv,label);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start=ctx.g.hour,origin=ctx.g.day*24+start;
+  let skip=reduced;
+  chart.draw(0,start);
+  sheet.body.append(chart.cv,label,el('button.sk-btn.small',{onclick:e=>{skip=true;e.currentTarget.disabled=true;}},L('Atla','Skip')));
   ctx.paused=true;
   try{
     const ok=await sail(ctx.g,ctx.sim,r.id,shelter,t=>{
-      chart.draw(t);
+      if(skip)return;
+      chart.draw(t,ctx.g.hour);
       label.textContent=Math.round(cost.hours*t)+' / '+cost.hours+L(' saat',' hours');
-      return new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      return new Promise(resolve=>setTimeout(resolve,Math.max(10,920/cost.hours)));
     });
+    chart.draw(ok?1:0,ctx.g.hour);
+    label.textContent=clock(start)+' → '+clock(ctx.g.hour)+' · '+Math.round(ctx.g.day*24+ctx.g.hour-origin)+L(' saat',' hours');
+    if(!skip || reduced)await new Promise(resolve=>setTimeout(resolve,350));
     if(!ok){toast(L('Yol kapanınca limana döndün.','Passage closed. You returned to port.'),'war');return;}
     const q=ctx.g.parties[ctx.g.player.partyId];
     ctx.map?.setPath(null);
     ctx.map?.focus(q.x,q.y,true);
     ctx.map?.follow?.(q.id);
     ctx.markSettlementsDirty?.();
-    ctx.save?.();
   } finally {
+    if(ctx.g.day*24+ctx.g.hour>origin && !ctx.sim.interrupt)ctx.save?.();
+    ctx.inTown?.refreshTime?.();ctx.refresh?.();
     sheet.close();refresh();root.scrollTop=0;
   }
 }

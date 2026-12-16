@@ -1,3 +1,4 @@
+import { passage } from './rest.js';
 // Tournaments: sixteen fighters, four rounds, a painted arena. Each bout is fought exchange by exchange: you read
 // your opponent's tell, choose how to meet him, spend your breath and your one trick, and play to a crowd that
 // remembers who fought boldly. Between bouts the bookmaker takes wagers on any pair but one: no man may bet
@@ -340,7 +341,7 @@ export function runTournament(ctx, s) {
           el('div.tn-acts', {}, btn('Çekil', () => shut(), 'danger'), btn('Kal', () => { if (back === 'bout' && bout) nextExchange(); else lobby(); }, 'primary')));
       }
       let shutDone = false;
-      function shut() {
+      async function shut() {
         if (shutDone) return;
         shutDone = closing = true;
         if (bout && !bout.over) circuitBout(g,T,opp,false);
@@ -349,6 +350,7 @@ export function runTournament(ctx, s) {
         removeEventListener('keydown', onKey);
         sc.close(); setTimeout(() => host.remove(), 300);
         try { ctx.audio?.ambience?.('town'); } catch (e) { /* optional */ }
+        await passage(ctx,'tourney',Math.max(1,T.round+(bout && !bout.over?1:0)));
         resolve();
       }
       E.close.onclick = () => leave();

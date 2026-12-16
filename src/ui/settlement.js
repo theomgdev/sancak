@@ -1,4 +1,4 @@
-import { stay, restDial } from './rest.js';
+import { passage, HOURS, costTime, clock } from './rest.js';
 import { breachAgainst } from '../sim/pacts.js';
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
@@ -114,7 +114,7 @@ async function gate(ctx, s) {
   }
   if (s.kind === 'village') {
     if (war && !ownMine) {
-      const v = await choice(s.name, Tt('<p>{p1} düşman topraklarında. Köylüler tırpanlarına sarılıp sana bakıyor.</p>', { p1: s.name }), [{ label: 'Köyü yağmala', value: 'raid', danger: true }, { label: 'Barışçıl gir (mal al, asker topla)', value: 'enter', disabled: crime > 30 }, { label: 'Uzaklaş', value: 'leave' }]);
+      const v = await choice(s.name, Tt('<p>{p1} düşman topraklarında. Köylüler tırpanlarına sarılıp sana bakıyor.</p>', { p1: s.name }), [{ label: Tt('Köyü yağmala')+costTime(HOURS.raid), value: 'raid', danger: true }, { label: 'Barışçıl gir (mal al, asker topla)', value: 'enter', disabled: crime > 30 }, { label: 'Uzaklaş', value: 'leave' }]);
       if (v === 'raid') { await raidVillage(ctx, s); return false; }
       return v === 'enter';
     }
@@ -170,7 +170,10 @@ function inside(ctx, s) {
     root.append(head, el('div.sk-town__body', {}, rail, stageHost, side));
     document.body.append(root);
     let scene = null, venue = null, sceneDay, sceneHour, sceneSeason;
-    ctx.inTown = { s, root, syncClock };
+    ctx.inTown = { s, root, syncClock, refreshTime() {
+      if (closed) return;
+      syncClock(); drawHead(); drawSide(); drawRail(); refreshPeople();
+    } };
     const localWeather = () => g.weatherAt(s.x, s.y);
     function syncClock() {
       if (!scene || (sceneHour === g.hour && sceneDay === g.day)) return;
@@ -187,7 +190,7 @@ function inside(ctx, s) {
       root.classList.add('closing'); setTimeout(() => root.remove(), 220);
       p.inSettlement = null; ctx.inTown = null;
       ctx.audio.music('map', me.culture); ctx.audio.ambience('map');
-      g.player.safeUntil = g.day * 24 + g.hour + 1;
+      g.player.safeUntil = Math.max(g.player.safeUntil||0, g.day * 24 + g.hour + 1);
       ctx.refresh(); resolve();
     }
     // Keep the scene and its people mounted when switching to the ledger.
@@ -227,7 +230,7 @@ function inside(ctx, s) {
         el('div.sk-town__crest', {}, sh),
         el('div.sk-town__titles', {}, el('h1', {}, s.name), el('div.sk-town__sub', {}, `${T({ town: 'Şehir', castle: 'Kale', village: 'Köy' }[s.kind])} · ${T(CULTURES[culture]?.name || '')}${owner ? ` · ${owner.name}` : ''}${k ? ` · ${k.name}` : ''}`)),
         el('div.sk-town__facts', {}, facts.map(([a, b, t]) => el('div.sk-town__fact', { tip: t }, el('span', {}, a), el('b', {}, b)))),
-        el('div.sk-town__clock', {}, g.dateText ? g.dateText() : ''),
+        el('div.sk-town__clock', {}, g.dateText ? g.dateText() + ' · ' + clock(g.hour) : ''),
         ...[['ledger', 'Şehir defteri'], ['wide', 'Seyret']].map(([mode, label]) =>
           el('button.sk-btn.sk-town__view', { dataset: { view: mode }, 'aria-pressed': String(root.dataset.view === mode),
             onclick: () => view(mode), tip: mode === 'wide' ? 'Sahneyi genişlet veya menülere dön' : 'İleri gelenler ve pazar fiyatları' }, label)),
@@ -282,10 +285,12 @@ function inside(ctx, s) {
       { const ro = repairOffer(g, s);
         if (ro) act(Tt('Köprüyü onart ({p1})', { p1: fmt(ro.cost) }), async () => {
           const crew = { stone: 'Taş ustaları kireç ocağını yakacak, yıkılan kemeri kalıba alıp taş taş yeniden örecek.', pointed: 'Ustalar sivri kemeri yeniden kuracak; kerpiç ve taşı nehrin iki yakasından taşıyacaklar.', timber: 'Dülgerler ormandan meşe kazık indirecek, yeni ayaklar çakıp kalasları döşeyecek.', boats: 'Kayıkçılar yeni tekneleri yan yana bağlayıp üstüne tahta döşeyecek.' }[ro.br.style] || 'Ustalar köprüyü yeniden kuracak.';
+          const untilDawn = g.hour<2 ? 6-g.hour : 30-g.hour;
           const ok = await choice(Tt('{p1} Köprüsü', { p1: s.name }),
             Tt('<p>Sel köprünün ortasını alıp götürmüş. {p1}</p><p>Şehir kendi parasıyla ancak <b>{p2} gün</b> sonra bitirebilir. Masrafı sen karşılarsan ustalar bu gece işe koyulur ve köprü yarın sabah açılır.</p><p class="muted">Bekçi bundan sonra senden köprü parası almaz; şehrin ileri gelenleri ve bey bu iyiliği unutmaz.</p>', { p1: Tt(crew), p2: ro.days }),
-            [{ label: Tt('Masrafı öde ({p1} altın)', { p1: fmt(ro.cost) }), value: 1, primary: true, disabled: !ro.canPay }, { label: 'Şehir kendisi yapsın', value: 0 }]);
-          if (ok && repairBridge(g, s)) {
+            [{ label: Tt('Masrafı öde ({p1} altın)', { p1: fmt(ro.cost) })+costTime(untilDawn), value: 1, primary: true, disabled: !ro.canPay }, { label: 'Şehir kendisi yapsın', value: 0 }]);
+          if (ok && repairBridge(g, s, true)) {
+            await passage(ctx,'bridge',untilDawn,{paid:ro.cost});
             ctx.audio?.sfx?.('coins');
             await choice(Tt('{p1} Köprüsü', { p1: s.name }), Tt('<p>Sabaha karşı son kalas da yerine oturuyor. Köprünün başına küçük bir kitabe konmuş: <b>{p1}</b> adına, yolcular hayır dua etsin diye.</p>', { p1: g.heroes[g.player.heroId]?.name || '' }), [{ label: 'Güzel', primary: true }]);
             toast(Tt('{p1} köprüsü yeniden açıldı.', { p1: s.name }), 'good'); drawRail(); drawHead(); ctx.refresh?.();
@@ -294,7 +299,7 @@ function inside(ctx, s) {
       { const fest = festivalAt(g, s);
         if (fest && s.kind !== 'castle') act('✦ ' + Tt(fest.name), async () => { await feast(ctx, s, fest); drawRail(); drawHead(); drawSide(); refreshPeople(); }, { tip: Tt(fest.line), disabled: joinedFeast(g, s, fest) }); }
       act('Bayram takvimi', () => feastCalendar(ctx, s), { tip: 'Yakın diyarların bayramları ve şehirlerin pazar günleri' });
-      act('Bir gün dinlen', () => wait(24), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
+      act('Bir gün dinlen', () => wait(HOURS.rest), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });
       if (s.kind === 'town') {
         act('Atölyeler', async () => { const m = await import('./commerce.js'); m.openWorkshops({ ...ctx, closeTown: close }, s, () => { drawSide(); drawHead(); }); }, { tip: 'Atölye satın al, büyüt, dönüştür' });
@@ -303,7 +308,7 @@ function inside(ctx, s) {
       }
       if (s.kind !== 'village' && s.owner === g.player.clan) {
         act('Beylere ziyafet', async () => { const m = await import('./hall.js'); await m.lordFeast(ctx, s); drawSide(); drawHead(); }, { tip: 'Yakındaki beyleri salonuna davet et. Mevsimde bir.' });
-        act('Divan kur', async () => { const m = await import('./hall.js'); await m.divan(ctx, s); drawSide(); drawHead(); }, { tip: 'Halkın dertlerini dinle ve hüküm ver. Haftada bir.' });
+        act(Tt('Divan kur')+costTime(HOURS.council), async () => { const m = await import('./hall.js'); await m.divan(ctx, s); drawSide(); drawHead(); }, { tip: 'Halkın dertlerini dinle ve hüküm ver. Haftada bir.' });
       }
       if (s.owner === g.player.clan) act(s.kind === 'village' ? 'Köyü yönet' : '♜ Tımar divanı', async () => { if (s.kind === 'village') return manageFief(ctx, s, drawSide); const m = await import('./fief.js'); m.openFief(ctx, s, () => { drawSide(); drawHead(); }); }, { tip: 'Binalar, garnizon, vali ve vergiler' });
       for (const a of questActionsAt(ctx, s)) act('✦ ' + a.label, async () => { await a.run(); drawRail(); drawSide(); });
@@ -391,7 +396,10 @@ function inside(ctx, s) {
       return people;
     }
     function hotspots(v) {
-      const H = (id, kind, label) => ({ id, kind, label });
+      const H = (id, kind, label) => {
+        const cost=({rest:HOURS.room,bench:HOURS.bench,shave:HOURS.barber,soak:HOURS.bath,heal:HOURS.heal,wall:HOURS.wall,hightable:HOURS.highTable,gamble:HOURS.dice})[id];
+        return {id,kind,label:cost?Tt(label)+costTime(cost):label};
+      };
       const list = [];
       if (v === 'market') list.push(H('trade', 'trade', 'Tezgâhlar'), H('recruit', 'recruit', 'Gönüllüler'), H('notice', 'notice', 'İlan tahtası'));
       if (v === 'village') list.push(H('trade', 'trade', 'Ambar'), H('recruit', 'recruit', 'Köy gençleri'), H('notice', 'notice', 'Muhtarın kapısı'), H('rest', 'rest', 'Dinlen'));
@@ -457,7 +465,7 @@ function inside(ctx, s) {
       if (id === 'recruit') return ctx.openRecruit(s);
       if (id === 'listen') return rumor(ctx, s);
       if (id === 'gamble') return gamble(ctx, s);
-      if (id === 'rest') { if (resting || closed) return; if (venue === 'tavern' || venue === 'loft') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(12); }
+      if (id === 'rest') { if (resting || closed) return; if (venue === 'tavern' || venue === 'loft') { if (g.player.gold < 20) return toast('Oda için 20 altın gerek.', 'war'); g.player.gold -= 20; } return wait(HOURS.room,false,venue==='village'?'rest':'room'); }
       if (id === 'notice') return noticeBoard(ctx, s).then(() => { drawSide(); drawRail(); refreshPeople(); });
       if (id === 'throne') { const owner = g.heroes[g.clans[s.owner]?.leader]; if (owner && lordsIn(g, s).some(o => o.h === owner)) return openLordTalk(ctx, owner); return choice('Taht', '<p>Taht boş. Efendisi seferde.</p>', [{ label: 'Tamam', primary: true }]); }
       if (id === 'prison') return dungeonView(ctx, s);
@@ -473,25 +481,18 @@ function inside(ctx, s) {
       if (id === 'bench') return bathBench(ctx, s, { rumor: () => rumor(ctx, s), redraw: rd });
       if (id === 'storage') return toast('Cephanelik şimdilik kilitli.');
     }
-    async function wait(requested, heal = false) {
+    async function wait(requested, heal = false, kind = 'rest') {
       if (resting || closed) return;
       resting = true;
       try {
-        const {start,hours,interrupt} = stay(ctx, requested, heal);
-        if (!hours && !interrupt) return toast('Yaralın yok.');
-        // The daily callback ran while the stay still held the clock. Save
-        // the final time before the player can skip, leave or close the tab.
-        if (!interrupt && me.alive) ctx.save?.();
-        if (requested >= 12 && !interrupt && me.alive) await restDial(s.name,start,hours);
-        if (closed) return;
-        if (interrupt) { close(); ctx.handleInterrupt?.(interrupt); return; }
-        syncClock();
-        const duration = hours % 24 === 0 ? Tt('{p1} gün', {p1:hours/24}) : Tt('{p1} saat', {p1:Math.round(hours)});
-        toast(Tt('{p1} dinlendin. Yaralı: {p2}', { p1: duration, p2: p.troops.reduce((a, t) => a + t.wounded, 0) }));
-        drawHead(); drawSide(); drawRail(); refreshPeople(); ctx.refresh();
+        const receipt=await passage(ctx,kind,requested,{heal,handle:true,paid:kind==='room'?20:0});
+        if (!receipt || closed || !me.alive) return;
+        if (receipt.interrupt) { close(); ctx.handleInterrupt?.(receipt.interrupt); return; }
+        if (!receipt.hours) return toast('Yaralın yok.');
+        if (heal && p.troops.some(t=>t.wounded>0)) toast(Tt('Yaralı: {p1}',{p1:p.troops.reduce((a,t)=>a+t.wounded,0)}));
       } finally { resting = false; }
     }
-    function waitHeal() { return wait(240, true); }
+    function waitHeal() { return wait(HOURS.recovery, true, 'recovery'); }
     drawHead(); drawSide();
     go(venueList(g, s)[0]?.id || 'market');
     { const fest = festivalAt(g, s);
@@ -654,9 +655,9 @@ async function gamble(ctx, s) {
   if (d.net >= DICE_CAP) return choice('Zar masası', '<p>Masadakiler seni görünce bakışlarını kaçırıyor. Bugün yeterince kazandın; kimse seninle zar atmak istemiyor.</p>', [{ label: 'Peki', primary: true }]);
   const stakes = [10, 50, 200].filter(x => x <= g.player.gold);
   if (!stakes.length) return choice('Zar masası', '<p><i>“Kesen boşsa masaya oturma, yolcu.”</i></p>', [{ label: 'Peki', primary: true }]);
-  const v = await choice('Zar masası', '<p>Kemik zarlar tahta masada takırdıyor. Kural basit: üç zar at, yüksek atan kazanır. Hilekârlığın masanın kaderini değiştirebilir…</p>', [...stakes.map(x => ({ label: Tt('{p1} altınına oyna', { p1: x }), value: x })), { label: 'Kalk', value: 0 }]);
+  const v = await choice('Zar masası', '<p>Kemik zarlar tahta masada takırdıyor. Kural basit: üç zar at, yüksek atan kazanır. Hilekârlığın masanın kaderini değiştirebilir…</p>', [...stakes.map(x => ({ label: Tt('{p1} altınına oyna', { p1: x })+costTime(HOURS.dice), value: x })), { label: 'Kalk', value: 0 }]);
   if (!v) return;
-  const me = playerHero(g); const rng = new RNG(hash(Date.now() & 0xffff, g.day));
+  const me = playerHero(g); const rng = new RNG(hash(g.seed, hashStr(s.id), g.day, d.rolls));
   const roll = () => rng.int(1, 6) + rng.int(1, 6) + rng.int(1, 6);
   let a = roll(), b = roll();
   const rog = me.skills.roguery || 0;
@@ -666,11 +667,13 @@ async function gamble(ctx, s) {
   if (d.rolls++ < 8) giveSkillXp(g, 'roguery', 12);
   if (caught) {
     d.banned = true; g.player.gold -= v; d.net -= v;
+    await passage(ctx,'dice');
     return choice('Zar masası', Tt('<p>Zarı avucunda bir an fazla tuttun. Karşındaki bileğini yakalıyor: <i>“Hile!”</i> Masa ayağa kalkıyor; {p1} altın masada kalıyor, sen de kapının önünde.</p><p class="muted">Bugün bu masaya yaklaşamazsın.</p>', { p1: v }), [{ label: 'Lanet olsun', primary: true }]);
   }
   const win = a > b;
   g.player.gold += win ? v : -v; d.net += win ? v : -v;
   const dry = d.net >= DICE_CAP;
+  await passage(ctx,'dice');
   await choice('Zar masası', Tt('<p>Sen: <b>{p1}</b> · Rakip: <b>{p2}</b></p><p>{p3}</p>', { p1: a, p2: b, p3: win ? Tt('Masadan {p1} altın topladın. Rakibin bıyığını sıvazlıyor.', { p1: v }) : Tt('{p1} altın gitti. Zarcı dişlerini göstererek sırıtıyor.', { p1: v }) }) + (dry ? Tt('<p class="muted">Masadakiler birer birer kalkıyor. Bugün kimse seninle zar atmak istemiyor.</p>') : ''), dry ? [{ label: 'Kalk', value: 'x', primary: true }] : [{ label: 'Tekrar', value: 'again', primary: true }, { label: 'Yeter', value: 'x' }]).then(r => r === 'again' ? gamble(ctx, s) : null);
 }
 async function broker(ctx, s) {
@@ -714,11 +717,12 @@ async function arena(ctx, s) {
   const me = playerHero(g);
   if (g.player.lastDrill === g.day) return choice('Er Meydanı', '<p>Bugün yeterince ter döktün. Kollar ağırlaştı, acemiler de dağılıyor. Yarın yine gel.</p>', [{ label: 'Peki', primary: true }]);
   if (me.hp < 40) return choice('Er Meydanı', '<p>Yaraların henüz kapanmadı. Usta seni kuma sokmuyor: “Önce iyileş, sonra dövüşürsün.”</p>', [{ label: 'Peki', primary: true }]);
-  const v = await choice('Er Meydanı', '<p>Kum serili meydanda birkaç acemi tahta kılıçlarla idman yapıyor. Bir tur dövüşmek ister misin?</p><p class="muted">Günde bir kez.</p>', [{ label: 'İdman dövüşü (yetenek kazanırsın)', value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
+  const v = await choice('Er Meydanı', '<p>Kum serili meydanda birkaç acemi tahta kılıçlarla idman yapıyor. Bir tur dövüşmek ister misin?</p><p class="muted">Günde bir kez.</p>', [{ label: Tt('İdman dövüşü (yetenek kazanırsın)')+costTime(HOURS.drill), value: 'y', primary: true }, { label: 'Hayır', value: 'n' }]);
   if (v !== 'y') return;
   g.player.lastDrill = g.day;
   const wsk = ['oneHanded', 'twoHanded', 'polearm'].sort((a, b) => me.skills[b] - me.skills[a])[0];
   giveSkillXp(g, wsk, 120); giveSkillXp(g, 'athletics', 60); me.hp = Math.max(30, me.hp - 10);
+  await passage(ctx,'drill');
   await choice('Er Meydanı', Tt('<p>Ter içinde kaldın, birkaç morluk kazandın. {p1} ve Atletizm yeteneklerin gelişti.</p>', { p1: skillTR(wsk) }), [{ label: 'Tamam', primary: true }]);
 }
 
@@ -729,9 +733,10 @@ async function raidVillage(ctx, s) {
   if (militia > healthyCount(p) * 0.6) {
     const fake = g.makeParty('villager', s.x, s.y, { home: s.id, name: Tt('{p1} köylüleri', { p1: s.name }) });
     for (let i = 0; i < militia; i++) addTroops(fake, i % 4 === 0 ? 'villager' : 'peasant', 1);
-    const res = await fight(ctx, fake, 'player');
+    const res = await fight(ctx, fake, 'player', {temporary:true});
     if (g.parties[fake.id]) g.removeParty(fake);
-    if (res?.winner !== 'attacker') return;
+    if (healthyCount(playerParty(g))>0) await passage(ctx,'battle',HOURS.battle,{save:false});
+    if (res?.winner !== 'attacker') { ctx.save?.(); return; }
   }
   const raidMul = 1 + Math.max(0, perkEffects(g).raidSpeed || 0);
   const loot = {}; for (const [id, n] of Object.entries(s.store || {})) { const k = Math.min(Math.floor(n), Math.floor(n * Math.min(1, 0.8 * raidMul))); if (k > 0) { loot[id] = k; s.store[id] -= k; g.player.inventory.goods[id] = (g.player.inventory.goods[id] || 0) + k; } }
@@ -741,6 +746,7 @@ async function raidVillage(ctx, s) {
   g.chronicle(Tt('{p1}, {p2} köyünü yağmaladı.', { p1: playerHero(g).name, p2: s.name }));
   if (spawnColumn(g, s)) toast(Tt('Yanmış evlerden kalanlar bohçalarını sırtlanıp yola düşüyor.'), 'info');
   const k = g.kingdomOfSettlement(s); if (k) { const r = g.heroes[g.clans[s.owner]?.leader]; if (r) { changeRelation(g, r, -10); remember(g, r, 'raided', s.name); } }
+  await passage(ctx,'raid',HOURS.raid,{place:s.name});
   await choice(Tt('{p1} yağmalandı', { p1: s.name }), Tt('<p>Ambarlar boşaltıldı, ahırlar yandı. {p1} altın ve {p2} aldın.</p><p class="muted">Köylülerin lanetleri arkandan geliyor.</p>', { p1: fmt(gold), p2: Object.entries(loot).map(([id, n]) => `${n} ${GOODS[id]?.name}`).join(', ') || Tt('birkaç parça eşya') }), [{ label: 'Devam', primary: true }]);
   ctx.refresh();
 }
@@ -758,8 +764,9 @@ async function hideout(ctx, s) {
   const fake = g.makeParty('bandit', s.x, s.y, { home: s.id, name: bt.name, banditType: bt.id });
   for (let i = 0; i < n; i++) addTroops(fake, rng.pick(bt.troops), 1);
   addTroops(fake, bt.boss, home ? 3 : 1); fake.gold = rng.int(300, 900);
-  const res = await fight(ctx, fake, 'player');
+  const res = await fight(ctx, fake, 'player', {temporary:true});
   if (g.parties[fake.id]) g.removeParty(fake);
+  if (healthyCount(playerParty(g))>0) await passage(ctx,'battle',HOURS.battle,{save:false});
   if (res?.winner === 'attacker') {
     s.cleared = true; s.hidden = false;
     addRenown(g, 8); g.chronicle(Tt('{p1}, {p2} yuvasını dağıttı.', { p1: playerHero(g).name, p2: s.name }));
@@ -771,6 +778,7 @@ async function hideout(ctx, s) {
     toast(Tt('{p1} temizlendi. Çevre köyler sana minnettar.', { p1: s.name }), 'good');
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   }
+  ctx.save?.();
 }
 
 async function manageFief(ctx, s, redraw) {

@@ -1,3 +1,4 @@
+import { passage } from './rest.js';
 // Player sieges: camp, engines, starvation, assault (auto-resolved with siege rules), capture.
 import { t as Tt, locale } from '../i18n/index.js';
 import { openCivilians } from './civilians.js';
@@ -62,7 +63,8 @@ async function siegeCamp(ctx, s) {
       const d = engineBuildDays(g, e.days);
       let interrupted = false;
       for (let i = 0; i < d; i++) {
-        const res = await passDay(ctx, s);
+        const res = await passDay(ctx, s,'build');
+        if (res?.lifted) return;
         if (res?.relief) { interrupted = true; break; }
         if (!s.siege) return;
       }
@@ -73,16 +75,18 @@ async function siegeCamp(ctx, s) {
         toast(Tt('{p1} hazır.', { p1: e.name }), 'good');
       }
     } else if (v === 'council') { await openCivilians(ctx, s); }
-    else if (v === 'wait') { await passDay(ctx, s); }
+    else if (v === 'wait') { if ((await passDay(ctx, s))?.lifted) return; }
     else if (v === 'assault') { await assault(ctx, s); return; }
     if (!s.siege || p.besieging !== s.id) return;
+    ctx.save?.();
   }
 }
-async function passDay(ctx, s) {
+async function passDay(ctx, s, kind='siege') {
   const g = ctx.g, p = playerParty(g), sg = s.siege;
-  for (let h = 0; h < 24; h += 4) {
-    const intr = ctx.sim.advance(4);
-    if (intr?.type === 'encounter' && g.parties[intr.party]) {
+  const spent = await passage(ctx,kind,24,{safe:false,save:false,handle:true,place:s.name,
+    stop:()=>s.siege!==sg || p.besieging!==s.id});
+  const intr=spent?.interrupt;
+  if (intr?.type === 'encounter' && g.parties[intr.party]) {
       toast(Tt('{p1} kuşatma kampına saldırdı!', { p1: g.parties[intr.party].name || 'Düşman' }), 'war');
       await openEncounter(ctx, intr.party, true);
       // If player was captured, fled away from siege, or lost their party, lift the siege cleanly
@@ -93,8 +97,8 @@ async function passDay(ctx, s) {
       ctx.refresh();
       return { relief: intr.party };
     }
-    if (!s.siege) return { lifted: true };
-  }
+  if (intr) { ctx.handleInterrupt?.(intr); return {relief:true}; }
+  if (!playerHero(g).alive || s.siege!==sg || p.besieging!==s.id) return {lifted:true};
   s.foodStock = Math.max(0, (s.foodStock || 0) - Math.max(4, garrisonCount(s) * 0.08));
   if (s.foodStock <= 0) {
     for (const t of s.garrison) {
@@ -119,7 +123,7 @@ async function assault(ctx, s) {
   if (s.militia > 0) addTroops(fake, MILITIA.spear, Math.round(s.militia * 0.6)), addTroops(fake, MILITIA.archer, Math.round(s.militia * 0.4));
   fake.gold = Math.round(s.prosperity * 0.05);
   const res = await fight(ctx, fake, 'player', { siege: { wallLevel: s.wallLevel || 1, wallHp: sg.wallHp, engines: { ...sg.engines }, defenderAdvantage: 0.25 } });
-  g.removeParty(fake);
+  if(g.parties[fake.id]) g.removeParty(fake);
   // survivors back to garrison
   const mil = new Set([MILITIA.spear, MILITIA.archer]);
   s.garrison = fake.troops.filter(t => !mil.has(t.id) && t.count > 0).map(t => ({ ...t }));
@@ -133,7 +137,9 @@ async function assault(ctx, s) {
     else { addTrait(g, 'mercy', 8); s.loyalty = sg.civilians?.safe ? 45 : 40; }
     if (!g.playerKingdomId()) g.notify('Bağımsız bir hanedan olarak toprak tuttun. Bir krallık ilan etmek için Hanedan ekranına bak.', 'good', { type: 'clan' }, true);
     ctx.markSettlementsDirty && ctx.markSettlementsDirty();
+    await passage(ctx,v==='sack'?'raid':'battle',v==='sack'?72:1,{place:s.name});
   } else if (s.siege) {
+    if (healthyCount(p)>0) await passage(ctx,'battle',1,{place:s.name,save:false});
     toast('Saldırı püskürtüldü.', 'war');
     if (healthyCount(p) >= 6) return siegeCamp(ctx, s);
     s.siege = null; p.besieging = null;

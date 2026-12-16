@@ -27,7 +27,16 @@ test('every answer to every wayfarer can be taken and leaves the world sound', a
       const ctx = { g, sim, refresh() { }, markSettlementsDirty() { } };
       const gold = g.player.gold;
       const done = openWayfarer(ctx, q, sort === 'wolves');
-      await tick(); clickLast(pick); await tick(); await tick(); clickLast(0); await done;
+      await tick(); clickLast(pick); await tick(); await tick();
+      // The fake clock never emits RAF. Skip the elapsed-time painting via
+      // the real panel stack before answering the road encounter.
+      const receipt=UI.topPanel();
+      if(receipt?.root.classList.contains('sk-rest')){
+        assert.ok(g.day*24+g.hour>8);
+        receipt.close();
+        await tick();
+      }
+      clickLast(0); await done;
       assert.ok(Number.isFinite(g.player.gold) && g.player.gold >= 0, sort + ' gold');
       assert.ok(g.hour >= 0 && g.hour < 24, sort + ' hour ' + g.hour);
       if (sort === 'wolves') assert.ok(!g.parties[q.id], 'the pack is gone, one way or another');

@@ -1,3 +1,5 @@
+import { passage, HOURS, costTime } from './rest.js';
+import { present } from '../sim/presence.js';
 // Sancak — the forge. Three benches: the furnace (charcoal, smelting, refining), the melting pot
 // (break down weapons you carry, learning their parts) and the anvil (assemble a weapon part by
 // part, watch it take shape, name it). Each smith (you or a companion) has their own stamina.
@@ -177,7 +179,7 @@ export function openSmithy(ctx, s) {
   let slot = 'blade', customName = '';
   const arm = { piece: 'body', style: 'leather', metal: 'wrought_iron' };
   const P = panel(`${s.name} Demirhanesi`, { wide: true, sub: 'Kömür, demir, sabır' });
-  const smiths = () => [g.player.heroId, ...g.player.companions].map(id => g.heroes[id]).filter(h => h && h.alive);
+  const smiths = () => [g.player.heroId, ...g.player.companions].map(id => g.heroes[id]).filter(h => present(g,h));
   const skill = () => g.heroes[smithId]?.skills?.smithing || 0;
   // Materials are trade goods now: the forge buys and sells at this town's market price.
   // In a town the stall's own prices hold (skill, perks, market day, and a buy-back always below the sale).
@@ -216,11 +218,13 @@ export function openSmithy(ctx, s) {
       const lock = skill() < r.skill;
       box.append(el('div.sk-sm__recipe', {},
         el('div', {}, el('b', {}, r.name), el('div.io', {}, r.inputs.map(i => `${i.n}× ${MATERIALS[i.mat].name}`).join(' + '), ' ⟶ ', r.outputs.map(o => `${o.n}× ${MATERIALS[o.mat].name}`).join(' + '))),
-        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? Tt('Demircilik {p1} gerek', { p1: r.skill }) : Tt('{p1} dayanıklılık', { p1: sc }), onclick: () => {
+        el('button.sk-btn.small' + (lock ? '' : '.green'), { disabled: !can || lock || stamina(g, smithId) < sc ? true : null, tip: lock ? Tt('Demircilik {p1} gerek', { p1: r.skill }) : Tt('{p1} dayanıklılık', { p1: sc }), onclick: async event => {
+          if (!event.currentTarget.isConnected || P.root.inert) return;
           for (const i of r.inputs) addMat(g, i.mat, -i.n); for (const o of r.outputs) addMat(g, o.mat, o.n);
           spend(g, smithId, sc); giveSkillXp(g, 'smithing', 12 + r.skill * 0.3, smithId); ctx.audio?.sfx?.('hammer');
+          await passage(ctx,'refine');
           toast(`${Tt(r.name)}: ${r.outputs.map(o => `${o.n}× ${Tt(MATERIALS[o.mat].name)}`).join(', ')}`); draw();
-        } }, lock ? `🔒 ${r.skill}` : 'Ocağa sür')));
+        } }, lock ? `🔒 ${r.skill}` : Tt('Ocağa sür')+costTime(HOURS.refine))));
     }
     return box;
   }
@@ -233,12 +237,14 @@ export function openSmithy(ctx, s) {
     for (const it of items) {
       const item = ITEMS[it.id]; const y = smeltYield(item); const sc = staminaCost(g, smithId, 6);
       box.append(el('div.sk-sm__item', {}, el('div', {}, el('b', {}, item.name), el('span.muted', {}, ` ×${it.count}`), el('div.muted', {}, '⟶ ' + y.map(m => `${m.n}× ${MATERIALS[m.mat].name}`).join(', '))),
-        el('button.sk-btn.small', { disabled: stamina(g, smithId) < sc ? true : null, onclick: () => {
+        el('button.sk-btn.small', { disabled: stamina(g, smithId) < sc ? true : null, onclick: async event => {
+          if (!event.currentTarget.isConnected || P.root.inert) return;
           removeItem(g, it.id, 1); for (const m of y) addMat(g, m.mat, m.n); spend(g, smithId, sc);
           giveSkillXp(g, 'smithing', 10, smithId);
           const learned = unlockFrom(item); ctx.audio?.sfx?.('hammer');
+          await passage(ctx,'melt');
           toast(Tt('{p1} eritildi.{p2}', { p1: Tt(item.name), p2: learned ? (' ' + Tt('Öğrendin: {p1}', { p1: Tt(learned.name) })) : '' }), learned ? 'good' : 'info'); draw();
-        } }, 'Erit')));
+        } }, Tt('Erit')+costTime(HOURS.melt))));
     }
     return box;
   }
@@ -300,10 +306,11 @@ export function openSmithy(ctx, s) {
     col.append(stats);
     const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
     col.append(nm);
-    col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(GOODS[m]?.name || m)).join(', ') }) : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, '⚒ Biç ve döv'));
+    col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(GOODS[m]?.name || m)).join(', ') }) : null, onclick: () => forgeArmor(cost, sc, metal, cv) }, Tt('⚒ Biç ve döv')+costTime(HOURS.armour)));
     return col;
   }
-  function forgeArmor(cost, sc, metal, cv) {
+  async function forgeArmor(cost, sc, metal, cv) {
+    if (P.root.inert || !cv.isConnected) return;
     const r = new RNG(hash(g.day * 37 + g.hour, st.made, hashStr(smithId + 'arm')));
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
@@ -319,6 +326,7 @@ export function openSmithy(ctx, s) {
     giveSkillXp(g, 'smithing', 25 + cost.difficulty, smithId);
     ctx.audio?.sfx?.('hammer'); cv.classList.add('sk-sm__spark');
     const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
+    await passage(ctx,'armour');
     choice('Tezgâhtan çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Zırh {p3}, ağırlık {p4} kg.</p><p class="muted">Piyasa değeri yaklaşık {p5} altın. Heybende.</p>', { p1: esc(item.name), p2: qName, p3: item.stats.armor, p4: item.weight, p5: fmt(item.price) }), [{ label: 'Güzel', value: 1 }]);
     customName = ''; draw(); ctx.refresh?.();
   }
@@ -347,12 +355,13 @@ export function openSmithy(ctx, s) {
       col.append(stats);
       const nm = el('input.sk-sm__name', { placeholder: Tt(preview.name), value: customName, oninput: e => { customName = e.target.value.slice(0, 32); } });
       col.append(nm);
-      col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(MATERIALS[m].name)).join(', ') }) : null, onclick: () => forge(ids, cost, sc, cv) }, '⚒ Döv'));
+      col.append(el('button.sk-btn.primary', { disabled: lack.length || stamina(g, smithId) < sc ? true : null, tip: lack.length ? Tt('Eksik: {p1}', { p1: lack.map(([m]) => Tt(MATERIALS[m].name)).join(', ') }) : null, onclick: () => forge(ids, cost, sc, cv) }, Tt('⚒ Döv')+costTime(HOURS.forge)));
     } else col.append(el('div.sk-sm__err', {}, err));
     return col;
   }
 
-  function forge(ids, cost, sc, cv) {
+  async function forge(ids, cost, sc, cv) {
+    if (P.root.inert || !cv.isConnected) return;
     const r = new RNG(hash(g.day * 31 + g.hour, st.made, hashStr(smithId)));
     const fx = perkEffects(g, smithId);
     const edge = (skill() - cost.difficulty) / 60 + (fx.craftQuality || 0) * 4 + r.gauss() * 0.6;
@@ -370,12 +379,14 @@ export function openSmithy(ctx, s) {
     ctx.audio?.sfx?.('hammer');
     cv.classList.add('sk-sm__spark');
     const qName = Tt({ crude: 'kaba', normal: 'sağlam', fine: 'özenli', masterwork: 'usta işi', legendary: 'destansı' }[q]);
+    await passage(ctx,'forge');
     choice('Örsten çıktı', Tt('<p><b>{p1}</b>: {p2} bir iş. Kesme {p3}, saplama {p4}, hız {p5}.</p><p class="muted">Piyasa değeri yaklaşık {p6} altın.{p7}</p>', { p1: esc(item.name), p2: qName, p3: item.stats.swing, p4: item.stats.thrust, p5: item.stats.speed, p6: fmt(item.price), p7: learned.length ? ' ' + Tt('Dövdükçe öğrendin: {p1}.', { p1: learned.map(p => Tt(p.name)).join(', ') }) : '' }), [{ label: 'Envantere koy', primary: true }]).then(() => draw());
     customName = '';
   }
 
   let tabIndex = 2;
   function draw() {
+    if (!present(g,g.heroes[smithId])) smithId = g.player.heroId;
     clear(P.body);
     const center = el('div.sk-sm__col');
     const t = tabs([{ label: 'Ocak', render: furnace }, { label: 'Eritme', render: melt }, { label: 'Örs', render: anvil }, { label: 'Zırh Tezgâhı', render: armorBench }], tabIndex, i => { const was = tabIndex; tabIndex = i; if ((was === 3) !== (i === 3)) draw(); });

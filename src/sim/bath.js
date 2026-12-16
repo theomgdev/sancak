@@ -37,7 +37,7 @@ export function bathe(g, s) {
   let healed = 0;
   for (const t of partyOf(g)?.troops || []) { const k = Math.floor(t.wounded / 10); t.wounded -= k; healed += k; }
   const h = heroOf(g); if (h && h.hp != null) h.hp = Math.min(100, h.hp + 10);
-  g.player.cleanUntil = g.day + 3;
+  g.player.cleanUntil = Math.max(g.player.cleanUntil ?? -1, g.day + 3);
   return { ok: true, cost, healed };
 }
 // a clean, trimmed man is better received for a few days (talk with lords and notables)
@@ -48,7 +48,7 @@ export const canBarber = (g, s) => at(g, s).barber !== g.day;
 export function barber(g, s) {
   if (!canBarber(g, s) || g.player.gold < BARBER_COST) return { ok: false };
   g.player.gold -= BARBER_COST; at(g, s).barber = g.day;
-  g.player.cleanUntil = g.day + 5;
+  g.player.cleanUntil = Math.max(g.player.cleanUntil ?? -1, g.day + 5);
   const h = heroOf(g); if (h && h.hp != null) h.hp = Math.min(100, h.hp + 5);
   return { ok: true };
 }

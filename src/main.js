@@ -10,7 +10,7 @@ import { featureHere } from './world/features.js';
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
-import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, foodDaysText, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, giveSkillXp, TIER_RENOWN, heirsOf, succeed, addTrait } from './sim/player.js';
+import { createPlayer, playerHero, playerParty, playerClan, playerDaily, partyLimit, moraleBreakdown, wageBreakdown, incomeBreakdown, foodDays, foodDaysText, biomeHere, recomputePower, addRenown, cargoWeight, carryCapacity, TIER_RENOWN, heirsOf, succeed, addTrait } from './sim/player.js';
 import { SKILL_INDEX } from './data/skills.js';
 import { MapRenderer } from './render/mapRenderer.js';
 import { AtlasRenderer, webglAvailable } from './render/atlasRenderer.js';
@@ -37,11 +37,12 @@ import { LANDMARK_CELL, nearbyLandmarks } from './world/landmarks.js';
 import { withinReach, LORE } from './sim/explore.js';
 import { openHere } from './ui/here.js';
 import { openFounding } from './ui/founding.js';
-import { SITE_ID, siteOf, siteProgress } from './sim/founding.js';
+import { SITE_ID, atSite, siteOf, siteProgress } from './sim/founding.js';
 import { strainsOf, strainSeen, strainLine } from './sim/strain.js';
 import { runCampEvent } from './ui/camp.js';
 import { isWayfarer, sortOf, wayfarerLine, COLOR as WAYFARER_COLOR } from './sim/wayfarers.js';
-import { campState, campEventDue } from './sim/camp.js';
+import { clock } from './ui/rest.js';
+import { CAMP_HOURS, campState, campEventDue } from './sim/camp.js';
 import { RNG, hash } from './core/rng.js';
 import { notablePortrait } from './ui/settlement.js';
 
@@ -619,11 +620,11 @@ function loop(t) {
     if (!ctx.paused && !blocked && p) {
       const moving = (p.path && p.path.length) || g.player.waiting;
       if (moving) {
-        const hours = dt / HOUR_REAL_SEC * ctx.speed;
-        const before = g.day;
+        const until = g.player.waiting && g.player.waitUntil;
+        const limit = until ? Math.max(0,until - (g.day*24 + g.hour)) : Infinity;
+        const hours = Math.min(limit,dt / HOUR_REAL_SEC * ctx.speed);
         const intr = ctx.sim.advance(hours);
-        if (p.path && p.path.length) giveSkillXp(g, 'riding', hours * 0.6);
-        if (g.day !== before && g.player.waitUntil && g.day * 24 + g.hour >= g.player.waitUntil) { g.player.waiting = false; g.player.waitUntil = 0; ctx.paused = true; }
+        if (until && g.day*24 + g.hour >= until-1e-9) { g.player.waiting = false; g.player.waitUntil = 0; ctx.paused = true; }
         if (intr) handleInterrupt(intr);
         else if (plagueAsk()) { /* the gates of your own sick town wait on you */ }
         else if (ctx.campPending) { ctx.campPending = false; ctx.paused = true; runCampEvent(ctx).finally(() => { ctx.paused = false; }); }
@@ -853,12 +854,20 @@ const hud = {
     if (!this.root || !ctx.g?.player) return;
     const g = ctx.g;
     this.date.textContent = `${T(SEASON_TR[g.season])} ${g.dayOfSeason}, ${g.year}`;
-    const hh = Math.floor(g.hour), mm = Math.floor((g.hour % 1) * 60);
-    this.timeTxt.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
-    if (this._dialTime !== this.timeTxt.textContent) {
-      this._dialTime = this.timeTxt.textContent;
-      drawDial(this.dial, g.hour);
+    this.timeTxt.textContent = `${clock(g.hour)} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
+    const waiting = g.player.waiting;
+    const building = waiting && siteOf(g) && atSite(g);
+    const camp = waiting && !g.player.enlisted && !playerParty(g)?.inSettlement;
+    const elapsed = Math.max(0,g.day*24+g.hour-(g.player.campSince||0));
+    const progress = building ? siteProgress(siteOf(g)) : camp ? Math.min(1,elapsed/CAMP_HOURS) : 0;
+    const face = this.timeTxt.textContent+'|'+Math.round(progress*100);
+    if (this._dialTime !== face) {
+      this._dialTime = face;
+      drawDial(this.dial, g.hour, progress);
     }
+    this.waitBtn.setAttribute('aria-pressed', String(!!waiting));
+    this.waitBtn.textContent = building ? Math.floor(progress*100)+'%' : camp && progress===1 ?
+      (LANG==='en'?'Camp':'Kamp') : waiting ? (LANG==='en'?'Stop':'Bitir') : T('Bekle');
     this.sGold._v.textContent = fmt(g.player.gold);
     const p = playerParty(g);
     const b = g.world.biome(p.x, p.y);
@@ -904,7 +913,7 @@ function setScenic(on) {
   hoverTip.classList.remove('on');
   if (on) { ctx.paused = true; hud.refresh(); }
 }
-function drawDial(c, hour) {
+function drawDial(c, hour, progress) {
   const x = c.getContext('2d'), w = 56, r = w / 2;
   x.setTransform(c.width/w,0,0,c.height/w,0,0);
   x.clearRect(0, 0, w, w);
@@ -925,11 +934,19 @@ function drawDial(c, hour) {
   x.fillStyle = '#e8e4d8'; x.beginPath(); x.arc(0, r - 15, 4, 0, Math.PI * 2); x.fill();
   x.fillStyle = '#1a1d2e'; x.beginPath(); x.arc(2, r - 16, 3.4, 0, Math.PI * 2); x.fill();
   x.restore();
+  if (progress>0) {
+    x.beginPath(); x.lineWidth=2.4; x.lineCap='round';
+    x.strokeStyle=progress===1?'#83c9ac':'#ffe392';
+    x.arc(r,r,r-2,-Math.PI/2,Math.PI*(progress*2-.5)); x.stroke();
+  }
   x.fillStyle = '#e0bd6a'; x.beginPath(); x.moveTo(r, 1); x.lineTo(r - 4, 8); x.lineTo(r + 4, 8); x.fill();
 }
 function toggleWait() {
   const g = ctx.g; if (!g?.player) return;
+  g.player.waitUntil = 0;
   g.player.waiting = !g.player.waiting;
+  g.player.campSince = g.player.waiting ? g.day*24 + g.hour : 0;
+  g.player.campPitched = false;
   if (g.player.waiting) { const p = playerParty(g); p.path = null; p.target = null; ctx.map.setPath(null); setSpeed(Math.max(3, ctx.speed)); }
   else ctx.paused = true;
   hud.refresh();

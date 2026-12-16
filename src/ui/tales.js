@@ -1,3 +1,4 @@
+import { passage, costTime } from './rest.js';
 // Sancak — the screens of a companion's wish: the evening they ask, and the day you stand at the place together.
 import { t as Tt } from '../i18n/index.js';
 import { choice, toast } from './ui.js';
@@ -49,16 +50,12 @@ export async function runTale(ctx, h, s) {
   const g = ctx.g, T = taleOf(h); if (!T) return;
   const port = ctx.heroPortrait ? ctx.heroPortrait(h, 140) : null;
   const idx = await choice(Tt(T.short), `<p>${fillAll(T.arrive, h, s)}</p>`, T.choices.map((o, i) => ({
-    label: fillAll(o.label, h, s), value: i, primary: i === 0,
+    label: fillAll(o.label, h, s)+costTime(o.fx?.hours), value: i, primary: i === 0,
     disabled: !optionOpen(g, o), tip: !optionOpen(g, o) ? Tt('Kesende {p1} altın yok.', { p1: o.fx.needGold }) : null,
   })), { portrait: port, locked: true, sub: h.title || '' });
   if (idx == null) return;
   const r = resolveTale(g, h, idx); if (!r) return;
-  if (r.hours) {
-    const was = g.player.waiting; g.player.waiting = true;
-    g.player.safeUntil = Math.max(g.player.safeUntil || 0, g.day * 24 + g.hour + r.hours + 1);
-    try { ctx.sim.advance(r.hours); } finally { g.player.waiting = was; }
-  }
+  if (r.hours) await passage(ctx,'tale',r.hours);
   const tail = r.leave ? `<p class="muted">${Tt('{p1} artık senin sancağının altında değil.', { p1: h.name })}</p>`
     : r.title ? `<p class="muted">${Tt('Bölükte artık “{p1}” diye anılıyor.', { p1: Tt(r.title) })}</p>` : '';
   await choice(Tt(T.short), `<p>${fillAll(r.after, h, s)}</p>${tail}`, [{ label: 'Yola devam', primary: true }], { portrait: port });

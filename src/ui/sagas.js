@@ -1,3 +1,4 @@
+import { passage, costTime } from './rest.js';
 // Sancak — the screens of a culture saga: the old voice that tells it, each place on the trail, the ending, and
 // the pages of the journal where finished sagas are kept.
 import { t as Tt } from '../i18n/index.js';
@@ -47,17 +48,13 @@ export async function runSagaStep(ctx, s) {
     let tip = null;
     if (c.need) tip = Tt('{p1} {p2} gerekir (sende en iyi {p3})', { p1: skillName(c.need.skill), p2: c.need.at, p3: bestSkill(g, c.need.skill) });
     if (c.fx.needGold && g.player.gold < c.fx.needGold) tip = Tt('Kesende {p1} altın yok.', { p1: c.fx.needGold });
-    return { label: fillP(c.label, s) + (c.need ? ` · ${skillName(c.need.skill)} ${c.need.at}` : ''), value: i, primary: i === 0 && open, disabled: !open, tip };
+    return { label: fillP(c.label, s) + costTime(c.fx.hours) + (c.need ? ` · ${skillName(c.need.skill)} ${c.need.at}` : ''), value: i, primary: i === 0 && open, disabled: !open, tip };
   });
   const idx = await choice(Tt(step.title), `${echo ? `<p class="muted"><i>${Tt(echo)}</i></p>` : ''}<p>${fillP(step.arrive, s)}</p>`, opts,
     { locked: true, sub: Tt('{p1} · {p2}/{p3}. durak', { p1: Tt(S.title), p2: n, p3: of }) });
   if (idx == null) return;
   const r = resolveSagaStep(g, id, idx); if (!r) return;
-  if (r.hours) {
-    const was = g.player.waiting; g.player.waiting = true;
-    g.player.safeUntil = Math.max(g.player.safeUntil || 0, g.day * 24 + g.hour + r.hours + 1);
-    try { ctx.sim.advance(r.hours); } finally { g.player.waiting = was; }
-  }
+  if (r.hours) await passage(ctx,'saga',r.hours);
   const next = !r.last ? g.settlements[sagaState(g)[id].place] : null;
   const tail = r.last ? `<p class="sk-saga-end">${Tt('Destan bitti. Bu yolu bundan sonra senin adınla anlatacaklar.')}</p>`
     : next ? `<p class="muted">${Tt('Sıradaki durak: {p1}', { p1: next.name })}</p>` : '';

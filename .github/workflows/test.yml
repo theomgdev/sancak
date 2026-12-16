@@ -32,6 +32,8 @@ jobs:
           for f in tools/*.js tools/*.mjs; do node --check "$f"; done
       - name: Unit and drawing regressions
         run: npm test
+      - name: Walk the campaign clock across midnights and saves
+        run: npm run test:time
       - name: Seeded economy and checkpoint simulation
         env:
           QA_DAYS: ${{ github.event_name == 'schedule' && '36' || '8' }}
@@ -59,6 +61,8 @@ jobs:
         run: python tools/offline_update.py
       - name: Marriage, family milestones, birth and town rest
         run: python tools/household.py
+      - name: Activity clocks, double input and repeatable illustrations
+        run: python tools/hours.py
       - name: Transfer a campaign between Chromium, Firefox and WebKit
         run: python tools/archive.py chromium firefox webkit
       - name: Check the ten title scenes, motion preferences and menu teardown

@@ -19,7 +19,7 @@ import { BIOMES } from '../world/worldgen.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { renderShield, renderBanner, bannerColors, BANNER_OPTIONS } from '../gfx/heraldry.js';
 import { TIER_RENOWN } from '../sim/player.js';
-import { partyPower, troopCount } from '../sim/game.js';
+import { partyPower, troopCount, DAYS_PER_YEAR, DAYS_PER_SEASON, START_YEAR } from '../sim/game.js';
 
 // ------------------------------------------------------------------------------------------------
 // lazy ui.js
@@ -54,8 +54,8 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 export const SEASON_NAMES = ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'];
 export function dateParts(day) {
   const d = Math.floor(day || 0);
-  const inYear = ((d % 84) + 84) % 84;
-  return { season: Math.floor(inYear / 21), year: 1084 + Math.floor(d / 84), dos: (inYear % 21) + 1 };
+  const inYear = ((d % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+  return { season: Math.floor(inYear / DAYS_PER_SEASON), year: START_YEAR + Math.floor(d / DAYS_PER_YEAR), dos: (inYear % DAYS_PER_SEASON) + 1 };
 }
 export function fmtDate(day, short = false) {
   const p = dateParts(day);
@@ -116,7 +116,7 @@ export function heroAge(g, h) {
   if (!h) return 0;
   if (typeof h.birthDay !== 'number') return h.age || 0;
   const end = h.alive === false && typeof h.deathDay === 'number' ? h.deathDay : g.day;
-  return Math.max(0, (end - h.birthDay) / 84);
+  return Math.max(0, (end - h.birthDay) / DAYS_PER_YEAR);
 }
 export function kingdomPower(ctx, k) {
   try { if (ctx?.sim?.kingdomPower) return ctx.sim.kingdomPower(k); } catch (e) { /* fall through */ }

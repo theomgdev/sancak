@@ -1,3 +1,4 @@
+import {HOURS} from '../src/sim/time.js';
 // node tools/wiki.mjs [wiki checkout]. No network, clock or campaign mutations.
 import {readFileSync,writeFileSync,existsSync,readdirSync,mkdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -72,11 +73,24 @@ const qty=list=>list.map(x=>(x.n??x.rate)+' × '+GOODS[x.good].name).join(', ');
 const skill=id=>SKILL_INDEX[id].name;
 add('Takvim','Takvim, kültürler ve inanç',
   'Bir yıl '+DAYS_PER_YEAR+' gün. Bayramın başlangıcı kendi mevsiminin günüdür. Her şehirde ayrıca haftalık pazar kurulur.\n\n'+
+  '## Sefer saati\n\n'+
+  'Bir eyleme karar vermeden menüde geçirdiğin süre seferden düşmez. Atla yalnızca geçiş çizimini kapatır. Gece yarısını aşarsan ücret, pazar, iyileşme ve görev süreleri de yeni güne geçer. Yoldaşlar yürüyerek, görevlerini yaparak ve katıldıkları savaşlarla gelişir.\n\n'+
+  table(['İş','Sefer süresi'],Object.entries({
+    barber:'Berber',bath:'Hamam',bench:'Sıcak taş',heal:'Şifahane',book:'Kitap',feast:'Bayram',penance:'Kefaret',
+    refine:'Ocak',melt:'Eritme',forge:'Dövme',armour:'Zırh',drill:'Talim',explore:'İnceleme',shrine:'Kısa mola',
+    battle:'Meydan savaşı',raid:'Köy baskını',song:'Türkü',room:'Han odası ve köy molası',rest:'Tam gün dinlenme',
+    prayer:'Dua',offering:'Adak',council:'Divan',audience:'Beylere ziyafet',net:'Dalyan',favour:'İyilik',
+    dice:'Zar',highTable:'Yüksek masa',wall:'İnce duvar',round:'İkram',banquet:'Şölen',house:'Gece gezisi',
+    field:'Tarla',rustle:'Ağıl',night:'Gece işi',company:'Geceye eşlik',beg:'Dilenme',kin:'Aileye yardım'
+  }).map(([id,name])=>{
+    const h=HOURS[id];if(!h)throw Error('Unknown activity '+id);
+    return [name,h<1?h*60+' dakika':h+' saat'];
+  }))+'\n\nYaralılar iyileşene kadar kalırsan gece yarısında durumları yeniden değerlendirilir. En çok '+HOURS.recovery/24+' gün kalırsın. Turnuva tur sayısına, deniz seferi rotaya ve havaya, köprü onarımı günün saatine bağlıdır.\n\n'+
   values(CULTURES).map(c=>{
     const f=FAITHS[c.id];
     return '## '+c.name+' · '+f.name+'\n\n'+f.creed+'\n\n'+f.temple+' · '+f.priest+' · '+SAGAS[c.id].title+'\n\n'+
       table(['Bayram','Mevsim','Gün','Süre','Gelenek'],f.festivals.map(v=>[v.name,({spring:'Bahar',summer:'Yaz',autumn:'Güz',winter:'Kış'})[v.season],v.day,v.len,v.line]));
-  }).join('\n\n'),['data/cultures','sim/faith','data/sagas']);
+  }).join('\n\n'),['data/cultures','sim/faith','sim/time','data/sagas']);
 add('Pazar','Pazar cetveli ve imalat',
  'Taban fiyat altın, ağırlık birim başına kg. Arz, talep, mevsim ve pazarlık satış sonucunu değiştirir. Son sözü alışveriş ekranındaki miktar ve toplam söyler.\n\n'+
  table(['Mal','Taban','Kg','Gıda değeri','Tanım'],values(GOODS).map(i=>[i.name,i.basePrice,i.weight,i.foodValue,i.desc]))+

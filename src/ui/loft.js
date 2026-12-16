@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 // Screens for the rooms above the inn: the house's mistress, the quiet table, the thin wall.
 import { t as Tt, locale } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
@@ -52,6 +53,7 @@ export async function hostessTalk(ctx, s) {
       if (res.fight) lines.push('<p class="neg">Gece yarısı bir kavga çıktı; şehir bekçileri araya girdi. Kasabanın ileri gelenleri bunu duydu; adın biraz lekelendi.</p>');
       if (res.sick) lines.push(Tt('<p class="neg">{p1} adam halsiz döndü; birkaç gün sırt üstü yatacaklar.</p>', { p1: res.sick }));
       if (res.robbed) lines.push(Tt('<p class="neg">Biri kesesini unuttu, biri de seninkinden {p1} altın çaldırdı.</p>', { p1: fmt(res.robbed) }));
+      await passage(ctx,'house');
       await choice('Gece', lines.join('') + Tt('<p class="muted">{p1} altın. Moral birkaç gün yüksek.</p>', { p1: fmt(res.cost) }), [{ label: 'Yeni gün', primary: true }], { cls: 'sk-enc' });
       ctx.refresh(); continue;
     }
@@ -73,6 +75,7 @@ async function favor(ctx, s, fav, title, portrait) {
     label: o.cost ? Tt('{p1} ({p2} altın)', { p1: Tt(o.label), p2: o.cost }) : o.check ? Tt('{p1} (aşağı yukarı %{p2})', { p1: Tt(o.label), p2: Math.round(favorOdds(g, o.check) * 100) }) : Tt(o.label),
     value: o.id, disabled: (o.cost && g.player.gold < o.cost) || (o.men && men < o.men), tip: Tt(o.tip),
   }));
+  for (const o of opts) o.label+=costTime(HOURS.favour);
   opts.push({ label: 'Bu benim işim değil', value: 'no', tip: 'Ayıplamaz, ama bir dahaki sefere sana daha az anlatır.' });
   const v = await choice(Tt(f.title), `<p><i>“${Tt(f.text)}”</i></p>`, opts, { portrait: portrait(), cls: 'sk-enc' });
   if (!v || v === 'no') return;
@@ -81,6 +84,7 @@ async function favor(ctx, s, fav, title, portrait) {
   if (out.renown) addRenown(g, out.renown);
   if (out.crime) toast(Tt('Bu şehirde adın suçluya çıktı (+{p1}).', { p1: out.crime }), 'war');
   giveSkillXp(g, v === 'talk' ? 'charm' : v === 'threat' ? 'roguery' : v === 'heal' ? 'medicine' : 'leadership', 25);
+  await passage(ctx,'favour');
   const extras = [];
   if (out.gold > 0) extras.push(Tt('+{p1} altın', { p1: out.gold }));
   if (out.renown) extras.push(Tt('Ün +{p1}', { p1: out.renown }));
@@ -95,7 +99,7 @@ export async function highTable(ctx, s) {
   const hr = highRoller(g, s);
   const stakes = HIGH_STAKES.filter(x => g.player.gold >= x);
   const v = await choice('Yüksek masa', Tt('<p>Mumların ışığında kemik zarlar, yeşil bir çuha, kimsenin yüksek sesle konuşmadığı bir masa. Karşında bir {p1} oturuyor: {p2}. Parmaklarında yüzükler, gözlerinde sabır.</p><p class="muted">Herkes üç zar atar. Kendi zarını görüp karar verirsin: bahsi ikiye katla, gör ya da yarısını bırakıp çekil. Zarını değiştirmek de bir yol; ama bu masadakiler her hileyi görmüştür.</p><p class="muted">Masanın âdeti: gecede üç el oynanır, ev kazananın payından onda birini alır, beraberlikte kese masayı kuranda kalır.</p>', { p1: Tt(hr.kind), p2: hr.name }),
-    [...stakes.map(x => ({ label: Tt('{p1} altınlık masaya otur', { p1: fmt(x) }), value: x })), { label: 'Kalk', value: 0 }], { cls: 'sk-enc' });
+    [...stakes.map(x => ({ label: Tt('{p1} altınlık masaya otur', { p1: fmt(x) })+costTime(HOURS.highTable), value: x })), { label: 'Kalk', value: 0 }], { cls: 'sk-enc' });
   if (!v) return;
   let seed = hash(hashStr(s.id), g.hour, (g.player.loftHands = (g.player.loftHands || 0) + 1));
   const hand = dealHand(g, s, v, seed);
@@ -114,12 +118,14 @@ export async function highTable(ctx, s) {
       if (c.caught) {
         const out = caughtCheating(g, s, hand);
         addTrait(g, 'honor', -3);
+        await passage(ctx,'highTable');
         await choice('Yüksek masa', Tt('<p>Avucun masaya inerken {p1} bileğini yakalıyor. Yüklü zar çuhanın üstüne yuvarlanıyor; masada bıçaklar çekiliyor.</p><p class="neg">{p2} altın gitti, birkaç da yumruk yedin. Bir hafta bu masaya oturamazsın; şehirde adın suçluya çıktı.</p>', { p1: hr.name, p2: fmt(out.lost) }), [{ label: 'Merdivenlerden in', primary: true }], { cls: 'sk-enc' });
         ctx.refresh(); return;
       }
       continue;
     }
     const out = settleHand(g, s, hand, r);
+    await passage(ctx,'highTable');
     ctx.audio?.sfx?.('coins');
     const res = out.result === 'fold' ? Tt('<p>Zarlarını kapatıp çekiliyorsun. {p1} omuz silkiyor.</p><p class="neg">−{p2} altın.</p>', { p1: hr.name, p2: fmt(-out.delta) })
       : out.result === 'theyFold' ? Tt('<p>Bahsi ikiye katlıyorsun. {p1} bir an sana bakıyor, sonra zarlarını kapatıyor.</p><p class="pos">+{p2} altın. Zarlarını görmedi bile. Evin payı: {p3}.</p>', { p1: hr.name, p2: fmt(out.delta), p3: fmt(out.share) })
@@ -141,7 +147,7 @@ export async function thinWall(ctx, s) {
   else if (out.kind === 'secret') html = Tt('<p>Duvarın öbür yanında iki adam fısıldaşıyor. Biri bir isim söylüyor: {p1}. Sonra {p2} hakkında anlatıyor. {p3}</p><p class="pos">Bir sır öğrendin. {p4} ile konuşurken kullanabilirsin.</p>', { p1: out.lord.name, p2: Tt(SECRETS[out.secret].name), p3: Tt(SECRETS[out.secret].blurb), p4: out.lord.name });
   else if (out.kind === 'trade') html = `<p>${Tt(WALL_TRADE[out.line], { p1: out.town.name })}</p><p class="muted">${Tt('{p1} haritana işaretlendi.', { p1: out.town.name })}</p>`;
   else html = `<p>${Tt(WALL_NOTHING[out.line])}</p>`;
-  if (out.kind !== 'again') giveSkillXp(g, 'roguery', 8);
+  if (out.kind !== 'again') { giveSkillXp(g, 'roguery', 8); await passage(ctx,'wall'); }
   await choice('İnce duvar', html, [{ label: 'Devam', primary: true }], { cls: 'sk-enc' });
   ctx.refresh();
 }

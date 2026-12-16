@@ -1,3 +1,4 @@
+import { present } from './presence.js';
 import { t as Tt } from '../i18n/index.js';
 import { t as T, locale } from '../i18n/index.js';
 // Everything the player can do: creation, money, trade, recruiting, troops, skills, clan progress.
@@ -17,7 +18,7 @@ import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
 import { ITEMS, shopStock, horseStock } from '../data/items.js';
 import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
-import { SKILL_INDEX, SKILL_IDS, xpForLevel, levelForXp, learningLimit, learningRate, characterLevelFromXp, sumPerkEffects } from '../data/skills.js';
+import { SKILL_INDEX, SKILL_IDS, xpForLevel, levelForXp, learningLimit, learningRate, characterLevelXp, characterLevelFromXp, sumPerkEffects } from '../data/skills.js';
 import { WANDERERS, fill } from '../data/flavor.js';
 import { makeGenes } from '../gfx/portrait.js';
 import { makeName } from '../data/cultures.js';
@@ -90,7 +91,7 @@ export function roleHolder(g, role) {
   const cid = pl?.roles?.[role];
   if (cid && (pl.companions || []).includes(cid)) {
     const c = g.heroes?.[cid];
-    if (c && c.alive && (c.hp ?? 100) >= 20 && !c.prisonerOf && !c.governorOf && !c.caravan) return c;
+    if (present(g,c) && (c.hp ?? 100) >= 20) return c;
   }
   return h;
 }
@@ -99,16 +100,37 @@ export function roleSkill(g, role, skill) {
 }
 
 // ---------------- skills -----------------
+export function heroExperience(h) {
+  const base = h.companionOf && !h.isPlayer && !h.practiceBase ? characterLevelXp(h.level || 1) : 0;
+  return base + (h.xp || 0);
+}
 export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
-  const h = g.heroes[heroId]; if (!h || !h.skillXp) return;
+  const h = g.heroes[heroId]; if (!h || h.alive === false || !h.skillXp || !(amount > 0) || !Number.isFinite(amount)) return;
   const sk = SKILL_INDEX[skill]; if (!sk) return;
-  const attr = h.attrs[sk.attr] || 1, focus = h.focus?.[skill] || 0;
+  const attr = h.attrs?.[sk.attr] || 1, focus = h.focus?.[skill] || 0;
   const rate = learningRate(attr, focus, h.skills[skill]);
-  h.skillXp[skill] = (h.skillXp[skill] || 0) + amount * rate;
+  const companion = !h.isPlayer && h.companionOf && g.player.companions.includes(h.id);
+  if (companion && !h.practiceBase) {
+    // Older recruits began at level eight with zero character XP. Retain any
+    // XP earned since recruitment and migrate only once, not on each level.
+    h.xp = heroExperience(h);
+    h.practiceBase = true;
+  }
+  h.skillXp[skill] = Math.max(h.skillXp[skill] || 0, xpForLevel(h.skills[skill] || 0)) + amount * rate;
   const nl = Math.min(levelForXp(h.skillXp[skill]), 300);
   if (nl > h.skills[skill]) {
     const old = h.skills[skill]; h.skills[skill] = nl;
     h.xp = (h.xp || 0) + (nl - old) * 40;
+    if (companion) {
+      const lv = characterLevelFromXp(h.xp);
+      if (lv > h.level) {
+        h.unspentFocus = (h.unspentFocus || 0) + lv - h.level;
+        h.unspentAttr = (h.unspentAttr || 0) + Math.floor(lv/3) - Math.floor(h.level/3);
+        h.level = lv;
+        g.notify(Tt('{p1} seviye atladı. Yeni seviyesi {p2}.', {p1:h.name, p2:lv}), 'good', {type:'hero',id:h.id});
+      }
+      recomputePower(g,h);
+    }
     if (h.isPlayer) {
       if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(Tt('{p1} becerin {p2} oldu. Yeni bir yetenek seçebilirsin.', { p1: sk.name, p2: nl }), 'good', { type: 'character' });
       const lv = characterLevelFromXp(h.xp);
@@ -126,6 +148,22 @@ export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
 export function perkEffects(g, heroId = g?.player?.heroId) {
   const h = heroId ? g?.heroes?.[heroId] : null;
   return h?.perks?.length ? sumPerkEffects(h.perks) : {};
+}
+
+// Count only participating companions. Capture the roster before wounds
+// are applied. A huge allied army cannot multiply this indefinitely.
+export function battlePractice(g, effort) {
+  if (!(effort > 0)) return;
+  for (const id of new Set(g.player.companions)) {
+    const h = g.heroes[id];
+    if (!present(g,h) || h.hp <= 20 || !h.skills) continue;
+    const skills = ['oneHanded','twoHanded','polearm','bow','crossbow','throwing'];
+    const practiced = skills.reduce((a,b)=>(h.skills[b]||0)>(h.skills[a]||0)?b:a);
+    const amount = Math.min(120,effort * .55);
+    giveSkillXp(g, practiced, amount, id);
+    giveSkillXp(g, h.equip?.horse?'riding':'athletics', amount*.45, id);
+    giveSkillXp(g, 'tactics', amount*.25, id);
+  }
 }
 
 // ---------------- economy -----------------
@@ -329,7 +367,7 @@ export function wanderersIn(g, s) {
     h.skillXp = Object.fromEntries(SKILL_IDS.map(k => [k, xpForLevel(h.skills[k])]));
     h.focus = Object.fromEntries(SKILL_IDS.map(k => [k, (w.skills || {})[k] ? 3 : 0]));
     h.attrs = { might: 3, aim: 3, grit: 3, cunning: 3, heart: 3, mind: 3 };
-    h.equip = {}; h.level = 8; h.xp = 0; h.perks = [];
+    h.equip = {}; h.level = 8; h.xp = characterLevelXp(8); h.practiceBase = true; h.perks = [];
     h.story = fill(w.text, { name: h.name, hometown: makeName(rng, culture, false) + (culture === 'steppe' ? 'kent' : 'burg') });
     h.hireLine = w.hire; h.hireCost = 300 + Object.values(w.skills || {}).reduce((a, b) => a + b, 0) * 4;
     h.location = s.id;
@@ -492,7 +530,7 @@ export function playerDaily(g, sim) {
   for (const t of p.troops) { const k = Math.min(t.wounded, Math.ceil(t.wounded * (0.12 + med / 800) * healPerk * (isPitched(g) ? CAMP_HEAL : 1) * healMul(g) * herbs + (p.inSettlement ? 1 : 0))); t.wounded -= k; healed += k; }
   if (healed) giveSkillXp(g, 'medicine', healed * 3, surgeon.id);
   h.hp = Math.min(100, h.hp + (6 + med / 25 + (p.inSettlement ? 6 : 0)) * healPerk);
-  for (const cid of pl.companions) { const c = g.heroes[cid]; if (c) c.hp = Math.min(100, c.hp + 7 * healPerk); }
+  for (const cid of pl.companions) { const c = g.heroes[cid]; if (present(g,c)) c.hp = Math.min(100, (c.hp ?? 100) + 7 * healPerk); }
   // training xp for troops (leadership & perks)
   const lead = h.skills.leadership || 0;
   const xpMul = 1 + Math.max(0, ef.xpGain || 0);
@@ -510,8 +548,6 @@ export function playerDaily(g, sim) {
   if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
   // quests expiring
   for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
-  // companions' xp
-  for (const cid of pl.companions) { const c2 = g.heroes[cid]; if (c2) giveSkillXp(g, 'athletics', 4, cid); }
 }
 export function findNotable(g, nid) {
   for (const s of Object.values(g.settlements)) for (const n of s.notables) if (n.id === nid) return n;
@@ -621,7 +657,7 @@ export function makePlayerFamily(g, h, clan, rng, picks = []) {
   const kids = [h, ...sibs].sort((a, b) => a.birthDay - b.birthDay).map(x => x.id);
   fa.children = kids.slice(); mo.children = kids.slice();
   const bury = (x, daysAgo, cause) => { x.alive = false; x.deathDay = g.day - daysAgo; x.deathCause = cause; };
-  if (foundling) { const d = g.age(h) * 84 + rng.int(0, 60); bury(fa, d, 'Akıbeti bilinmiyor'); bury(mo, d, 'Akıbeti bilinmiyor'); }
+  if (foundling) { const d = g.age(h) * DAYS_PER_YEAR + rng.int(0, 60); bury(fa, d, 'Akıbeti bilinmiyor'); bury(mo, d, 'Akıbeti bilinmiyor'); }
   else if (lost) { const d = rng.int(40, 160); bury(fa, d, 'Eşkıya baskınında öldürüldü'); bury(mo, d, 'Eşkıya baskınında öldürüldü'); }
   else if (exiled) { if (rng.chance(0.5)) bury(fa, rng.int(200, 900), 'Hastalıktan öldü'); }
   else if (rng.chance(0.45)) bury(fa, rng.int(150, 1200), rng.pick(['Hastalıktan öldü', 'Bir seferden dönmedi', 'Kış ateşinden öldü']));

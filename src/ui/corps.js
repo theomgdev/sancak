@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 import { RNG, hash } from '../core/rng.js';
 import { locale, tx } from '../i18n/index.js';
 import { CORPS_TREES, TROOPS } from '../data/troops.js';
@@ -83,8 +84,8 @@ export function corpsPage(ctx, root, refresh) {
     note(t('Bölüğündeki sağlam 1. kademe acemiler · ', 'Healthy tier-one recruits in party · ') + m.available))),
     el('div.df-row', {}, enrol(1), max > 1 ? enrol(Math.min(max, 5)) : null,
       el('button.sk-btn.small', { disabled: !free || trained || !m.trainees || gold < m.cost,
-        onclick: () => trainCorps(g) && refresh() }, trained ? t('Bugünkü talim bitti', 'Drilled today')
-        : !m.trainees ? t('Talime katılacak er yok', 'No troops to drill') : t('Talim', 'Drill') + ' · +' + m.xp + ' XP · ' + money(m.cost))),
+        onclick: async () => { if (trainCorps(g)) { await passage(ctx,'drill'); refresh(); } } }, trained ? t('Bugünkü talim bitti', 'Drilled today')
+        : !m.trainees ? t('Talime katılacak er yok', 'No troops to drill') : t('Talim', 'Drill') + ' · +' + m.xp + ' XP · ' + money(m.cost)+costTime(HOURS.drill))),
     note(t('Günde bir talim. Yaralılar, son kademedekiler ve terfiye hazır erler katılmaz.',
       'Drill once per day. Wounded, fully trained and promotion-ready troops sit out.')));
   const tree = CORPS_TREES[c.school], party = playerParty(g);

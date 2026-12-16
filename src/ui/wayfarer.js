@@ -1,3 +1,4 @@
+import { passage, costTime } from './rest.js';
 // Meeting the small folk of the road (sim/wayfarers.js): one card, three or four answers, and what came of it.
 import { t as Tt } from '../i18n/index.js';
 import { choice, toast } from './ui.js';
@@ -60,7 +61,7 @@ export async function openWayfarer(ctx, q, forced) {
   const room = partyLimit(g, ctx.sim).total - troopCount(p);
   const opts = wayfarerOptions(g, q, p, { food, room, medicine: me.skills?.medicine || 0, herbs: inv.herbs || 0, wood: (inv.hardwood || 0) + (inv.charcoal || 0) });
   const sort = sortOf(q);
-  const list = opts.map(o => ({ label: o.label, value: o.value, tip: o.tip, disabled: o.disabled, danger: o.danger }));
+  const list = opts.map(o => ({ label: o.label+costTime(o.fx?.hours), value: o.value, tip: o.tip, disabled: o.disabled, danger: o.danger }));
   if (sort !== 'wolves') list.push({ label: Tt('Selam verip geç'), value: 'leave' });
   const sub = sort === 'wolves' ? Tt(g.isNight ? 'Gece, ağaçların arasında' : 'Karlı bir öğleden sonra') : Tt('Yolda');
   const v = await choice(wayfarerName(q), opts.text || '', list, { portrait: wayfarerArt(sort), cls: 'sk-enc sk-wayfarer', locked: forced && sort === 'wolves', sub });
@@ -72,6 +73,7 @@ export async function openWayfarer(ctx, q, forced) {
   if (o.fx.slay || o.fx.scare || sort === 'wolves') { if (rest) g.removeParty(q); }
   else if (v === 'rob' || v === 'toll' || v === 'search' || v === 'hand' || v === 'carry' || v === 'hide' || (sort === 'wounded' && v === 'tend')) { if (rest) g.removeParty(q); }
   else q.met = g.day; // they remember you greeted them; clicking them again does nothing new
+  if(o.fx.hours) await passage(ctx,({feast:'feast',bless:'penance',tend:'heal',carry:'heal',legend:'explore'})[v] || 'road',o.fx.hours);
   await choice(wayfarerName(q), `<p>${o.after}</p>`, [{ label: Tt('Yola devam'), primary: true }], { portrait: wayfarerArt(sort), cls: 'sk-enc sk-wayfarer' });
   ctx.markSettlementsDirty && ctx.markSettlementsDirty();
   ctx.refresh && ctx.refresh();
@@ -84,10 +86,7 @@ function applyRoadFx(ctx, q, fx, rng) {
   if (fx.morale) (g.player.cheer ||= []).push({ label: Tt('Yolda: {p1}', { p1: wayfarerName(q).toLocaleLowerCase('tr') }), v: fx.morale * 2, until: g.day + 3 });
   if (fx.renown) addRenown(g, fx.renown);
   if (fx.skill) giveSkillXp(g, fx.skill[0], fx.skill[1]);
-  if (fx.hours) { // the road takes its hours: the world goes on while you stand there, you do not
-    const was = g.player.waiting; g.player.waiting = true; g.player.safeUntil = Math.max(g.player.safeUntil || 0, g.day * 24 + g.hour + fx.hours + 1);
-    try { ctx.sim.advance(fx.hours); } finally { g.player.waiting = was; }
-  }
+
   if (fx.food) { let left = fx.food; for (const id of [...FOOD_IDS].sort((a, b) => GOODS[a].basePrice - GOODS[b].basePrice)) while (left > 0 && (inv[id] || 0) > 0) { inv[id]--; left -= GOODS[id].foodValue || 1; if (!inv[id]) delete inv[id]; } }
   if (fx.burn) { const id = ['charcoal', 'hardwood'].find(k => inv[k] > 0); if (id) { inv[id]--; if (!inv[id]) delete inv[id]; } }
   if (fx.goods) for (const [id, n] of Object.entries(fx.goods)) if (n > 0 && GOODS[id]) inv[id] = (inv[id] || 0) + n;

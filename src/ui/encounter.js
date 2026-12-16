@@ -1,3 +1,6 @@
+import { passage } from './rest.js';
+import { battlePractice } from '../sim/player.js';
+import { present } from '../sim/presence.js';
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { t as Tt, tx as TXe } from '../i18n/index.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
@@ -275,7 +278,7 @@ export function playerSide(ctx) {
   for (const [k, v] of Object.entries(ef)) if (k.startsWith('battlePowerCls:')) clsPower[k.slice(15)] = v;
   const surgeon = roleHolder(g, 'surgeon') || h;
   const woundRateBonus = Math.min(0.18, (surgeon?.skills?.medicine || 0) / 1200);
-  const heroes = [h, ...g.player.companions.map(id => g.heroes[id]).filter(x => x && x.alive && x.hp > 20)].map(x => ({ id: x.id, name: x.name, power: x.power, hp: x.hp }));
+  const heroes = [h, ...g.player.companions.map(id => g.heroes[id]).filter(x => present(g,x) && x.hp > 20)].map(x => ({ id: x.id, name: x.name, power: x.power, hp: x.hp }));
   return {
     name: playerClan(g).name, color: playerClan(g).color || '#7a1f1f', isPlayer: true,
     leader: { name: h.name, tactics: h.skills.tactics, leadership: h.skills.leadership },
@@ -322,7 +325,8 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
           ctx.audio.music('map', playerHero(g).culture);
           ctx.audio.ambience?.(ctx.inTown ? 'town' : 'map');
           const side = attacker === 'player' ? 'attacker' : 'defender';
-          await aftermath(ctx, q, result, side, extra);
+          const captured = await aftermath(ctx, q, result, side, extra);
+          if (!captured && !extra.siege && !extra.temporary) await passage(ctx,'battle');
           res(result);
         },
       });
@@ -352,10 +356,11 @@ async function aftermath(ctx, q, result, side, extra) {
   const enemyTotals = result.totals?.[enemySide] || {};
   shareCasualties([q, ...(extra.enemyAllies || []).map(id => g.parties[id]).filter(Boolean)], result, enemySide);
   q.disorganized = 6; q.lastBattle = g.day;
+  const xpHero = Math.round((enemyTotals.killed || 0) * 4 + (enemyTotals.wounded || 0) * 2);
+  battlePractice(g, xpHero);
   // hero wounds
   for (const [id, w] of Object.entries(result.heroWounds || {})) { const x = g.heroes[id]; if (x && (x.isPlayer || x.companionOf)) x.hp = Math.max(1, x.hp - w); }
   g.player.stats.battles++;
-  const xpHero = Math.round((enemyTotals.killed || 0) * 4 + (enemyTotals.wounded || 0) * 2);
   giveSkillXp(g, 'tactics', xpHero * 0.8); giveSkillXp(g, 'leadership', xpHero * 0.5);
   giveSkillXp(g, h.equip?.horse ? 'riding' : 'athletics', xpHero * 0.4);
   const wskill = ['oneHanded', 'twoHanded', 'polearm', 'bow', 'crossbow', 'throwing'].sort((a, b) => (h.skills[b] || 0) - (h.skills[a] || 0))[0]; giveSkillXp(g, wskill, xpHero * 0.9);
@@ -380,7 +385,11 @@ async function aftermath(ctx, q, result, side, extra) {
     g.player.recentLosses = (g.player.recentLosses || 0) + 1;
     if (g.player.escort) ctx.caravanLost && ctx.caravanLost('beaten');
     if (healthyCount(p) <= 0 || result.winner) {
-      if (healthyCount(p) <= 0) return playerCaptured(ctx, q);
+      if (healthyCount(p) <= 0) {
+        if (extra.temporary || extra.siege) g.removeParty(q);
+        await playerCaptured(ctx, q);
+        return true;
+      }
       await choice('Geri çekildin', Tt('<p>Meydanı terk ettin. {p1} adamın toprağa düştü, {p2} yaralı var.</p>', { p1: fmt(lost.killed), p2: fmt(lost.wounded) }), [{ label: 'Toparlan', primary: true }]);
       g.player.safeUntil = g.day * 24 + g.hour + 4;
       const ang = Math.atan2(p.y - q.y, p.x - q.x); ctx.sim.setDestination(p, p.x + Math.cos(ang) * 10, p.y + Math.sin(ang) * 10, { type: 'point' });
@@ -463,13 +472,16 @@ export async function playerCaptured(ctx, q, opts = {}) {
   g.player.prisonerHeroes = [];
   await choice('Esir düştün', opts.text ? Tt('{p1}<p>Kesendeki {p2} altın gitti. {p3} gün sonra bir fırsatını bulup kaçtın.</p>', { p1: opts.text, p2: fmt(goldLost), p3: days }) : Tt('<p>{p1} seni yere serdi. Adamların dağıldı ya da zincire vuruldu. Kesendeki {p2} altın gitti.</p><p>{p3} gün boyunca bir arabanın arkasında sürüklendin. Sonunda bir gece, nöbetçi uyuklarken iplerini kemirip kaçtın.</p>', { p1: partyName(g, q), p2: fmt(goldLost), p3: days }), [{ label: 'Yeniden başla', primary: true }]);
   if (scattered) toast(Tt('Seninle yürüyen {p1} göçmen baskında dağıldı; kimi köylerine döndü, kimi yollarda kayboldu.', { p1: scattered }), 'war');
-  for (let i = 0; i < days; i++) ctx.sim.advance(24);
+  p.target=null; p.path=null; p.besieging=null;
+  g.player.waiting=false; g.player.waitUntil=0;
+  await passage(ctx,'captivity',days*24,{save:false});
+  if(!h.alive) return;
   const near = g.settlementsNear(p.x, p.y, 200, ['town', 'castle']).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   if (near) { const spot = g.findDrySpot(near.x, near.y, 3, 12, capRng); p.x = spot.x; p.y = spot.y; }
   h.hp = 30; p.morale = 40; p.path = null; p.target = null;
   g.player.safeUntil = g.day * 24 + g.hour + 12;
   ctx.map.focus(p.x, p.y, true);
-  ctx.refresh();
+  ctx.refresh(); ctx.save?.();
 }
 export const openPlayerCaptured = playerCaptured;
 

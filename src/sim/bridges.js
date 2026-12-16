@@ -44,7 +44,7 @@ export function bridgeDay(g, rng) {
   const out = { fell: null, rebuilt: [] };
   for (const s of Object.values(g.settlements || {})) {
     if (s.bridgeOut != null && s.bridgeOut <= g.day) {
-      delete s.bridgeOut; delete s.bridgeCause; s.bridgeFixed = g.day;
+      delete s.bridgeOut; delete s.bridgeCause; delete s.bridgeCommission; s.bridgeFixed = g.day;
       out.rebuilt.push(s);
       g.notifyFrom?.(s.x, s.y, Tt('{p1} köprüsü yeniden ayağa kalktı; ustalar son kalası da çaktı.', { p1: s.name }), 'info', { type: 'settlement', id: s.id });
     }
@@ -75,14 +75,15 @@ export function bridgeDay(g, rng) {
 
 // what the player can do about a fallen bridge at its town or castle
 export function repairOffer(g, s) {
-  if (!isBridgeOut(g, s)) return null;
+  if (!isBridgeOut(g, s) || s.bridgeCommission===g.day) return null;
   const br = bridgeOf(g, s); if (!br) return null;
   return { br, cost: repairCost(br), days: s.bridgeOut - g.day, canPay: (g.player?.gold || 0) >= repairCost(br) };
 }
-export function repairBridge(g, s) {
+export function repairBridge(g, s, overnight=false) {
   const o = repairOffer(g, s); if (!o || !o.canPay) return null;
   g.player.gold -= o.cost;
-  delete s.bridgeOut; delete s.bridgeCause; s.bridgeFixed = g.day;
+  if (overnight && g.hour >= 2) { s.bridgeOut = g.day + 1; s.bridgeCommission = g.day; }
+  else { delete s.bridgeOut; delete s.bridgeCause; s.bridgeFixed = g.day; }
   s.bridgePatron = g.player.clan;
   (g.player.bridges ||= []).includes(s.id) || g.player.bridges.push(s.id);
   s.prosperity = Math.round((s.prosperity || 1000) + 20);

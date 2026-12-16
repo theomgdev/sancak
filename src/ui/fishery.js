@@ -1,3 +1,4 @@
+import { passage, HOURS, costTime } from './rest.js';
 import { locale, t } from '../i18n/index.js';
 import { el, fmt } from './ui.js';
 import { GOODS } from '../data/goods.js';
@@ -35,7 +36,11 @@ function shoal(n) {
   return cv;
 }
 
-function waters(g,town,a,act) {
+function waters(ctx,town,a,act) {
+  const g=ctx.g;
+  const cast=mode=>act(async()=>{
+    if(castNet(g,town,mode))await passage(ctx,'net');
+  });
   const card=el('article.df-card',{},el('h3',{},town.harbour.island.name,' · ',L('Dalyan','Fishery')),
     el('div.df-row',{},shoal(a.stock),el('b',{},a.stock+'/'+SHOAL)),
     el('p.df-note',{},L('Altın renkli altı balık damızlık. Sürü yarının altındayken günde bir, yoksa iki balık yenilenir.',
@@ -47,8 +52,8 @@ function waters(g,town,a,act) {
     :L('Günde bir ağ. Her üç seçici av +1 itibar. Sürüyü yarının altına indiren geniş ağ −1 itibar.',
         'One cast a day. Every third selective catch earns 1 standing. A wide net leaving less than half stock costs 1.');
   card.append(el('div.df-row',{},
-    el('button.sk-btn.small',{disabled:!a.light,onclick:act(()=>castNet(g,town,'light'))},L('Seçici ağ','Selective net'),' +'+a.light),
-    el('button.sk-btn.small',{disabled:!a.haul,onclick:act(()=>castNet(g,town,'haul'))},L('Geniş ağ','Wide net'),' +'+a.haul)),
+    el('button.sk-btn.small',{disabled:!a.light,onclick:cast('light')},L('Seçici ağ','Selective net'),' +'+a.light+costTime(HOURS.net)),
+    el('button.sk-btn.small',{disabled:!a.haul,onclick:cast('haul')},L('Geniş ağ','Wide net'),' +'+a.haul+costTime(HOURS.net))),
     el('p.df-note',{},note),el('h3',{},L('Tuzla','Salt pans')),
     el('div.df-row',{},el('b',{},goods('salt',a.salt)),
       el('button.sk-btn.small',{disabled:a.saltLimit<1,onclick:act(()=>buySalt(g,town,1))},L('Al · ','Buy · '),gold(a.price)),
@@ -97,7 +102,7 @@ export function fisheryPanel(ctx,root,refresh,town) {
   const g=ctx.g, a=fishery(g,town);
   if(!a) return;
   const inv=g.player.inventory.goods;
-  const act=fn=>()=>{fn();refresh();};
+  const act=fn=>async()=>{await fn();refresh();};
   const rank=a.rep>=10?L('İskele emini','Harbour veteran'):a.rep>=3?L('Tanıdık yelken','Familiar sail'):L('Yeni yelken','New sail');
   root.append(el('div.df-row',{},el('strong.gold',{},town.name,' · ',rank),
     el('span',{},L('İtibar ','Standing '),a.rep+'/50'),el('span',{},goods('fish',inv.fish||0),' · ',goods('salt',inv.salt||0))));
@@ -111,5 +116,5 @@ export function fisheryPanel(ctx,root,refresh,town) {
     el('p.df-note',{},L('24 balıkta geniş ağ bir fazla alır. 10 itibarda aileler daha büyük sipariş verir. Düzenli seferler navlun ücretini artırır.',
       'Land 24 fish to widen your net by one. At 10 standing, families order larger lots. Repeat deliveries raise freight fees.')),
     el('p',{},L('Brüt hasılat ','Gross receipts '),gold(a.receipts)));
-  root.append(log,el('div.df-grid',{},a.where==='island'?waters(g,town,a,act):null,bills(ctx,town,a,act)));
+  root.append(log,el('div.df-grid',{},a.where==='island'?waters(ctx,town,a,act):null,bills(ctx,town,a,act)));
 }

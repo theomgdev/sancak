@@ -1,82 +1,98 @@
 import { el, panel } from './ui.js';
 import { LANG } from '../i18n/index.js';
-import { brush, TAU } from '../gfx/folio.js';
+import { HOURS, spendTime } from '../sim/time.js';
+import { paintHours } from '../gfx/hours.js';
+export { HOURS };
 
-// Resolve once, synchronously. Neither animation frame rate, skipping nor a
-// background tab can change the cost or leave a saved player stuck waiting.
-export function stay(ctx, hours, heal = false) {
-  const {g,sim}=ctx, pl=g.player, party=g.parties[pl.partyId];
-  const start=g.day*24+g.hour, elapsed=()=>g.day*24+g.hour-start;
-  let interrupt=null;
-  const waiting=pl.waiting;
-  g._staying=true;
-  pl.waiting=true;
-  try {
-    for(let t=0;t<hours;t+=2) {
-      if (heal && t%24===0 && !party.troops.some(x=>x.wounded>0)) break;
-      const step=Math.min(2,hours-t);
-      pl.safeUntil=g.day*24+g.hour+step+1;
-      interrupt=sim.advance(step);
-      if(interrupt || !g.heroes[pl.heroId]?.alive || (heal && pl.familyMoments?.length)) break;
-    }
-  } finally { pl.waiting=waiting; delete g._staying; }
-  return {start, hours:elapsed(), interrupt};
+const labels={
+  room:['Handa bir gece','At the inn'], rest:['Mola','Rest'], recovery:['Nekahet','Convalescence'],
+  bath:['Hamam','Bathhouse'], bench:['Sıcak taş','The heated stone'], barber:['Berber','Barber'],
+  book:['Kütüphane','Library'], heal:['Şifahane','Infirmary'], feast:['Bayram','Festival'],
+  penance:['Kefaret','Penance'], shrine:['Mola','Respite'], song:['Ozanın türküsü','A minstrel’s song'],
+  refine:['Ocak','Furnace'], melt:['Eritme','Smelting'], forge:['Örs başında','At the anvil'],
+  armour:['Zırh tezgâhı','Armour bench'], drill:['Bölük talimi','Company drill'],
+  prayer:['Dua','Prayer'], offering:['Adak','Offering'], council:['Divan','Council'],
+  audience:['Beylere ziyafet','Feast of lords'], net:['Dalyan','Fishery'], favour:['Bir iyilik','A favour'],
+  bridge:['Köprü onarımı','Bridge repairs'],
+  dice:['Zar masası','Dice'], highTable:['Yüksek masa','High table'], wall:['İnce duvar','Thin wall'],
+  round:['Bir tur','A round'], banquet:['Şölen','Banquet'], house:['Fenerler sönerken','Lanterns at dusk'],
+  field:['Hasat','Fieldwork'], rustle:['Sürü peşinde','After the herd'], night:['Gece işi','Night work'],
+  company:['Handa akşam','Evening at the inn'], beg:['Sadaka','Alms'], kin:['Aileye yardım','Helping the family'],
+  saga:['Destan','Saga'], tale:['Yoldaş hikâyesi','Companion’s tale'], road:['Yol molası','By the roadside'],
+  fish:['Balık vakti','Fishing'], hunt:['İz peşinde','On the trail'], explore:['Keşif','Exploration'],
+  battle:['Meydan dağılıyor','After the battle'], captivity:['Esaret','Captivity'], raid:['Baskın','Raid'],
+  siege:['Kuşatma','Siege'], build:['Kuşatma kampı','Siege camp'], tourney:['Er meydanı','Tournament']
+};
+const en=LANG==='en';
+export const duration=h=> {
+  const mins=Math.round(h*60);
+  const whole=Math.floor(mins/60), rest=mins%60;
+  if(!rest)return whole+(en?' h':' sa');
+  return (whole?whole+(en?' h ':' sa '):'')+rest+(en?' min':' dk');
+};
+export const costTime=h=>h ? ' · '+duration(h) : '';
+export function clock(h) {
+  const m=Math.floor(h*60+1e-7);
+  return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 }
 
-const clock = h => String(Math.floor(h)%24).padStart(2,'0')+':'+String(Math.floor(h*60)%60).padStart(2,'0');
-export function restDial(place,start,hours) {
+export const stay=(ctx,hours,heal=false)=>spendTime(ctx,hours,{heal});
+
+// One receipt per action. No live simulation runs in the animation loop.
+// Effects with their own aftermath may postpone the save until it is resolved.
+export async function passage(ctx,kind,hours=HOURS[kind],opts={}) {
+  if (!hours || !ctx.sim?.advance) return null;
+  const receipt=spendTime(ctx,hours,opts);
+  if (opts.paid) receipt.gold-=opts.paid;
+  const {g}=ctx;
+  if (g.heroes[g.player.heroId]?.alive===false) return receipt;
+  if (!receipt.interrupt && opts.save!==false) ctx.save?.();
+  if (receipt.hours>0 && typeof document!=='undefined') {
+    const place=opts.place || ctx.inTown?.s?.name;
+    const title=labels[kind][+en]+(place?' · '+place:'');
+    await restDial(title,receipt,kind);
+  }
+  ctx.inTown?.refreshTime?.();
+  ctx.refresh?.();
+  if (receipt.interrupt && !opts.handle) ctx.handleInterrupt?.(receipt.interrupt);
+  return receipt;
+}
+
+export function restDial(title,{start,hours,gold,healed},kind) {
   return new Promise(resolve=>{
-    let frame;
-    const p=panel(place,{cls:'sk-rest',onClose:()=>{cancelAnimationFrame(frame);resolve();}});
+    let frame,timer;
+    const p=panel(title,{cls:'sk-rest',onClose:()=>{
+      cancelAnimationFrame(frame);clearTimeout(timer);resolve();
+    }});
+    p.root.dataset.activity=kind;
     const cv=el('canvas',{width:960,height:320,'aria-hidden':'true'});
     const label=el('strong.gold');
-    p.body.append(cv,label,el('button.sk-btn.small',{onclick:p.close},LANG==='en'?'Skip':'Atla'));
+    const details=el('div.sk-rest__detail');
+    const end=start+hours;
+    const changes=[clock(start)+' → '+clock(end)];
+    const days=Math.floor((end+1e-9)/24)-Math.floor(start/24);
+    if(days)changes.push('+'+days+(en?(days>1?' days':' day'):' gün'));
+    if(gold)changes.push((gold>0?'+':'')+gold+(en?' gold':' altın'));
+    if(healed>0)changes.push('+'+healed+(en?' recovered':' iyileşen'));
+    details.textContent=changes.join('  ·  ');
+    p.body.append(cv,el('button.sk-btn.small',{onclick:p.close},en?'Skip':'Atla'),label,details);
     const c=cv.getContext('2d');
     if(!c) return p.close();
     c.scale(2,2);
-    const {grad,glow,dot,line,box,star,poly}=brush(c);
     const origin=performance.now(), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ms=hours>=12?1650:hours>=2?1120:800;
+    let last=-Infinity;
     function paint(now) {
-      const u=reduced ? 1 : Math.min(1,Math.max(0,(now-origin)/1650));
-      const hour=start+hours*(u*u*(3-2*u)), a=(hour%24-12)*TAU/24;
-      const light=Math.max(0,Math.min(1,.5+.78*Math.cos(a)));
-      box(grad(0,140,'#0a1926','#304452','#ce7243'),0,0,480,160);
-      for(let i=1;i<60;i++) star(i*127%480,i*33%105,i%3*.6,'#ffffe9ac');
-      c.globalAlpha=light;
-      box(grad(0,140,'#387285','#fadfa8','#ed9d55'),0,0,480,160);c.globalAlpha=1;
-      for(const d of [-1,1]) {
-        const x=240+d*186*Math.sin(a),y=119-d*79*Math.cos(a);
-        glow(x,y,60,d>0?'#ffb73e':'#cee5ff',.62);
-        dot(d>0?'#ffedbc':'#d4e5e9',x,y,d>0?17:13);
-        if(d<0)dot('#233847',x+5,y-3,11);
-      }
-      for(let j=0;j<3;j++)for(let i=-1;i<15;i++){
-        const x=38*i,y=80+j*22+17*Math.sin(i*37+j);
-        poly(['#41495a99','#243340','#111e24'][j],x-55,160,x,y,x+65,160);
-      }
-      for(let i=0;i<17;i++){
-        const x=18*i+90,y=116+Math.sin(i*4)*5;
-        box('#1a252d',x,y,20,24);
-        poly('#312832',x-3,y,x+10,y-7,x+22,y);
-        box(i%3?'#bb8854':'#543d39',x+5,y+3,2,4);
-        box('#132029',x+11,y+2,3,5);
-      }
-      for(const x of [128,296,355]){
-        box('#15222a',x,91,6,48);box('#162832',x-2,96,10,3);
-        poly('#15222a',x-1,91,x+3,72,x+7,91);
-      }
-      dot('#18232b',240,119,38,25);line('#17232d',2,240,97,240,86);
-      star(240,87,3,'#edcb8c');
-      for(let i=0;i<9;i++)box('#cf9d61',210+i*7,119,2,5);
-      box('#101c23',0,134,480,26);
-      for(let i=0;i<25;i++) {
-        const x=20*i,h=10+Math.sin(i*42)*6;
-        line('#eac37c',1,x,159,x,159-h);
-        if(i%6===0)star(x,146-h,4,'#ffdb8d');
-      }
-      label.textContent=clock(start)+'  →  '+clock(hour)+'   ·   +'+Math.round(hour-start)+(LANG==='en'?' h':' sa');
+      if(now-last<30){frame=requestAnimationFrame(paint);return;}
+      last=now;
+      const u=reduced ? 1 : Math.min(1,Math.max(0,(now-origin)/ms));
+      const t=u*u*(3-2*u), hour=start+hours*t;
+      // For multi-day stays animate a representative day, avoiding a strobe.
+      const sky=hours>24 ? start+(hours%24 || 24)*t : hour;
+      paintHours(c,kind,sky,t);
+      label.textContent=clock(hour)+'  ·  +'+duration(hours);
       if(u<1) frame=requestAnimationFrame(paint);
-      else setTimeout(p.close,reduced?550:240);
+      else timer=setTimeout(p.close,reduced?650:270);
     }
     frame=requestAnimationFrame(paint);
   });

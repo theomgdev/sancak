@@ -96,3 +96,18 @@ test('a broken span is drawn with its gap, rubble and barricades, for every kind
     for (const v of broken.arrays.position) assert.ok(Number.isFinite(v), style + ' finite');
   }
 });
+
+test('the supervised bridge stays down until the builders finish, without a second payment',()=>{
+  const {g,s}=setup();
+  g.hour=16;
+  s.bridgeOut=g.day+12;
+  B.syncBridgesOut(g);
+  const gold=g.player.gold;
+  const order=B.repairBridge(g,s,true);
+  assert.ok(order && B.isBridgeOut(g,s));
+  assert.equal(B.repairBridge(g,s,true),null);
+  assert.equal(g.player.gold,gold-order.cost);
+  g.day++;g.hour=0;g.weatherAt=()=>'clear';
+  B.bridgeDay(g,g.simRng);
+  assert.ok(!B.isBridgeOut(g,s) && !g.world.bridgesOut.has(s.id));
+});

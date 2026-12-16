@@ -1,3 +1,5 @@
+import { HOURS } from './time.js';
+import { present } from './presence.js';
 // Ways to get by: field work, begging, theft from villages, night work in towns, the thugs who wait
 // for a fat purse in a dark lane. Plain numbers and outcomes; screens live in ui/livelihood.js.
 // Every risky act rolls once: a skill check that a sharp companion helps, a fair chance of failing,
@@ -12,7 +14,7 @@ export const isDay = g => g.hour >= 6 && g.hour < 18;
 
 // the companions riding with you, the sharpest first
 export function companionsWithYou(g) {
-  return (g.player.companions || []).map(id => g.heroes[id]).filter(h => h && h.alive && (h.hp ?? 100) > 25);
+  return (g.player.companions || []).map(id => g.heroes[id]).filter(h => present(g,h) && (h.hp ?? 100) > 25);
 }
 // best skill in the band for a job: your own, or a companion's at nine tenths (they do it, you answer for it)
 export function bandSkill(g, skill) {
@@ -46,7 +48,7 @@ export function fieldWork(g, s) {
   const harvest = g.season === 'autumn' ? 1.6 : g.season === 'winter' ? 0.5 : 1;
   const gold = Math.round((rng.int(4, 9) + hands * 0.6) * harvest);
   notablesShift(s, 1);
-  return { gold, hands, hours: 8, lowly: (g.clans[g.player.clan]?.renown || 0) > 150 };
+  return { gold, hands, hours: HOURS.field, lowly: (g.clans[g.player.clan]?.renown || 0) > 150 };
 }
 // begging: only when the purse is really empty; a little bread money and a little shame
 export function canBeg(g) { return g.player.gold < 30; }

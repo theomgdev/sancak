@@ -66,3 +66,17 @@ The bot opens a guild and inn, tries round-trip trades and island visits when av
 Install all three Playwright engines for the transfer check with `python -m playwright install chromium firefox webkit`. The standalone flag and native prompt are simulated. Also test a real Home Screen launch on iOS before relying on platform-specific behavior.
 
 Pull requests and pushes to main run the suite, deployment stamp check, short campaign and isolated browser journeys. On CI, `SANCAK_QA_ATLAS=1` selects the in-game atlas for storage, ledger and crossing tests to limit software rendering overhead. The scene checks still use the default map and exercise the Canvas battle fallback. Leave the variable unset locally to test the default map throughout. The weekly run increases the campaign seeds and days. Manual runs and failures retain browser evidence for seven days. A successful CI job does not replace the desktop visual review.
+
+## Campaign time
+
+Run `npm run test:time` to exercise quarter-hour movement, hourly food, daily
+listeners, age and save continuity. Override `QA_DAYS` and `QA_SEEDS` for
+longer campaigns. A full year uses 84 days. The audit varies action durations
+without buying the services themselves.
+
+Run `python tools/hours.py` for real barber, bath and recovery controls,
+cancellation, double input, reduced motion and replayable frames. The contact
+sheet is under `test-results/hours/`. Add service costs to `src/sim/time.js`,
+use `passage` once after success, and keep animations independent of the
+simulation clock. Ship journeys and continuous movement have separate live
+drivers. Check the generated Wiki calendar with `node tools/wiki.mjs`.

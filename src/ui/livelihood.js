@@ -1,3 +1,4 @@
+import { HOURS, costTime } from './rest.js';
 // "Bread money": the honest and the less honest ways to fill a purse in a village or a town,
 // and the knives that wait in dark lanes. Numbers live in sim/livelihood.js.
 import { t as Tt } from '../i18n/index.js';
@@ -18,7 +19,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   const opts = [];
   const night = isNight(g), day = isDay(g);
   if (s.kind === 'village') {
-    opts.push({ label: 'Tarlada çalış (yarım gün)', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
+    opts.push({ label: 'Tarlada çalış', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
       tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
     const rustled = g.player.rustled?.[s.id] === g.day;
     for (const what of [...herdsOf(s), 'grain']) {
@@ -42,6 +43,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   const kin = youngKin(g);
   if (kin.length && g.player.gold < 100) opts.push({ label: Tt('{p1} dilensin', { p1: kin[0].name }), value: 'kin', tip: 'Birkaç kuruş getirir, ama çocuk sana küser ve dersinden geri kalır. Hanedanın adı da zarar görür.' });
   if (!opts.length) return choice('Ekmek parası', '<p>Burada şu saatte yapılacak bir iş yok.</p>', [{ label: 'Tamam', primary: true }]);
+  for(const o of opts) o.label=Tt(o.label)+costTime(HOURS[o.value.split(':')[0]]);
   opts.push({ label: 'Vazgeç', value: 'x' });
   const lead = night ? '<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>' : '<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>';
   const crime = crimeIn(g, s);
@@ -50,7 +52,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
 
   if (v === 'field') {
     const r = fieldWork(g, s); if (!r || r.tired) return;
-    await wait(r.hours);
+    await wait(r.hours,false,'field');
     g.player.gold += r.gold; giveSkillXp(g, 'athletics', 20);
     if (r.lowly) addRenown(g, -1);
     await choice('Tarla', Tt('<p>Güneş tepeye çıkana dek orak salladınız.{p1} Akşamüstü köyün kâhyası {p2} altını avucuna sayıyor.</p>{p3}', { p1: r.hands ? (' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1: r.hands })) : '', p2: fmt(r.gold), p3: r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : '' }), [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
@@ -58,7 +60,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     const what = v.slice(7);
     const r = rustle(g, s, what); if (!r || r.tired) return;
     giveSkillXp(g, 'roguery', 40);
-    await wait(3);
+    await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     if (r.ok) {
       addTrait(g, 'honor', -2); await companionsJudge(ctx, 'theft');
       await choice('Gece', Tt('<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. {p1} {p2} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>', { p1: r.n, p2: GOODS[what]?.name?.toLowerCase() || what }), [{ label: 'Sessizce uzaklaş', primary: true }]);
@@ -74,7 +76,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     }
   } else if (v.startsWith('night:')) {
     const job = v.slice(6), r = nightJob(g, s, job); if (!r || r.tired) return;
-    giveSkillXp(g, 'roguery', 60); await wait(2);
+    giveSkillXp(g, 'roguery', 60); await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     if (r.ok) {
       addTrait(g, 'honor', -3); addTrait(g, 'mercy', job === 'waylay' ? -2 : 0); await companionsJudge(ctx, 'robbery');
       const helpers = companionsWithYou(g).filter(c => (c.skills?.roguery || 0) > 40);
@@ -88,18 +90,18 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     }
   } else if (v === 'company') {
     const r = sellCompany(g, s); if (!r || r.tired) return;
-    await wait(4);
+    await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     addTrait(g, 'honor', -3); if (r.seen) addRenown(g, -3);
     await companionsJudge(ctx, 'company');
     await choice('Gece', Tt('<p>Meyhanenin arka odasında, mumun ışığında bir pazarlık. Kapı kapanır.</p><p class="muted">…</p><p>Şafak sökerken sokağa çıkıyorsun. {p1}</p>{p2}', { p1: r.robbed ? Tt('Adam keseni hafifletip sıvışmış; elinde kalan {p1} altın.', { p1: fmt(r.gold) }) : Tt('Avucunda {p1} altın.', { p1: fmt(r.gold) }), p2: r.seen ? '<p class="neg">Biri seni tanıdı. Bu hikâye çarşıda dolaşacak.</p>' : '' }), [{ label: 'Kimseye bir şey söyleme', primary: true }]);
   } else if (v === 'beg') {
     const r = beg(g, s); if (!r) return;
-    await wait(6);
+    await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     g.player.gold += r.gold; if (r.shame) { addRenown(g, -1); }
     await choice('Dilenmek', Tt('<p>Kapıların önünde avuç açtın. Kimisi başını çevirdi, kimisi bir kuruş attı. Akşama {p1} altın.</p>{p2}', { p1: fmt(r.gold), p2: r.shame ? '<p class="muted">Seni tanıyanlar oldu. Ün kolay kazanılmaz, kolay kaybedilir.</p>' : '' }), [{ label: 'Ekmek alınır', primary: true }]);
   } else if (v === 'kin') {
     const r = sendKinToBeg(g, s, kin[0]);
-    await wait(6);
+    await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     g.player.gold += r.gold; addTrait(g, 'honor', -2); addRenown(g, -1);
     await choice('Dilenmek', Tt('<p>{p1} akşama {p2} altınla döndü. Gözlerini senden kaçırıyor; o gün ders yerine kapı önlerinde geçti.</p><p class="muted">{p3} sana biraz küstü. Hanedanının adı da biraz zarar gördü.</p>', { p1: r.name, p2: fmt(r.gold), p3: r.name }), [{ label: 'Bir daha olmayacak', primary: true }]);
   }
