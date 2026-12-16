@@ -1,3 +1,4 @@
+import { offlineStatus } from './offline.js';
 import { el, panel, toast } from './ui.js';
 import { LANG, locale } from '../i18n/index.js';
 import { serialize, campaignSnapshot, listCampaigns } from '../sim/save.js';
@@ -53,7 +54,7 @@ export function openArchive({ game, campaigns, onImport }) {
     el('div', {}, el('h3', {}, t('Sefer yedekleri','Campaign backups')),
       note(t('Kayıtlar bu tarayıcıda kalır. Uzun bir aradan, cihaz değişiminden veya kurulumdan önce bir nüsha indir.',
         'Saves stay in this browser. Download a copy before a long break, a device change or installation.'))));
-  p.body.append(lead);
+  p.body.append(lead, offlineStatus());
   if (game || campaigns.length) {
     const output = el('div.sk-archive__actions', {role:'status'});
     const select = game ? null : el('select.sk-select', { 'aria-label':t('Sefer','Campaign'), onchange:prepare },

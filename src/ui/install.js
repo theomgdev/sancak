@@ -1,3 +1,4 @@
+import { offlineStatus } from './offline.js';
 import { el, panel } from './ui.js';
 import { LANG } from '../i18n/index.js';
 const t = (tr,en) => LANG === 'en' ? en : tr;
@@ -64,7 +65,7 @@ export function installLink(backup) {
     }
     p.body.append(el('div.sk-archive__lead', {}, el('img', {src:'./icons/seal-192.png',alt:''}),
       el('div', {}, el('h3', {}, t('Tek dokunuşla sefere dön','Return with one tap')),
-        el('p', {}, t('Kurulum isteğe bağlıdır. Oyunu açmak için internet gerekir.', 'Installation is optional. Opening the game requires an internet connection.')))),
+        offlineStatus())),
       el('div.sk-archive__card', {}, el('h3', {}, t('Önce seferini koru','Keep your campaign safe')),
         el('p', {}, t('Özellikle Safari’de uygulama ayrı bir kayıt alanı kullanabilir. Mevcut seferini indir. Uygulama boş açılırsa Yedekler’den dosyanı içe aktar.',
           'Especially in Safari, the app may use separate storage. Download your campaign first. If the app opens without it, import your file under Backups.')),

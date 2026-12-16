@@ -18,7 +18,7 @@ Sancak, Anadolu’dan esinlenen tek oyunculu bir ortaçağ rol yapma oyunu. Java
 
 ## Ana ekrana ekleme ve sefer yedekleri
 
-**Sancak’ı ekle** ile desteklenen cihazlarda oyunu ayrı bir pencereden açabilirsin. Kurulum isteğe bağlıdır. Açılışta internet gerekir. Özellikle Safari’de uygulama ile tarayıcı farklı kayıt alanları kullanabilir.
+**Sancak’ı ekle** ile desteklenen cihazlarda oyunu ayrı bir pencereden açabilirsin. Kurulum isteğe bağlıdır. İlk kez internete bağlıyken aç ve **Yedekler → Çevrimdışı oynamaya hazır** yazısını bekle. Sonradan açılan sahneler de saklanır. Çevrimdışıyken yerel yazı tipleri kullanılabilir. Güncelleme için tüm oyun pencerelerini kapatıp aç. Site verilerini silmek çevrimdışı kopyayı ve kayıtları kaldırır. Özellikle Safari’de uygulama ile tarayıcı farklı kayıt alanları kullanabilir.
 
 1. Kurulumdan veya uzun bir aradan önce **Yedekler** → **.sancak indir** ile seferini sakla. Oyundayken **Ayarlar** → **Yedekler** o anki ilerlemeyi indirir.
 2. Dosyanın kaydedildiğini kontrol et. Cihaz değiştiriyorsan dosyayı yeni cihaza taşı.

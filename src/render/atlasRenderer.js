@@ -57,6 +57,8 @@ export class AtlasRenderer {
   // ---------------------------------------------------------------- tiles
   _initWorkers() {
     this.workers = [];
+    // Some engines bypass the service worker for imports inside a module worker.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     try {
       const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
       const abortWorkers = () => {
@@ -77,12 +79,15 @@ export class AtlasRenderer {
       for (let i = 0; i < n; i++) {
         const w = new Worker(new URL('./atlasWorker.js', import.meta.url), { type: 'module' });
         w.onmessage = (e) => this._onTile(e.data);
-        w.onerror = abortWorkers;
+        w.onerror = event => {
+          abortWorkers(); // requeue every outstanding tile for the main thread
+          if (!event.error && /import|load|network/i.test(event.message)) event.preventDefault();
+        };
         w.postMessage({ type: 'init', seed: this.world.seed });
         w.busy = 0;
         this.workers.push(w);
       }
-    } catch (e) { this.workers = []; }
+    } catch (e) { for (const w of this.workers) w.terminate(); this.workers = []; }
   }
   _onTile(m) {
     this.pending.delete(m.key);

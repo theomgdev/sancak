@@ -18,7 +18,7 @@ Press **B** to open the house ledger. Promote a veteran to companion, establish 
 
 ## Installation and campaign backups
 
-**Add Sancak** lets you launch the game in a separate window on supported devices. Installation is optional. Opening the game requires internet access. Safari and the installed app in particular may use separate storage.
+**Add Sancak** lets you launch the game in a separate window on supported devices. Installation is optional. Open online once and check **Backups → Ready to play offline**. The entire game is cached, including lazy scenes. Fonts may fall back to local typefaces. Updates take effect after all game windows close. Clearing site data removes the offline copy and saves. Safari and the installed app in particular may use separate storage.
 
 1. Before installing or taking a long break, use **Backups** → **Download .sancak**. During play, **Settings** → **Backups** exports your live progress.
 2. Check that the download finished. If changing devices, transfer the file yourself.
