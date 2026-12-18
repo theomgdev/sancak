@@ -1,3 +1,5 @@
+import { drawArmor, drawWeapon } from './forgeArt.js';
+export { drawArmor, drawWeapon };
 import { passage, HOURS, costTime } from './rest.js';
 import { present } from '../sim/presence.js';
 // Sancak — the forge. Three benches: the furnace (charcoal, smelting, refining), the melting pot
@@ -39,134 +41,15 @@ function spend(g, heroId, n) { const st = smithState(g); st.stam[heroId] = Math.
 // Register crafted items so the rest of the game (inventory, equipment, trade) can see them.
 export function registerCrafted(g) { for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; }
 
-// ------------------------------------------------------------------ weapon drawing
-const METAL_LOOK = {
-  wrought_iron: ['#6b6a66', '#9b988f', '#3a3936'], steel: ['#8d969b', '#d4dbde', '#4a5156'],
-  fine_steel: ['#9fb0bc', '#eef6fb', '#526472'], hare_steel: ['#8e9aa3', '#f4f8fa', '#3b4650'],
-};
-export function drawWeapon(canvas, parts) {
-  const P = {}; for (const id of Object.values(parts)) { const p = CRAFT_PART_INDEX[id]; if (p) P[p.slot] = p; }
-  const x = canvas.getContext('2d'); const W = canvas.width, H = canvas.height;
-  x.clearRect(0, 0, W, H);
-  // floor glow
-  const gl = x.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, W * 0.6); gl.addColorStop(0, 'rgba(255,140,60,.16)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H);
-  const main = P.blade || P.head; if (!main && !P.grip) { x.fillStyle = 'rgba(233,223,198,.35)'; x.font = '16px "EB Garamond", serif'; x.textAlign = 'center'; x.fillText(Tt('Örs boş'), W / 2, H / 2); return; }
-  // layout in cm → px. Whole weapon length:
-  const gripLen = P.grip ? P.grip.stats.reach : 12;
-  const bladeLen = P.blade ? P.blade.stats.reach : 0;
-  const headLen = P.head ? Math.max(18, P.head.stats.reach + 14) : 0;
-  const total = gripLen + bladeLen + headLen + 14;
-  const sc = (H - 30) / Math.max(total, 70);
-  const cx = W / 2; let y = H - 15; // draw from pommel up
-  const metal = m => METAL_LOOK[m] || METAL_LOOK.wrought_iron;
-  // pommel
-  if (P.pommel) {
-    const [b, hi, lo] = metal(P.pommel.material); const r = P.pommel.id.includes('wheel') || P.pommel.id.includes('disk') ? 7 : 6;
-    x.fillStyle = b; x.beginPath();
-    if (P.pommel.id.includes('faceted')) { x.moveTo(cx, y - r * 2); x.lineTo(cx + r, y - r); x.lineTo(cx, y); x.lineTo(cx - r, y - r); x.closePath(); }
-    else if (P.pommel.id.includes('pear')) x.ellipse(cx, y - r, r * 0.8, r * 1.15, 0, 0, Math.PI * 2);
-    else x.arc(cx, y - r, r * (P.pommel.id.includes('wheel') || P.pommel.id.includes('disk') ? 1.25 : 1), 0, Math.PI * 2);
-    x.fill(); x.strokeStyle = lo; x.lineWidth = 1.2; x.stroke(); x.fillStyle = hi; x.beginPath(); x.arc(cx - 2, y - r - 2, 1.6, 0, Math.PI * 2); x.fill();
-    y -= r * 2;
-  }
-  // grip / haft
-  const gl2 = gripLen * sc, haft = P.grip?.haft;
-  const gw = haft ? 5 : 7;
-  const wood = x.createLinearGradient(cx - gw, 0, cx + gw, 0); wood.addColorStop(0, '#3b2414'); wood.addColorStop(.5, '#7a5230'); wood.addColorStop(1, '#2c1a0e');
-  x.fillStyle = wood; x.fillRect(cx - gw / 2, y - gl2, gw, gl2);
-  if (!haft) { x.strokeStyle = 'rgba(20,10,4,.75)'; x.lineWidth = 1; for (let t = y - gl2 + 3; t < y; t += 4) { x.beginPath(); x.moveTo(cx - gw / 2, t); x.lineTo(cx + gw / 2, t + 2.5); x.stroke(); } }
-  else { x.strokeStyle = 'rgba(255,220,170,.12)'; x.beginPath(); x.moveTo(cx - 1, y); x.lineTo(cx - 1, y - gl2); x.stroke(); }
-  y -= gl2;
-  // guard
-  if (P.guard) {
-    const [b, hi, lo] = metal(P.guard.material); const k = P.guard.id;
-    const gwid = k.includes('basket') ? 26 : k.includes('disc') ? 18 : k.includes('shell') ? 22 : k.includes('curl') || k.includes('sbend') ? 30 : 32;
-    x.fillStyle = b; x.strokeStyle = lo; x.lineWidth = 1.2;
-    if (k.includes('shell')) { x.beginPath(); x.ellipse(cx, y - 1, gwid / 2, 7, 0, Math.PI, Math.PI * 2); x.closePath(); x.fill(); x.stroke(); }
-    else if (k.includes('disc')) { x.beginPath(); x.ellipse(cx, y - 2, gwid / 2, 4, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
-    else if (k.includes('curl') || k.includes('sbend')) { x.beginPath(); x.moveTo(cx - gwid / 2, y + 4); x.quadraticCurveTo(cx - gwid / 3, y - 6, cx, y - 3); x.quadraticCurveTo(cx + gwid / 3, y - 6, cx + gwid / 2, y + 4); x.lineWidth = 4; x.strokeStyle = b; x.stroke(); }
-    else if (k.includes('basket')) { x.beginPath(); x.moveTo(cx - gwid / 2, y - 3); x.quadraticCurveTo(cx - gwid / 2 - 4, y + 18, cx - gw / 2, y + 24); x.lineTo(cx + gw / 2, y + 24); x.quadraticCurveTo(cx + gwid / 2 + 4, y + 18, cx + gwid / 2, y - 3); x.closePath(); x.globalAlpha = .85; x.fill(); x.globalAlpha = 1; x.stroke(); }
-    else { x.fillRect(cx - gwid / 2, y - 5, gwid, 5); x.strokeRect(cx - gwid / 2, y - 5, gwid, 5); }
-    x.fillStyle = hi; x.fillRect(cx - gwid / 2 + 2, y - 4.5, gwid / 3, 1);
-    y -= 5;
-  }
-  // blade
-  if (P.blade) {
-    const [b, hi, lo] = metal(P.blade.material); const k = P.blade.id;
-    const L = bladeLen * sc; const w0 = k.includes('cleaver') ? 13 : k.includes('needle') ? 5 : k.includes('broad') ? 11 : k.includes('short') ? 8 : k.includes('long') ? 8 : 9;
-    x.save();
-    const grd = x.createLinearGradient(cx - w0, 0, cx + w0, 0); grd.addColorStop(0, lo); grd.addColorStop(.45, hi); grd.addColorStop(.55, b); grd.addColorStop(1, lo);
-    x.fillStyle = grd; x.beginPath();
-    if (k.includes('cleaver')) {
-      x.moveTo(cx - w0 / 2, y); x.lineTo(cx - w0 / 2, y - L); x.lineTo(cx + w0 / 2 + 3, y - L * 0.8); x.lineTo(cx + w0 / 2, y);
-    } else if (k.includes('curved') || k.includes('sickle') || k.includes('hooked')) {
-      const bend = k.includes('sickle') ? L * 0.22 : k.includes('hooked') ? L * 0.07 : L * 0.12;
-      x.moveTo(cx - w0 / 2, y); x.quadraticCurveTo(cx - w0 / 2 + bend * 0.2, y - L * 0.6, cx + bend, y - L);
-      x.quadraticCurveTo(cx + w0 / 2 + bend * 0.7, y - L * 0.55, cx + w0 / 2, y);
-    } else {
-      x.moveTo(cx - w0 / 2, y); x.lineTo(cx - w0 / 2 * 0.8, y - L * 0.86); x.lineTo(cx, y - L); x.lineTo(cx + w0 / 2 * 0.8, y - L * 0.86); x.lineTo(cx + w0 / 2, y);
-    }
-    x.closePath(); x.fill(); x.strokeStyle = lo; x.lineWidth = .8; x.stroke();
-    x.clip();
-    // fuller
-    if (!k.includes('curved') && !k.includes('sickle') && !k.includes('short')) { x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(cx - 1.2, y - L * 0.75, 2.4, L * 0.72); }
-    // hare steel ripples (watered pattern)
-    if (P.blade.material === 'hare_steel') {
-      x.globalAlpha = .35; x.strokeStyle = '#f8fbff'; x.lineWidth = .7;
-      for (let i = 0; i < 26; i++) { x.beginPath(); const yy = y - (i / 26) * L; for (let t = -w0; t <= w0; t += 1.5) x.lineTo(cx + t, yy + Math.sin(t * 0.9 + i * 1.7) * 2.2); x.stroke(); }
-      x.globalAlpha = 1;
-    }
-    // edge glint
-    x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(cx - w0 / 2 + 1, y - L * 0.8, 0.8, L * 0.7);
-    x.restore();
-  }
-  // head on a haft
-  if (P.head) {
-    const [b, hi, lo] = metal(P.head.material); const k = P.head.id;
-    const top = y - (P.grip?.pole ? 0 : 0);
-    x.fillStyle = b; x.strokeStyle = lo; x.lineWidth = 1.2;
-    const hy = top - 6; x.beginPath();
-    if (k.includes('bearded')) { x.moveTo(cx + 2, hy); x.lineTo(cx + 22, hy - 10); x.quadraticCurveTo(cx + 26, hy + 8, cx + 18, hy + 24); x.lineTo(cx + 2, hy + 10); }
-    else if (k.includes('broad_axe')) { x.moveTo(cx + 2, hy - 2); x.lineTo(cx + 26, hy - 16); x.quadraticCurveTo(cx + 34, hy + 6, cx + 26, hy + 26); x.lineTo(cx + 2, hy + 12); }
-    else if (k.includes('flanged')) { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; x.moveTo(cx, hy + 6); x.lineTo(cx + Math.cos(a) * 12, hy + 6 + Math.sin(a) * 9); } x.closePath(); x.lineWidth = 4; x.strokeStyle = b; x.stroke(); x.beginPath(); x.arc(cx, hy + 6, 6, 0, 7); }
-    else if (k.includes('star')) { x.arc(cx, hy + 4, 9, 0, 7); x.fill(); x.stroke(); x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; x.moveTo(cx + Math.cos(a) * 8, hy + 4 + Math.sin(a) * 8); x.lineTo(cx + Math.cos(a) * 15, hy + 4 + Math.sin(a) * 15); } x.lineWidth = 2.5; x.strokeStyle = lo; x.stroke(); x.beginPath(); }
-    else if (k.includes('leaf')) { x.moveTo(cx, hy - 30); x.quadraticCurveTo(cx + 9, hy - 12, cx + 2, hy + 6); x.lineTo(cx - 2, hy + 6); x.quadraticCurveTo(cx - 9, hy - 12, cx, hy - 30); }
-    else if (k.includes('bodkin')) { x.moveTo(cx, hy - 34); x.lineTo(cx + 4, hy - 4); x.lineTo(cx + 2, hy + 6); x.lineTo(cx - 2, hy + 6); x.lineTo(cx - 4, hy - 4); }
-    else if (k.includes('hammer')) { x.rect(cx - 12, hy - 2, 16, 11); x.moveTo(cx + 4, hy); x.lineTo(cx + 20, hy + 4); x.lineTo(cx + 4, hy + 8); }
-    else if (k.includes('raven')) { x.moveTo(cx - 8, hy - 1); x.lineTo(cx + 2, hy - 3); x.quadraticCurveTo(cx + 20, hy, cx + 32, hy + 12); x.quadraticCurveTo(cx + 16, hy + 6, cx + 2, hy + 8); x.lineTo(cx - 8, hy + 8); }
-    else if (k.includes('winged')) { x.moveTo(cx, hy - 30); x.quadraticCurveTo(cx + 8, hy - 12, cx + 2, hy + 2); x.lineTo(cx + 9, hy + 4); x.lineTo(cx + 9, hy + 7); x.lineTo(cx - 9, hy + 7); x.lineTo(cx - 9, hy + 4); x.lineTo(cx - 2, hy + 2); x.quadraticCurveTo(cx - 8, hy - 12, cx, hy - 30); }
-    else if (k.includes('moon')) { x.moveTo(cx + 2, hy - 16); x.quadraticCurveTo(cx + 44, hy + 6, cx + 2, hy + 30); x.quadraticCurveTo(cx + 22, hy + 7, cx + 2, hy - 16); }
-    else if (k.includes('glaive')) { x.moveTo(cx - 2, hy + 8); x.lineTo(cx - 2, hy - 30); x.quadraticCurveTo(cx + 18, hy - 22, cx + 12, hy + 4); x.lineTo(cx + 2, hy + 8); }
-    x.closePath(); x.fill(); x.stroke();
-    x.fillStyle = hi; x.globalAlpha = .55; x.fillRect(cx + 3, hy - 4, 2, 8); x.globalAlpha = 1;
-  }
-}
-
-// ------------------------------------------------------------------ armour drawing
-const LEATHER_LOOK = ['#6b4026', '#a9744a', '#3a2214'];
-export function drawArmor(canvas, pieceId, styleId, metalId) {
-  const x = canvas.getContext('2d'); const W = canvas.width, H = canvas.height;
-  x.clearRect(0, 0, W, H);
-  const gl = x.createRadialGradient(W / 2, H * 0.55, 10, W / 2, H * 0.55, W * 0.6); gl.addColorStop(0, 'rgba(255,140,60,.14)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H);
-  if (!pieceId || !styleId) return;
-  const [b, hi, lo] = styleId === 'leather' ? LEATHER_LOOK : (METAL_LOOK[metalId] || METAL_LOOK.wrought_iron);
-  const cx = W / 2, cy = H * 0.5;
-  x.save(); x.beginPath();
-  if (pieceId === 'head') { x.moveTo(cx - 52, cy + 30); x.quadraticCurveTo(cx - 58, cy - 70, cx, cy - 78); x.quadraticCurveTo(cx + 58, cy - 70, cx + 52, cy + 30); x.lineTo(cx + 30, cy + 34); x.lineTo(cx + 26, cy - 4); x.lineTo(cx - 26, cy - 4); x.lineTo(cx - 30, cy + 34); }
-  else if (pieceId === 'body') { x.moveTo(cx - 40, cy - 110); x.lineTo(cx - 88, cy - 86); x.lineTo(cx - 92, cy - 20); x.lineTo(cx - 64, cy - 14); x.lineTo(cx - 62, cy + 100); x.quadraticCurveTo(cx, cy + 116, cx + 62, cy + 100); x.lineTo(cx + 64, cy - 14); x.lineTo(cx + 92, cy - 20); x.lineTo(cx + 88, cy - 86); x.lineTo(cx + 40, cy - 110); x.quadraticCurveTo(cx, cy - 86, cx - 40, cy - 110); }
-  else if (pieceId === 'hands') { for (const sx of [-1, 1]) { const ox = cx + sx * 46; x.moveTo(ox - 22, cy + 60); x.lineTo(ox - 26, cy - 10); x.quadraticCurveTo(ox - 28, cy - 60, ox - 12, cy - 64); x.lineTo(ox + 18, cy - 60); x.quadraticCurveTo(ox + 30, cy - 30, ox + 22, cy + 60); x.closePath(); } }
-  else { for (const sx of [-1, 1]) { const ox = cx + sx * 30; x.moveTo(ox - 20, cy - 110); x.lineTo(ox + 20, cy - 110); x.lineTo(ox + 18, cy + 70); x.quadraticCurveTo(ox + sx * 36, cy + 96, ox + sx * 40, cy + 110); x.lineTo(ox - sx * 22, cy + 110); x.lineTo(ox - 18, cy + 70); x.closePath(); } }
-  const grd = x.createLinearGradient(cx - 90, 0, cx + 90, 0); grd.addColorStop(0, lo); grd.addColorStop(.4, hi); grd.addColorStop(.6, b); grd.addColorStop(1, lo);
-  x.fillStyle = grd; x.fill(); x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 2; x.stroke();
-  x.clip();
-  x.globalAlpha = .55; x.strokeStyle = lo; x.lineWidth = 1;
-  if (styleId === 'scale') { for (let yy = cy - 120; yy < cy + 120; yy += 9) for (let xx = cx - 100 + ((yy / 9) % 2) * 5; xx < cx + 100; xx += 10) { x.beginPath(); x.arc(xx, yy, 5.5, 0, Math.PI); x.stroke(); } }
-  else if (styleId === 'mail') { for (let yy = cy - 120; yy < cy + 120; yy += 4) for (let xx = cx - 100 + ((yy / 4) % 2) * 2; xx < cx + 100; xx += 4) { x.beginPath(); x.arc(xx, yy, 1.6, 0, Math.PI * 2); x.stroke(); } }
-  else if (styleId === 'lamellar') { for (let yy = cy - 120; yy < cy + 120; yy += 16) for (let xx = cx - 100; xx < cx + 100; xx += 7) { x.strokeRect(xx, yy, 6, 15); } x.strokeStyle = '#5b3a20'; for (let yy = cy - 120; yy < cy + 120; yy += 16) { x.beginPath(); x.moveTo(cx - 100, yy + 8); x.lineTo(cx + 100, yy + 8); x.stroke(); } }
-  else if (styleId === 'plate') { x.lineWidth = 2; for (let yy = cy - 90; yy < cy + 120; yy += 34) { x.beginPath(); x.moveTo(cx - 100, yy); x.quadraticCurveTo(cx, yy + 10, cx + 100, yy); x.stroke(); } x.fillStyle = '#fff'; x.globalAlpha = .18; x.fillRect(cx - 18, cy - 120, 10, 240); x.globalAlpha = .7; x.fillStyle = lo; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(cx - 70 + i * 17, cy - 60, 2, 0, 7); x.fill(); } }
-  else { x.setLineDash([4, 4]); x.strokeStyle = '#e3c48f'; for (let yy = cy - 100; yy < cy + 120; yy += 40) { x.beginPath(); x.moveTo(cx - 100, yy); x.lineTo(cx + 100, yy); x.stroke(); } x.setLineDash([]); }
-  if (metalId === 'hare_steel' && styleId !== 'leather') { x.globalAlpha = .3; x.strokeStyle = '#f8fbff'; for (let i = 0; i < 30; i++) { x.beginPath(); const yy = cy - 120 + i * 8; for (let t = -100; t <= 100; t += 3) x.lineTo(cx + t, yy + Math.sin(t * 0.07 + i * 1.7) * 3); x.stroke(); } }
-  x.restore();
+function previewCanvas(height) {
+  const cv = document.createElement('canvas');
+  const dpr = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+  cv.width = Math.round(240*dpr);
+  cv.height = Math.round(height*dpr);
+  cv.style.width = '240px';
+  cv.style.maxWidth = '100%';
+  cv.style.height = 'auto';
+  return cv;
 }
 
 // ------------------------------------------------------------------ the forge screen
@@ -303,7 +186,7 @@ export function openSmithy(ctx, s) {
   }
   function armorRight() {
     const col = el('div.sk-sm__col.sk-sm__preview');
-    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 300;
+    const cv = previewCanvas(300);
     const S = ARMOR_STYLES.find(x => x.id === arm.style);
     const metal = S?.metalMul ? arm.metal : null;
     drawArmor(cv, arm.piece, arm.style, metal || arm.metal);
@@ -348,7 +231,7 @@ export function openSmithy(ctx, s) {
   function right() {
     if (tabIndex === 3) return armorRight();
     const col = el('div.sk-sm__col.sk-sm__preview');
-    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 360;
+    const cv = previewCanvas(360);
     const ids = Object.fromEntries(Object.entries(sel).filter(([, v]) => v));
     drawWeapon(cv, ids);
     col.append(cv);

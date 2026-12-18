@@ -40,6 +40,10 @@
 .sk-sm__recipe { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .55rem .2rem; border-bottom: 1px solid rgba(233,223,198,.08); }
 .sk-sm__recipe .io { font-size: .88rem; color: var(--vellum-dim); }
 .sk-sm__slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-bottom: .8rem; }
+@media (max-width: 500px) {
+  .sk-sm__slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sk-sm__slot { overflow-wrap: anywhere; }
+}
 .sk-sm__slot { background: var(--ink-2); border: 1px solid var(--ink-4); color: var(--vellum); font: inherit; padding: .45rem .3rem; cursor: pointer; text-align: center; font-size: .86rem; }
 .sk-sm__slot.on { border-color: var(--gold-hi); color: var(--gold-hi); }
 .sk-sm__slot small { display: block; color: var(--vellum-dim); font-size: .74rem; min-height: 2.1em; }

@@ -166,8 +166,14 @@ export function harbourArt({ seed = 0, hour = 16, weather = 'clear', island = fa
   function fisher(x,y,k) {
     at(x,y,k,()=>{
       rect(-2,-6,1.4,6,ink);rect(1,-6,1.4,6,ink);
-      polygon(shade('#c64329'),-4,-4,-2,-12,2,-12,4,-4);
-      oval(0,-13,2.4,3,shade('#bc7b51'));oval(0,-15,2.8,1.5,shade('#e9c887'));
+      fill(gradient(0,-13,0,-3,shade('#e08a4b'),shade('#92332d'),ink),[-4,-3],[-2,-12],[2,-12],[4,-3]);
+      line(shade('#e5b876'),.8,[-2.6,-8],[2.7,-8]);
+      line(shade('#83322c'),1.7,[0,-11],[2,-7],[5,-9]);
+      oval(5,-9,.86,.95,shade('#df9f6c'));
+      fill(shade('#bc7b51'),[-2,-15],[2,-15],[3,-12],[1,-11],[-1,-11]);
+      oval(0,-15,2.8,1.5,shade('#e9c887'));
+      line(shade('#90503b'),.75,[-2,-14],[2,-14]);
+      oval(1.5,-13,.49,.47,ink);
     });
   }
   // A sheltered headland. Fishing huts replace the walled town at an island.

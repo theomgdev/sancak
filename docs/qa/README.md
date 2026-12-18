@@ -46,9 +46,40 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `python tools/readers.py` | Replay codex history, notices, tab order, clan and treasury in both languages |
 | `python tools/ledger.py` | Visit the ledger at three viewport sizes and compare a bilingual island crossing |
 | `python tools/ledger.py --legacy test-results/old.json` | Also supply a local pre-ledger serialized fixture for the English desktop pass |
+| `python tools/forgecheck.py` | Inspect the smithy, goods, shields and equipment at 1× and 2×. Use `--browser firefox` or `--browser webkit` for the other engines |
+| `python tools/proofs.py --all-cultures --motion --label current` | Paint a catalogue with the game renderers. Check weapon and boot connections, gait shadows, tournament framing and transforms |
+| `python tools/roomflight.py` | Audit the four edges of cached prop bitmaps, replay the first frame and check scene teardown in all room and culture combinations |
 | `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |
 
-For Python tools, install [Playwright as described in STAGES](../STAGES.md). Results stay in the ignored `test-results/` directory. Do not commit player saves. After changing scripts or styles run `node tools/stamp.mjs` and include both generated HTML references.
+For Python tools, install [Playwright as described in STAGES](../STAGES.md). Results stay in the ignored `test-results/` directory. Do not commit player saves. After changing scripts or styles run `node tools/stamp.mjs` and include both generated HTML references and `offline.js`.
+
+### Comparing artwork
+
+Install Pillow for the proof sheets (`python -m pip install pillow`). Before editing, run
+`python tools/proofs.py --label before --seed 25 --groups arena exchanges rooms`.
+Repeat with `--label after` using the same seed, browser and dimensions. Use the same
+`--all-cultures` setting both times. Compare the sheets in `test-results/proofs/`
+and open the individual PNGs at native scale. The cyan ring in an exchange marks
+the calculated impact. Rows depict aggressive, balanced, cautious and special moves.
+Columns show left win, clash and right win. The ring is only drawn by this tool.
+
+`review.json` ranks the largest nearly uniform rectangle per image. Its bounds are
+fractions of image width and height, ordered left, top, right, bottom. Check those
+areas first, especially where an object seems unfinished. Quiet skies and space
+left for text can also rank highly. The ranking never fails a test. Use
+`--motion` on a current checkout for the slower raster tests. An older revision
+without these painter exports needs an equivalent fixture.
+
+Use `python tools/roomflight.py --cycle --seeds 25 739` to check five seconds of
+continuous motion per scene at 60 simulation steps per second. Each row in
+`test-results/roomflight/` records a reproducible case, prop edge contacts in
+top, bottom, left, right order, mean frame difference, largest change and its frame.
+Check outliers visually, especially storms where flashes are intentional. Without
+`--cycle`, the three samples after the first are frames 37, 244 and 300.
+With `--cycle`, 24 different seeds cover all hours for each room and culture.
+Use `--width 390 --height 844 --reduced` for a small screen with reduced motion.
+These checks include pixel readbacks. Measure frame timing separately with
+`stages.py` on an otherwise idle GPU.
 
 ### Listening pass
 

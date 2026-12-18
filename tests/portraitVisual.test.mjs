@@ -16,7 +16,7 @@ test('creator previews stay chronological even at the 38–40 year boundary', ()
 // Record invalid arguments outside the renderer because it can catch drawing errors.
 const issues = [];
 function instrument(width, height) {
-  const canvas = { width, height, depth: 0, calls: 0, arcs: [] };
+  const canvas = { width, height, depth: 0, calls: 0, arcs: [], topCurves: [] };
   const grad = { addColorStop(pos) { if (!(pos >= 0 && pos <= 1)) issues.push('stop'); } };
   const context = new Proxy({
     canvas,
@@ -30,6 +30,7 @@ function instrument(width, height) {
       if (args.some(v => v == null || (typeof v === 'number' && !Number.isFinite(v)))) issues.push(key);
       if (key === 'ellipse' && (args[2] < 0 || args[3] < 0)) issues.push(key);
       if (key === 'ellipse' && args[3] > 10) canvas.arcs.push(args);
+      if (key === 'bezierCurveTo' && args[5] < 10) canvas.topCurves.push(args);
       if (key === 'arc' && args[2] < 0) issues.push(key);
       return grad;
     };
@@ -38,6 +39,32 @@ function instrument(width, height) {
   return canvas;
 }
 setCanvasFactory(instrument);
+
+test('a desert ruler has headroom above the turban even with the longest face', () => {
+  for (const yaw of [-.35,0,.35]) {
+    const genes = {...randomFaceForCreator(45,'desert',false), yaw, faceL:1};
+    const opts = {age:41, female:false, size:295, attire:{tier:3,ruler:true}};
+    const G = portraitGeometry(genes,opts);
+    const cv = renderPortrait(genes,opts);
+    const dome = cv.topCurves.find(([, , , , x]) => x === G.ccx+1);
+    assert.ok(dome && dome[5] >= 4, 'turban crest is inside the frame');
+  }
+});
+
+test('hood lining follows the entire opening on both turns, above and below the temples', () => {
+  for (const yaw of [-.35,.35]) {
+    const genes = {...randomFaceForCreator(43,'forest',false), yaw, faceW:1};
+    const opts = {age:24, female:false, size:295, attire:{tier:0}};
+    const G = portraitGeometry(genes,opts);
+    const cv = renderPortrait(genes,opts);
+    const window = cv.arcs.filter(([x]) => x === G.fx(0,.55));
+    const [lining, opening] = window;
+    assert.ok(lining && opening);
+    assert.equal(lining[1],opening[1]);
+    assert.ok(lining[2] >= opening[2] && lining[3] >= opening[3]);
+    assert.equal(lining[6]-lining[5],Math.PI*2);
+  }
+});
 
 test('north 25 and thin hairstyles use the same cranial arc underneath the hair', () => {
   for (const style of ['braids','queue','cropped','short','long','curly']) {

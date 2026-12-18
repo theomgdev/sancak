@@ -1,3 +1,4 @@
+import { brush, fir } from '../gfx/folio.js';
 // Sancak — character creation. A full-viewport, cinematic sequence of five chapters:
 // Kültür → Köken → Yüz → Arma → İsim & Özet. Pure helpers are exported for tests;
 // everything touching the DOM runs only inside openCreator().
@@ -249,14 +250,32 @@ function makeBackdrop(canvas, seed) {
     const mg = k.createRadialGradient(mxp, myp, mr * 0.5, mxp, myp, mr * 7);
     mg.addColorStop(0, rgba('#f3e6c4', 0.22)); mg.addColorStop(1, rgba('#f3e6c4', 0));
     k.fillStyle = mg; k.fillRect(0, 0, LW, LH);
-    k.fillStyle = mix('#efe3c2', col[0], 0.15); k.beginPath(); k.arc(mxp, myp, mr, 0, Math.PI * 2); k.fill();
-    k.fillStyle = rgba('#6d5f48', 0.28); for (let i = 0; i < 5; i++) { k.beginPath(); k.arc(mxp + r.float(-0.5, 0.5) * mr, myp + r.float(-0.5, 0.5) * mr, mr * r.float(0.1, 0.3), 0, Math.PI * 2); k.fill(); }
-    // long ink-wash clouds
-    for (let i = 0; i < 7; i++) {
-      const cy = LH * r.float(0.08, 0.45), cx = LW * r.float(0, 1), cw = LW * r.float(0.18, 0.4), ch = LH * r.float(0.008, 0.02);
-      k.fillStyle = rgba(mix(pal.mid, '#000', 0.4), r.float(0.25, 0.5));
-      k.beginPath(); k.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2); k.fill();
-      k.fillStyle = rgba(mix(pal.hor, '#fff', 0.2), 0.08); k.beginPath(); k.ellipse(cx - cw * 0.1, cy - ch * 0.6, cw * 0.7, ch * 0.4, 0, 0, Math.PI * 2); k.fill();
+    const moon = k.createRadialGradient(mxp-mr*.42,myp-mr*.48,0,mxp,myp,mr);
+    moon.addColorStop(0,'#fff0c5');moon.addColorStop(.78,mix('#efe3c2',col[0],.15));moon.addColorStop(1,'#ffe1a5');
+    k.fillStyle=moon; k.beginPath();k.arc(mxp,myp,mr,0,Math.PI*2);k.fill();
+    k.save();k.clip();
+    // Tonal washes on the moon rather than hard crater silhouettes.
+    for(let y=-mr;y<=mr;y+=2)for(let x=-mr;x<=mr;x+=2){
+      const v=noise.fbm(x/mr*2.2,y/mr*2.2,4);
+      k.fillStyle=rgba('#675037',Math.max(0,.085+.38*v));k.fillRect(mxp+x,myp+y,2,2);
+    }
+    k.restore();
+    // Wind-swept veils. Noise and fringe use the backdrop seed alone.
+    for(let i=0;i<10;i++){
+      const cy=LH*r.float(.08,.46),cx=LW*r.float(0,1),cw=LW*r.float(.15,.35),ch=LH*r.float(.012,.036);
+      const shadow=k.createLinearGradient(cx,cy-ch,cx,cy+ch);
+      shadow.addColorStop(0,rgba(mix(pal.hor,'#fff',.18),.16));
+      shadow.addColorStop(.45,rgba(mix(pal.mid,'#000',.42),.41));
+      shadow.addColorStop(1,rgba(pal.mid,0));
+      k.beginPath();
+      for(let j=-60;j<=60;j++){
+        const u=j/60,thickness=(1-u*u)*(.7+noise.fbm(u*4,i+25,4));
+        k.lineTo(cx+cw*u,cy-ch*thickness);
+      }
+      for(let j=60;j>=-60;j--){
+        const u=j/60; k.lineTo(cx+cw*u,cy+ch*(1-u*u)*(.55+noise.n(u*5,i+50)*.31));
+      }
+      k.fillStyle=shadow; k.fill();
     }
     // ridges
     const defs = [
@@ -272,7 +291,9 @@ function makeBackdrop(canvas, seed) {
         let v = 0.5 + 0.5 * noise.fbm(nx, li * 7.3, 5, 2, 0.48 * T.rough + 0.1);
         if (cid === 'north' && li === 0) v = Math.pow(v, 0.7) * 1.15;
         if (cid === 'desert') v = 0.5 + 0.5 * Math.sin(nx * 3 + noise.n(nx, li) * 2) * 0.6 + noise.n(nx * 2, li) * 0.2;
-        const y = LH * (d.base - d.amp * T.amp * (0.4 + v * 0.9)) ;
+        const shoulder=.4*(noise.ridged(x/210,li+7,4)-.42)+.9*noise.fbm(x/438,li+13,5);
+        const y = LH * (d.base - d.amp * T.amp * (0.4 + v * 0.9) -
+          shoulder*(cid==='desert' ? .004 : li===0 ? .048 : li===1 ? .021 : .005));
         pts.push([x, y]);
       }
       const y0 = Math.max(0, Math.floor(Math.min(...pts.map(q => q[1])) - 90 * s));
@@ -282,8 +303,29 @@ function makeBackdrop(canvas, seed) {
       c.fillStyle = g2; c.beginPath(); c.moveTo(pts[0][0], LH);
       for (const [x, y] of pts) c.lineTo(x, y);
       c.lineTo(LW + step, LH); c.closePath(); c.fill();
-      // silhouettes of the culture sitting on the ridge
-      if (d.sil === 1 || d.sil === 2) drawSilhouettes(c, cid, pts, d, r, s, LW, li);
+      if(li<=1) {
+        c.save(); c.clip();
+        // Broken patches of reflected sky pick out folds on distant slopes.
+        for(let i=0;i<pts.length-12;i+=4) {
+          const [x,y]=pts[i], len=LH*(.008+.079*noise.ridged(x/64,li+15,3));
+          const lean=len*(.4+noise.n(x/130,li+17));
+          c.beginPath(); c.moveTo(x,y); c.lineTo(x+14,pts[i+5][1]);
+          c.lineTo(x-lean*.4+4,y+len*.45); c.lineTo(x-lean*.3+4,y+len*.39);
+          c.lineTo(x-lean,y+len); c.lineTo(x-lean*.38,y+len*.35);
+          c.fillStyle=pts[i+4][1]<y?'#ffe3b710':'#120e1512';c.fill();
+        }
+        c.restore();
+      }
+      if(li>=2) {
+        c.beginPath();
+        for(let i=0;i<pts.length;i++){
+          const [x,y]=pts[i],h=noise.n(x/23,li+42)*(li===3?14:8);
+          if(h<1)continue;
+          c.moveTo(x,y+2);c.lineTo(x+h*.63,y-h);c.lineTo(x+1,y+2);
+          c.moveTo(x+1,y+1);c.lineTo(x-h*.34,y-h*.6);c.lineTo(x+3,y+1);
+        }
+        c.fillStyle=d.color;c.fill();
+      }
       // ink edge, doubled & jittered for a pen feel
       c.lineJoin = 'round'; c.lineCap = 'round';
       for (let pass = 0; pass < 2; pass++) {
@@ -302,48 +344,107 @@ function makeBackdrop(canvas, seed) {
       // rim light catching the crest on the moon side
       c.strokeStyle = rgba(mix(pal.hor, '#fff3d6', 0.4), 0.12 - li * 0.02); c.lineWidth = 1 * s;
       c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y - 1.2 * s) : c.moveTo(x, y - 1.2 * s))); c.stroke();
+      // Paint the foundations over the crest, so its ink never crosses a house.
+      if (d.sil === 1 || d.sil === 2) drawSilhouettes(c, cid, pts, d, s, LW, li);
       return { cv, depth: d.depth, pts, y0 };
     });
-    return { sky, ridges, pal, LW, LH };
+    return { sky, ridges, pal, LW, LH, mxp, myp, mr };
   }
 
-  function drawSilhouettes(c, cid, pts, d, r, s, LW, li) {
-    const ySample = (x) => { const i = clamp(Math.round((x / LW) * (pts.length - 1)), 0, pts.length - 1); return pts[i][1]; };
-    const col = mix(d.color, '#000', 0.25);
-    c.fillStyle = col; c.strokeStyle = rgba('#0b0907', 0.6); c.lineWidth = 0.8 * s;
-    const sc = s * (li === 1 ? 0.8 : 1.25);
-    const n = li === 1 ? 3 : 2;
-    const pine = (x, y, h) => { c.beginPath(); for (let k = 0; k < 4; k++) { const yy = y - h * (k / 4), ww = h * 0.28 * (1 - k / 5); c.moveTo(x - ww, yy); c.lineTo(x, yy - h * 0.38); c.lineTo(x + ww, yy); } c.rect(x - h * 0.03, y - h * 0.05, h * 0.06, h * 0.1); c.fill(); };
-    for (let i = 0; i < n; i++) {
-      const x = LW * (0.12 + (i + r.float(0.1, 0.9)) / n * 0.78); const y = ySample(x) + 2 * s;
-      c.save(); c.translate(x, y); c.scale(sc, sc);
-      c.beginPath();
-      switch (cid) {
-        case 'steppe': // yurts + a horsetail standard
-          for (const [dx, w] of [[0, 18], [26, 13], [-22, 11]]) { c.moveTo(dx - w, 0); c.lineTo(dx - w, -w * 0.55); c.quadraticCurveTo(dx, -w * 1.25, dx + w, -w * 0.55); c.lineTo(dx + w, 0); c.closePath(); }
-          c.fill(); c.beginPath(); c.rect(40, -46, 1.6, 46); c.moveTo(41, -46); c.quadraticCurveTo(46, -38, 43, -30); c.lineTo(40, -40); c.fill(); break;
-        case 'north': // longhouse + pines
-          c.moveTo(-30, 0); c.lineTo(-30, -9); c.quadraticCurveTo(0, -22, 30, -9); c.lineTo(30, 0); c.closePath(); c.fill();
-          c.beginPath(); c.moveTo(-30, -9); c.lineTo(-34, -15); c.moveTo(30, -9); c.lineTo(34, -15); c.stroke();
-          pine(44, 0, 34); pine(-46, 0, 28); pine(56, 0, 24); break;
-        case 'west': // keep with crenellations
-          c.rect(-14, -48, 28, 48); for (let k = -14; k < 14; k += 7) c.rect(k, -53, 4, 5); c.rect(16, -30, 22, 30); for (let k = 16; k < 38; k += 6) c.rect(k, -34, 3, 4); c.fill();
-          c.fillStyle = rgba('#e8a454', 0.55); c.fillRect(-3, -36, 3, 5); c.fillRect(24, -20, 2.5, 4); c.fillStyle = col; break;
-        case 'desert': // dome, slender tower, palms
-          c.rect(-20, -14, 40, 14); c.moveTo(-12, -14); c.quadraticCurveTo(0, -36, 12, -14); c.rect(26, -50, 6, 50); c.moveTo(25, -50); c.lineTo(29, -58); c.lineTo(33, -50); c.fill();
-          c.beginPath(); c.strokeStyle = col; c.lineWidth = 2; c.moveTo(-40, 0); c.quadraticCurveTo(-44, -18, -38, -32); c.stroke();
-          c.beginPath(); for (let a = 0; a < 6; a++) { const an = -Math.PI + a * Math.PI / 5; c.moveTo(-38, -32); c.quadraticCurveTo(-38 + Math.cos(an) * 10, -38 + Math.sin(an) * 4, -38 + Math.cos(an) * 16, -30 + Math.abs(Math.sin(an)) * 2); } c.lineWidth = 1.6; c.stroke(); c.strokeStyle = rgba('#0b0907', 0.6); c.lineWidth = 0.8 * s; break;
-        case 'empire': // ruined colonnade with pediment fragment
-          c.rect(-34, -4, 68, 4); for (let k = -30; k <= 30; k += 12) { const hh = k === 18 ? 16 : 30; c.rect(k - 2.5, -4 - hh, 5, hh); } c.moveTo(-34, -34); c.lineTo(-4, -46); c.lineTo(10, -40); c.lineTo(10, -34); c.closePath(); c.rect(-34, -36, 44, 3); c.fill(); break;
-        case 'forest': // wooden hall amid pines
-          c.rect(-14, -14, 28, 14); c.moveTo(-18, -14); c.lineTo(0, -28); c.lineTo(18, -14); c.closePath(); c.fill();
-          pine(-30, 0, 40); pine(28, 0, 46); pine(46, 0, 32); pine(-48, 0, 30); break;
-        case 'highland': // round broch and standing stones
-          c.moveTo(-14, 0); c.lineTo(-11, -34); c.quadraticCurveTo(0, -38, 11, -34); c.lineTo(14, 0); c.closePath();
-          for (const [dx, hh] of [[26, 14], [34, 18], [42, 12], [-30, 15]]) c.rect(dx - 2.5, -hh, 5, hh); c.fill(); break;
-        default: pine(0, 0, 30);
-      }
-      c.restore();
+  function drawSilhouettes(c, cid, pts, d, s, LW, li) {
+    const r=new RNG(hash(seed,hashStr(cid),li,357));
+    const ySample=x=>pts[clamp(Math.round(x/(3*s))+1,0,pts.length-1)][1];
+    const col=mix(d.color,'#000',.3), shade=mix(col,'#08090b',.55), rim='#d5b58456', lit='#e9a455ad';
+    const b=brush(c), {fill,at,line,box,dot,poly}=b;
+    const sc=s*(li===1 ? .8 : 1.25), n=li===1?3:2;
+    for(let i=0;i<n;i++){
+      const x=LW*(.12+(i+r.float(.1,.9))/n*.78), y=ySample(x)+2*s;
+      // Foundation follows the ridge. The clusters are baked into its layer.
+      const ground=dx=>(ySample(x+dx*sc)-y)/sc+2;
+      at(x,y,sc,()=>{
+        const pine=(dx,h)=>fir(b,dx,ground(dx),h,col);
+        const wisp=(dx,dy)=>at(dx,dy,1,()=>fill('#d9b59621','M0 1Q-6 -5 3 -12T0 -25Q12 -24 8 -14T2 1Z'));
+        const windows=(left,top,w,count)=>{
+          for(let q=0;q<count;q++){
+            const a=left+q*w;
+            box(shade,a-1,top-1,4,7);
+            if(q%3===i) box(lit,a,top,1.6,4);
+          }
+        };
+        const base=(w,h)=>{box(col,-w,-h,w*2,h+4);box(shade,0,-h,w,h+4);};
+        switch(cid){
+          case 'steppe':
+            for(const [dx,w] of [[-25,12],[24,14],[0,18]]) at(dx,ground(dx),w/18,()=>{
+              const baseDepth=Math.max(0,ground(dx+w),ground(dx-w))-ground(dx);
+              if(baseDepth>0)box(col,-18,1,36,baseDepth*18/w+1);
+              fill(col,'M-18 3V-10L-4 -18H4L18 -10V3Z',shade,1);
+              fill(shade,'M0 -18L8 -10V2H18V-10L4 -18Z');
+              line(rim,.85,-18,-10,-4,-18,4,-18);line(rim,.65,-18,-9,18,-9);
+              box(shade,-4,-8,8,9);box(lit,-3,-7,1.7,6);
+              box(col,-3,-20,6,3);
+            });
+            wisp(0,ground(0)-20);
+            line(col,1.6,46,ground(46),46,-44);dot(rim,46,-45,1.6);
+            fill(col,'M46 -44Q55 -42 66 -38L51 -36L55 -25L46 -35Z');
+            break;
+          case 'north': case 'forest':
+            for(const [dx,h] of [[-46,27],[-38,40],[40,38],[53,30],[61,16]]) pine(dx,cid==='forest'?h*1.16:h);
+            base(27,12);
+            fill(col,'M-33 -10L-16 -26L17 -26L33 -10Z',shade);
+            fill(shade,'M8 -10L17 -26L33 -10Z');
+            line(rim,.9,-32,-11,-16,-26,17,-26);line(shade,1,-32,-11,33,-11);
+            for(let q=-14;q<14;q+=5)line(shade,.6,q,-25,q-12,-11);
+            windows(-18,-8,7,5);box(col,-10,-30,4,8);wisp(-8,-30);
+            break;
+          case 'west':
+            base(26,22);
+            for(const [dx,h] of [[-24,48],[2,35],[24,30]])at(dx,0,1,()=>{
+              base(10,h);box(shade,-12,-h,24,3);line(rim,.7,-12,-h,11,-h);
+              for(let q=-12;q<11;q+=5)box(col,q,-h-4,3.5,4);
+              windows(-6,-h+7,8,2);windows(-6,-h+19,8,2);
+            });
+            line(col,1,-24,-50,-24,-68);
+            poly(col,-24,-67,-10,-63,-24,-60);
+            break;
+          case 'desert':
+            base(21,17);fill(col,'M-17 -17Q-15 -30 0 -34Q15 -30 17 -17Z',shade);
+            fill(null,'M-16 -17Q-14 -29 0 -34V-39M-21 -17H21',rim,.9);
+            windows(-16,-12,7,5);box(col,27,-49,6,53);
+            poly(col,25,-49,30,-60,35,-49);box(shade,24,-44,12,3);line(rim,.9,25,-44,35,-44);
+            at(-39,ground(-39),1,()=>{
+              fill(null,'M0 0Q-5 -18 0 -33',col,3);
+              for(let a=-3;a<=3;a++)at(0,-32,1,()=>{
+                fill(col,'M0 0Q-4 -12 3 -17Q1 -14 1 -10L3 -11L1 -3Z');
+              },a*.56);
+            });
+            break;
+          case 'empire':
+            base(35,5);
+            for(let q=-30;q<=30;q+=12){
+              const h=q===18?17:34;
+              box(col,q-3,-h,6,h-4);box(col,q-4,-h,8,3);
+              line(rim,.8,q-2,-h+3,q-2,-6);box(shade,q-4,-8,8,3);
+            }
+            fill(col,'M-37 -34L-6 -48L12 -40V-32H-37Z',shade);
+            line(rim,.9,-37,-34,-6,-48,12,-40);line(shade,1,-35,-35,10,-35);break;
+          case 'highland':
+            fill(col,'M-17 4L-12 -34Q0 -40 12 -34L17 4Z',shade);
+            fill(shade,'M0 -36L12 -34L17 4H6Z');
+            line(rim,1,-12,-34,0,-37,12,-34); windows(-7,-28,6,3);
+            for(let q=0;q<5;q++)line(shade,1,-12,-18+q*4,10,-19+q*4);
+            for(const [dx,h] of [[26,14],[34,18],[42,12],[-30,15]]) at(dx,ground(dx),1,()=>{
+              poly(col,-4,1,-3,-h+3,1,-h,4,1);line(rim,.65,-3,-h+3,1,-h);
+            });
+            break;
+        }
+        // Close any light leaks under the foundation on steeper hillsides.
+        if(cid!=='steppe'){
+          const w=({highland:17,empire:35,west:34,desert:21})[cid]||27;
+          for(let q=-w;q<w;q+=2){
+            const h=ground(q);if(h>3)box(col,q,3,2,h);
+          }
+        }
+      });
     }
   }
 
@@ -360,7 +461,21 @@ function makeBackdrop(canvas, seed) {
   }
   function setCulture(cid) { if (cid === culture && set) return; culture = cid; if (!set) return; prev = reduced ? null : set; set = build(cid); fade = reduced ? 1 : 0; repaint(); }
   function setStep(i) { panT = i; }
-  function setBanner(spec) { try { bannerCv = spec ? renderBanner(spec, 64, 96) : null; } catch (e) { bannerCv = null; } repaint(); }
+  function setBanner(spec) {
+    bannerCv=null;
+    if(spec) try {
+      // Tint only the fabric. A swallowtail must still show the sky through
+      // the notch and the cached heraldry source must stay pristine.
+      bannerCv=off(64,96);
+      const f=bannerCv.getContext('2d');
+      f.drawImage(renderBanner(spec,64,96),0,0);
+      f.globalCompositeOperation='source-atop';
+      const light=f.createLinearGradient(0,0,64,0);
+      light.addColorStop(0,'#100b09aa'); light.addColorStop(.6,'#39241474');light.addColorStop(1,'#e89c4e4d');
+      f.fillStyle=light; f.fillRect(0,0,64,96);
+    } catch { bannerCv=null; }
+    repaint();
+  }
   function onMove(e) { mx = e.clientX / W; my = e.clientY / H; }
 
   // horizontal offset of a layer: margin, pointer parallax and a slow pan as chapters advance
@@ -369,7 +484,7 @@ function makeBackdrop(canvas, seed) {
     ctx.globalAlpha = alpha;
     const px = (smx - 0.5), py = (smy - 0.5);
     ctx.drawImage(S.sky, (-W * MARGIN - px * 8), -py * 4, S.LW / rs, S.LH / rs);
-    if (alpha >= 1 || S === set) drawStars(alpha);
+    if (alpha >= 1 || S === set) drawStars(alpha,S);
     for (let li = 0; li < S.ridges.length; li++) {
       const R = S.ridges[li];
       const ox = layerX(R.depth, px);
@@ -386,8 +501,9 @@ function makeBackdrop(canvas, seed) {
     }
     ctx.globalAlpha = 1;
   }
-  function drawStars(alpha) {
+  function drawStars(alpha,S) {
     for (const s of stars) {
+      if(((s.x+MARGIN)*W*rs-S.mxp)**2+(s.y*H*rs-S.myp)**2<S.mr**2)continue;
       const a = s.a * (reduced ? 1 : 0.65 + 0.35 * Math.sin(t * s.tw + s.ph)) * alpha;
       ctx.fillStyle = `rgba(240,228,200,${a.toFixed(3)})`;
       ctx.fillRect(s.x * W - (smx - 0.5) * 8, s.y * H - (smy - 0.5) * 4, s.s, s.s);
@@ -397,9 +513,9 @@ function makeBackdrop(canvas, seed) {
     const R = S.ridges[3];
     const lx = W * (MARGIN + 0.8);                       // fixed spot in the fore layer
     const fx = lx + layerX(R.depth, px);
-    const i = clamp(Math.round(lx * rs / S.LW * (R.pts.length - 1)) + 1, 0, R.pts.length - 1);
-    const fy = R.pts[i][1] / rs - py * 14 * R.depth + 1;
-    S._fire = [fx, fy];
+    const heightAt=offset=>R.pts[clamp(Math.round((lx+offset)/3)+1,0,R.pts.length-1)][1]/rs-py*14*R.depth;
+    const fy = heightAt(0)+1;
+    S._fire = [fx,fy,heightAt(-46)];
     const fl = reduced ? 1 : 0.82 + 0.1 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 13.1 + 1.3);
     const rad = Math.min(W, H) * 0.34 * fl;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -411,26 +527,33 @@ function makeBackdrop(canvas, seed) {
   }
   function drawFlames(S) {
     if (!S._fire) return;
-    const [fx, fy] = S._fire;
+    const [fx,fy,ground] = S._fire;
     // planted banner beside the fire
     if (bannerCv) {
       const bx = fx - 46, by = fy - 104;
-      ctx.fillStyle = '#0c0a08'; ctx.fillRect(bx - 2, by - 6, 2.4, 110);
+      ctx.fillStyle = '#0c0a08'; ctx.fillRect(bx - 2, by - 6, 2.4, ground-by+9);
+      ctx.fillStyle='#b99862';ctx.fillRect(bx-.6,by-5,.6,ground-by+3);
+      ctx.beginPath();ctx.moveTo(bx-4,by-4);ctx.lineTo(bx-1,by-13);ctx.lineTo(bx+2,by-4);ctx.fill();
       ctx.save(); ctx.translate(bx, by);
       const sway = reduced ? 0 : Math.sin(t * 1.4) * 0.05;
       ctx.transform(1, sway, 0, 1, 0, 0);
       ctx.globalAlpha = 0.9; ctx.drawImage(bannerCv, 0, 0, 32, 48);
-      ctx.fillStyle = 'rgba(10,8,6,0.45)'; ctx.fillRect(0, 0, 32, 48);
-      const lg = ctx.createLinearGradient(32, 0, 0, 0); lg.addColorStop(0, rgba('#e8a454', 0.35)); lg.addColorStop(1, rgba('#e8a454', 0)); ctx.fillStyle = lg; ctx.fillRect(0, 0, 32, 48);
       ctx.restore(); ctx.globalAlpha = 1;
     }
-    // logs
+    // Low firelight grazes the ground and the broken ends of the logs.
+    ctx.save();ctx.translate(fx,fy);ctx.scale(1,.15);
+    const coals=ctx.createRadialGradient(0,0,2,0,0,39);
+    coals.addColorStop(0,'#fa8c39a1');coals.addColorStop(1,'#bc451100');
+    ctx.fillStyle=coals;ctx.fillRect(-39,-39,78,78);
+    ctx.restore();
     ctx.strokeStyle = '#120d09'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(fx - 10, fy + 1); ctx.lineTo(fx + 9, fy - 3); ctx.moveTo(fx + 10, fy + 1); ctx.lineTo(fx - 8, fy - 3); ctx.stroke();
+    ctx.strokeStyle='#cd632d';ctx.lineWidth=.7;
+    ctx.beginPath();ctx.moveTo(fx-11,fy);ctx.lineTo(fx,fy-2);ctx.lineTo(fx+10,fy);ctx.stroke();
     // flames: three flickering tongues
     for (let i = 0; i < 3; i++) {
       const ph = t * (8 + i * 2.3) + i * 2;
-      const hgt = (14 - i * 3.2) * (reduced ? 1 : 0.8 + 0.25 * Math.sin(ph) + 0.1 * Math.sin(ph * 2.7));
+      const hgt = (20 - i * 4.1) * (reduced ? 1 : 0.8 + 0.25 * Math.sin(ph) + 0.1 * Math.sin(ph * 2.7));
       const w = 5 - i * 1.1, dx = (i - 1) * 3.2 + (reduced ? 0 : Math.sin(ph * 0.7) * 1.2);
       ctx.fillStyle = ['#c4561f', '#e8933a', '#f6d48a'][i];
       ctx.beginPath(); ctx.moveTo(fx + dx - w, fy - 1); ctx.quadraticCurveTo(fx + dx - w * 0.9, fy - hgt * 0.55, fx + dx + (reduced ? 0 : Math.sin(ph) * 2), fy - hgt);

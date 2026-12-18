@@ -1,3 +1,5 @@
+import { brush } from '../gfx/folio.js';
+import { rosette, ramp } from '../scenes/atelier.js';
 import { passage, costTime } from './rest.js';
 // Meeting the small folk of the road (sim/wayfarers.js): one card, three or four answers, and what came of it.
 import { t as Tt } from '../i18n/index.js';
@@ -21,35 +23,76 @@ export function wayfarerArt(sort, size = 132) {
   g.fillStyle = bg; g.beginPath(); g.arc(50, 50, 46, 0, 7); g.fill();
   g.strokeStyle = '#5a4128'; g.lineWidth = 2.5; g.stroke();
   g.beginPath(); g.arc(50, 50, 41, 0, 7); g.lineWidth = 0.8; g.stroke();
-  g.fillStyle = '#3a2a1c'; g.strokeStyle = '#3a2a1c'; g.lineCap = 'round'; g.lineJoin = 'round';
-  if (sort === 'pilgrims') {
-    g.lineWidth = 3.5; g.beginPath(); g.moveTo(40, 82); g.lineTo(56, 22); g.stroke();
-    g.beginPath(); g.arc(59, 22, 6, Math.PI * 0.9, Math.PI * 2.4); g.lineWidth = 3; g.stroke();
-    g.fillStyle = '#e9dcbc'; g.beginPath(); g.moveTo(62, 48); g.quadraticCurveTo(76, 44, 74, 60); g.quadraticCurveTo(66, 70, 58, 60); g.closePath(); g.fill(); g.lineWidth = 1.6; g.stroke();
-    for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(62 + i * 0.5, 50); g.lineTo(64 + i * 3, 64 - i); g.lineWidth = 0.9; g.stroke(); }
-  } else if (sort === 'wedding') {
-    g.fillStyle = '#a8382a'; g.beginPath(); g.ellipse(50, 56, 24, 9, 0, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = '#c84a32'; g.fillRect(26, 40, 48, 16); g.beginPath(); g.ellipse(50, 40, 24, 9, 0, 0, 7); g.fillStyle = '#efe3c4'; g.fill(); g.lineWidth = 1.6; g.stroke();
-    g.beginPath(); g.moveTo(26, 40); g.lineTo(26, 56); g.moveTo(74, 40); g.lineTo(74, 56); g.stroke();
-    g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(28 + i * 8, 47); g.lineTo(32 + i * 8, 58); g.stroke(); }
-    g.lineWidth = 3; g.beginPath(); g.moveTo(60, 30); g.lineTo(76, 18); g.stroke(); g.beginPath(); g.arc(77, 17, 3.5, 0, 7); g.fill();
-    g.strokeStyle = '#c8a040'; g.lineWidth = 2; g.beginPath(); g.moveTo(30, 30); g.bezierCurveTo(22, 20, 36, 14, 30, 6); g.stroke();
-  } else if (sort === 'wounded') {
-    g.fillStyle = '#efe3c4'; g.lineWidth = 2;
-    g.save(); g.translate(50, 50); g.rotate(-0.6); g.fillRect(-28, -8, 56, 16); g.strokeRect(-28, -8, 56, 16);
-    g.fillStyle = '#9a2c22'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.restore();
-    g.save(); g.translate(50, 50); g.rotate(0.6); g.fillStyle = '#efe3c4'; g.fillRect(-28, -8, 56, 16); g.strokeRect(-28, -8, 56, 16); g.restore();
-  } else if (sort === 'fugitive') {
-    g.lineWidth = 4.5;
-    g.beginPath(); g.arc(58, 24, 6, 0, 7); g.fill();
-    g.beginPath(); g.moveTo(56, 31); g.lineTo(46, 52); g.lineTo(58, 64); g.lineTo(54, 80); g.moveTo(46, 52); g.lineTo(34, 62); g.lineTo(26, 58); g.stroke();
-    g.beginPath(); g.moveTo(54, 36); g.lineTo(68, 44); g.moveTo(52, 38); g.lineTo(38, 36); g.stroke();
-    g.lineWidth = 1.2; for (const y of [40, 50, 60]) { g.beginPath(); g.moveTo(16, y); g.lineTo(28, y); g.stroke(); }
-  } else {
-    g.fillStyle = '#4a4a46';
-    g.beginPath(); g.moveTo(28, 26); g.lineTo(38, 44); g.lineTo(62, 44); g.lineTo(72, 26); g.lineTo(66, 52); g.lineTo(54, 78); g.lineTo(46, 78); g.lineTo(34, 52); g.closePath(); g.fill();
-    g.fillStyle = '#e8c44a'; for (const x of [42, 58]) { g.beginPath(); g.moveTo(x - 5, 52); g.lineTo(x + 5, 50); g.lineTo(x, 55); g.closePath(); g.fill(); }
-    g.fillStyle = '#2a2a28'; g.beginPath(); g.arc(50, 74, 4, 0, 7); g.fill();
+  const {fill,at,dot,line,grad}=brush(g);
+  const ink='#39211e', light='#fff2ca', red='#902f21', shade='#704125';
+  const bronze=grad(9,87,'#81522b','#f6cc76','#9d5e2f','#ffe8a9','#613119');
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24;
+    dot(i%3?shade:light,50+43.5*Math.cos(a),50+43.5*Math.sin(a),i%3?.56:1.18);
+  }
+  dot('#53281d26',50,79,21,3.1);
+  if(sort==='pilgrims'){
+    // A cord follows the crook and passes through the shell.
+    fill(null,'M32 80 L47 24 Q48 14 56 19 Q64 26 54 29',ink,5.8);
+    fill(null,'M31 79 L46 24 Q48 14 56 19 Q64 26 54 29',bronze,2.6);
+    for(let i=0;i<6;i++)line(red,2,39-i*.6,40+i*2.1,46-i*.6,42+i*2.1);
+    fill(null,'M44 38 Q67 28 61 55 M46 37 Q52 39 54 56',shade,1.45);
+    fill(grad(49,74,'#a47249',light,'#cea56c'),'M54 49 L62 49 Q66 53 75 63 Q78 68 71 69 Q70 74 64 72 Q60 78 55 73 Q49 76 46 71 Q41 71 42 65Z',ink,1.4);
+    for(const dx of [-12,-7,0,6,12])line('#aa7949',1.1,58,52,58+dx,71-Math.abs(dx)*.37);
+    dot(ink,58,52,1.6);
+  }else if(sort==='wedding'){
+    fill(ramp(g,22,0,78,0,'#422021','#cd4d2a','#923026','#401d1f'),'M22 38 V63 C23 80 76 80 78 63 V38Z',ink,1.6);
+    fill(null,'M22 61 C23 78 76 78 78 61 M22 44 C23 61 76 61 78 44',bronze,2.8);
+    for(let i=-3;i<=3;i++){
+      const x=47+i*7,y=55-i*i*.78;
+      line(light,1,x-3,y,x,y+15,x+4,y-1);
+    }
+    dot(ink,50,38,29,12);dot('#c19055',50,38,27.5,10.5);dot(grad(28,48,'#b79a6d',light),50,38,24,9);
+    fill(null,'M23 24 Q37 24 51 39 M70 19 L54 38',ink,3.8);
+    fill(null,'M23 23 Q37 23 51 38 M70 18 L54 37',bronze,2);
+    dot(red,54,37,4);dot('#f2ac5e',53,36,1.8);
+  }else if(sort==='wounded'){
+    for(const flip of [1,-1])at(50,52,1,()=>{
+      fill(grad(-10,10,'#c39869',light,'#d7bb88'),'M-29 -8 L25 -10 Q31 -10 31 0 Q31 10 25 10 L-31 8Z',ink,1.3);
+      for(let i=-24;i<=21;i+=5)line('#98714769',.87,i,-8,i+5,8);
+      dot(shade,26,0,4,9);dot('#ffdf9e',26,0,3,7);dot(ink,26,0,1.5,4);
+    },.72*flip);
+    fill('#98351f','M50 37 C48 46 39 54 45 59 Q50 64 55 59 Q61 53 50 37Z',ink,.9);
+    fill(null,'M46 54 Q46 58 50 58','#f5c379',1.3);
+  }else if(sort==='fugitive'){
+    // Windblown cloak, turned head and bent trailing ankle.
+    fill(grad(46,71,'#2d2325','#573733','#27171a'),'M42 47 L54 56 Q49 62 39 70 L25 68 Q25 74 22 73 L18 62 Q22 60 26 62 L37 64Z',ink,1.15);
+    line('#d58f52',1,28,63,27,68);line('#c1773c',1,31,64,30,69);
+    fill(grad(47,80,'#4a251f','#8e5c31','#321d18'),'M52 45 L67 54 Q71 56 69 61 L63 75 Q71 78 70 80 H56 L60 60 Q45 59 41 55Z',ink,1.5);
+    line('#dfb674',1,60,64,67,66);line('#dfb674',1,59,67,66,69);
+    fill(grad(30,60,'#226255','#367264','#102833'),'M60 30 Q53 45 58 54 L43 53 L32 60 L31 53 L16 54 Q37 46 39 36Z',ink,1.6);
+    fill(null,'M33 57 L43 51 Q49 50 55 51 M25 52 Q37 48 41 42','#e3c57f',.65);
+    fill('#498173','M54 35 Q44 46 23 51 Q35 45 39 39Z');
+    fill('#15282c','M57 36 L47 51 L36 56Z');
+    fill(grad(23,35,'#8d4736','#efbb81','#ac663d'),'M56 20 L65 23 Q66 26 65 27 L68 30 H66 Q67 36 63 35 L53 32Z',ink,1);
+    fill('#4a2f24','M59 27 Q60 33 65 32 Q66 37 61 37 L55 34Z');
+    line(ink,.7,61,26,64,25);
+    fill(red,'M68 25 Q54 7 48 28 L39 34 Q52 39 62 33 L58 26Z',ink,1.4);
+    fill(null,'M55 36 L65 46 L77 40','#5b201d',6);
+    line('#c05932',2,55,35,65,45,76,40);
+    fill('#d49b63','M74 39 L77 35 Q79 33 79 36 Q84 34 82 39 L80 42 L76 42Z',ink,.89);
+    line('#7d4032',.7,78,37,80,40);line('#7d4032',.7,80,37,81,39);
+    line('#f5cb79',1.5,73,39,75,43);
+    line(ink,1,62,27,64,27);
+    fill(null,'M49 26 Q52 19 60 20 M34 48 L42 42 M61 57 L63 62 L60 73','#fff5c870',.85);
+    line('#443020',1.4,58,70,64,71);
+    rosette(g,53,34,4);
+  }else{
+    fill(grad(20,81,'#26282a','#867461','#313039'),'M23 19 L42 33 Q50 30 58 33 L77 19 L72 44 L79 54 L72 53 L74 63 L62 64 L55 78 H45 L38 64 L26 63 L28 53 L21 54 L28 44Z',ink,1.45);
+    for(const d of [-1,1])at(50,0,1,()=>{
+      fill('#b78767','M14 35 L24 25 L20 41Z');
+      fill('#ead5a1','M0 70 L5 50 L21 45 L14 54 L22 51 L8 62 L5 74Z');
+      fill(ink,'M4 53 Q11 41 19 45 Q15 54 4 53');
+      dot('#f2bc48',11,49,3,2.4);dot(ink,11,49,1.2,2.2);
+      for(let i=0;i<3;i++)line('#e3d6bc80',1,3+i*3,37,6+i*4,44);
+    },0,d);
+    fill(ink,'M43 70 Q50 66 57 70 L52 78 H48Z');
+    line('#fff4cf77',1.1,46,71,51,70);
   }
   return c;
 }

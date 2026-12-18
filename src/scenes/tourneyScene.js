@@ -5,6 +5,9 @@
 import { tx as TXb } from '../i18n/index.js';
 import { RNG, hash, clamp, lerp } from '../core/rng.js';
 import { braid, pennant, ramp, rosette, skyline, volume } from './atelier.js';
+import { drawWeapon, drawHead, grasp } from './armoury.js';
+import { spectator } from '../gfx/gallery.js';
+import { brush } from '../gfx/folio.js';
 import { CULTURES } from '../data/cultures.js';
 
 const Tt = s => TXb(s);
@@ -50,6 +53,9 @@ const P = {
   thrustPrep: { x: -2, crouch: 8, lean: -0.02, head: 0.02, fT: 0.36, fS: 0.02, bT: -0.36, bS: -0.16, fU: 0.95, fF: 1.5, bU: 0.6, bF: 1.25, wpn: 1.62, fall: 0 },
   thrust: { x: 30, crouch: 9, lean: 0.3, head: 0.08, fT: 0.68, fS: 0.0, bT: -0.55, bS: -0.28, fU: 1.1, fF: 1.55, bU: 1.35, bF: 1.58, wpn: 1.6, fall: 0 },
   block: { x: -6, crouch: 10, lean: -0.02, head: -0.08, fT: 0.4, fS: 0.04, bT: -0.36, bS: -0.18, fU: 1.35, fF: 2.25, bU: 0.6, bF: 1.4, wpn: 2.7, fall: 0 },
+  // Keep the defeated contestant's blade outside the incoming torso, with
+  // the forward arm high enough to take the blow on the buckler.
+  parry: { x: -2, crouch: 9, lean: -.08, head: -.12, fT: .41, fS: .05, bT: -.4, bS: -.2, fU: .92, fF: 1.65, bU: .48, bF: 1.62, wpn: 2.86, fall: 0 },
   stagger: { x: -26, crouch: 4, lean: -0.38, head: -0.35, fT: 0.12, fS: -0.1, bT: -0.5, bS: -0.25, fU: 0.25, fF: 0.75, bU: -0.35, bF: 0.15, wpn: 0.9, fall: 0 },
   down: { x: -40, crouch: 0, lean: -0.12, head: 0.25, fT: 0.42, fS: -0.3, bT: 0.12, bS: 0.05, fU: 2.2, fF: 2.6, bU: 2.4, bF: 2.9, wpn: 3.4, fall: 1 },
   victory: { x: 0, crouch: 0, lean: -0.1, head: -0.24, fT: 0.2, fS: 0.0, bT: -0.2, bS: -0.06, fU: 0.45, fF: 0.9, bU: 2.3, bF: 2.75, wpn: 2.95, fall: 0 },
@@ -86,10 +92,12 @@ export function fighterLook(e, disc) {
   const tone = lerp(CULTURES[cul].skin?.[0] ?? 0.7, CULTURES[cul].skin?.[1] ?? 0.9, r.next());
   const tint = r.pick(CULTURES[cul].hair || ['#3a2a1c']);
   const skin = skinRgb(Number.isFinite(genes?.skin) ? genes.skin : tone);
-  const hair = hexRgb(genes?.hairColor || tint);
+  const age = Number.isFinite(e.age) ? e.age : 28;
+  const greyAge = Number.isFinite(genes?.greyAge) ? genes.greyAge : 46;
+  const hair = mix(hexRgb(genes?.hairColor || tint), [203,195,182], .82 * ease((age-greyAge+6)/28));
   const beard = !female && r.chance(0.6);
   return {
-    culture: cul, weapon: disc.weapon, team, trim: shade(C[2] || [220, 200, 160], -0.1), dark: shade(C[3] || [60, 50, 40], -0.35),
+    seed: e.look || 1, genes, age, longBeard: !female && ['long','braided','forked'].includes(genes?.beard), culture: cul, weapon: disc.weapon, team, trim: shade(C[2] || [220, 200, 160], -0.1), dark: shade(C[3] || [60, 50, 40], -0.35),
     skin, hair, beard: genes?.beard ? !female && genes.beard !== 'none' : beard, female,
     shield: ['axe', 'sword', 'spear'].includes(disc.weapon),
     steel: [168 + r.int(-8, 8), 170, 172], leather: [r.int(84, 104), r.int(58, 70), r.int(36, 46)],
@@ -110,45 +118,6 @@ function limb(g, x1, y1, x2, y2, w1, w2, fill, edge) {
     '#110e1f99', '#3721342f', '#ffeab431', '#170d2377');
   g.fill();
   if (edge) { g.lineWidth = 1.3; g.strokeStyle = edge; g.stroke(); }
-}
-
-// the weapon in hand at (hx, hy), pointing along angle a (from straight down)
-function drawWeapon(g, L, kind, hx, hy, a, second = false) {
-  const [dx, dy] = dir(a), px = -dy, py = dx;
-  const steel = rgb(L.steel), steelHi = rgb(shade(L.steel, 0.45)), steelLo = rgb(shade(L.steel, -0.35));
-  const wood = rgb(L.leather), wood2 = rgb(shade(L.leather, -0.3));
-  const at = (t, o = 0) => [hx + dx * t + px * o, hy + dy * t + py * o];
-  const poly = (pts, fill, stroke) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } };
-  const shaft = (t0, t1, w, c) => { const [x0, y0] = at(t0), [x1, y1] = at(t1); g.lineCap = 'round'; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-  if (kind === 'sword' || kind === 'greatsword') {
-    const big = kind === 'greatsword', len = big ? 92 : 66, grip = big ? 22 : 11, wd = big ? 6 : 5;
-    shaft(-grip, 0, 4, wood2);
-    poly([at(-grip - 3, -3), at(-grip - 3, 3), at(-grip - 7, 3), at(-grip - 7, -3)], rgb([184, 144, 62]));
-    poly([at(1, -(big ? 13 : 10)), at(1, big ? 13 : 10), at(4, big ? 13 : 10), at(4, -(big ? 13 : 10))], rgb([170, 138, 70]), steelLo);
-    poly([at(4, -wd / 2), at(len, -wd / 2 + 1), at(len + 8, 0), at(len, wd / 2 - 1), at(4, wd / 2)], steel, steelLo);
-    shaft(6, len - 2, 1, steelHi);
-  } else if (kind === 'twinsabre') {
-    shaft(-9, 0, 4, wood2);
-    poly([at(0, -7), at(0, 7), at(3, 7), at(3, -7)], rgb([190, 150, 70]));
-    g.beginPath(); const [ax, ay] = at(3, -2.4), [bx, by] = at(36, 4), [cx, cy] = at(62, 13), [ex, ey] = at(60, 6), [fx, fy] = at(34, -3), [hx2, hy2] = at(3, 2.4);
-    g.moveTo(ax, ay); g.quadraticCurveTo(bx, by, cx, cy); g.quadraticCurveTo(ex, ey, ex, ey); g.quadraticCurveTo(fx, fy, hx2, hy2); g.closePath();
-    g.fillStyle = steel; g.fill(); g.strokeStyle = steelLo; g.lineWidth = 1; g.stroke();
-  } else if (kind === 'axe') {
-    shaft(-14, 52, 4.2, wood);
-    poly([at(40, 1), at(36, 14), at(46, 22), at(58, 20), at(52, 12), at(52, 1)], steel, steelLo);
-    shaft(41, 53, 1, steelHi);
-  } else if (kind === 'spear') {
-    shaft(-56, 74, 3.6, wood);
-    poly([at(72, -1.8), at(84, -5), at(100, 0), at(84, 5), at(72, 1.8)], steel, steelLo);
-    shaft(-58, -54, 4.6, steelLo);
-  } else if (kind === 'poleaxe') {
-    shaft(-46, 76, 4, wood);
-    poly([at(62, 1), at(58, 16), at(74, 20), at(76, 1)], steel, steelLo);      // the blade
-    poly([at(64, -1), at(60, -10), at(70, -6), at(72, -1)], steelLo);            // the hook
-    poly([at(76, -2), at(92, 0), at(76, 2)], steel);                             // the spike
-    shaft(-48, -44, 5, steelLo);
-  }
-  void second;
 }
 
 // Resolve the pose in body space, before facing, camera and fall transforms.
@@ -206,6 +175,13 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
     const cloth = near ? trou : trouLo;
     limb(g, 0, hipY, kx, ky, 16 * bulk, 12 * bulk, cloth);
     limb(g, kx, ky, ax, ay - 1, 12 * bulk, 8, cloth);
+    g.save(); g.translate(kx,ky); g.rotate(Math.atan2(ay-ky,ax-kx)-Math.PI/2);
+    const {fill,line}=brush(g);
+    fill('#1a141d4d','M-5 -2 Q1 1 6 -1 L5 3 Q2 5 -5 -2');
+    fill('#ffeabc2b','M-5 8 Q-2 4 4 4 Q1 5 -5 8');
+    fill('#1a141d3b','M-5 8 Q2 7 5 6 Q4 10 -4 10');
+    line('#ffe8b430',.5,-4,11,3,13);
+    g.restore();
     g.save(); g.translate(ax, ay);
     g.save(); g.rotate(Math.atan2(ay-ky,ax-kx)-Math.PI/2);
     g.fillStyle = ramp(g, -6, 0, 6, 0, '#241619',near ? '#704227' : '#53311f','#351d19');
@@ -214,29 +190,25 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
       g.fillStyle = near ? '#aa7748' : '#86532b'; g.fillRect(-6+j*.4,-25+j*7,12-j*.8,1.35);
       g.fillStyle = near ? '#eca94e' : '#c88742'; g.fillRect(2,-25+j*7,2,2);
     }
+    fill('#452418','M-6 -26 Q-4 -23 6 -25 L6 -20 Q1 -18 -6 -22Z');
+    fill(null,'M-6 -25 Q-3 -22 6 -24 M-4 -9 Q0 -6 5 -7 M-4 -5 Q-2 -4 4 -5','#ecad677a',.62);
+    line('#24151699',.75,-3,-19,-2,-6);
+    for(let j=0;j<3;j++){
+      g.strokeStyle='#f1c97c';g.lineWidth=.56;
+      g.strokeRect(1.5,-25+j*7,2.5,2.35);
+    }
     g.restore();
     g.fillStyle = ramp(g, 0,-6,0,5,near ? '#61351f' : '#462718',boot,'#1b0f0d');
     g.beginPath(); g.moveTo(-4.8,-4); g.lineTo(4,-4); g.quadraticCurveTo(5,0,11,0);
     g.quadraticCurveTo(15,0,14,4); g.lineTo(-5,4); g.closePath(); g.fill();
     g.fillStyle = '#261310'; g.fillRect(-5,3.5,19,1.5);
-    g.fillStyle = '#c08752'; g.fillRect(3,2.6,10,.5);
+    fill(null,'M-3 3 L13 3 M1 -2 Q5 2 6 2','#c08752',.56);
+    fill('#eab17551','M6 0 Q13 -1 13 2 Q10 .5 6 1Z');
     g.restore();
   }
   leg(bl, false);
   leg(fl, true);
 
-  function hand(x, y, angle, near) {
-    g.save(); g.translate(x,y); g.rotate(angle);
-    g.fillStyle = ramp(g, -5,0,5,0,skinLo,near ? skin : skinLo,skinLo);
-    g.beginPath(); g.ellipse(0,0,4.6,5.1,0,0,Math.PI*2); g.fill();
-    g.strokeStyle = '#4b271780'; g.lineWidth = .65; g.stroke();
-    for (let i=-2; i<=2; i+=2) {
-      g.beginPath(); g.moveTo(.6,i); g.lineTo(4,i+.4); g.stroke();
-    }
-    g.fillStyle = near ? skin : skinLo;
-    g.beginPath(); g.ellipse(-1,-2.4,3.6,2.1,-.34,0,Math.PI*2); g.fill(); g.stroke();
-    g.restore();
-  }
   const weaponFar = () => {
     if (L.weapon === 'wrestle') return;
     drawWeapon(g, L, L.weapon, ba[2], ba[3], pose.wpn);
@@ -245,23 +217,47 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
   limb(g, bShX, bShY, ba[0], ba[1], 12 * bulk, 10 * bulk, L.weapon === 'wrestle' ? skinLo : cul === 'desert' ? rgb(shade(L.trim, -0.15)) : teamLo);
   limb(g, ba[0], ba[1], ba[2], ba[3], 10 * bulk, 8, L.weapon === 'wrestle' ? skinLo : rgb(shade(L.leather, -0.2)));
   if (two) weaponFar();
-  hand(ba[2], ba[3], Math.atan2(ba[3]-ba[1], ba[2]-ba[0]), false);
+  grasp(g,L,ba,pose.wpn,false);
 
   // torso: the cloth or armour of the realm
   const tw = 30 * bulk;
   g.save(); g.translate(0, hipY); g.rotate(pose.lean);
-  const tunic = (top, bot, w1, w2, fill, edge) => { g.beginPath(); g.moveTo(-w1 / 2, top); g.lineTo(w1 / 2, top); g.quadraticCurveTo(w2 / 2 + 3, (top + bot) / 2, w2 / 2, bot); g.lineTo(-w2 / 2, bot); g.quadraticCurveTo(-w2 / 2 - 2, (top + bot) / 2, -w1 / 2, top); g.closePath(); g.fillStyle = fill; g.fill();
+  const tunic = (top, bot, w1, w2, fill, edge) => {
+    g.beginPath();
+    if(top===0){
+      g.moveTo(-w1/2,0); g.lineTo(w1/2,0);
+      g.lineTo(w2/2,bot); g.quadraticCurveTo(0,bot+3,-w2/2,bot);
+    } else {
+      g.moveTo(-w1/2,top+7);
+      g.quadraticCurveTo(-w1*.44,top-5,0,top-2);
+      g.quadraticCurveTo(w1*.5,top-3,w1*.5,top+7);
+      g.bezierCurveTo(w1*.66,top+18,w2*.32,bot-24,w2*.5,bot);
+      g.quadraticCurveTo(0,bot+3,-w2*.5,bot);
+      g.bezierCurveTo(-w2*.32,bot-24,-w1*.65,top+18,-w1*.5,top+7);
+    }
+    g.closePath(); g.fillStyle = fill; g.fill();
     volume(g, -w1/2, top, w1, fill === steel);
     if (edge) { g.strokeStyle = edge; g.lineWidth = 1.2; g.stroke(); }
+    if (fill === steel) return; // Preserve the mail silhouette for the rings.
+    g.save(); g.clip();
+    if (fill !== skin && top<0) {
+      for(let i=0;i<6;i++){
+        const y=top+7+i*6.3;
+        g.beginPath();g.moveTo(-w1/2,y);
+        g.quadraticCurveTo(-w1*.18,y+6,w1*.28,y+9-i);
+        g.quadraticCurveTo(-w1*.19,y+10,-w1/2,y+3);
+        g.fillStyle='#200e191e';g.fill();
+        g.strokeStyle='#ffe0a424';g.lineWidth=.46;g.stroke();
+      }
+    }
     if (fill === team && bot > 5) {
-      g.save(); g.clip();
       for (let i = -2; i <= 2; i++) {
         g.fillStyle = '#1a0d223b'; g.beginPath(); g.moveTo(i*4, -8);
         g.lineTo(i*7-4, bot); g.lineTo(i*7+1, bot); g.fill();
       }
       braid(g, -w2/2, bot-6, w2, 4);
-      g.restore();
     }
+    g.restore();
   };
   if (L.weapon === 'wrestle') {
     // bare-chested, leather breeches to the knee
@@ -279,7 +275,14 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
       tunic(-BODY.torso + 2, 22, tw + 2, tw + 10, steel, steelLo);
       g.save(); g.clip();
       g.strokeStyle = 'rgba(30,30,34,.35)'; g.lineWidth = 0.8;
-      for (let yy = -BODY.torso + 6; yy < 22; yy += 3.4) { g.beginPath(); for (let xx = -tw / 2 - 4; xx < tw / 2 + 6; xx += 3.4) g.arc(xx + (yy % 6.8 ? 1.7 : 0), yy, 1.4, 0, Math.PI); g.stroke(); }
+      g.beginPath();
+      for(let row=0;row<22;row++){
+        for(let xx=-tw*.5-6;xx<tw*.5+7;xx+=3.4){
+          const x=xx+(row%2)*1.7,y=-48+row*3.2;
+          g.moveTo(x+1.4,y);g.arc(x,y,1.4,0,Math.PI);
+        }
+      }
+      g.stroke();
       g.restore();
     }
     if (cul === 'west') tunic(-BODY.torso + 4, 26, tw - 4, tw + 12, team, teamLo);           // the surcoat
@@ -314,81 +317,56 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
     g.fillStyle = rgb([196, 162, 82]); g.fillRect(-2, -4, 5, 5);
     for (let i = -2; i <= 2; i++) g.fillRect(i*6, -2.5, 1.4, 1.4); }
   }
-  if (cul === 'north' && L.weapon !== 'wrestle') { g.fillStyle = rgb([92, 74, 56]); g.beginPath(); g.ellipse(0, -BODY.torso + 4, tw / 2 + 4, 6, 0, 0, Math.PI * 2); g.fill(); } // fur on the shoulders
+  if (cul === 'north' && L.weapon !== 'wrestle') {
+    g.save(); g.translate(0,-BODY.torso+4);
+    const b=brush(g);
+    b.fill(b.grad(-7,8,'#ccb288','#725241','#362221'),'M-19 5 Q-20 -8 0 -7 Q19 -8 20 4 L14 3 L13 7 L1 5 L-8 10 L-7 6 L-17 9 L-15 5Z');
+    for(let i=0;i<24;i++){
+      const x=i*1.5-17;
+      b.line(i%2?'#ffdfa367':'#27141773',.74,x,-4+x*x*.012,x-2,1,x-4,4+Math.sin(i*74)*2);
+    }
+    g.restore();
+  }
   g.restore();
 
   // head and helmet
   const [hx, hy] = (() => { const [a, b] = dir(Math.PI - pose.lean - pose.head * 0.5); return [nx + a * (BODY.neck + BODY.head), ny + b * (BODY.neck + BODY.head)]; })();
-  limb(g, nx, ny + 2, hx, hy + 4, 9, 9, skinLo);
+  limb(g, nx, ny + 5, hx, hy + 4, 14 * bulk, 11, skinLo);
   g.save(); g.translate(hx, hy); g.rotate(pose.lean + pose.head);
-  const R = BODY.head;
-  // One silhouette from the forehead to the chin keeps the nose attached
-  // when the profile is mirrored. The rim of each headpiece frames the eye.
-  g.fillStyle = ramp(g,-10,0,12,-3,skinLo,skin,rgb(shade(L.skin,.16)));
-  g.beginPath(); g.moveTo(-9,-4); g.quadraticCurveTo(-3,-19,11,-7);
-  g.lineTo(12,-2); g.lineTo(15.6,3.2); g.lineTo(12,4); g.lineTo(11,9);
-  g.quadraticCurveTo(10,14,3,12); g.quadraticCurveTo(-11,8,-9,-4); g.fill();
-  g.strokeStyle = '#55241361'; g.lineWidth = .6; g.stroke();
-  const hair = rgb(L.hair), hairShadow = rgb(shade(L.hair,-.35));
-  if (L.beard && (cul !== 'west' || L.weapon === 'wrestle')) {
-    g.fillStyle = ramp(g,-7,2,11,12,hairShadow,hair,hairShadow);
-    g.beginPath(); g.moveTo(-6,-1); g.quadraticCurveTo(-1,10,11,7);
-    g.lineTo(11,12); g.lineTo(8,16); g.lineTo(7,14); g.lineTo(5,15);
-    g.quadraticCurveTo(-6,10,-6,-1); g.fill();
-    g.strokeStyle = hairShadow; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(11.8,5); g.quadraticCurveTo(9,5,6,8); g.stroke();
-  }
-  g.fillStyle = skin; g.beginPath(); g.ellipse(-4,2,2.3,3,-.24,0,7); g.fill();
-  g.strokeStyle = '#60351e89'; g.lineWidth = .7; g.stroke();
-  const eyeY = (cul==='north' || cul==='steppe') && L.weapon !== 'wrestle' ? 2.8 : .5;
-  g.fillStyle = '#341d17'; g.beginPath(); g.ellipse(8.8,eyeY,1.44,1.14,.06,0,7); g.fill();
-  g.fillStyle = '#ffedcf'; g.fillRect(8.8,eyeY-.68,.7,.7);
-  g.strokeStyle = hairShadow; g.lineWidth = 1.15; g.beginPath();
-  g.moveTo(5.5,-2.9); g.lineTo(10.6,-1.7); g.stroke();
-  g.fillStyle = '#683324'; g.fillRect(8,6.2,3.6,.85);
-  const helm = (f2, edge) => { g.fillStyle = f2; g.fill(); volume(g,-R-1,-7,R*2.25,cul !== 'forest' && cul !== 'desert'); if (edge) { g.strokeStyle = edge; g.lineWidth = 1.1; g.stroke(); } };
-  if (L.weapon === 'wrestle') { // a wrestler goes bare-headed: shaven crown, a braid at the back, a cloth band in his colours
-    g.fillStyle = rgb(shade(L.hair, 0.15), 0.55); g.beginPath(); g.ellipse(-1, -R * 0.3, R * 0.95, R * 0.72, 0, Math.PI, 0); g.fill();
-    g.strokeStyle = rgb(L.hair); g.lineWidth = 3.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-R * 0.7, -R * 0.55); g.quadraticCurveTo(-R - 7, -R * 0.2, -R - 5, R * 0.9); g.stroke();
-    g.fillStyle = team; g.fillRect(-R - 0.5, -R * 0.45, 2 * R + 1.5, 3.4); }
-  else if (cul === 'west') { g.beginPath(); g.moveTo(-R - 1, 5); g.quadraticCurveTo(-R - 1, -R - 4, 3, -R - 4); g.quadraticCurveTo(R + 4, -R - 3, R + 5, 0); g.lineTo(R + 4, 8); g.lineTo(-R + 2, 10); g.closePath(); helm(steel, steelLo); g.fillStyle = 'rgba(14,12,10,.9)'; g.fillRect(R * 0.15, -3, R * 0.95, 2.4); g.fillStyle = team; g.beginPath(); g.moveTo(-2, -R - 4); g.quadraticCurveTo(-12, -R - 14, -20, -R - 4); g.lineTo(-14, -R - 2); g.closePath(); g.fill(); }
-  else if (cul === 'north') { g.beginPath(); g.moveTo(-R - 1, 1); g.quadraticCurveTo(-R, -R - 7, 2, -R - 9); g.quadraticCurveTo(R + 2, -R - 6, R + 2, 1); g.closePath(); helm(steel, steelLo); g.fillStyle = steelLo; g.fillRect(R - 1.5, -2, 3, 10); g.fillRect(-R - 1, -1, 2 * R + 3, 2.4); }
-  else if (cul === 'empire') { g.beginPath(); g.moveTo(-R - 1, 4); g.quadraticCurveTo(-R - 1, -R - 3, 1, -R - 3); g.quadraticCurveTo(R + 2, -R - 2, R + 2, -1); g.lineTo(6, -1); g.lineTo(4, 6); g.lineTo(-R + 2, 8); g.closePath(); helm(rgb([182, 146, 80]), rgb([104, 78, 40])); g.fillStyle = team; g.beginPath(); g.moveTo(-R + 2, -R + 4); g.quadraticCurveTo(-2, -R - 18, R + 1, -R - 4); g.quadraticCurveTo(-1, -R - 7, -R + 2, -R + 4); g.fill(); }
-  else if (cul === 'steppe') { g.beginPath(); g.moveTo(-R - 1, 1); g.quadraticCurveTo(-R + 2, -R - 6, 1, -R - 16); g.quadraticCurveTo(R - 1, -R - 6, R + 2, 1); g.closePath(); helm(steel, steelLo); g.fillStyle = rgb([96, 74, 56]); g.fillRect(-R - 2, -2, 2 * R + 5, 4.5); g.strokeStyle = rgb(L.plume); g.lineWidth = 2; g.beginPath(); g.moveTo(1, -R - 16); g.quadraticCurveTo(-6, -R - 20, -12, -R - 10); g.stroke(); }
-  else if (cul === 'desert') { g.beginPath(); g.ellipse(0, -R * 0.45, R + 3, R * 0.85, 0, Math.PI, 0); g.lineTo(R + 3, -R * 0.1); g.lineTo(-R - 3, -R * 0.1); g.closePath(); helm(rgb([232, 222, 200]), rgb([170, 156, 130])); g.strokeStyle = team; g.lineWidth = 1; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-R, -R * 0.2 - i * 4); g.quadraticCurveTo(0, -R * 0.6 - i * 4, R + 2, -R * 0.35 - i * 4); g.stroke(); } g.fillStyle = team; g.beginPath(); g.moveTo(-R - 2, -2); g.quadraticCurveTo(-R - 8, 8, -R - 4, 16); g.lineTo(-R + 1, 6); g.closePath(); g.fill(); }
-  else if (cul === 'forest') { g.beginPath(); g.moveTo(-R - 3, 10); g.quadraticCurveTo(-R - 5, -R - 6, 2, -R - 5); g.quadraticCurveTo(R + 4, -R - 4, R + 3, -2); g.lineTo(6, -2); g.quadraticCurveTo(5, 8, -R + 4, 12); g.closePath(); helm(team, teamLo); }
-  else if (cul === 'highland') { g.fillStyle = rgb(L.hair); g.beginPath(); g.ellipse(-2, -R * 0.35, R, R * 0.7, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(-1, -R * 0.8, R + 3, 4.2, -0.12, 0, Math.PI * 2); g.fillStyle = rgb(shade(L.team, -0.5)); g.fill(); g.fillStyle = rgb(shade(L.team,.18)); g.beginPath(); g.arc(-1, -R * 0.8 - 4, 2.4, 0, Math.PI * 2); g.fill(); g.strokeStyle = rgb([236, 230, 214]); g.lineWidth = 1.3; g.beginPath(); g.moveTo(-6, -R - 2); g.quadraticCurveTo(-14, -R - 12, -20, -R - 14); g.stroke(); }
-  else { g.fillStyle = rgb(L.hair); g.beginPath(); g.ellipse(-2, -R * 0.4, R, R * 0.65, 0, Math.PI, 0); g.fill(); }
-  if (L.weapon !== 'wrestle' && ['west', 'north', 'empire', 'steppe'].includes(cul)) {
-    const band = cul === 'north' || cul === 'steppe' ? -2 : -5;
-    g.fillStyle = ramp(g,-12,0,13,0,'#684123','#f0d18d','#90572b');
-    g.fillRect(-13,band,26,1.8);
-    g.fillStyle = '#664128';
-    for (let x = -11; x <= 13; x += 5.5) g.fillRect(x,band+.35,1,1);
-  }
-  if (L.weapon !== 'wrestle' && cul === 'highland') {
-    g.fillStyle = hair; g.beginPath(); g.moveTo(-12,-8); g.lineTo(-10,5); g.lineTo(-5,3);
-    g.lineTo(-1,-8); g.fill();
-    rosette(g,-6,-11,3);
-  }
+  drawHead(g,L);
   g.restore();
 
-  if (L.weapon !== 'wrestle') {
-    g.save(); g.translate(fShX, fShY); g.rotate(-pose.fU);
-    g.fillStyle = teamLo; g.beginPath(); g.ellipse(0, 0, 11, 10, 0, 0, Math.PI*2); g.fill();
-    volume(g,-11,0,22,true); g.strokeStyle = '#3a2925'; g.lineWidth = 1; g.stroke(); g.restore();
-  }
   // near arm: the shield or the second blade, or the grappling hand
   limb(g, fShX, fShY, fa[0], fa[1], 12.5 * bulk, 10.5 * bulk, L.weapon === 'wrestle' ? skin : cul === 'desert' ? rgb(shade(L.trim, 0.05)) : (cul === 'empire' || cul === 'highland') ? skin : team, L.weapon === 'wrestle' ? skinLo : cul === 'desert' ? null : teamLo);
   limb(g, fa[0], fa[1], fa[2], fa[3], 10.5 * bulk, 8.5, L.weapon === 'wrestle' || cul === 'empire' || cul === 'highland' ? skin : rgb(shade(L.leather, -0.1)));
   if (L.weapon !== 'wrestle') {
     g.save(); g.translate(fa[2], fa[3]); g.rotate(Math.atan2(fa[3]-fa[1],fa[2]-fa[0]));
     g.fillStyle = ramp(g, 0,-5,0,5,'#2b1920','#985830','#4a2623'); g.fillRect(-23,-5,18,10);
-    g.fillStyle = '#ce9d5c'; for (let i=0;i<3;i++) g.fillRect(-22+i*7,-5,1.25,10);
+    const band = ramp(g,0,-5,0,5,'#593119','#ffdf98','#c19851','#5a351c');
+    for(let i=0;i<3;i++){
+      const x=-22+i*7;
+      g.fillStyle=band;g.fillRect(x,-5.1,1.6,10.2);
+      g.fillStyle='#432320';g.fillRect(x+.42,-.7,.78,.8);
+      if(i<2) {
+        g.strokeStyle='#db9a5c77';g.lineWidth=.54;
+        g.beginPath();g.moveTo(x+2,-3);g.lineTo(x+6,2);g.moveTo(x+2,2);g.lineTo(x+6,-3);g.stroke();
+      }
+    }
     g.restore();
   }
-  if (L.weapon === 'twinsabre') drawWeapon(g, L, 'twinsabre', fa[2], fa[3], pose.fF + 0.35, true);
-  hand(fa[2], fa[3], Math.atan2(fa[3]-fa[1], fa[2]-fa[0]), true);
+  if (L.weapon === 'twinsabre') drawWeapon(g, L, 'twinsabre', fa[2], fa[3], pose.fF + 0.35);
+  grasp(g,L,fa,L.weapon==='twinsabre'?pose.fF+.35:pose.wpn,true);
+  if(L.weapon!=='wrestle'){
+    g.save();g.translate(fShX,fShY);g.rotate(-pose.fU);
+    const b=brush(g);
+    const pad = cul==='west'||cul==='empire'||cul==='north';
+    b.fill(ramp(g,-9,0,9,0,...(pad?['#342731',steel,'#fff1d3','#6b7078','#372935']:[teamLo,team,teamHi,teamLo])),
+      'M-10 1 Q-10 -11 1 -10 Q10 -9 10 1 L9 6 Q0 10 -10 6Z','#271821aa',.64);
+    b.fill(null,'M-10 3 Q0 8 9 3 M-9 6 Q0 10 8 6','#dab069',.9);
+    for(let x=-6;x<8;x+=4)b.dot('#49251d',x,6.3-x*x*.026,.67);
+    rosette(g,0,-2,4.2,teamLo,'#e4c288');
+    g.restore();
+  }
   if (L.shield) {
     const big = cul === 'empire', rx = big ? 13 : 10, ry = big ? 30 : 23;
     const sx = fa[2] + (big ? 2 : 3), sy = fa[3] - 3, tilt = clamp((pose.fF - 1.4) * 0.6, -0.8, 0.9);
@@ -402,7 +380,22 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
     g.fillStyle = ramp(g,-rx,0,rx,0,'#210f28a0','#fff3b229','#210f2877');
     g.fillRect(-rx,-ry-4,2*rx,2*ry+8);
     g.restore();
-    g.fillStyle = rgb([196, 168, 96]); g.beginPath(); g.ellipse(0, 0, 4, 5.5, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(40,30,16,.6)'; g.lineWidth = 0.8; g.stroke();
+    g.save(); g.scale(rx/ry,1);
+    const {dot,line}=brush(g);
+    for(let i=0;i<16;i++){
+      g.rotate(Math.PI/8);
+      line('#ebc08080',.75,0,9,0,ry-4);
+      dot('#39211e',0,ry-2.8,1.3);dot('#ebbf6d',.3,ry-3.15,.83);
+      if(i%2===0){
+        g.fillStyle='#e7b268be';g.beginPath();g.moveTo(-2,11);
+        g.lineTo(0,ry-5);g.lineTo(2,11);g.closePath();g.fill();
+      }
+    }
+    dot('#352122',0,0,10);
+    dot(ramp(g,-9,0,9,0,'#60472c','#f8d595','#866036'),0,0,9.35);
+    const boss=g.createRadialGradient(3,-3,.8,0,0,8);
+    ['#ffefcb','#99a9ac','#343340','#69544a'].forEach((c,i)=>boss.addColorStop(i/3,c));
+    dot(boss,0,0,7.7);g.restore();
     g.restore();
   }
   // a hit flashes the body
@@ -423,7 +416,7 @@ export function drawFighter(g, L, pose, x, y, s, f, opts = {}) {
 export const EX_DUR = 1.75;
 const ATTACK = { sword: ['windup', 'strike'], axe: ['windup', 'strike'], greatsword: ['windup', 'strike'], twinsabre: ['windup', 'strike'], spear: ['thrustPrep', 'thrust'], poleaxe: ['thrustPrep', 'thrust'], wrestle: ['crouch', 'lunge'] };
 // how far apart two fighters stand, by what they fight with (half the distance, in body units)
-const REACH = { wrestle: 48, sword: 100, axe: 96, twinsabre: 98, greatsword: 116, spear: 128, poleaxe: 124 };
+const REACH = { wrestle: 54, sword: 101, axe: 90, twinsabre: 96, greatsword: 115, spear: 124, poleaxe: 108 };
 // Keep the figures on their own sides when both keyframes move forward.
 // A single lunge still travels its full distance.
 export function exchangePoses(a, b, weapon) {
@@ -432,6 +425,61 @@ export function exchangePoses(a, b, weapon) {
   const space = weapon === 'wrestle' ? 8 : 4;
   const retreat = Math.max(0, both - space);
   return [{ ...a, x: a.x-retreat }, { ...b, x: b.x-retreat }];
+}
+
+// Point on the actual cutting edge (in weapon coordinates, measured from
+// the rear palm). In a bind the blades cross nearer their guards.
+function strikingEdge(look, pose, bind, bash) {
+  const {ba,fa} = fighterJoints(look,pose);
+  if (bash || look.weapon==='wrestle') return [(fa[2]+(bash?15:4))*look.size,(fa[3]-3)*look.size];
+  const [along,across] = {
+    sword:[bind?34:71,0], greatsword:[bind?42:97,0], twinsabre:bind?[33,2]:[62,13],
+    spear:[bind?47:98,0], poleaxe:[bind?56:90,0], axe:[46,21],
+  }[look.weapon];
+  const x = Math.sin(pose.wpn), y = Math.cos(pose.wpn);
+  return [(ba[2]+x*along-y*across)*look.size,(ba[3]+y*along+x*across)*look.size];
+}
+
+// Solve once per exchange, never in the frame loop. Move the stance and
+// rotate the wrist together. The articulated arms retain their full lengths.
+export function contactPlan(looks, keys, result) {
+  const bind=result.outcome==='clash', i=result.outcome==='b'?1:0, j=1-i;
+  const move=i?result.moveB:result.moveA;
+  const beat=!bind&&move==='cau'?.72:.62;
+  const weapon=looks[i].weapon, gap=REACH[weapon];
+  const poses=exchangePoses(...keys.map(k=>poseAt(k,beat)),weapon);
+  const bash=weapon==='sword'&&!bind&&move==='special';
+  const joint=fighterJoints(looks[j],poses[j]);
+  const shield=looks[j].shield, defence=looks[j].size;
+  const targetY=bind?-123:(shield?joint.fa[3]-3:joint.shY+12)*defence;
+  const turn=[0,0], step=[0,0];
+  function aim(side){
+    const pose=poses[side], look=looks[side];
+    if(bash)turn[side]=1.4; // keep the sword raised behind the charging shield
+    if(!bash && weapon!=='wrestle'){
+      let lo=.86, hi=2.56;
+      for(let k=0;k<11;k++){
+        const wpn=(lo+hi)/2;
+        const [,y]=strikingEdge(look,{...pose,wpn},bind,false);
+        if(y>targetY)lo=wpn;else hi=wpn;
+      }
+      turn[side]=(lo+hi)/2-pose.wpn;
+    }
+    return strikingEdge(look,{...pose,wpn:pose.wpn+turn[side]},bind,bash);
+  }
+  const [u,y]=aim(i);
+  const v=bind?aim(j)[0]:(shield?joint.fa[2]+13:joint.shX+10)*defence;
+  const extra=2*gap-poses[i].x-poses[j].x-u-v;
+  step[i]=extra*(bind?.5:.65);
+  step[j]=extra-step[i];
+  const x=(i?-1:1)*(poses[i].x+step[i]+u-gap);
+  return {beat,x,y,turn,step,gap};
+}
+
+export function meetBlades(poses, plan, t) {
+  const weight=ease((t-plan.beat+.26)/.26)*ease((plan.beat+.29-t)/.29);
+  if(!weight)return poses;
+  return poses.map((p,i)=>({...p,x:p.x+weight*plan.step[i],wpn:p.wpn+weight*plan.turn[i]}));
 }
 
 export function walkPose(t) {
@@ -449,18 +497,20 @@ export function choreograph(move, role, weapon, specialId, final, foeMove) {
   const k = [[0, 'guard']];
   // thrown by the other's special: off the feet, onto the back, and up again unless it ends the bout
   if (role === 'lose' && foeMove === 'special' && specialId === 'throw') {
-    k.push([0.5, 'guard'], [0.7, 'thrown'], [0.95, 'down']);
+    k.push([0.62, 'guard'], [0.81, 'thrown'], [1.02, 'down']);
     if (final === 'down') k.push([EX_DUR, 'down']); else k.push([1.3, 'down'], [1.6, 'crouch'], [EX_DUR, 'guard']);
     return k;
   }
+  const caught = foeMove === 'cau' ? .72 : .62;
+  const defence = weapon==='wrestle'?'guard':'parry';
   if (move === 'cau') {
     k.push([0.3, 'back']);
     if (role === 'win') k.push([0.55, 'block'], [0.72, hit], [0.95, hit]);
-    else if (role === 'lose') k.push([0.62, 'block'], [0.78, 'stagger']);
-    else k.push([0.62, 'block'], [0.8, 'back']);
+    else if (role === 'lose') k.push([caught, defence], [caught+.16, 'stagger']);
+    else k.push([0.48, 'block'], [0.62, hit], [0.84, hit]);
   } else {
     k.push([move === 'aggr' ? 0.36 : 0.3, prep]);
-    if (role === 'lose') k.push([0.62, move === 'aggr' ? hit : 'guard'], [0.76, 'stagger']);
+    if (role === 'lose') k.push([caught, defence], [caught+.14, 'stagger']);
     else k.push([0.62, hit], [0.84, hit]);
   }
   if (final === 'down' && role !== 'win') k.push([1.05, 'stagger'], [1.5, 'down'], [EX_DUR, 'down']);
@@ -546,7 +596,7 @@ export function openTourneyScene(container, info = {}) {
   const g = canvas.getContext('2d');
 
   // ---------------- layout
-  let W = 1, H = 1, dpr = 1, cx = 0, clearance = 0, feetY = 0, fs = 1, bg = null, fg = null, crowd = [], poles = [], torches = [];
+  let gallery, W = 1, H = 1, dpr = 1, cx = 0, clearance = 0, feetY = 0, fs = 1, bg = null, fg = null, crowd = [], poles = [], torches = [];
   function measure() {
     const r = root.getBoundingClientRect();
     W = Math.max(320, r.width | 0); H = Math.max(320, r.height | 0);
@@ -586,6 +636,15 @@ export function openTourneyScene(container, info = {}) {
       skyline(b, seed, 0, W, standTop + 36, Math.max(.16, H / 2350), info.culture === 'north' ? 'slate' : 'tile', light.sun);
     }
     stands(b, r, standTop, standBot);
+    // One atlas per seating plan. No paths or gradients per person per frame.
+    const rows = Math.ceil(crowd.length/32);
+    gallery = mkCanvas(32*48, rows*56);
+    const seat = gallery.getContext('2d');
+    crowd.forEach((p,i)=>{
+      p.u=i%32*48;p.v=Math.floor(i/32)*56;
+      seat.setTransform(p.x<cx?2:-2,0,0,2,p.u+24,p.v+24);
+      spectator(seat,rgb(p.c),rgb(p.skin),p.hat&&rgb(p.hat),p.female,p.crown,i);
+    });
     sand(b, r, standBot);
     // Projecting shade under the canopy. Soft side light picks out the dusty centre.
     b.fillStyle = ramp(b, 0, standTop, 0, standBot, '#110c20a6','#21122262','#46221220','#1d122060');
@@ -700,13 +759,30 @@ export function openTourneyScene(container, info = {}) {
       b.beginPath(); b.moveTo(u-w,railY); b.lineTo(u-w,by0+22);
       b.quadraticCurveTo(u,by0-16,u+w,by0+22); b.lineTo(u+w,railY);
       b.strokeStyle='#b88542'; b.lineWidth=3; b.stroke();
-      rosette(b,u,by0+19,7);
+      b.save(); b.clip();
+      const drop=railY-by0;
+      for(const side of [-1,1]){
+        b.save();b.translate(u,by0);b.scale(w*side,drop);
+        const cloth=brush(b);
+        cloth.fill(ramp(b,.28,0,1,0,'#301421',rgb(town),'#511b1e','#ab6640','#391d20'),
+          'M0 0 H1 V1 H.71 Q.66 .74 .84 .54 Q.25 .4 0 0Z');
+        cloth.fill(null,'M0 0 Q.28 .4 .84 .54 L1 .54 M.31 0 Q.56 .35 .85 .49 M.71 1 L.87 .55','#f1c171',.018);
+        cloth.fill(null,'M.61 0 Q.7 .34 .92 .46 M.83 1 L.9 .55','#241521a1',.052);
+        b.restore();
+      }
+      b.restore();
+      rosette(b,u,by0+19,Math.min(7,w*.24));
+    }
+    for(let i=0;i<5;i++){
+      const x=boxL+6+(boxW-12)*i/5, w=(boxW-12)/5;
+      b.fillStyle=ramp(b,x,0,x+w,0,'#21151799','#eead6630','#100d1e66','#efb14c16','#2d161670');
+      b.fillRect(x,railY,w,by1-railY);
     }
     braid(b,boxL+6,railY,boxW-12,9);
     braid(b,boxL+6,by1-14,boxW-12,9);
     for (let i=0; i<5; i++) rosette(b,boxL+14+i*(boxW-28)/4,by1-32,10);
     // nobles in the box
-    for (let i = 0; i < 6; i++) crowd.push({ x: boxL + 24 + i * (boxW - 48) / 5, y: by0 + (by1 - by0) * 0.5, s: Math.min(boxW / 6 * 0.4, th * 0.48) / 4.2, c: i === 2 || i === 3 ? shade(town, 0.05) : shade(r.pick(C), -0.1), skin: skinRgb(r.float(0.55, 0.95)), hat: i === 2 ? [212, 176, 80] : null, crown: i === 2, ph: r.float(0, 6), rate: 1.6, tier: 9, female: i === 3 });
+    for (let i = 0; i < 6; i++) crowd.push({ x: boxL + (i+.5)*boxW/6, y: by0 + (by1 - by0) * 0.5, s: Math.min(boxW / 6 * 0.4, th * 0.48) / 4.2, c: i === 2 || i === 3 ? shade(town, 0.05) : shade(r.pick(C), -0.1), skin: skinRgb(r.float(0.55, 0.95)), hat: i === 2 ? [212, 176, 80] : null, crown: i === 2, ph: r.float(0, 6), rate: 1.6, tier: 9, female: i === 3 });
     // the canopy over the box
     const cy0 = top - H * 0.04;
     b.fillStyle = rgb(shade(wood, -0.3)); b.fillRect(boxL - 2, cy0 + 10, 8, by0 - cy0 + 10); b.fillRect(boxR - 6, cy0 + 10, 8, by0 - cy0 + 10);
@@ -798,9 +874,19 @@ export function openTourneyScene(container, info = {}) {
     // the heads of the people pressed against the rail
     for (let x = r.float(0, 30); x < W; x += r.float(26, 44)) {
       const s = r.float(14, 20) * (H / 800), yy = y + r.float(10, 30);
-      f.fillStyle = 'rgba(16,12,9,.95)'; f.beginPath(); f.ellipse(x, yy + s * 1.8, s * 1.4, s * 1.2, 0, 0, Math.PI * 2); f.fill();
-      f.beginPath(); f.arc(x, yy, s * 0.75, 0, Math.PI * 2); f.fill();
-      if (r.chance(0.3)) { f.beginPath(); f.ellipse(x, yy - s * 0.55, s * 0.95, s * 0.3, 0, 0, Math.PI * 2); f.fill(); }
+      const hat=r.chance(.3);
+      f.save(); f.translate(x,yy); f.scale(s*(x<cx?1:-1),s);
+      const b=brush(f);
+      b.fill(b.grad(.4,3,'#30221c','#190f0f','#0e0b0a'),
+        'M-1.5 4 Q-1.7 1.4 -1 1 L-.45 .75 L-.4 .28 L.37 .2 L.48 .72 Q1.5 .9 1.65 2 L1.65 4Z');
+      b.fill('#150f11','M-.68 -.06 C-.73 -1 .58 -1 .62 -.18 L.72 .13 L.56 .18 Q.52 .77 -.15 .58 L-.56 .73Z');
+      b.fill(null,'M.14 -.74 Q.54 -.65 .62 -.18 L.72 .13 M.51 .83 Q1.1 .93 1.3 1.34','#d0925754',.055);
+      if(hat){
+        b.fill('#261919','M-.75 .2 Q-1.1 -.92 -.21 -.93 Q.6 -1 .73 -.34 Q-.25 -.51 -.75 .2Z');
+        b.fill(null,'M-.72 .11 Q-.38 -.55 .7 -.4','#a97b4977',.082);
+      }else b.fill(null,'M-.5 -.34 Q-.54 .41 -.12 .58 M-.35 -.41 Q-.35 .25 .04 .37','#edb66a21',.069);
+      b.fill(null,'M-.95 1 Q-.46 1.53 .71 .93 M-.5 1.43 L-.89 2.99 M.43 1.2 L.82 3','#d796552a',.074);
+      f.restore();
     }
   }
 
@@ -816,29 +902,8 @@ export function openTourneyScene(container, info = {}) {
       const ex = p.tier === 9 ? excite * 0.35 : excite;
       const up = ex > 0.55 ? Math.max(0, Math.sin(t * p.rate + p.ph)) * (ex - 0.45) * 8 * p.s : Math.sin(t * p.rate * 0.5 + p.ph) * 0.8 * p.s;
       const x = p.x, y = p.y - up, s = p.s * 4.2;
-      // shoulders and head
-      g.fillStyle = rgb(p.c);
-      g.beginPath(); g.moveTo(x-s*.91,y+s*1.44);
-      g.quadraticCurveTo(x-s*1.1,y-s*.12,x,y);
-      g.quadraticCurveTo(x+s*1.12,y-s*.12,x+s*.91,y+s*1.44);
-      g.closePath(); g.fill();
-      g.fillStyle = '#140f214a';
-      g.beginPath(); g.moveTo(x+s*.2,y+s*.21);
-      g.quadraticCurveTo(x+s*.67,y+s*.91,x+s*.46,y+s*1.44);
-      g.lineTo(x+s*.91,y+s*1.44);
-      g.quadraticCurveTo(x+s*.93,y+s*.2,x+s*.2,y+s*.21); g.fill();
       if (ex > 0.62 && Math.sin(t * 1.3 + p.ph * 3) > 0.2) { g.strokeStyle = rgb(p.c); g.lineWidth = s * 0.34; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + s * 0.7, y + s * 0.4); g.lineTo(x + s * 1.1, y - s * 0.7 - up * 0.3); g.stroke(); g.fillStyle = rgb(p.skin); g.beginPath(); g.arc(x + s * 1.12, y - s * 0.8 - up * 0.3, s * 0.2, 0, Math.PI * 2); g.fill(); }
-      g.fillStyle = rgb(p.skin); g.beginPath(); g.arc(x, y - s * 0.12, s * 0.42, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#221623a8'; g.fillRect(x-s*.16,y-s*.15,s*.085,s*.09);
-      g.fillRect(x+s*.14,y-s*.15,s*.085,s*.09);
-      g.strokeStyle = '#ffdd8c91'; g.lineWidth = Math.max(.65,s*.085);
-      g.beginPath(); g.moveTo(x-s*.42,y+s*.26); g.lineTo(x,y+s*.56); g.lineTo(x+s*.42,y+s*.26); g.stroke();
-      if (!p.female) {
-        g.fillStyle = '#241617c7'; g.beginPath(); g.arc(x,y-s*.23,s*.44,Math.PI,2*Math.PI); g.fill();
-        if (p.ph>2) { g.beginPath(); g.arc(x,y-.04*s,.36*s,.12,Math.PI-.1); g.fill(); }
-      }
-      if (p.female) { g.fillStyle = rgb(shade(p.c, 0.35)); g.beginPath(); g.arc(x, y - s * 0.2, s * 0.48, Math.PI * 1.05, Math.PI * 1.95); g.fill(); }
-      if (p.hat) { g.fillStyle = rgb(p.hat); if (p.crown) { g.fillRect(x - s * 0.38, y - s * 0.62, s * 0.76, s * 0.22); for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * s * 0.28 - s * 0.1, y - s * 0.6); g.lineTo(x + k * s * 0.28, y - s * 0.85); g.lineTo(x + k * s * 0.28 + s * 0.1, y - s * 0.6); g.fill(); } } else { g.beginPath(); g.ellipse(x, y - s * 0.42, s * 0.55, s * 0.24, 0, Math.PI, 0); g.fill(); } }
+      g.drawImage(gallery,p.u,p.v,48,56,x-s*1.2,y-s*1.2,s*2.4,s*2.8);
     }
   }
   function drawPoles(now) {
@@ -865,25 +930,27 @@ export function openTourneyScene(container, info = {}) {
   }
   // The same articulated pose casts a flattened silhouette across the sand.
   // A single low-resolution mask serves both figures, even on HiDPI displays.
+  // Fallen fighters sweep long shafts sideways (up to ~355 pose units).
+  const maskScale = .64;
   const mask = mkCanvas(480, 340), shadeCtx = mask.getContext('2d');
   function drawFighters(dt) {
     const order = [0, 1].filter(i => F[i]).sort((a, b) => (F[a].pose?.fall || 0) - (F[b].pose?.fall || 0));
     for (const i of order) {
       const f = F[i], face = i === 0 ? 1 : -1, fx = fighterPos(i) - (f.walk || 0) * face;
       shadeCtx.clearRect(0,0,480,340);
-      drawFighter(shadeCtx, f.look, f.pose || P.idle, 240, 300, .89, face);
+      drawFighter(shadeCtx, f.look, f.pose || P.idle, 240, 264, maskScale, face);
       if (raining) {
-        g.save(); g.translate(fx,feetY); g.scale(fs/.89,-fs/.89*.41);
+        g.save(); g.translate(fx,feetY); g.scale(fs/maskScale,-fs/maskScale*.41);
         g.globalAlpha = .14;
-        g.drawImage(mask,-240,-300); g.restore();
+        g.drawImage(mask,-240,-264); g.restore();
       }
       shadeCtx.globalCompositeOperation = 'source-in';
       shadeCtx.fillStyle = '#230f21'; shadeCtx.fillRect(0,0,480,340);
       shadeCtx.globalCompositeOperation = 'source-over';
-      g.save(); g.translate(fx, feetY); g.scale(fs/.89,fs/.89);
+      g.save(); g.translate(fx, feetY); g.scale(fs/maskScale,fs/maskScale);
       g.transform(1,0,(info.hour < 12 ? -.58 : .58)*(1.38-light.sun*.6),.26,0,0);
       g.globalAlpha = overcast ? .14 : .35 - light.night * .17;
-      g.drawImage(mask,-240,-300); g.restore();
+      g.drawImage(mask,-240,-264); g.restore();
     }
     for (const i of order) {
       const f = F[i], fx = fighterPos(i) + (f.walk || 0) * (i === 0 ? -1 : 1), face = i === 0 ? 1 : -1;
@@ -937,7 +1004,10 @@ export function openTourneyScene(container, info = {}) {
     if (mode === 'exchange') {
       const t = (now - exStart) / 1000 * (reduced ? 1.6 : 1);
       for (const f of F) if (f?.keys) f.pose = poseAt(f.keys, t);
-      if (F[0] && F[1]) [F[0].pose, F[1].pose] = exchangePoses(F[0].pose, F[1].pose, F[0].look.weapon);
+      if (contact && F[0] && F[1]) {
+        const pair = exchangePoses(F[0].pose, F[1].pose, F[0].look.weapon);
+        [F[0].pose, F[1].pose] = meetBlades(pair,contact,t);
+      }
       for (const ev of exEvents) if (!ev.done && t >= ev.t) { ev.done = true; ev.fn(); }
       if (t >= EX_DUR) { mode = 'hold'; const d = exDone; exDone = null; d && d(); }
     } else if (mode === 'walk') {
@@ -975,8 +1045,8 @@ export function openTourneyScene(container, info = {}) {
     g.restore();
     // Keep a falling contestant in the opening between the two side panels.
     const fall = Math.max(F[0]?.pose.fall || 0, F[1]?.pose.fall || 0);
-    const span = fighterPos(1) - cx + fs*245;
-    const zoom = lerp(1, Math.min(1,clearance/span), ease(fall));
+    const span = fighterPos(1) - cx + fs*365;
+    const zoom = lerp(1, Math.min(1,clearance/span), ease(fall*1.55));
     g.save(); g.translate(cx,feetY); g.scale(zoom,zoom); g.translate(-cx,-feetY);
     drawFighters(dt);
     g.restore();
@@ -1004,7 +1074,7 @@ export function openTourneyScene(container, info = {}) {
   }
 
   // ---------------- what the flow drives
-  let exEvents = [];
+  let exEvents = [], contact = null;
   const api = {
     root,
     el: { left: N.left, right: N.right, bracket: N.bracket, log: N.log, favour: N.favour, ctl: N.ctl, herald: N.herald, results: N.results, round: N.round, close: N.close },
@@ -1027,18 +1097,24 @@ export function openTourneyScene(container, info = {}) {
       const endA = r.over ? (r.winner === 0 ? 'win' : r.how === 'down' ? 'down' : null) : null, endB = r.over ? (r.winner === 1 ? 'win' : r.how === 'down' ? 'down' : null) : null;
       if (F[0]) F[0].keys = choreograph(r.moveA, roleA, F[0].look.weapon, disc.special.id, endA, r.moveB);
       if (F[1]) F[1].keys = choreograph(r.moveB, roleB, F[1].look.weapon, disc.special.id, endB, r.moveA);
-      const hitY = feetY - 110 * fs;
+      contact = F.every(Boolean) ? contactPlan(F.map(f=>f.look),F.map(f=>f.keys),r) : null;
       exEvents = [
         { t: 0.3, fn: () => sfx(r.moveA === 'aggr' || r.moveB === 'aggr' ? 'drum' : 'click') },
-        { t: 0.64, fn: () => {
-          const mid = cx;
+        { t: contact?.beat ?? .62, fn: () => {
+          const hitX = cx + (contact?.x ?? 0)*fs, hitY = feetY + (contact?.y ?? -115)*fs;
           if (disc.weapon === 'wrestle') {
             sfx('drum'); shake = 4;
           } else if (r.outcome === 'clash') {
-            spawn('spark', mid, hitY - 28 * fs, 22);
+            spawn('spark', hitX, hitY, 22);
             sfx('sword'); shake = 5;
           }
-          else { const loser = r.outcome === 'a' ? 1 : 0; const lx = fighterPos(loser); spawn(r.moveA === 'cau' || r.moveB === 'cau' ? 'spark' : 'dust', lx + (loser ? -1 : 1) * 10 * fs, hitY + 30 * fs, 12); sfx(F[0]?.look.shield || F[1]?.look.shield ? 'shield' : 'sword'); shake = Math.min(14, 5 + Math.max(r.dA, r.dB) * 0.3); if (F[loser]) F[loser].flash = 1; }
+          else {
+            const loser = r.outcome === 'a' ? 1 : 0;
+            spawn(r.moveA === 'cau' || r.moveB === 'cau' ? 'spark' : 'dust', hitX, hitY, 12);
+            sfx(F[0]?.look.shield || F[1]?.look.shield ? 'shield' : 'sword');
+            shake = Math.min(14, 5 + Math.max(r.dA, r.dB) * 0.3);
+            if (F[loser]) F[loser].flash = 1;
+          }
           spawn('dust', fighterPos(0) + 30 * fs, feetY, 4); spawn('dust', fighterPos(1) - 30 * fs, feetY, 4);
           if (r.dA) floaters.push({ x: fighterPos(1), y: feetY - 200 * fs, text: '−' + r.dA, color: r.outcome === 'a' ? 'rgba(255,214,120,A)' : 'rgba(240,226,200,A)', big: r.outcome === 'a', t: 0 });
           if (r.dB) floaters.push({ x: fighterPos(0), y: feetY - 200 * fs, text: '−' + r.dB, color: r.outcome === 'b' ? 'rgba(255,140,110,A)' : 'rgba(240,226,200,A)', big: r.outcome === 'b', t: 0 });
@@ -1062,7 +1138,7 @@ export function openTourneyScene(container, info = {}) {
     say(text) { const h = api.el.herald; h.textContent = text; h.classList.remove('show'); void h.offsetWidth; h.classList.add('show');
       clearTimeout(messageTimer); messageTimer = setTimeout(() => h.classList.remove('show'), 2600);
     },
-    close() { if (closed) return; closed = true; cancelAnimationFrame(raf); clearTimeout(rsT); clearTimeout(messageTimer); removeEventListener('resize', onResize); ro?.disconnect(); root.classList.add('closing'); setTimeout(() => root.remove(), 260); },
+    close() { if (closed) return; closed = true; cancelAnimationFrame(raf); clearTimeout(rsT); clearTimeout(messageTimer); removeEventListener('resize', onResize); ro?.disconnect(); gallery = bg = fg = null; root.classList.add('closing'); setTimeout(() => root.remove(), 260); },
   };
   let ro = null, rsT = 0, messageTimer = 0;
   function alignSidePanels() {

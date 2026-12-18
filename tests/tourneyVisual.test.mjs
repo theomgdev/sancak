@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fighterLook, fighterJoints, exchangePoses, walkPose, POSES, poseAt, choreograph, EX_DUR } from '../src/scenes/tourneyScene.js';
+import { contactPlan, meetBlades, fighterLook, fighterJoints, exchangePoses, walkPose, POSES, poseAt, choreograph, EX_DUR } from '../src/scenes/tourneyScene.js';
 import { DISCIPLINES } from '../src/sim/tourney.js';
 
 function* samples(disc) {
@@ -37,6 +37,22 @@ test('arena joints keep their lengths and bend consistently through each exchang
       }
     }
   }
+});
+
+test('arena profiles keep the hero’s hair, beard and age without rerolling the outfit', () => {
+  const genes = { sex: 'm', hairColor: '#462905', beard: 'braided', greyAge: 52 };
+  const entrant = { look: 25, culture: 'north', hero: { genes } };
+  const young = fighterLook({ ...entrant, age: 23 }, DISCIPLINES.north);
+  const old = fighterLook({ ...entrant, age: 76 }, DISCIPLINES.north);
+  assert.deepEqual(young.hair, [70,41,5]);
+  assert.ok(old.hair.every((v,i) => v > young.hair[i]));
+  assert.equal(old.genes, genes);
+  assert.equal(old.age, 76);
+  assert.ok(old.beard && old.longBeard);
+  assert.equal(young.size, old.size);
+  assert.deepEqual(young.leather, old.leather);
+  const other = fighterLook({ ...entrant, female: true }, DISCIPLINES.north);
+  assert.ok(other.female && !other.beard && !other.longBeard);
 });
 
 test('arena walk lifts alternate soles, lands on the idle stance and keeps a support foot', () => {
@@ -76,5 +92,27 @@ test('tournament entrants keep the hero’s appearance when drawing the arena fi
     const model = fighterLook({ culture: 'highland', look, hero }, DISCIPLINES.highland);
     assert.equal(model.female, true);
     assert.equal(model.beard, false);
+  }
+});
+
+test('strikes meet the opposing guard, even on mirrored counters and mixed heights', () => {
+  const moves = ['aggr','bal','cau','special'];
+  for (const d of Object.values(DISCIPLINES)) for (const move of moves) for (const foe of moves) {
+    const looks = [1.05,.96].map(size => ({...fighterLook({culture:d.id},d),size}));
+    const keys = [choreograph(move,'win',d.weapon,d.special.id,'win',foe),
+      choreograph(foe,'lose',d.weapon,d.special.id,'down',move)];
+    const plan = contactPlan(looks,keys,{moveA:move,moveB:foe,outcome:'a'});
+    const mirror = contactPlan([...looks].reverse(),[...keys].reverse(),{moveA:foe,moveB:move,outcome:'b'});
+    assert.equal(plan.beat, move==='cau'?.72:.62);
+    assert.ok(Math.abs(plan.x+mirror.x)<.001);
+    assert.equal(plan.y,mirror.y);
+    const poses = exchangePoses(...keys.map(k=>poseAt(k,plan.beat)),d.weapon);
+    const [a,b] = meetBlades(poses,plan,plan.beat);
+    const joint = fighterJoints(looks[1],b);
+    const target = (looks[1].shield ? joint.fa[2]+13 : joint.shX+10)*looks[1].size;
+    assert.ok(Math.abs(plan.gap-b.x-target-plan.x)<.001, d.id);
+    assert.ok(2*plan.gap-a.x-b.x>72, d.id);
+    assert.deepEqual(meetBlades(poses,plan,0),poses);
+    assert.deepEqual(meetBlades(poses,plan,EX_DUR),poses);
   }
 });

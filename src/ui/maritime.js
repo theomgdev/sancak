@@ -17,7 +17,7 @@ const gold=n=>fmt(n)+L(' altın',' gold');
 function sailChart(route){
   const cv=el('canvas',{width:1100,height:210,style:{width:'100%',display:'block'}});
   const c=cv.getContext('2d');
-  const {box,poly,grad,glow,line,dot,star}=brush(c);
+  const {fill,at,box,poly,grad,glow,line,dot,star}=brush(c);
   const draw=(t,hour)=>{
     const angle=(hour-12)*Math.PI/12, light=Math.max(0,Math.cos(angle));
     box(grad(0,107,'#101932','#394857','#bd7959'),0,0,1100,210);
@@ -25,37 +25,74 @@ function sailChart(route){
     c.globalAlpha=light;box(grad(0,107,'#365f77','#d6c09b','#fab16c'),0,0,1100,210);c.globalAlpha=1;
     const xSky=550+378*Math.sin(angle), ySky=87-53*Math.abs(Math.cos(angle));
     glow(xSky,ySky,98,'#ffd698',.68);dot('#ffeeae',xSky,ySky,20);
-    if(!light)dot('#273547',xSky+8,ySky-4,16);
-    for(let j=0;j<22;j++){
-      const x=j*56-t*35;
-      poly('#172f39',x-70,112,x,86-23*Math.cos(j*7),x+92,112);
+    if(hour<6||hour>=18)dot('#273547',xSky+8,ySky-4,16);
+    // Distant ridges slide more slowly than the towers on the near headlands.
+    for(let layer=0;layer<2;layer++){
+      c.beginPath(); c.moveTo(0,110);
+      for(let x=0;x<=1100;x+=4){
+        const u=x+t*(layer?48:17);
+        const y=78+layer*12+15*Math.cos(.013*u+layer*4)+6*Math.cos(.041*u)+2*Math.sin(.17*u)+.9*Math.sin(.52*u);
+        c.lineTo(x,y);
+      }
+      c.lineTo(1100,110);c.closePath();
+      c.fillStyle=layer?grad(60,100,'#37484b','#172f39'):grad(50,102,'#384954af','#977967a3');c.fill();
     }
+    for (const side of [-1,1]) at(side<0?105-56*t:1045-56*t,97,1,()=>{
+      fill('#1a3035','M-118 2 L-107 -17 L-78 -21 L-61 -29 L-34 -22 L-15 -25 L8 -16 L35 -12 L56 2Z');
+      for(let j=0;j<7;j++){
+        const x=-76+j*9, y=-29+j%3*4;
+        box('#223339',x,y,11,12);poly('#512c28',x-1,y,x+5,y-6,x+12,y);
+        box('#f0b76a',x+4,y+2,2,3);
+      }
+      fill(grad(-52,-13,'#a88d76','#26373b'),'M-7 -16 L-4 -48 L4 -48 L8 -16Z','#202730',1.5);
+      line('#18232b',3,-7,-48,7,-48);box('#ffdd87',-4,-55,8,6);
+      poly('#421e22',-7,-56,0,-63,7,-56);
+      glow(0,-52,21,'#ffbe66',.88);
+      for(let j=0;j<4;j++)dot('#182f32',9+5*j,-18,2,8+j%3*3);
+    },0,-side);
     box(grad(98,210,'#49686b','#264e53','#102937'),0,98,1100,112);
-    for(let j=0;j<14;j++){
-      const x=xSky+Math.sin(j*8+t*24)*18;
-      line('#ffe0a156',2,x-14-j*1.4,102+j*8,x+16+j*1.4,102+j*8);
+    for(let j=0;j<110;j++){
+      const x=xSky+Math.sin(j*8+t*12)*(12+j*.44),y=99+j;
+      line('#ffe0a14c',1.6,x-j%12,y,x+4+j%17,y);
     }
-    for(let j=0;j<8;j++){
-      c.beginPath();
-      for(let x=0;x<=1100;x+=8)c.lineTo(x,105+15*j+4*Math.sin(.04*x+j*2-t*32));
-      c.lineWidth=1.5;c.strokeStyle='#8bbbb22a';c.stroke();
+    for(let j=0;j<160;j++){
+      const x=(j*97+1100-t*53)%1100,y=100+j*31%108+1.4*Math.sin(j+t*14);
+      line(j%3?'#8bbbb241':'#0c2a345e',1.5,x,y,x+8,y-1,x+14+j%21,y);
     }
-    c.strokeStyle='#ecc681';c.lineWidth=2;c.setLineDash([9,8]);c.beginPath();c.moveTo(64,145);c.lineTo(1036,145);c.stroke();c.setLineDash([]);
-    for(const x of route.round?[64,550,1036]:[64,1036]){
-      c.fillStyle='#ffc773';c.beginPath();c.arc(x,145,8,0,7);c.fill();
-    }
+    // A ruled line with a bright completed section and brass harbour marks.
     const x=64+972*t;
-    c.save();
-    c.translate(x,112+Math.sin(18*t)*3);c.rotate(.04*Math.sin(15*t));c.translate(-x,-112);
-    c.fillStyle=grad(112,132,'#e7c88a','#693825','#ad6e46');c.beginPath();c.moveTo(x-37,112);c.lineTo(x+38,112);c.lineTo(x+22,131);c.lineTo(x-25,131);c.fill();
-    for(let j=0;j<5;j++)dot('#fee8b1',x-20+10*j,118,2);
-    line('#413022',1.5,x-35,112,x,33,x+31,112);
-    poly('#992d2c',x,33,x+29,29+Math.sin(19*t)*5,x,19);
-    c.fillRect(x-1,33,3,80);c.fillStyle='#e2d6af';c.beginPath();c.moveTo(x-5,37);c.lineTo(x-5,106);c.lineTo(x-49,99);c.fill();
-    c.fillStyle='#c36449';c.beginPath();c.moveTo(x+5,49);c.lineTo(x+5,106);c.lineTo(x+32,103);c.fill();
-    line('#eacb9a',1,x-9,55,x-18,98,x-43,98);
-    star(x+14,92,7,'#fcd891');
-    c.restore();
+    line('#06172261',4,64,168,1036,168);
+    c.setLineDash([9,8]);line('#ecc68196',2,64,168,1036,168);c.setLineDash([]);
+    line('#ffd993',2,64,168,x,168);
+    for(const stop of route.round?[64,550,1036]:[64,1036]){
+      dot('#201816',stop,168,10);dot('#ffc773',stop,168,8);
+      star(stop,168,7,'#71391e');dot('#ffefc1',stop,168,2.5);
+    }
+    poly('#ffd993',x-5,154,x,164,x+5,154);
+    dot('#0d1d27ad',x-5,142,52,5);
+    for(let i=1;i<22;i++){
+      const a=x-15-i*4;
+      line('#bfd7c46b',.8,a,140+3*Math.sin(i+34*t),a+9,140+(i%5));
+    }
+    at(x,137,1,()=>{
+      line('#4d3022',3,0,0,0,-119);line('#ffcb85',1,-1,0,-1,-119);
+      line('#2d1b1a',1,-41,-17,0,-99,49,-25);
+      line('#f6d690',1,-38,-16,-1,-91,33,-16);
+      poly('#982f28',0,-119,34,-107+Math.sin(t*12)*3,1,-101);
+      star(9,-110,5,'#fff1c5');
+      fill(grad(-99,-26,'#f9e9c1','#d9b986','#ffebbc'),'M-4 -100 Q-22 -56 -48 -31 Q-26 -34 -4 -27 Q-11 -55 -4 -100Z','#49301e');
+      fill(grad(-89,-25,'#872728','#c8623b','#853533'),'M4 -89 Q25 -62 40 -30 Q23 -34 4 -28 Q13 -54 4 -89Z','#49301e');
+      fill(null,'M-7 -85 Q-18 -56 -25 -35 M-8 -77 Q-12 -49 -12 -32 M8 -79 Q27 -47 30 -35','#7e442f88',1.2);
+      line('#eed3a5',1.2,-46,-31,-38,-14,-6,-28,0,-17,5,-28,35,-16,39,-30,49,-25);
+      star(20,-48,8,'#ffd587');
+      fill(grad(-26,5,'#dfae6b','#783b23','#3c2320'),'M-48 -23 Q-15 -14 26 -20 L52 -29 Q41 -3 23 5 L-26 5 Q-40 -1 -48 -23Z','#241919',2);
+      fill(null,'M-44 -19 Q0 -9 49 -25 M-39 -10 Q-4 1 43 -15 M-33 -2 Q1 6 34 -6','#e5b36d',1.2);
+      for(let j=0;j<6;j++){
+        const u=-29+11*j,v=-8-u*u*.005;
+        dot('#321d16',u,v,3.7);dot('#eab767',u,v,2.7);dot('#76371a',u,v,1.4);
+      }
+      dot('#e1c891',50,-27,2.6);
+    },.037*Math.sin(15*t));
   };
   draw(0,12);
   return {cv,draw};

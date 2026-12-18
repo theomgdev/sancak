@@ -8,7 +8,7 @@ import { playerParty, playerHero, partyLimit } from '../sim/player.js';
 import { addTroops, removeTroops, healthyCount, troopCount } from '../sim/game.js';
 import { TROOPS } from '../data/troops.js';
 import { CULTURES } from '../data/cultures.js';
-import { hashStr } from '../core/rng.js';
+import { hashStr, RNG } from '../core/rng.js';
 
 const STAT = [
   ['prosperity', 'Refah', 'Şehrin zenginliği: vergiyi, pazarı, nüfusu belirler.'],
@@ -42,63 +42,172 @@ export function openFief(ctx, s, onChange = null) {
 
 // ---- the skyline: walls, towers, domes, aqueduct arches, granary, all from building levels ----
 function skyline(s, owner) {
-  const W = 960, H = 150, NS = 'http://www.w3.org/2000/svg';
-  const L = id => F.level(s, id);
-  const r = (() => { let x = hashStr(s.id) || 7; return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296); })();
-  const col = owner?.color || '#7a1f1f';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 960 150');
+  svg.setAttribute('class', 'fv-sky');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  svg.setAttribute('aria-hidden', 'true');
+  const r = new RNG(hashStr(s.id));
+  const color = /^#[0-9a-f]{6}$/i.test(owner?.color) ? owner.color : '#8c2821';
+  const moving = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const L = id => Math.max(0, Math.min(F.BUILDINGS[id].max, Math.floor(F.level(s, id))));
   const parts = [];
-  const add = (tag, a) => parts.push(`<${tag} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`);
-  // sky & hills
-  parts.push(`<defs><linearGradient id="fvsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2318"/><stop offset="1" stop-color="#5b4a30"/></linearGradient><linearGradient id="fvst" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdbb92"/><stop offset="1" stop-color="#8f7d58"/></linearGradient></defs>`);
-  add('rect', { x: 0, y: 0, width: W, height: H, fill: 'url(#fvsky)' });
-  let hills = `M0 ${H} `; for (let x = 0; x <= W; x += 40) hills += `L${x} ${H - 34 - Math.sin(x / 90 + r() * 2) * 10 - r() * 8} `; hills += `L${W} ${H}Z`;
-  parts.push(`<path d="${hills}" fill="#3a3122" opacity=".9"/>`);
-  // aqueduct arches in the back
-  const aq = L('aqueduct');
-  if (aq) { const y = H - 70; let d = ''; const n = 6 + aq * 4; for (let i = 0; i < n; i++) { const x = 40 + i * 26; d += `M${x} ${H - 30} L${x} ${y + 10} Q${x + 13} ${y - 4} ${x + 26} ${y + 10} L${x + 26} ${H - 30} `; } parts.push(`<path d="${d}" fill="none" stroke="#a99569" stroke-width="5" opacity=".75"/><rect x="40" y="${y - 2}" width="${n * 26}" height="8" fill="#a99569" opacity=".75"/>`); }
-  // houses (prosperity)
-  const houses = s.kind === 'town' ? Math.round(10 + (s.prosperity || 3000) / 350) : 6;
-  for (let i = 0; i < houses; i++) {
-    const x = 180 + r() * 600, w = 18 + r() * 22, h = 16 + r() * 34, y = H - 34 - h;
-    add('rect', { x: x.toFixed(1), y: y.toFixed(1), width: w.toFixed(1), height: h.toFixed(1), fill: ['#7d6a4a', '#8b7553', '#6d5c40', '#9a845d'][i % 4] });
-    parts.push(`<path d="M${(x - 3).toFixed(1)} ${y.toFixed(1)} L${(x + w / 2).toFixed(1)} ${(y - 8 - r() * 8).toFixed(1)} L${(x + w + 3).toFixed(1)} ${y.toFixed(1)}Z" fill="#5c2a1c"/>`);
-    if (r() < 0.5) add('rect', { x: (x + w / 2 - 2).toFixed(1), y: (y + h / 2).toFixed(1), width: 4, height: 5, fill: '#e8c46a', opacity: 0.85 });
+  const put = markup => parts.push(markup);
+  const at = (x,y,body) => put(`<g transform="translate(${x} ${y})">${body}</g>`);
+  // The same stones, shingles and arrow loops repeat across the skyline.
+  // Use local paint servers instead of creating a DOM node for every brick.
+  const defs = [];
+  function shade(id, colors, vertical=false) {
+    const stops=colors.map((col,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${col}"/>`);
+    defs.push(`<linearGradient id="fv${id}" x2="${vertical?0:1}" y2="${vertical?1:0}">${stops.join('')}</linearGradient>`);
   }
-  // market domes
-  const mk = L('market'); for (let i = 0; i < mk; i++) { const x = 420 + i * 70, y = H - 64; parts.push(`<rect x="${x - 26}" y="${y}" width="52" height="30" fill="#8f7b55"/><path d="M${x - 24} ${y} A24 22 0 0 1 ${x + 24} ${y}Z" fill="#6f8a86"/><rect x="${x - 1}" y="${y - 30}" width="2" height="9" fill="#d8c27a"/>`); }
-  // forum: columned hall
-  const fo = L('forum'); if (fo) { const x = 600, y = H - 74; parts.push(`<path d="M${x - 40} ${y} L${x} ${y - 18} L${x + 40} ${y}Z" fill="#b9a67b"/><rect x="${x - 40}" y="${y}" width="80" height="6" fill="#b9a67b"/>`); for (let i = 0; i < 3 + fo * 2; i++) add('rect', { x: x - 36 + i * (72 / (2 + fo * 2)), y: y + 6, width: 4, height: 34, fill: '#c9b78c' }); }
-  // granary silos
-  const gr = L('granary'); for (let i = 0; i < gr; i++) { const x = 250 + i * 22, y = H - 70; parts.push(`<rect x="${x}" y="${y}" width="16" height="36" fill="#a2875a"/><path d="M${x - 2} ${y} L${x + 8} ${y - 12} L${x + 18} ${y}Z" fill="#6b4a2e"/>`); }
-  // keep
-  const kx = s.kind === 'castle' ? 480 : 330, ky = H - 108;
-  parts.push(`<rect x="${kx - 26}" y="${ky}" width="52" height="74" fill="url(#fvst)"/>`);
-  for (let i = 0; i < 5; i++) add('rect', { x: kx - 26 + i * 11, y: ky - 7, width: 7, height: 8, fill: '#bfae86' });
-  parts.push(`<line x1="${kx}" y1="${ky - 7}" x2="${kx}" y2="${ky - 40}" stroke="#2a2016" stroke-width="2"/><path d="M${kx} ${ky - 40} L${kx + 30} ${ky - 34} L${kx} ${ky - 26}Z" fill="${col}"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M${kx} ${ky - 40} L${kx + 30} ${ky - 34} L${kx} ${ky - 26}Z;M${kx} ${ky - 40} L${kx + 28} ${ky - 31} L${kx} ${ky - 26}Z;M${kx} ${ky - 40} L${kx + 30} ${ky - 34} L${kx} ${ky - 26}Z"/></path>`);
-  // walls & towers
-  const wl = L('walls'), wh = 16 + wl * 9, wy = H - 30 - wh;
-  parts.push(`<rect x="120" y="${wy}" width="${W - 240}" height="${wh + 6}" fill="url(#fvst)"/>`);
-  for (let x = 120; x < W - 120; x += 12) add('rect', { x, y: wy - 6, width: 7, height: 7, fill: '#c2b089' });
-  const towers = 2 + wl * 2;
-  for (let i = 0; i < towers; i++) {
-    const x = 120 + i * ((W - 240) / (towers - 1)), th = wh + 18 + wl * 4, ty = H - 30 - th;
-    parts.push(`<rect x="${x - 13}" y="${ty}" width="26" height="${th + 6}" fill="#b4a27a"/>`);
-    if (wl >= 3) parts.push(`<path d="M${x - 16} ${ty} L${x} ${ty - 18} L${x + 16} ${ty}Z" fill="#5c2a1c"/>`);
-    else for (let j = 0; j < 3; j++) add('rect', { x: x - 13 + j * 9.5, y: ty - 6, width: 7, height: 7, fill: '#c2b089' });
-    add('rect', { x: x - 2, y: ty + 10, width: 4, height: 9, fill: '#1c160f' });
+  shade('sky',['#2b2930','#a86645','#f6bc70'],true);
+  shade('stone',['#876748','#debe88','#b68859','#614335']);
+  shade('shadow',['#583224','#b48b61','#856344','#493024'],true);
+  shade('roof',['#713226','#b75229','#592218']);
+  shade('dome',['#304543','#89a99a','#405956','#283834']);
+  shade('earth',['#66432b','#33261d','#211917'],true);
+  put(`<defs>${defs.join('')}
+    <radialGradient id="fvsun"><stop stop-color="#ffdb83" stop-opacity=".55"/><stop offset="1" stop-color="#ffd177" stop-opacity="0"/></radialGradient>
+    <pattern id="fvashlar" width="20" height="10" patternUnits="userSpaceOnUse">
+      <path fill="#291d12" opacity=".15" d="M0 0h10v5H0zM5 5h10v5H5z"/>
+      <path stroke="#41251c" stroke-width=".55" opacity=".6" d="M0 0h20M0 5h20M10 0v5M0 0v5M5 5v5M15 5v5"/>
+      <path stroke="#fff0b6" opacity=".29" stroke-width=".5" d="M2 1h7M16 1h3M7 6h7"/>
+    </pattern>
+    <pattern id="fvtiles" width="7" height="4" patternUnits="userSpaceOnUse">
+      <path fill="none" d="M0 1q1 2 3 0t4 0" stroke="#f5ce8a" opacity=".35" stroke-width=".75"/>
+    </pattern>
+    <pattern id="fvwall" width="12" height="8" patternUnits="userSpaceOnUse">
+      <path fill="#cda574" d="M0 2h7v6H0z"/><path d="M5 2h2v6H5z" fill="#63422e"/>
+      <path d="M0 2h6" stroke="#f1d092"/>
+    </pattern>
+    <g id="fvslit"><path d="M-2 8V1Q0 -3 2 1V8" fill="#30221a" stroke="#dab073" stroke-width=".6"/>
+      <path d="M-1 6V1L0 0v6" fill="#efaa50"/></g>
+    <g id="fvtree">
+      <ellipse rx="8" ry="1.25" fill="#211815" opacity=".45"/>
+      <path fill="#272923" d="M-1 0v-7Q-9 -7 0 -35Q9 -7 1 -7V0Z"/>
+      <path fill="#605436" d="M0 -35Q-6 -12 -2 -9L-1 -17Z"/>
+      <path stroke="#877142" stroke-width=".55" d="M-1 -10l-2 -4m1 -3l-1 -3m4 7l2 -5m-4 -5l1 -4"/>
+    </g>
+    <g id="fvhouse">
+      <path d="M-16 1L-8 -11H10L17 1Z" fill="url(#fvroof)" stroke="#49241e"/>
+      <path d="M-16 1L-8 -11H10L17 1Z" fill="url(#fvtiles)"/>
+      <path d="M-6 -11L-11 1H-16Z" fill="#ffb34c" opacity=".35"/>
+      <path d="M6 -11L10 2H17L10 -11Z" fill="#46241b" opacity=".62"/>
+      <path d="M-10 -11H10M-16 1H16" stroke="#f6a75d" stroke-width=".8"/>
+    </g>
+    <g id="fvcone">
+      <path d="M-17 1L0 -18L17 1Z" fill="url(#fvroof)" stroke="#502919"/>
+      <path d="M-17 1L0 -18L17 1Z" fill="url(#fvtiles)"/>
+      <path d="M-17 2H17M-6 1L0 -18L6 1" stroke="#54271d" fill="none"/>
+      <path d="M-16 0L0 -18V-22" stroke="#e9b36b" fill="none"/>
+    </g>
+  </defs>
+  <rect width="960" height="150" fill="url(#fvsky)"/>
+  <circle cx="721" cy="37" r="71" fill="url(#fvsun)"/>
+  <circle cx="721" cy="37" r="19" fill="#ffe3a6" opacity=".83"/>`);
+  for(let i=0;i<12;i++) at(r.int(0,960),r.int(7,55),
+    '<path d="M-85 0Q-49 -3 -28 -1Q-7 -9 17 -3L94 0L-12 2Z" fill="#ffe4b9" opacity=".12"/>');
+  for(let j=0;j<3;j++) {
+    let path='M0 130';
+    for(let x=0;x<=960;x+=8) path+=`L${x} ${Math.round(62+17*j+13*Math.sin(x/68+3*j)+5*Math.sin(x/24)+r.int(-3,4))}`;
+    put(`<path d="${path}V130Z" fill="${['#835647','#563f35','#372f27'][j]}"/>`);
   }
-  // gate
-  parts.push(`<path d="M${W / 2 - 18} ${H - 24} L${W / 2 - 18} ${H - 50} A18 18 0 0 1 ${W / 2 + 18} ${H - 50} L${W / 2 + 18} ${H - 24}Z" fill="#20180f"/>`);
-  // kilns smoke
-  const kl = L('kilns'); for (let i = 0; i < kl; i++) { const x = 820 + i * 26; parts.push(`<rect x="${x}" y="${H - 52}" width="14" height="22" fill="#6b5a40"/><circle cx="${x + 7}" cy="${H - 62}" r="6" fill="#9a8f80" opacity=".5"><animate attributeName="cy" values="${H - 58};${H - 95}" dur="${3 + i}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="${3 + i}s" repeatCount="indefinite"/><animate attributeName="r" values="5;13" dur="${3 + i}s" repeatCount="indefinite"/></circle>`); }
-  // ground
-  add('rect', { x: 0, y: H - 30, width: W, height: 30, fill: '#2b241a' });
-  // scaffolding on the current project
-  const cur = s.build.queue[0];
-  if (cur) { const pct = Math.min(1, s.build.progress / Math.max(1, F.buildCost(s, cur))); const x = W - 210; parts.push(`<g opacity=".9"><path d="M${x} ${H - 30} L${x} ${H - 96} M${x + 40} ${H - 30} L${x + 40} ${H - 96} M${x - 4} ${H - 50} L${x + 44} ${H - 50} M${x - 4} ${H - 72} L${x + 44} ${H - 72} M${x} ${H - 30} L${x + 40} ${H - 72}" stroke="#8a6b3e" stroke-width="2.5" fill="none"/><rect x="${x + 4}" y="${(H - 30 - 60 * pct).toFixed(1)}" width="32" height="${(60 * pct).toFixed(1)}" fill="#b4a27a"/></g>`); }
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'fv-sky'); svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
-  svg.innerHTML = parts.join('');
+  for(let i=0;i<45;i++) at(r.int(0,960),119,`<use href="#fvtree" transform="scale(${r.int(4,12)/10})"/>`);
+  const aq=L('aqueduct');
+  if(aq) for(let i=0;i<6+aq*4;i++) at(20+i*26,73,`
+    <path d="M0 48V0H26V48H23V18A10 11 0 0 0 3 18V48Z" fill="#947550" stroke="#583e32"/>
+    <path d="M0 48V0H26V48H23V18A10 11 0 0 0 3 18V48Z" fill="url(#fvashlar)"/>
+    <path d="M0 0H26M2 18A11 12 0 0 1 24 18" stroke="#d0ab74" fill="none"/>`);
+  const houses=s.kind==='town'?Math.min(64,10+Math.round((s.prosperity||3000)/350)):6;
+  for(let i=0;i<houses;i++) {
+    const w=r.int(10,20);
+    at(r.int(148,810),r.int(58,90),`
+      <rect x="-${w}" width="${2*w}" height="60" fill="url(#fvstone)"/>
+      <path d="M-${w} 2H${w}M-${w} 15H${w}M0 0V40" stroke="#69402c" stroke-width="2"/>
+      <use href="#fvslit" x="-5" y="5"/><use href="#fvslit" x="5" y="5"/>
+      ${i%3===0?'<path d="M4 -16H8V-6H4Z" fill="#644031" stroke="#432817"/>':''}
+      <use href="#fvhouse" transform="scale(${w/14} ${.7+i%4*.13})"/>`);
+  }
+  for(let i=0;i<L('market');i++) at(409+i*56,61,`
+    <rect x="-25" y="0" width="50" height="60" fill="url(#fvstone)"/>
+    <path d="M-24 0Q-25 -17 0 -24Q25 -17 24 0Z" fill="url(#fvdome)" stroke="#473122"/>
+    <path d="M-25 1H25M0 -24V-32M-14 0Q-13 -18 0 -24Q13 -18 14 0" stroke="#ceb377" fill="none"/>
+    <circle cy="-32" r="2.2" fill="#eac479"/>
+    <use href="#fvslit" x="-12" y="6"/><use href="#fvslit" y="6"/><use href="#fvslit" x="12" y="6"/>`);
+  const forum=L('forum');
+  if(forum) {
+    at(625,59,`<rect x="-38" width="76" height="60" fill="#593427"/>
+      <path d="M-43 2L0 -15L43 2Z" stroke="#edcf95" stroke-width="3" fill="#a65c33"/>
+      <circle r="4" cy="-4" fill="#d5aa6a"/>`);
+    for(let i=0;i<3+forum*2;i++) at(589+i*72/(2+forum*2),62,
+      '<path d="M-4 0H4L2 5L3 53H-3L-2 5Z" fill="url(#fvstone)"/>');
+  }
+  for(let i=0;i<L('granary');i++)at(191+i*25,62,`
+    <rect x="-10" width="20" height="55" fill="url(#fvstone)"/>
+    <path d="M-10 4H10M-10 12H10M-10 20H10" stroke="#593720" stroke-width="2"/>
+    <use href="#fvcone" transform="scale(.76)"/>`);
+  function wall(x,y,w,tower) {
+    const h=121-y;
+    at(x,y,`<rect width="${w}" height="${h}" fill="url(#${tower?'fvstone':'fvshadow'})"/>
+      <rect width="${w}" height="${h}" fill="url(#fvashlar)"/>
+      <rect width="${w}" y="-8" height="8" fill="url(#fvwall)"/>
+      <path d="M0 0H${w}M0 4H${w}" stroke="#673e24" stroke-width="2"/>
+      <path d="M0 -1H${w}" stroke="#ebc58d"/>`);
+  }
+  const keep=s.kind==='town'?368:480;
+  wall(keep-27,35,54,true);
+  for(let i=-1;i<=1;i++) at(keep+i*15,46,'<use href="#fvslit"/><use href="#fvslit" y="17"/>');
+  at(keep,5,`<path d="M0 29V-2" stroke="#2e1f18" stroke-width="2"/>
+    <circle r="2" cy="-2" fill="#e2af5a"/>
+    <path d="M0 0Q10 -4 20 1L38 6L18 11Q8 9 0 13Z" fill="${color}" stroke="#dda456" stroke-width=".7">
+    ${moving?'<animate attributeName="d" dur="3.2s" repeatCount="indefinite" values="M0 0Q10 -4 20 1L38 6L18 11Q8 9 0 13Z;M0 0Q10 4 20 3L35 1L18 14Q8 15 0 13Z;M0 0Q10 -4 20 1L38 6L18 11Q8 9 0 13Z"/>':''}</path>
+    <path d="M7 6l3 -3 3 3 -3 3z" fill="#f3ca86"/>`);
+  const wl=L('walls'),wy=104-wl*9,towers=2+wl*2;
+  wall(120,wy,720,false);
+  for(let i=0;i<towers;i++){
+    const x=Math.round(120+720*i/(towers-1)),y=wy-18-wl*4;
+    at(x+12,wy,'<path d="M0 0L16 5V45H0Z" fill="#221312" opacity=".3"/>');
+    wall(x-14,y,28,true);
+    if(wl===3)at(x,y+1,'<use href="#fvcone"/>');
+    at(x,y,`<use href="#fvslit" y="9"/><use href="#fvslit" y="24"/>
+      <path d="M-15 0H15M-15 4H15" stroke="#67422b" stroke-width="2"/>
+      <path d="M-15 1H15" stroke="#ffe4a4"/>`);
+  }
+  // The gatehouse stands above the arch even at the first wall level.
+  wall(452,69,56,true);
+  at(480,120,`
+    <path d="M-18 0V-20A18 18 0 0 1 18 -20V0" stroke="#704b32" stroke-width="7" fill="#271712"/>
+    <path d="M-18 0V-20A18 18 0 0 1 18 -20V0" stroke="#e1c18c" stroke-width="4" fill="none" stroke-dasharray="7 1"/>
+    <path d="M-14 0V-21A14 13 0 0 1 14 -21V0" fill="url(#fvshadow)"/>
+    <path d="M0 -34V0M-7 -32V0M7 -32V0M-14 -20H14M-14 -6H14" stroke="#301912" stroke-width="1.6"/>
+    <path d="M-5 -42H5L3 -34H-3Z" fill="#e4b36c"/>
+    <circle cx="-4" cy="-14" r="2" stroke="#d8a850" fill="none"/><circle cx="4" cy="-14" r="2" stroke="#d8a850" fill="none"/>`);
+  for(let i=0;i<L('kilns');i++)at(872+i*29,121,`
+    <path fill="#ecdbb8" opacity=".32" d="M-2 -30C8 -52 -9 -44 8 -58Q1 -53 9 -51Q17 -46 2 -30Z">
+      ${moving?'<animate attributeName="opacity" values=".23;.4;.23" dur="4s" repeatCount="indefinite"/>':''}</path>
+    <path d="M-11 0Q-13 -16 -5 -18L-4 -30H4L5 -18Q13 -16 11 0Z" fill="url(#fvstone)" stroke="#392118"/>
+    <path d="M-5 0V-7A5 5 0 0 1 5 -7V0" fill="#e78538" stroke="#402218" stroke-width="2"/>`);
+  put('<rect y="120" width="960" height="30" fill="url(#fvearth)"/><path d="M465 120Q480 131 415 150H522Q475 128 495 120Z" fill="#ad8454" opacity=".65"/>');
+  let scratches='';
+  for(let j=0;j<240;j++)scratches+=`M${r.int(0,958)} ${r.int(121,149)}h${r.int(1,13)}`;
+  put(`<path d="${scratches}" stroke="#d9ab71" stroke-width=".65" opacity=".24"/>`);
+  for(let i=0;i<8+L('gardens')*7;i++){
+    const x=i%2?r.int(14,360):r.int(578,850);
+    at(x,r.int(122,144),`<use href="#fvtree" transform="scale(${r.int(4,12)/10})"/>`);
+  }
+  const cur=s.build.queue[0];
+  if(cur){
+    const h=Math.min(60,60*s.build.progress/Math.max(1,F.buildCost(s,cur)));
+    at(750,121,`<rect x="4" y="-${h}" width="32" height="${h}" fill="url(#fvstone)"/>
+      <rect x="4" y="-${h}" width="32" height="${h}" fill="url(#fvashlar)"/>
+      <path d="M0 0V-66M40 0V-66M-4 -20H44M-4 -42H44M0 0L40 -42M0 -42L40 0" stroke="#412416" stroke-width="3" fill="none"/>
+      <path d="M1 0V-66M41 0V-66M-4 -21H44M-4 -43H44M1 0L41 -42M1 -42L41 0" stroke="#c29557" fill="none"/>`);
+  }
+  // Scope paint and symbol references when two panels coexist.
+  let prefix='fv'+hashStr(s.id)+'-';
+  while(document.getElementById?.(prefix+'sky')) prefix+='x';
+  svg.innerHTML = parts.join('').replace(/(id="|href="#|url\(#)fv/g, '$1'+prefix);
   return svg;
 }
 

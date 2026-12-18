@@ -1,5 +1,7 @@
 // One illuminated courtyard per site. Architecture uses a separate stream
 // from the guests so that the masonry stays put as the inn fills up.
+import { traveller } from './figures.js';
+import { brush } from './folio.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 
 export function sarayArt(g, s, h, suspended = false) {
@@ -48,6 +50,17 @@ export function sarayArt(g, s, h, suspended = false) {
     const a=x+w/2;
     for(const [scale,col] of [[.43,gold],[.33,ink],[.19,'#eb8150']])
       poly(col,a,y+b*(.5-scale),a+w*scale,y+b*.5,a,y+b*(.5+scale),a-w*scale,y+b*.5);
+    const weave=brush(c);
+    weave.star(a,y+b*.5,b*.16,'#572b30');
+    weave.star(a,y+b*.5,b*.09,gold);
+    if(w>90){
+      for(const side of [-1,1]){
+        weave.star(a+side*w*.38,y+b*.24,6,gold);
+        weave.star(a+side*w*.38,y+b*.76,6,gold);
+        for(let i=0;i<8;i++)weave.star(a+side*w*.46,y+5+i*5,2.3,'#efb35c');
+      }
+      for(let j=0;j<26;j++)box(x+2,y+1.4+j*1.7,w-4,.55,'#492d2e45');
+    }
     for(let i=0;i<w;i+=3)box(x+i,y+b,1,3,gold);
   }
   box(0,0,840,204,night ? shade(0,180,'#14253f','#354c69','#e4a073') : shade(0,170,'#306070','#f5a867','#ffd88e'));
@@ -131,34 +144,35 @@ export function sarayArt(g, s, h, suspended = false) {
     for(const z of [-21,-14,12,20])poly(ink,z,-32,z+5,-31,z+2,-13,z+5,0,z,0,z-2,-13);
     const coat=x%2?'#b86d44':'#724337';
     poly(ink,-21,-43,-35,-39,-39,-12,-31,-23,-27,-37);
-    oval(0,-35,28,13,coat);oval(-17,-36,12,12,coat);
+    oval(0,-35,28,13,shade(-48,-21,'#c8894e',coat,'#51262a'));oval(-17,-36,12,12,coat);
     poly(coat,10,-44,25,-65,34,-61,26,-30,13,-25);
     poly(ink,11,-43,16,-55,25,-68,27,-61,16,-42);
     poly(coat,24,-63,25,-72,30,-65,34,-71,34,-64,44,-53,41,-47,26,-53);
     oval(33,-60,1.4,1.4,ink);oval(42,-50,3,2,ink);
+    const pen=brush(c);
+    pen.fill(null,'M-26 -39 Q-15 -42 -12 -23 M-21 -42 Q-38 -36 -36 -26 M19 -31 Q15 -44 26 -60 M28 -59 L39 -49 L43 -54 M40 -49 Q18 -25 -2 -44','#fac577',.96);
+    pen.fill(null,'M-17 -41 Q-13 -39 -15 -33 M-19 -41 Q-15 -38 -16 -33 M29 -64 L32 -57 M29 -57 L31 -54','#66312677',1.1);
+    for(const z of [-21,-14,12,20])pen.line('#c79a65',.8,z,-17,z+1,-11,z+4,-3);
     carpet(-14,-45,25,16);box(-10,-53,19,9,'#bd8d58');box(-3,-54,3,10,ink);
     c.restore();
   }
-  horse(93,224,1.2); horse(173,211,.84); if(h?.stable)horse(226,219,.94);
+  horse(85,224,1.15); horse(157,211,.81); if(h?.stable)horse(208,219,.86);
   box(11,219,201,6,dark);box(11,219,201,2,stone);
   for(let x=15;x<218;x+=49)box(x,214,6,31,dark);
   function person(x,y,k,staff=false) {
-    c.save();c.translate(x,y);c.scale(k,k);
     const cloth=staff?dye:people.pick(['#b04e39','#3e6370','#633e48','#e09c4a','#476051']);
-    oval(2,0,12,2,'#28172572');box(-5,-9,3,9,ink);box(2,-9,3,9,ink);
-    poly(cloth,-7,-31,0,-34,7,-31,10,-6,1,-4,-10,-6);
-    poly('#ffe5a23b',-7,-31,0,-34,-3,-15,-8,-7);
-    box(-7,-21,14,3,gold);oval(0,-36,5,6,'#bc7750');
-    oval(-1,-41,6,4,staff?'#f8dcac':ink);box(-7,-40,12,2,stone);
-    poly(cloth,6,-31,11,-22,16,-26,17,-23,11,-17,3,-24);
-    c.restore();
+    traveller(brush(c),x,y,k,cloth,x>420||x===240?-1:1,staff||x%4===0);
   }
   if(!closed) {
     person(625,210,1.1,true);person(262,217,1.14,true);person(472,206,.92,true);
-    if(h?.keeper)person(361,210,.95,true);
+    if(h?.keeper)person(392,210,.95,true);
+    // Keep the centre lane and the fountain open, even at 20 beds.
+    // Stagger guests by depth instead of rolling intersecting bodies.
     for(let i=0;i<(h ? h.last?.guests || 0 : 5);i++){
-      const y=202+i*4;
-      person(i%2?people.int(484,598):people.int(294,385),y,.72+(y-190)*.009);
+      const row=Math.floor(i/8), column=(i>>1)%4;
+      const x=(i%2?506:282)+column*27+(row%2)*8+people.int(-2,2);
+      const y=214+row*33+(column%2)*6+people.int(-2,2);
+      person(x,y,.8+row*.09);
     }
   }
   // Copper kitchen, tiled fountain, lanterns and foreground rugs.
@@ -172,12 +186,21 @@ export function sarayArt(g, s, h, suspended = false) {
   for(let i=0;i<30;i++)box(r.int(374,455),r.int(249,257),7,.8,'#fff09b77');
   box(413,219,14,35,stone);oval(420,223,27,6,'#885143');oval(420,219,30,6,gold);
   oval(420,219,27,4,'#32545b');box(417,207,6,13,stone);oval(420,207,4,4,gold);
+  for(let j=-8;j<=8;j++){
+    const u=420+7.2*j,v=253+13*Math.sqrt(1-(j/9)**2);
+    oval(u,v+4,2,1.5,gold);
+    box(u-2,v,4,3,'#e4b88344');
+  }
+  for(const z of [227,230,247,250])box(411,z,18,1.8,gold);
   for(const x of [394,398,442,446])box(x,220,1.1,33,'#ffe6b698');
   for(const x of [0,840]) {
     c.save();c.translate(x,0);if(x)c.scale(-1,1);
     poly(ink,0,0,111,0,0,62);box(0,0,14,320,ink);
     box(43,0,2,80,ink);poly(ink,33,84,44,70,55,84,55,108,44,120,33,108);
-    box(36,85,16,21,gold);box(43,85,2,21,dark);glow(44,95,60);
+    box(36,85,16,21,shade(85,105,'#c15831','#ffe9a0','#ef974b'));box(43,85,2,21,dark);glow(44,95,60);
+    for(let i=0;i<4;i++)box(36+i*5,85,1,21,dark);
+    for(const y of [84,106])box(31,y,26,2,stone);
+    oval(44,119,2,2,gold);
     carpet(27,265,129,46);
     if(!closed && (!h || h.last?.guests)) { person(191,306,1.67); person(240,301,1.42); }
     c.restore();

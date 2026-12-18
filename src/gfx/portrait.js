@@ -530,38 +530,91 @@ function cradle(ctx, P, age) {
   const oval = (x,y,w,h,col) => {
     ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,TAU); ctx.fill();
   };
+  const sleeping = age < 1;
   const linen = linGrad(ctx,20,26,80,80,[[0,'#ffefd1'],[.57,'#d9c499'],[1,'#827158']]);
-  const band = linGrad(ctx,25,65,71,91,[[0,shade(P.c0,.36)],[.69,P.c0],[1,shade(P.c0,-.35)]]);
-  ctx.save(); ctx.translate(50,49); ctx.rotate(age<1 ? -.18 : -.035); ctx.translate(-50,-49);
-  oval(50,81,36,35,band);
+  ctx.save(); ctx.translate(50,49); ctx.rotate(sleeping ? -.14 : -.035); ctx.translate(-50,-49);
+  oval(50,88,37,40,radGrad(ctx,30,76,3,55,[[0,shade(P.c0,.28)],[.55,P.c0],[1,shade(P.c0,-.55)]]));
   oval(50,44,32,36,linen);
+  // A gathered hood. The outer stitches and inner cast shadow follow the same opening.
+  for (let i = 0; i < 24; i++) {
+    const a = (i + .5) * TAU / 24, x = Math.cos(a), y = Math.sin(a);
+    blob(ctx,50+29*x,45+32*y,2.4,.75,P.goldD,.22,a+.32);
+  }
+  ctx.save();
+  for (const [r,col,w] of [[.8,P.goldD,.38],[1.7,P.c0,.68],[2.6,P.goldD,.32]]) {
+    ctx.beginPath(); ctx.ellipse(50,46,27+r,29+r,0,0,TAU);
+    ctx.strokeStyle=rgba(col,.76); ctx.lineWidth=w; ctx.stroke();
+  }
+  ctx.setLineDash([.6,1.2]);
+  ctx.beginPath(); ctx.ellipse(50,46,28.7,30.7,0,0,TAU);
+  ctx.strokeStyle=rgba('#fff3d5',.9); ctx.lineWidth=.28; ctx.stroke(); ctx.restore();
   oval(50,46,27,29,P.skinD);
-  const face = radGrad(ctx,43,39,3,34,[[0,P.skinL],[.65,P.skin],[1,P.skinS]]);
-  oval(50,47,26,27,face);
+  oval(50,47,26,27,radGrad(ctx,43,39,3,36,[[0,P.skinL],[.65,P.skin],[1,P.skinS]]));
+  ctx.save(); ctx.clip();
+  oval(50,47,26,27,linGrad(ctx,46,20,46,36,[[0,rgba(P.skinD,.55)],[1,rgba(P.skinD,0)]]));
+  for (let j=0; j<14; j++) {
+    const x=29+j*3, y=20+Math.pow((x-50)/6,2), end=y+(sleeping?3.2:6.6)+Math.sin(j*1.8);
+    ctx.beginPath(); ctx.moveTo(x+4,y-4);
+    ctx.bezierCurveTo(x+4,y,x+2,end,x-3,end);
+    ctx.bezierCurveTo(x+1,end-1,x+1,y+1,x,y-4);
+    ctx.fillStyle=rgba(P.hair,sleeping ? .55 : .9); ctx.fill();
+    strokeLine(ctx,[[x+2,y-3],[x+1.3,end-3],[x-2,end-.5]],P.hairL,.55,.33);
+  }
+  ctx.restore();
   for (const d of [-1,1]) {
-    const x = 50+d*11;
-    blob(ctx,x+d*3,55,10,6,P.blush,.48);
-    strokeLine(ctx,[[x-4,40+d],[x,39],[x+4,40-d]],P.brow,.58,.9);
-    if(age<1) strokeLine(ctx,[[x-5,46],[x,48],[x+5,46]],P.lash,.92,1.1);
-    else {
-      oval(x,47,4.3,3.5,'#ffe7cd'); oval(x,47,3.4,3.6,P.eye); oval(x,47,2.1,2.6,P.ink);
-      oval(x-1,45.5,.85,.85,'#fff5ec');
-      strokeLine(ctx,[[x-4.6,47],[x,43.7],[x+4.6,47]],P.lash,.88,1);
+    const x=50+d*10.4;
+    blob(ctx,x+d*3,55,11,7,P.blush,.46);
+    blob(ctx,x-1,50,7,3,'#fff1dd',.24);
+    blob(ctx,x,44,8,4,P.skinD,.23);
+    strokeLine(ctx,[[x-d*4,40],[x,38.8],[x+d*4.6,39.8]],P.brow,.53,.67);
+    if (sleeping) {
+      const lid=[[x-d*4.5,46.6],[x,47.7],[x+d*3.4,47.2],[x+d*5,46.2]];
+      strokeLine(ctx,lid.map(([u,v])=>[u,v-.9]),P.skinL,.77,1.1);
+      strokeLine(ctx,lid,P.lash,.88,.73);
+    } else {
+      // Clip both iris and glint to the eyelids, even on tiny dynasty badges.
+      const lid=[[x-4.7,47.1],[x-2.8,45.1],[x,44.35],[x+2.9,45],[x+4.7,47.1]];
+      ctx.save(); ctx.beginPath(); spline(ctx,[...lid,[x+2.2,48.65],[x-.5,49],[x-3,48.35]]);
+      ctx.fillStyle='#f4dfc7'; ctx.fill(); ctx.clip();
+      oval(x,46.6,3,3.1,radGrad(ctx,x,48,.2,3.4,[[0,shade(P.eye,.25)],[.55,P.eye],[1,P.lash]]));
+      oval(x,46.5,1.8,2.2,'#221816'); oval(x-1,45.6,.62,.62,'#fff4e2');
+      ctx.restore(); strokeLine(ctx,lid,P.lash,.92,.65);
     }
-    strokeLine(ctx,[[50,13],[50+23*d,22],[50+29*d,42],[50+23*d,65]],P.goldD,.72,1);
+    blob(ctx,50+d*2.3,53.6,1.05,.58,P.skinD,.69,d*.33);
   }
-  for(let j=0;j<7;j++) strokeLine(ctx,[[32+j*4,29-Math.sin(j/2)*7],[37+j*4,28-Math.sin(j/2)*5],[39+j*4,25-Math.sin(j/2)*5]],P.hair,.68,age<1?1.1:3);
-  blob(ctx,50,53,4,3,P.skinL,.75);
-  strokeLine(ctx,[[47,53],[50,54],[53,53]],P.skinD,.54,.86);
-  oval(50,60.6,4.6,1.9,P.lip);
-  strokeLine(ctx,[[44.7,59.5],[50,60.4],[55.3,59.5]],P.lipD,.87,.94);
-  for(const d of [-1,1]) {
-    ctx.beginPath();
-    spline(ctx,[[50+d*25,61],[50+d*33,71],[50-d*14,98],[50-d*22,91],[50,78]]);
-    ctx.fillStyle=linen;ctx.fill();
-    for(let j=0;j<2;j++) strokeLine(ctx,[[50+d*28,64+j*3],[50+d*6,78+j*3],[50-d*19,91+j*3]],P.c0,.76,1.2-j*.6);
+  blob(ctx,51.5,51,3.1,4.7,P.skinS,.42,-.34);
+  blob(ctx,49.4,52,3.4,2.4,'#fff5e6',.55);
+  blob(ctx,50,54,2.5,1.1,P.skinD,.36);
+  blob(ctx,50,62,5,1.7,P.skinD,.28);
+  blob(ctx,49,65,6,3,P.skinL,.6);
+  ctx.beginPath(); spline(ctx,[[44.9,59.4],[48.2,58.6],[50,58.9],[51.8,58.6],[55.1,59.4],[50,61.5]]);
+  ctx.fillStyle=P.lip; ctx.fill();
+  strokeLine(ctx,[[44.8,59.2],[50,59.9],[55.2,59.2]],P.lipD,.9,.52);
+  strokeLine(ctx,[[48.1,60.5],[50,60.8],[51,60.7]],P.skinL,.62,.36);
+  // Wrap each length around the shoulder and under the opposite hip.
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(50,88,37,40,0,0,TAU); ctx.clip();
+  for (const d of [-1,1]) {
+    const ribbon=[[50+d*33,59],[50+d*16,71.5],[50,81],[50-d*12,88],[50-d*26,97],[50-d*40,104]];
+    strokeLine(ctx,ribbon.map(([x,y])=>[x,y+1]),'#301913',.33,12.6);
+    ctx.beginPath(); spline(ctx,ribbon,false); ctx.strokeStyle=linen; ctx.lineWidth=12; ctx.stroke();
+    for (const dy of [-4,4]) {
+      const trim=ribbon.map(([x,y])=>[x,y+dy]);
+      strokeLine(ctx,trim,P.goldD,.76,1.6);
+      strokeLine(ctx,trim,P.c0,.85,.96);
+      ctx.save(); ctx.setLineDash([.7,1.1]); strokeLine(ctx,trim,'#fff2cf',.74,.38); ctx.restore();
+    }
+    for (let i=1;i<ribbon.length;i++) {
+      const [u,v]=ribbon[i-1], [x,y]=ribbon[i];
+      for (let f=1;f<8;f+=2) {
+        const a=lerp(u,x,f/8), b=lerp(v,y,f/8);
+        strokeLine(ctx,[[a-1.3,b],[a,b-1.2],[a+1.3,b],[a,b+1.2],[a-1.3,b]],P.goldD,.65,.36);
+      }
+    }
   }
-  oval(50,82,4,4,P.goldD); oval(50,81.4,3.3,3.3,P.goldL); oval(50,81,1.8,1.8,P.c0);
+  ctx.restore();
+  blob(ctx,50.6,82,5,5,P.ink,.65);
+  jewel(ctx,50,81,2.9,P.c0,P,false);
   ctx.restore();
 }
 
@@ -740,7 +793,12 @@ function clothShade(ctx, G, P, base, opts = {}) {
     const fold = (pts, a) => { strokeLine(ctx, pts, shade(base, -0.6), a, 1.6); strokeLine(ctx, pts.map(([x, y]) => [x - 1.1, y]), shade(base, 0.4), a * 0.6, 0.8); };
     fold([[ncx - shW * 0.55, shY + 2], [ncx - shW * 0.45, shY + 9], [ncx - shW * 0.4, 103]], 0.22);
     fold([[ncx + shW * 0.5, shY + 1], [ncx + shW * 0.42, shY + 10], [ncx + shW * 0.36, 103]], 0.25);
-    fold([[ncx - 3, baseY + 9], [ncx - 2, baseY + 16], [ncx - 3, 103]], 0.15);
+    for (const s of [-1,1]) {
+      const x=ncx+s*shW*.28;
+      fold([[x,baseY],[x+s*2,baseY+5],[x-s*1.9,baseY+13],[x-s*7,103]],.12);
+      fold([[x+s*5,baseY+1],[x+s*11,shY+1],[x+s*13,shY+9]],.13);
+      blob(ctx,x+s*8,shY+3,9,2,shade(base,.58),.18,s*1.05);
+    }
   }
 }
 function inkOutline(ctx, pathFn, a = 0.55, w = 0.55) { ctx.beginPath(); pathFn(ctx); ctx.strokeStyle = rgba('#24160d', a); ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(); }
@@ -2054,12 +2112,23 @@ function drawFrontHair(ctx, G, P, rng) {
   if (st === 'shaved' || (hp.recede > 0.75 && !G.female)) {
     // shaved scalp or a bald crown with a fringe of hair over the ears
     ctx.save(); ctx.beginPath(); ctx.ellipse(ccx, ccy, crx + 0.2, cry + 0.2, 0, Math.PI, TAU); ctx.lineTo(ccx + crx, hairlineY + H * 0.12); ctx.lineTo(ccx - crx, hairlineY + H * 0.12); ctx.closePath(); ctx.clip();
-    if (st === 'shaved') { ctx.fillStyle = rgba(mix(P.hair, '#556066', 0.4), 0.38); ctx.fillRect(0, 0, 100, hairlineY + 1); }
+    if (st === 'shaved') {
+      const tint = mix(P.hair, '#556066', .4);
+      ctx.fillStyle = linGrad(ctx,ccx,T,ccx,hairlineY+2,[[0,rgba(tint,.42)],[.72,rgba(tint,.25)],[1,rgba(tint,0)]]);
+      ctx.fillRect(0, 0, 100, hairlineY + 2);
+    }
     blob(ctx, ccx - crx * 0.35, T + H * 0.1, crx * 0.4, H * 0.06, '#ffffff', 0.25);
     ctx.restore();
     if (st !== 'shaved') {
       for (const s of [-1, 1]) {
-        const p = (c) => { const x = ccx + s * crx; c.moveTo(x - s * 1.2, G.browY - H * 0.06); c.quadraticCurveTo(x + s * (hp.vol + 1), G.browY - H * 0.04, x + s * (hp.vol + 0.6), G.eyeY + H * 0.04); c.lineTo(x - s * 1.4, G.eyeY + H * 0.03); c.closePath(); };
+        const p = (c) => {
+          const x = ccx+s*crx, y = G.eyeY, w = hp.vol+.6;
+          c.moveTo(x-s*2.4,G.browY-H*.11);
+          c.bezierCurveTo(x+s*w,G.browY-H*.04,x+s*(w+.4),y-1,x+s*w,y+1.4);
+          c.quadraticCurveTo(x+s*.4,y,x-s*1.7,y+3.6);
+          c.bezierCurveTo(x-s*.8,y-1,x-s*.7,G.browY-2,x-s*2.4,G.browY-H*.11);
+          c.closePath();
+        };
         ctx.save(); ctx.beginPath(); p(ctx); ctx.fillStyle = P.hair; ctx.fill(); ctx.clip();
         const s2 = []; for (let i = 0; i < 25; i++) { const x = ccx + s * (crx + rng.float(-1, hp.vol)), y = rng.float(G.browY - H * 0.06, G.eyeY + H * 0.03); s2.push([x, y, x + s * 0.4, y + 1, x + s * 0.2, y + 2.2]); }
         hairStrands(ctx, s2, P.hairL, 0.5, 0.25); hairStrands(ctx, s2.map(a => a.map((v, j) => v + 0.3)), P.hairD, 0.5, 0.25);
@@ -2131,28 +2200,69 @@ function clothBlock(ctx, path, base, G, rule) {
   ctx.fillStyle = base; ctx.fill(rule || 'nonzero'); ctx.clip(rule || 'nonzero');
   ctx.fillStyle = linGrad(ctx, G.ccx - G.crx - 8, 0, G.ccx + G.crx + 8, 0, [[0, rgba(shade(base, 0.35), 0.55)], [0.45, rgba(base, 0)], [1, rgba(shade(base, -0.6), 0.6)]]);
   ctx.fillRect(0, 0, 100, 100);
+  const light = shade(base,.66), shadow = shade(base,-.67);
+  blob(ctx,G.ccx-G.crx*.48,G.T+2,G.crx*.65,7,light,.27,-.58);
+  if (rule === 'evenodd' || G.head === 'keffiyeh') {
+    // The veil gathers at the temples, then fans out over the shoulder.
+    for (const s of [-1,1]) {
+      for (let i=0;i<3;i++) {
+        const pts = [[G.ccx+s*G.crx*(.38+.12*i),G.T-5],
+          [G.ccx+s*(G.crx+.9*i),G.eyeY-5],
+          [G.ccx+s*(G.crx-3+i*2.3),G.C-4],
+          [G.ncx+s*G.shW*(.25+i*.18),G.C+29]];
+        strokeLine(ctx,pts,shadow,.13,2.6);
+        strokeLine(ctx,pts.map(([x,y])=>[x-.94,y]),light,.2,.82);
+      }
+    }
+    for (let j=0;j<3;j++) {
+      const y=G.C+5+j*3.4;
+      const pts=[[G.ccx-G.crx,y-6],[G.ccx-4,y+1.5],[G.ccx+8,y+.5],[G.ccx+G.crx,y-5]];
+      strokeLine(ctx,pts,shadow,.1,1.7);
+      strokeLine(ctx,pts.map(([x,y])=>[x,y+1]),light,.13,.83);
+    }
+  } else if (['furCap','feltHat','khanHat','bonnet'].includes(G.head)) {
+    for (const s of [-1,1]) {
+      const pts=[[G.ccx+1,G.T-11],[G.ccx+s*G.crx*.46,G.T-3],[G.ccx+s*G.crx*.66,G.hairlineY]];
+      strokeLine(ctx,pts,shadow,.33,.78);
+      strokeLine(ctx,pts.map(([x,y])=>[x-.45,y]),light,.34,.32);
+      ctx.save(); ctx.setLineDash([.62,1.1]); strokeLine(ctx,pts,light,.52,.24); ctx.restore();
+    }
+  }
 }
-function hoodShape(G, top, side, drape, oTop, oBot, oW, peak = 0) {
+// Both the dark lining and the opening must travel with a turning face.
+// Leave room for the binding at the far temple even at maximum yaw.
+function hoodOpening(G) {
+  const { head, browY, H, C, hairlineY, hw } = G;
+  if (head === 'coif') return [browY-H*.07,C+1.8,hw*.93];
+  if (head === 'hood' || head === 'chaperon') return [hairlineY-1.5,C+2.5,hw*1.05];
+  if (head === 'scarf') return [hairlineY+.5,C+3,hw];
+  return [hairlineY+1.5,C+6,hw*1.06];
+}
+function hoodShape(G, top, side, drape, peak = 0) {
   const { ccx, crx, T, eyeY, C, ncx, shW, fx } = G;
+  const [oTop,oBot,oW] = hoodOpening(G);
+  const ocx = fx(0,.55), ocy = (oTop+oBot)/2, ory = (oBot-oTop)/2;
+  const right = Math.max(ccx+crx+side,ocx+oW+2.8);
+  const left = Math.min(ccx-crx-side,ocx-oW-2.8);
   return (c) => {
-    c.moveTo(ccx + peak, T - top - peak * 0.5);
-    c.bezierCurveTo(ccx + crx + side + 1, T - top, ccx + crx + side + 1.5, eyeY - 6, ccx + crx + side, eyeY + 2);
-    c.bezierCurveTo(ccx + crx + side - 0.5, C - 4, ncx + shW * 0.45, C + 6, ncx + shW * 0.78, drape);
-    c.bezierCurveTo(ncx + shW * 0.4, drape + 5, ncx - shW * 0.4, drape + 5, ncx - shW * 0.82, drape);
-    c.bezierCurveTo(ncx - shW * 0.5, C + 6, ccx - crx - side + 0.5, C - 4, ccx - crx - side, eyeY + 2);
-    c.bezierCurveTo(ccx - crx - side - 1.5, eyeY - 6, ccx - crx - side - 1, T - top, ccx + peak, T - top - peak * 0.5);
+    c.moveTo(ccx + peak, T - top - peak * .5);
+    c.bezierCurveTo(right+1, T-top, right+1.5, eyeY-6, right, eyeY+2);
+    c.bezierCurveTo(right-.5, C-4, ncx+shW*.45, C+6, ncx+shW*.78, drape);
+    c.bezierCurveTo(ncx+shW*.4, drape+5, ncx-shW*.4, drape+5, ncx-shW*.82, drape);
+    c.bezierCurveTo(ncx-shW*.5, C+6, left+.5, C-4, left, eyeY+2);
+    c.bezierCurveTo(left-1.5, eyeY-6, left-1, T-top, ccx+peak, T-top-peak*.5);
     c.closePath();
-    const ocx = fx(0, 0.55), ocy = (oTop + oBot) / 2, ory = (oBot - oTop) / 2;
-    c.moveTo(ocx + oW, ocy); c.ellipse(ocx, ocy, oW, ory, 0, 0, TAU); c.closePath();
+    c.moveTo(ocx+oW, ocy); c.ellipse(ocx, ocy, oW, ory, 0, 0, TAU); c.closePath();
   };
 }
 function drawHeadwearBack(ctx, G, P) {
   // A closed hood needs a lining, including the wedges between the jaw and neck.
-  if (['scarf', 'hood', 'chaperon', 'coif'].includes(G.head)) {
-    const col = G.head === 'scarf' ? veilColor(G, P) : G.head === 'coif' ? '#676868' : P.c0;
+  if (['scarf', 'veil', 'wimple', 'hood', 'chaperon', 'coif'].includes(G.head)) {
+    const [top,bottom,width] = hoodOpening(G);
+    const col = ['scarf','veil','wimple'].includes(G.head) ? veilColor(G, P) : G.head === 'coif' ? '#676868' : P.c0;
     ctx.fillStyle = radGrad(ctx, G.ncx, G.C, 0, G.hw, [[0, shade(col, -.85)], [1, shade(col, -.52)]]);
     ctx.beginPath();
-    ctx.ellipse(G.fx(0, .55), G.eyeY + 2, G.hw * 1.09, G.C + 3 - G.eyeY, 0, 0, Math.PI);
+    ctx.ellipse(G.fx(0,.55), (top+bottom)/2, width+.4, (bottom-top)/2+.4, 0, 0, TAU);
     ctx.fill();
   }
   if (G.head === 'veil' || G.head === 'wimple' || G.head === 'keffiyeh') {
@@ -2177,10 +2287,12 @@ function drawHeadwear(ctx, G, P, rng) {
   switch (h) {
     case 'hood': case 'chaperon': {
       const col = h === 'chaperon' ? shade(P.c0, -0.1) : mix(desat(P.c1, 0.5), '#5a4a3a', 0.45);
-      const path = hoodShape(G, 3.5, 4.5, C + 20, hairlineY - 1.5, C + 2.5, G.hw * 1.05, h === 'hood' && ['west', 'forest'].includes(o.culture) ? 4 : 0);
+      const path = hoodShape(G, 3.5, 4.5, C + 20, h === 'hood' && ['west', 'forest'].includes(o.culture) ? 4 : 0);
       clothBlock(ctx, path, col, G, 'evenodd');
-      strokeLine(ctx, [[ccx - crx - 3, eyeY + 8], [ccx - crx - 1, C + 6], [G.ncx - G.shW * 0.5, C + 18]], shade(col, -0.6), 0.3, 1.4);
-      strokeLine(ctx, [[ccx + crx + 2, eyeY + 6], [ccx + crx + 2, C + 6]], shade(col, -0.6), 0.3, 1.4);
+      const rimY=(hairlineY + C + 1) / 2;
+      ctx.beginPath(); ctx.ellipse(fx(0,.55),rimY,G.hw*1.05+1.3,rimY-hairlineY+2.8,0,0,TAU);
+      ctx.strokeStyle=rgba(shade(col,-.6),.55); ctx.lineWidth=1.3; ctx.stroke();
+      ctx.setLineDash([.75,1.15]); ctx.strokeStyle=rgba(P.goldL,.65); ctx.lineWidth=.4; ctx.stroke();
       ctx.restore();
       inkOutline(ctx, path, 0.55, 0.5);
       // inner rim shadow on the face
@@ -2190,7 +2302,7 @@ function drawHeadwear(ctx, G, P, rng) {
     }
     case 'coif': {
       const base = '#767e80';
-      const path = hoodShape(G, 2.6, 2.8, C + 18, browY - H * 0.07, C + 1.8, G.hw * 0.93);
+      const path = hoodShape(G, 2.6, 2.8, C + 18);
       ctx.save(); ctx.beginPath(); path(ctx); ctx.fillStyle = base; ctx.fill('evenodd'); ctx.clip('evenodd');
       mailTexture(ctx, 10, T - 5, 92, 100, base, 1.15);
       ctx.fillStyle = linGrad(ctx, ccx - crx - 6, 0, ccx + crx + 6, 0, [[0, rgba('#eef2f2', 0.35)], [0.45, rgba(base, 0)], [1, rgba('#101416', 0.6)]]); ctx.fillRect(0, 0, 100, 100);
@@ -2209,12 +2321,9 @@ function drawHeadwear(ctx, G, P, rng) {
         clothBlock(ctx, p, '#ece6da', G); ctx.restore(); inkOutline(ctx, p, 0.45, 0.45);
       }
       const isScarf = h === 'scarf';
-      const openTop = hairlineY + (isScarf ? 0.5 : 1.5), openBottom = C + (isScarf ? 3 : 6);
-      const openW = G.hw * (isScarf ? 1.0 : 1.06), openH = (openBottom - openTop) * .5;
-      const path = hoodShape(G, isScarf ? 2.6 : 3.4, isScarf ? 3 : 4.2, isScarf ? C + 12 : C + 24, openTop, openBottom, openW);
+      const [openTop,openBottom,openW] = hoodOpening(G), openH = (openBottom-openTop)/2;
+      const path = hoodShape(G, isScarf ? 2.6 : 3.4, isScarf ? 3 : 4.2, isScarf ? C + 12 : C + 24);
       clothBlock(ctx, path, col, G, 'evenodd');
-      // drape folds
-      for (const s of [-1, 1]) strokeLine(ctx, [[ccx + s * (crx + 2), eyeY], [ccx + s * (crx + 3.5), C + 4], [G.ncx + s * G.shW * 0.6, C + 20]], shade(col, -0.55), 0.3, 1.6);
       // embroidered edge
       const thread = o.culture === 'desert' || o.culture === 'empire' ? P.gold : P.c1;
       ctx.beginPath(); ctx.ellipse(fx(0, 0.55), openTop + openH, openW + 1.1, openH + 1.1, 0, 0, TAU);
@@ -2242,7 +2351,6 @@ function drawHeadwear(ctx, G, P, rng) {
       };
       clothBlock(ctx, path, col, G);
       if (red) { ctx.save(); ctx.translate(50, 50); ctx.rotate(Math.PI / 4); ctx.strokeStyle = rgba('#8a2f22', 0.5); ctx.lineWidth = 0.35; ctx.beginPath(); for (let i = -70; i < 70; i += 1.8) { ctx.moveTo(i, -70); ctx.lineTo(i, 70); ctx.moveTo(-70, i); ctx.lineTo(70, i); } ctx.stroke(); ctx.restore(); }
-      for (const s of [-1, 1]) strokeLine(ctx, [[ccx + s * (crx + 3), eyeY - 2], [ccx + s * (crx + 4), C], [G.ncx + s * G.shW * 0.62, C + 22]], '#5a5040', 0.25, 1.5);
       ctx.restore();
       inkOutline(ctx, path, 0.5, 0.45);
       // agal cords
@@ -2251,7 +2359,7 @@ function drawHeadwear(ctx, G, P, rng) {
     }
     case 'turban': case 'turbanRoyal': {
       const col = h === 'turbanRoyal' ? '#efe6d2' : ['#e9e1cf', '#d8c39a', P.c0, '#ece6da', '#2f6e5a'][wearPick(G.g, 'turc', 5)];
-      const bY = hairlineY + 2.6, top = T - H * (h === 'turbanRoyal' ? 0.3 : 0.24);
+      const bY = hairlineY + 2.6, top = Math.max(4.6, T - H * (h === 'turbanRoyal' ? .3 : .24));
       const path = (c) => {
         c.moveTo(ccx - crx - 2.6, bY + 1.5);
         c.bezierCurveTo(ccx - crx - 7, bY - H * 0.14, ccx - crx * 0.95, top, ccx + 1, top - 0.5);
@@ -2292,7 +2400,7 @@ function drawHeadwear(ctx, G, P, rng) {
     }
     case 'furCap': {
       const cloth = ['#7a1f1f', P.c0, '#3f5a2e', '#2e4a6b'][wearPick(G.g, 'capc', 4)];
-      const bY = hairlineY + 0.6, top = T - H * 0.13;
+      const bY = hairlineY + 0.6, top = Math.max(4.6, T - H * .13);
       const dome = (c) => { c.moveTo(ccx - crx - 1, bY - 2); c.bezierCurveTo(ccx - crx - 1, top + 2, ccx - crx * 0.3, top, ccx + 1, top); c.bezierCurveTo(ccx + crx * 0.5, top, ccx + crx + 1, top + 3, ccx + crx + 1, bY - 2); c.closePath(); };
       clothBlock(ctx, dome, cloth, G); ctx.restore(); inkOutline(ctx, dome, 0.5, 0.45);
       const furC = ['#5a4430', '#7a6450', '#3a2e24', '#9a8a74'][wearPick(G.g, 'furc', 4)];

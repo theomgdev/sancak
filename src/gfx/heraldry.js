@@ -123,11 +123,11 @@ const EAGLE_HALF = '0,-54 10,-48 26,-58 46,-70 70,-84 94,-80! 86,-66! 98,-58! 86
 const EAGLE_HEAD = '-2,-52 8,-60 10,-72 2,-82 -10,-82 -18,-76 -30,-72! -20,-66! -12,-62 -8,-54';
 const WOLF = '-92,-16! -70,-24 -48,-30 -34,-40 -24,-58 -14,-94! -2,-62 6,-60 24,-90! 30,-58 44,-42 56,-20 62,6 66,40! 52,30! 46,52! 32,36! 20,58! 8,38! -6,54! -10,32 -24,16 -42,8 -60,2 -80,4! -56,-6! -84,-6!';
 const HORSE = '-88,-34! -84,-44 -74,-60 -68,-72! -62,-64 -54,-66! -46,-58 -30,-46 -14,-28 8,-26 30,-26 46,-22 54,-18 64,-12 72,6 68,32! 60,12 54,2 52,10 50,24 52,44 56,64 60,74! 48,74! 46,56 40,40 34,32 32,50 36,68 38,76! 26,76! 26,56 20,32 0,26 -22,24 -26,34 -26,54 -24,72! -36,72! -36,52 -40,34 -46,30 -56,40 -64,52! -72,46! -60,30 -52,14 -54,2 -62,-10 -72,-20 -80,-24 -88,-26!';
-const BOAR = '-90,4! -88,-8 -76,-14 -62,-22 -54,-36! -46,-26 -36,-36! -28,-30 -18,-42! -8,-34 4,-44! 14,-36 26,-42! 36,-32 50,-28 62,-18 72,-24! 70,-12 68,4 66,18 68,40! 56,40! 54,24 46,24 46,40! 34,40! 32,22 0,22 -28,22 -28,40! -40,40! -42,24 -50,22 -50,40! -62,40! -64,18 -74,14 -84,12! -90,10!|-74,6 -84,-10! -70,2';
-const BEAR = '-92,-4! -86,-14 -70,-22 -62,-36! -54,-30 -40,-40 -20,-44 4,-42 30,-38 52,-28 64,-12 66,6 64,22 66,42! 52,42! 50,26 42,22 42,42! 28,42! 26,20 0,20 -28,20 -28,42! -42,42! -44,22 -52,18 -54,42! -68,42! -68,14 -72,6 -84,4 -92,2!';
+const BOAR = '-97,10! -93,-4! -78,-6 -62,-21 -57,-38! -47,-28 -37,-42! -31,-36! -17,-52! -12,-43! 3,-52! 9,-43! 22,-50! 29,-41! 47,-42! 48,-36! 69,-29 80,-17 86,-23 85,-35 76,-33 83,-25! 72,-29 75,-42 90,-40 95,-25 84,-10 78,-6 76,8 82,23 74,44! 58,43! 66,34 65,22 51,16 45,33 26,47! 16,42! 31,28 32,13 3,20 -25,18 -31,37 -24,50! -42,50! -46,27 -51,21 -63,28 -78,44! -91,42! -82,27 -70,19 -78,13 -93,16!|-76,10 -87,3 -91,-16! -78,-3 -67,0';
+const BEAR = '-94,-13! -92,-23 -76,-28 -69,-38 -54,-41 -52,-52 -41,-53 -36,-44 -21,-52 -7,-57 10,-54 28,-43 58,-40 76,-29 84,-8 80,20 86,42 78,56! 51,56! 56,47 65,40 56,19 41,35 26,49! 7,48! 16,36 22,17 3,23 -17,20 -23,41 -18,55! -47,55! -45,46 -37,38 -43,18 -57,35 -84,33! -77,22 -64,18 -56,-2 -76,-3 -91,-8';
 const DRAGON = '-92,-58! -82,-70 -68,-76 -60,-92! -56,-74 -46,-62 -38,-44 -24,-26 -4,-18 18,-14 38,-6 56,8 68,28 66,50 54,62 38,64 28,58! 40,56 54,48 58,32 50,18 34,10 18,8 10,18 8,30 14,40! 2,40! -2,30 -10,26 -18,34 -16,44! -28,44! -28,30 -34,18 -44,4 -52,-12 -58,-30 -66,-44 -76,-50 -90,-50!|-30,-30 -22,-60 -8,-86! 20,-96! 22,-74 8,-72! 16,-56 2,-54! 8,-38 -6,-36! -4,-24|26,56 20,70! 34,66!';
 const FISH = '-84,-2! -64,-22 -30,-32 8,-28 40,-16 58,-6 82,-30! 76,0! 84,30! 58,6 40,14 8,26 -30,30 -64,22 -84,4!|-26,-30 -12,-48! 12,-28|-10,28 0,42! 14,24|30,-18 40,-32! 46,-12';
-const STAG_HALF = '0,72 12,68 16,52 20,24 24,4 30,-8 58,-22! 42,-2 30,6 26,0 22,-14 16,-22 18,-44 26,-72 40,-94! 34,-66 54,-80! 38,-56 30,-38 48,-48! 28,-28 10,-22 0,-20';
+const STAG_HALF = '0,74! 14,68 16,47 29,20 30,10 42,12 55,4 67,-17! 46,-13 33,-6 22,-16 31,-25 54,-34 72,-58! 50,-45 54,-60 63,-82! 43,-63 39,-45 31,-40 28,-54 39,-83! 23,-68 18,-52 20,-36 10,-21 0,-24!';
 const LILY = '0,-94! 14,-66 18,-40 12,-14 6,4 20,2 40,-14 56,-38 58,-60! 74,-34 68,-6 52,14 30,24 14,28 8,40 12,56 34,62 44,72! 22,74 8,66 6,90! -6,90! -8,66 -22,74 -44,72! -34,62 -12,56 -8,40 -14,28 -30,24 -52,14 -68,-6 -74,-34 -58,-60! -56,-38 -40,-14 -20,2 -6,4 -12,-14 -18,-40 -14,-66';
 const TREE = '-6,90! -8,60 -10,40 -30,40 -52,30 -64,10 -62,-12 -50,-30 -46,-52 -28,-70 -8,-82 14,-80 32,-68 46,-50 60,-34 66,-10 60,12 46,30 26,40 10,40 8,60 6,90!|-6,86! -30,96! -20,86! -4,80!|6,86! 28,96! 18,86! 4,80!';
 const SHIP = '-92,6! -80,-4 -86,-22 -78,-30! -72,-20 -66,6 -40,14 0,16 40,14 66,6 72,-20 78,-30! 86,-22 80,-4 92,6! 78,26 50,36 0,38 -50,36 -78,26';
@@ -140,13 +140,23 @@ function heraldicShading(ctx, base, box = 100) {
 
 const CHARGES = {
   lion: { name: 'Aslan', shapes: (c) => contourPath(c, LION), details: (c, ink, lt) => { c.strokeStyle = ink; c.lineWidth = 2.2; c.beginPath(); contourPath(c, LION_MANE); c.stroke(); c.fillStyle = ink; c.beginPath(); circ(c, -44, -70, 3); c.fill(); c.beginPath(); c.moveTo(10, -20); c.quadraticCurveTo(2, 0, 8, 20); c.moveTo(-2, -24); c.quadraticCurveTo(-8, -10, -6, 4); c.stroke(); } },
-  eagle: { name: 'Kartal', shapes: (c) => { contourPath(c, EAGLE_HALF); contourPath(c, EAGLE_HALF, true); contourPath(c, EAGLE_HEAD); }, details: (c, ink) => { c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { c.moveTo(s * (30 + i * 14), -50 - i * 6); c.lineTo(s * (42 + i * 12), -20 + i * 2); } } c.moveTo(-8, -20); c.lineTo(8, -20); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke(); c.fillStyle = ink; c.beginPath(); circ(c, -4, -70, 3); c.fill(); } },
-  eagle2: { name: 'Çift başlı kartal', shapes: (c) => { contourPath(c, EAGLE_HALF); contourPath(c, EAGLE_HALF, true); c.save(); c.translate(-12, 4); contourPath(c, EAGLE_HEAD); c.restore(); c.save(); c.translate(12, 4); c.scale(-1, 1); contourPath(c, EAGLE_HEAD); c.restore(); }, details: (c, ink) => { c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { c.moveTo(s * (30 + i * 14), -50 - i * 6); c.lineTo(s * (42 + i * 12), -20 + i * 2); } c.stroke(); c.fillStyle = ink; c.beginPath(); circ(c, -16, -66, 3); circ(c, 16, -66, 3); c.fill(); } },
+  eagle: { name: 'Kartal', shapes: (c) => { contourPath(c, EAGLE_HALF); contourPath(c, EAGLE_HALF, true); contourPath(c, EAGLE_HEAD); }, details: (c,ink)=> {
+    c.fillStyle=ink; c.beginPath(); circ(c,-4,-70,3.6); c.fill();
+  } },
+  eagle2: { name: 'Çift başlı kartal', shapes: (c) => {
+    contourPath(c,EAGLE_HALF); contourPath(c,EAGLE_HALF,true);
+    for (const side of [-1,1]) {
+      c.save(); c.translate(side*12,4);
+      contourPath(c,EAGLE_HEAD,side>0); c.restore();
+    }
+  }, details: (c,ink)=> {
+    c.fillStyle=ink; c.beginPath(); circ(c,-16,-66,3.6); circ(c,16,-66,3.6); c.fill();
+  } },
   wolf: { name: 'Kurt başı', shapes: (c) => contourPath(c, WOLF), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -36, -28, 4); circ(c, -88, -14, 3); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(-14, -80); c.quadraticCurveTo(-8, -66, -6, -56); c.moveTo(18, -30); c.quadraticCurveTo(28, -8, 22, 14); c.moveTo(34, -24); c.quadraticCurveTo(44, 0, 38, 20); c.moveTo(4, -16); c.quadraticCurveTo(12, 4, 6, 22); c.stroke(); } },
   horse: { name: 'At', shapes: (c) => contourPath(c, HORSE), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -72, -48, 3); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(-60, -62); c.quadraticCurveTo(-40, -50, -24, -32); c.moveTo(-54, -60); c.quadraticCurveTo(-36, -46, -18, -28); c.stroke(); } },
-  stag: { name: 'Geyik başı', shapes: (c) => { contourPath(c, STAG_HALF); contourPath(c, STAG_HALF, true); }, details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -14, 12, 3.5); circ(c, 14, 12, 3.5); circ(c, -6, 62, 3); circ(c, 6, 62, 3); c.fill(); } },
+  stag: { name: 'Geyik başı', shapes: (c) => { contourPath(c, STAG_HALF); contourPath(c, STAG_HALF, true); }, details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -19, 12, 4.5); circ(c, 19, 12, 4.5); circ(c, -6, 62, 3); circ(c, 6, 62, 3); c.fill(); } },
   boar: { name: 'Yaban domuzu', shapes: (c) => contourPath(c, BOAR), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -66, -8, 3); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(-20, -24); c.lineTo(40, -20); c.moveTo(48, -12); c.quadraticCurveTo(56, 6, 50, 20); c.stroke(); } },
-  bear: { name: 'Ayı', shapes: (c) => contourPath(c, BEAR), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -76, -12, 3); circ(c, -90, -4, 3); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(48, -16); c.quadraticCurveTo(58, 4, 52, 22); c.moveTo(-46, -20); c.quadraticCurveTo(-40, 0, -46, 16); c.stroke(); } },
+  bear: { name: 'Ayı', shapes: (c) => contourPath(c, BEAR), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -64, -28, 3.5); circ(c, -90, -19, 4); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(48, -16); c.quadraticCurveTo(58, 4, 52, 22); c.moveTo(-46, -20); c.quadraticCurveTo(-40, 0, -46, 16); c.stroke(); } },
   dragon: { name: 'Ejder', shapes: (c) => contourPath(c, DRAGON), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -74, -64, 3); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 6; i++) { const t = i / 5; c.moveTo(-40 + t * 90, -36 + t * 50 + (i > 3 ? 10 : 0)); c.lineTo(-34 + t * 90, -28 + t * 50 + (i > 3 ? 10 : 0)); } c.stroke(); } },
   fish: { name: 'Balık', shapes: (c) => contourPath(c, FISH), details: (c, ink) => { c.fillStyle = ink; c.beginPath(); circ(c, -64, -6, 3.5); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(-50, -18); c.quadraticCurveTo(-42, 0, -50, 18); for (let i = 0; i < 4; i++) { c.moveTo(-26 + i * 16, -6); c.quadraticCurveTo(-20 + i * 16, 0, -26 + i * 16, 6); } c.stroke(); } },
   tower: { name: 'Kule', rule: 'evenodd', shapes: (c) => {
@@ -165,12 +175,12 @@ const CHARGES = {
   }, details: (c, ink) => { c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -80); c.lineTo(0, 34); for (let y = 54; y < 80; y += 7) { c.moveTo(-6, y); c.lineTo(6, y + 3); } c.stroke(); } },
   axes: { name: 'Çapraz baltalar', shapes: (c) => {
     for (const s of [-1, 1]) {
-      c.save(); c.rotate(s * 0.62);
+      c.save(); c.scale(s,1); c.rotate(.62);
       rectP(c, -5, -70, 10, 168);
       c.moveTo(4, -70); c.bezierCurveTo(30, -78, 44, -92, 48, -100); c.bezierCurveTo(60, -78, 62, -42, 50, -20); c.bezierCurveTo(40, -32, 26, -40, 4, -40); c.closePath();
       c.restore();
     }
-  }, details: (c, ink) => { c.strokeStyle = ink; c.lineWidth = 2; for (const s of [-1, 1]) { c.save(); c.rotate(s * 0.62); c.beginPath(); c.moveTo(40, -86); c.quadraticCurveTo(54, -60, 46, -28); c.stroke(); c.restore(); } } },
+  }, details: (c, ink) => { c.strokeStyle = ink; c.lineWidth = 2; for (const s of [-1, 1]) { c.save(); c.scale(s,1); c.rotate(.62); c.beginPath(); c.moveTo(40, -86); c.quadraticCurveTo(54, -60, 46, -28); c.stroke(); c.restore(); } } },
   crescent: { name: 'Hilal', shapes: (c) => crescentPath(c, 14, 76, -14, 62) },
   star5: { name: 'Beş köşeli yıldız', small: true, shapes: (c) => starPath(c, 5, 92, 38) },
   star6: { name: 'Altı köşeli yıldız', small: true, shapes: (c) => starPath(c, 6, 90, 46) },
@@ -219,6 +229,117 @@ const CHARGES = {
 };
 export const CHARGE_IDS = Object.keys(CHARGES);
 
+// Gilt tooling on large charges. All strokes stay inside the existing arms,
+// so a counterchanged device still reads as a single unbroken emblem.
+function chase(c,id,base) {
+  const dark=lum(base)<.23 ? '#eed3a298' : '#33190198';
+  const light='#fff6d48a';
+  c.save(); c.lineWidth=2.25; c.strokeStyle=dark;
+  c.beginPath();
+  const cut=(x,y,u,v,a,b)=>{
+    c.moveTo(x,y);
+    if(a===undefined) c.lineTo(u,v);
+    else c.quadraticCurveTo(u,v,a,b);
+  };
+  switch(id) {
+    case 'eagle': case 'eagle2':
+      for(const side of [-1,1]) {
+        for(let i=0;i<5;i++) {
+          const x=side*(18+i*11), y=-43-i*5;
+          cut(x,y,x+side*1,y+22,x+side*18,y+38);
+          cut(x,y,x+side*14,y+6,x+side*18,y+38);
+        }
+        for(let i=-36;i<=26;i+=11) cut(0,i,side*9,i-1,side*14,i-8);
+        cut(0,35,side*6,50,side*6,75);
+      }
+      break;
+    case 'horse':
+      cut(-80,-43,-58,-35,-58,-12); cut(-65,-28,-31,-12,-36,21);
+      cut(-30,1,-22,16,19,16); cut(47,-7,20,-8,27,23);
+      for(let i=0;i<5;i++) cut(-54+i*7,-53+i*6,-35+i*7,-24+i*5);
+      break;
+    case 'wolf': case 'lion':
+      for(let i=0;i<7;i++) {
+        const x=(id==='wolf'?-16:-32)+i*6;
+        cut(x,-49,x+15,-31,x-2,-13); cut(x-2,-13,x+7,-17,x+10,-29);
+      }
+      if(id==='wolf') {
+        cut(-46,-34,-30,-34,-26,-42);
+        cut(-37,-12,-22,-19,-22,-28); cut(-52,-5,-27,-6);
+        for(let i=0;i<4;i++) cut(i*16-10,8,i*16+3,22,i*16,38);
+      } else {
+        cut(24,12,42,24,19,42); cut(-42,-73,-25,-69,-34,-52);
+        for(let i=0;i<4;i++) cut(-23+i*5,-72,-10+i*4,-56,-16+i*4,-45);
+      }
+      break;
+    case 'stag':
+      for(const d of [-1,1]) {
+        cut(16*d,4,0,9,5*d,46); cut(20*d,16,8*d,23,8*d,48);
+        cut(8*d,-12,16*d,-1,9*d,2);
+        cut(35*d,6,51*d,0,56*d,-9); cut(11*d,10,23*d,2,27*d,9);
+      }
+      cut(-11,56,0,50,11,56); break;
+    case 'bear': case 'boar':
+      if (id==='bear') {
+        cut(-44,-39,-48,-54,-51,-44); cut(-84,-13,-69,-8,-61,-16);
+        cut(-58,-23,-32,-30,-29,-48); cut(-27,-45,-1,-19,0,-3);
+        for (const x of [-43,-35,57,65]) cut(x,55,x+4,49);
+      } else {
+        cut(-89,9,-63,11,-63,-1); cut(-60,-25,-56,-15,-47,-12);
+        cut(-90,-14,-81,4,-72,5);
+      }
+      cut(-54,-19,-31,-4,-41,19); cut(50,-11,19,-16,31,15);
+      for(let i=-25;i<29;i+=10) {
+        cut(i,-23,i-1,-13,i-7,-9); cut(i,-4,i-2,6,i-7,9);
+      }
+      break;
+    case 'dragon':
+      for(let i=0;i<3;i++) cut(-24+i*8,-28,-19+i*8,-68,11,-86+i*17);
+      cut(-65,-49,-34,-15,-34,0); cut(-18,18,15,-14,47,10); break;
+    case 'fish':
+      for(let y of [-14,14]) for(let x=-30;x<24;x+=14) cut(x,y-5,x+10,y,x,y+5);
+      cut(59,0,84,17); cut(59,0,84,-17); break;
+    case 'tower':
+      for(let i=0;i<8;i++) for(let x=-40+(i%2)*12;x<46;x+=24) cut(x,-46+i*16,x,-30+i*16);
+      cut(-25,91,-25,54); cut(-25,54,0,11,25,54); cut(25,54,25,91); break;
+    case 'crown':
+      for(let x=-60;x<=60;x+=30) {
+        cut(x,6,x+18,22,x,42); cut(x,6,x-18,22,x,42);
+      }
+      cut(-71,44,71,44); break;
+    case 'tree':
+      for(let d of [-1,1]) for(let i=0;i<3;i++) {
+        const y=-54+i*27;
+        cut(0,y+35,d*41,y+17,d*45,y-4); cut(0,y+36,d*19,y+46,d*34,y+35);
+      }
+      break;
+    case 'star5': case 'star6': case 'star8': case 'sun': case 'rose': case 'wheel': {
+      const n=({star5:5,star6:6,star8:8,sun:16,rose:5,wheel:8})[id];
+      const r=id==='rose'?65:id==='wheel'?82:88;
+      for(let i=0;i<n;i++) {
+        const a=i*TAU/n-Math.PI/2;
+        const x=r*Math.cos(a),y=r*Math.sin(a);
+        const inner=id==='sun' ? .54 : id==='wheel' ? .87 : .28;
+        cut(x*inner-y*.14,y*inner+x*.14,x,y);
+        cut(x*inner+y*.14,y*inner-x*.14,x,y);
+      }
+      circ(c,0,0,id==='wheel'?13:22); break;
+    }
+    case 'hand':
+      for(let i=-26;i<29;i+=17) for(let y of [-44,-25]) cut(i-5,y,i+4,y);
+      cut(-26,6,-3,3,12,17); cut(-34,58,35,58); cut(-34,64,35,64); break;
+    case 'crescent':
+      cut(-65,10,-53,76,0,78); cut(65,10,53,76,0,78);
+      cut(-54,19,-47,62,0,66); cut(54,19,47,62,0,66); break;
+    default:
+      for(let y=-88;y<120;y+=11) cut(-100,y,100,y-91);
+      c.globalAlpha*=.32;
+  }
+  c.stroke();
+  c.strokeStyle=light; c.lineWidth=1.18; c.stroke();
+  c.restore();
+}
+
 // Draws a charge centred at (cx, cy) with the given overall size (diameter) and tincture.
 function drawCharge(ctx, id, cx, cy, size, tinct, opts = {}) {
   const ch = CHARGES[id]; if (!ch) return;
@@ -250,6 +371,12 @@ function drawCharge(ctx, id, cx, cy, size, tinct, opts = {}) {
     const g = ctx.createLinearGradient(-90, -90, 90, 90);
     g.addColorStop(0, 'rgba(255,248,230,0.28)'); g.addColorStop(0.5, 'rgba(255,248,230,0)'); g.addColorStop(1, 'rgba(10,6,4,0.28)');
     ctx.fillStyle = g; ctx.fillRect(-110, -110, 220, 220);
+    if(size>=46) {
+      const bevel=ctx.createLinearGradient(-65,-75,64,74);
+      bevel.addColorStop(0,'#fff4c4b0'); bevel.addColorStop(.5,'#ffe6af35'); bevel.addColorStop(1,'#3b140686');
+      ctx.beginPath(); ch.shapes(ctx); ctx.lineWidth=7; ctx.strokeStyle=bevel; ctx.stroke();
+      chase(ctx,id,base);
+    }
     ctx.restore();
     if (ch.details && size > 18) ch.details(ctx, detailInk, shade(base, 0.4), base);
   }
@@ -563,6 +690,18 @@ export function renderShield(spec, size = 128) {
     g.addColorStop(0, 'rgba(255,250,235,0.32)'); g.addColorStop(0.45, 'rgba(255,250,235,0)'); g.addColorStop(1, 'rgba(12,8,6,0.42)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 100, 118);
     ctx.strokeStyle = 'rgba(255,250,235,0.05)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(10, 62); ctx.lineTo(62, 4); ctx.stroke();
+    if(size>=80) {
+      // Painted linen over the backing boards, with a narrow tooled margin.
+      for(let x=22;x<92;x+=18) {
+        ctx.fillStyle='rgba(29,15,11,.09)'; ctx.fillRect(x,0,.72,118);
+        ctx.fillStyle='rgba(245,232,184,.08)'; ctx.fillRect(x+.72,0,.6,118);
+      }
+      ctx.beginPath(); shieldPath(ctx,b,5);
+      ctx.strokeStyle='#200e0d61'; ctx.lineWidth=.62; ctx.stroke();
+      ctx.beginPath(); shieldPath(ctx,b,6.5);
+      ctx.save(); ctx.setLineDash([1.3,2]); ctx.strokeStyle='#ffe9ba78'; ctx.lineWidth=.81;
+      ctx.stroke(); ctx.restore();
+    }
     grain(ctx, 0, 0, 100, 118, 0.22);
     ctx.restore();
     // engraved gilt rim
@@ -597,6 +736,12 @@ export function renderBanner(spec, w = 256, h = 160) {
     // hem along the hoist
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     if (horiz) ctx.fillRect(0, 0, Math.max(2, w * 0.03), h); else ctx.fillRect(0, 0, w, Math.max(2, h * 0.03));
+    if(Math.min(w,h)>=64) {
+      ctx.lineWidth=Math.max(2,Math.min(w,h)*.052);
+      ctx.strokeStyle='#27151660'; ctx.beginPath(); outline(ctx); ctx.stroke();
+      ctx.setLineDash([ctx.lineWidth*.32,ctx.lineWidth*.25]);
+      ctx.lineWidth*=.62; ctx.strokeStyle='#f3cd815e'; ctx.stroke();
+    }
     ctx.restore();
     ctx.beginPath(); outline(ctx); ctx.strokeStyle = 'rgba(20,14,10,0.6)'; ctx.lineWidth = Math.max(1, Math.min(w, h) * 0.01); ctx.stroke();
   } catch (e) { if (typeof console !== 'undefined') console.warn('banner failed', e); }

@@ -1,3 +1,5 @@
+import { brush } from '../gfx/folio.js';
+import { ramp } from '../scenes/atelier.js';
 // The sarraf's booth in the bazaar: borrow against your name, keep coin safe, and read your own ledger.
 // Also the collector who waits at a town's gate when a payment was missed.
 import { t as Tt } from '../i18n/index.js';
@@ -21,36 +23,108 @@ const TEMPER = {
 const daysTo = (g, d) => Math.max(0, d - g.day);
 
 // a little still life for the booth: the balance, stacked coin and the open ledger
-function boothArt(seed, heavyLeft) {
-  const W = 220, H = 170, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; c.className = 'sk-lend__art';
-  const x = c.getContext('2d'); x.scale(2, 2);
-  const r = new RNG(seed);
-  const g = x.createRadialGradient(110, 60, 10, 110, 80, 140); g.addColorStop(0, '#4a3e2c'); g.addColorStop(1, '#17130e'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // table
-  x.fillStyle = '#3a2a1a'; x.fillRect(0, 128, W, 42); x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, 128, W, 3);
-  // ledger
-  x.save(); x.translate(150, 120); x.rotate(-0.08);
-  x.fillStyle = '#5a2a1e'; x.fillRect(-46, -6, 92, 18); x.fillStyle = '#e9dcc0'; x.fillRect(-43, -9, 42, 16); x.fillRect(1, -9, 42, 16);
-  x.strokeStyle = 'rgba(60,40,20,.55)'; x.lineWidth = 0.6; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(-40, -5 + i * 3.5); x.lineTo(-6 - r.int(0, 10), -5 + i * 3.5); x.stroke(); x.beginPath(); x.moveTo(4, -5 + i * 3.5); x.lineTo(38 - r.int(0, 12), -5 + i * 3.5); x.stroke(); }
-  x.restore();
-  // coin stacks
-  for (let s = 0; s < 4; s++) { const cx = 24 + s * 17, n = 3 + r.int(0, 6); for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? '#c9a04a' : '#e0bd6a'; x.beginPath(); x.ellipse(cx, 128 - i * 3, 7, 2.6, 0, 0, Math.PI * 2); x.fill(); } }
-  // balance
-  const tilt = heavyLeft ? 0.12 : -0.06, bx = 110, by = 36;
-  x.strokeStyle = '#b89448'; x.lineWidth = 3; x.beginPath(); x.moveTo(bx, 128); x.lineTo(bx, by); x.stroke();
-  x.fillStyle = '#8a6a30'; x.fillRect(bx - 16, 124, 32, 6);
-  x.save(); x.translate(bx, by); x.rotate(tilt);
-  x.lineWidth = 2.5; x.beginPath(); x.moveTo(-50, 0); x.lineTo(50, 0); x.stroke();
-  for (const side of [-1, 1]) {
-    x.lineWidth = 0.8; x.beginPath(); x.moveTo(side * 48, 0); x.lineTo(side * 48 - 12, 34); x.moveTo(side * 48, 0); x.lineTo(side * 48 + 12, 34); x.stroke();
-    x.fillStyle = '#a7833e'; x.beginPath(); x.ellipse(side * 48, 35, 15, 4, -tilt, 0, Math.PI * 2); x.fill();
-    if (side === -1) for (let i = 0; i < 3; i++) { x.fillStyle = '#e0bd6a'; x.beginPath(); x.ellipse(-48, 31 - i * 2.4, 6, 2, -tilt, 0, Math.PI * 2); x.fill(); }
+function boothArt(seed, balance) {
+  const cv = el('canvas', { width: 660, height: 510, class: 'sk-lend__art',
+    style: {width:'220px', maxWidth:'100%', height:'auto'}, 'aria-hidden':'true' });
+  const c=cv.getContext('2d');
+  c.scale(3,3);
+  const {fill,line,poly,dot,box,at,grad,glow,star}=brush(c);
+  const r = new RNG(seed), ink='#241410', brass='#e5b75b', bright='#fff1af';
+  const gold=(x,w)=>ramp(c,x,0,x+w,0,'#5e341b','#c98532',bright,'#ab6325','#6e3516',brass);
+  box(grad(0,120,'#161516','#583827','#261915'),0,0,220,170);
+  // The shutter behind the scales catches the lamplight.
+  for(const side of [-1,1]) at(110,0,1,()=>{
+    box(grad(0,110,'#491e19','#643428','#321815'),72,0,38,113);
+    for(let y=0;y<115;y+=13) for(let x=79;x<111;x+=13) {
+      star(x,y,6,'#c6874739'); dot('#1a151366',x,y,2);
+    }
+    box(gold(70,4),70,0,4,118);
+    for(let i=0;i<12;i++)line('#e4bb6f10',.8,70,i*9,0,i*9-74);
+    for(let j=0;j<2;j++) fill(null,'M0 6 Q64 22 68 69 V115',j?'#8d542b':'#261510',j?1:5);
+  },0,side);
+  glow(118,77,84,'#efab55',.24);
+  box(grad(109,171,'#392014','#935331','#59301e','#281611'),0,109,220,61);
+  for(let i=0;i<86;i++) {
+    const x=r.int(-30,209),y=r.int(111,171);
+    line(i%3?'#27150f5d':'#ffd29b33',.6,x,y,x+r.int(5,51),y+.3);
   }
-  x.restore();
-  x.fillStyle = '#e0bd6a'; x.beginPath(); x.arc(bx, by, 3.5, 0, Math.PI * 2); x.fill();
-  // lamp glow
-  const lg = x.createRadialGradient(196, 30, 2, 196, 30, 60); lg.addColorStop(0, 'rgba(255,190,100,.55)'); lg.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = lg; x.fillRect(130, 0, 90, 100);
-  return c;
+  for(const y of [111,129,157]) line('#18100eda',1.5,0,y,220,y);
+  function coin(x,y) {
+    dot('#23100cca',x,y+2,8,2.9);
+    box(gold(x-8,16),x-8,y,16,2);
+    dot(gold(x-8,16),x,y+1.5,8,2.7);
+    dot('#78411a',x,y,8,2.8); dot('#f6c365',x,y-.22,7.65,2.55);
+    dot('#a96824',x,y,5.6,1.85); dot('#efbe5c',x,y,5,1.52);
+    at(x,y,1,()=>{c.scale(1,.38);star(0,0,3.6,'#96551b');});
+    line(bright,.65,x-5,y-1.6,x-2,y-2.2,x+1,y-2.3);
+  }
+  // The beam rotates about its pin. Both pans hang vertically.
+  dot('#160d0c9c',106,130,39,6);
+  fill(gold(85,50),'M83 130 L88 124 Q104 122 106 107 L107 25 L113 25 L114 107 Q115 121 132 124 L137 130 Q110 138 83 130Z',ink);
+  box(gold(106,8),106,26,8,86);
+  for(const y of [20,54,102,108,113,118,123]) {
+    const w=y<115?7:7+(y-112)*1.2;
+    dot(ink,110,y+2,w,2);dot(gold(110-w,w*2),110,y,w,2.4);
+  }
+  fill(gold(103,14),'M103 20 Q109 15 110 8 Q111 15 117 20Z',ink);
+  const tilt=-.114*balance;
+  at(110,32,1,()=>{
+    fill(grad(-4,6,bright,'#b87e36','#5c3219'),'M-59 -2 Q-27 2 0 -6 Q27 2 59 -2 L59 3 Q24 7 0 3 Q-24 7 -59 3Z',ink);
+    line(bright,.8,-55,0,-30,0,0,-4,30,0,55,0);
+    for(const i of [-1,1]) for(let j=1;j<5;j++) dot('#713821',i*j*10,1,1);
+  },tilt);
+  dot(ink,110,32,10);dot(gold(101,18),110,32,9);star(110,32,7,'#6c241b');dot(bright,110,32,2.1);
+  for(const side of [-1,1]) at(110+56*side*Math.cos(tilt),32+56*side*Math.sin(tilt),1,()=>{
+    dot(ink,0,0,4.2); dot(brass,0,0,3.3); dot(ink,0,0,1.9);
+    for(const d of [-1,1]) {
+      line(ink,1.65,0,1,d*20,48);
+      for(let i=0;i<18;i++)dot(i%2?brass:'#f9de96',d*(i+.7)*20/18,2+i*2.63,.7,1.32,-d*.38);
+    }
+    fill(gold(-23,46),'M-23 48 Q0 72 23 48Z',ink);
+    dot(brass,0,48,23,4.7);dot('#6f3719',0,48,21,3.7);
+    for(let i=0;i<3-side*balance*2;i++)coin(0,46-3*i);
+    line(bright,.95,-20,50,-8,52.1,6,52.5,20,50);
+    line('#be873e',.8,0,2,0,52);
+  });
+  // Clothbound ledger, ruled columns, ink entries and a wax seal.
+  at(161,145,1,()=>{
+    dot('#140c0cb0',-4,4,56,16);
+    fill('#6c201b','M-44 -14 L41 -14 L51 13 Q9 10 1 16 Q-25 10 -51 13Z',ink,2);
+    for(const side of [-1,1]) at(0,0,1,()=>{
+      for(const y of [4,2,0])at(0,y,1,()=>{
+        fill(ramp(c,0,0,43,0,'#967048','#edd8a8','#ffedc3','#ceb083'),
+          'M0 -12 Q14 -20 39 -16 L46 8 Q17 6 0 12Z','#805134',.6);
+      });
+      line('#a94835b3',.6,32,-14,37,7);
+      for(let y=-10;y<9;y+=4) {
+        line('#9872536d',.5,4,y,40,y-3);
+        for(let j=5,end=r.int(20,30);j<end;j+=4) {
+          const v=y-1-j*.09;
+          line('#462517bc',.66,j,v,j+1.7,v-r.int(0,2)*.7,j+r.int(2,4),v+.35);
+        }
+      }
+    },0,side);
+    dot('#711910',28,8,6,5);dot('#b43d26',28,7,5,4);star(28,7,3.4,'#e98149');
+  },-.09);
+  at(188,133,1,()=>{
+    fill(grad(-49,0,'#ffefc3','#cfad77','#6f4927'),'M4 -12 Q3 -29 13 -38 L12 -31 Q16 -40 25 -45 L24 -36 L16 -31 L23 -33 Q20 -16 4 -12Z',ink,.7);
+    line('#f2d499',1,-1,1,8,-19,21,-40);
+  });
+  for(let i=0;i<4;i++) {
+    const x=19+i*18, y=129+7*(i%2);
+    dot('#1c100b8c',x-4,y+3,14,3.5);
+    for(let j=0,n=r.int(3,9);j<n;j++)coin(x+r.int(-1,1)*.53,y-j*3);
+  }
+  for(const [x,y] of [[23,148],[47,149],[60,146],[61,143],[78,153],[91,143]]) coin(x,y);
+  at(201,28,1,()=>{
+    line(ink,1,0,-30,0,-16);
+    fill(gold(-10,20),'M-9 -9 L0 -19 L9 -9 L7 10 L0 16 L-7 10Z',ink);
+    box(grad(-8,9,'#f7973a',bright,'#e8762f'),-6,-8,12,16);
+    line('#884716',1,-6,-8,0,8,6,-8);
+    glow(0,0,51,'#ffc055',.54);dot('#fff6bd',0,1,2,5);
+  });
+  for(let i=0;i<1450;i++)box(i%2?'#fff4c71c':'#22120f2a',r.int(0,219),r.int(0,169),.6,.5);
+  return cv;
 }
 
 function slider(min, max, step, val, onInput) {
@@ -71,7 +145,7 @@ export function openSarraf(ctx, s, onChange) {
     clear(P.body);
     const o = loanOffer(g, s);
     const loans = g.player.loans || [], here = (g.player.deposits || {})[s.id];
-    const art = boothArt(hash(hashStr(s.id), 9), owedTotal(g) > depositTotal(g));
+    const art = boothArt(hash(hashStr(s.id), 9), Math.sign(owedTotal(g)-depositTotal(g)));
     P.body.append(el('div.sk-lend__top', {}, art, el('div', {},
       el('p.sk-lend__hello', {}, el('i', {}, '“' + hello + '”')),
       el('div.sk-lend__sum', {},

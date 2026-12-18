@@ -52,7 +52,8 @@ function arena(culture, seed, genes, female, step) {
   const t = step/105;
   const pose = move === 'walk' ? walkPose(t) : poseAt(choreograph(move, lose ? 'lose' : 'win',
     disc.weapon, disc.special.id, lose ? 'down' : 'win', 'special'), t*EX_DUR);
-  const x = 950, y = 938, scale = 3.35;
+  // Follow a fallen fighter just enough to keep long spear points in the frame.
+  const x = 950 + 184 * (pose.fall || 0), y = 945, scale = 3.07;
   g.fillStyle = '#dfceaa'; g.fillRect(0,0,1920,1080);
   g.fillStyle = '#c8b58f'; g.fillRect(0,y,1920,1080-y);
   g.fillStyle = '#776248'; g.fillRect(0,y,1920,2);

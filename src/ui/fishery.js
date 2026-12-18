@@ -1,3 +1,4 @@
+import { brush } from '../gfx/folio.js';
 import { passage, HOURS, costTime } from './rest.js';
 import { locale, t } from '../i18n/index.js';
 import { el, fmt } from './ui.js';
@@ -20,17 +21,20 @@ function shoal(n) {
     style:{width:'100%',maxWidth:'306px',height:'auto',display:'block'}});
   const c=cv.getContext('2d');
   c.scale(2,2);
+  const {fill,line,dot,grad}=brush(c);
+  const profile='M-10 -4 L-5 -1 Q-3 -3 0 -3 L3 -5 L4 -3 Q8 -3 10 0 Q6 4 2 3 L0 5 L-1 3 Q-4 2 -5 1 L-10 4 L-8 0Z';
+  const reserve=grad(-4,4,'#a06022','#ffe799','#c38736');
+  const school=grad(-4,4,'#397369','#b2e2c4','#5a9e9d');
   for(let i=0;i<SHOAL;i++){
     c.save();
     c.translate(12+25*(i%12)+(i>=12?5:0),i<12?10:28);
     c.rotate(.09*Math.sin(i*3));
-    c.beginPath();
-    c.moveTo(-10,-4);c.lineTo(-5,-1);c.quadraticCurveTo(2,-8,10,0);
-    c.quadraticCurveTo(2,8,-5,1);c.lineTo(-10,4);c.closePath();
     if(i<n){
-      c.fillStyle=i<RESERVE?'#d2a555':'#8cc2b6';c.fill();
-      c.fillStyle='#342b23';c.beginPath();c.arc(6,-.6,1,0,Math.PI*2);c.fill();
-    }else {c.strokeStyle='#a39c835a';c.stroke();}
+      fill(i<RESERVE?reserve:school,profile,'#291d18',.65);
+      fill(null,'M4 -2 Q2 0 4 2 M-5 0 L2 0 M-2 -2 Q0 0 -2 2','#35241d94',.55);
+      line('#ffefbc99',.55,-3,-1,1,-2,5,-2);
+      dot('#342b23',6.1,-.56,.86);
+    }else fill(null,profile,'#a39c8378',.75);
     c.restore();
   }
   return cv;

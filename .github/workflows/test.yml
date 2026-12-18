@@ -55,6 +55,11 @@ jobs:
         run: |
           python -m pip install 'playwright>=1.50,<2'
           python -m playwright install --with-deps chromium firefox webkit
+      - name: Check equipment silhouettes and catalogue margins at two pixel densities
+        run: python tools/forgecheck.py
+      - name: Inspect room sprites and playback across cultures
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python tools/roomflight.py
       - name: Start, save and resume with the origin disconnected
         run: python tools/offline.py chromium firefox
       - name: Reject torn deployments and preserve in-flight games

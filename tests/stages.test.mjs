@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { curtainTiles } from '../src/scenes/battleScene.js';
 import { fieldFrame, fieldMesh, standardBearer, standardRanks } from '../src/scenes/fieldRelief.js';
 import { COVERS, pickCover, camera } from '../src/ui/titleScene.js';
 import { shower, listeningDistance } from '../src/audio/audio.js';
@@ -107,4 +108,21 @@ test('no parallax plate exposes the canvas edge during a long idle menu', () => 
     assert.ok(dx<=1160*(zoom-1) && -dx<=440*(zoom-1));
     assert.ok(dy<=480*(zoom-1) && -dy<=420*(zoom-1));
   }
+});
+
+test('wall masonry tracks the gate through a pan at any zoom, including partial end tiles', () => {
+  for (const z of [.47, 1, 2.1, 3.9]) {
+    const x=-410*z, end=x+2120*z;
+    for(const offset of [-64,-1,0,1,82]){
+      const tiles=curtainTiles(x+offset,end+offset,z,9999);
+      assert.ok(tiles[0][0]<=0 && tiles[0][0]+tiles[0][1]>0);
+      for(const [u,w] of tiles) {
+        const index=(u-x-offset)/(240*z);
+        assert.ok(Math.abs(index-Math.round(index))<1e-6);
+        assert.ok(w>0 && w<=240*z);
+      }
+      assert.ok(Math.abs(tiles.at(-1)[0]+tiles.at(-1)[1]-end-offset)<1e-6);
+    }
+  }
+  assert.deepEqual(curtainTiles(-200,500,0,900),[]);
 });

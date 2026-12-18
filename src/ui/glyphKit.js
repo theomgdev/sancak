@@ -1,3 +1,4 @@
+import { ramp } from '../scenes/atelier.js';
 // Sancak — ink-and-wash glyph kit shared by goods, items and troop badges.
 // Every glyph paints on a 32×32 unit grid with a soft drop shadow; cached as data URLs.
 // Pure canvas calls, no DOM imports, so tests can paint glyphs into a recording context.
@@ -56,10 +57,14 @@ export function jar(c, body, content, lid = '#8a6a3a') {
     E(c,16,5,5,1); P(c,shade(lid,.23),INK,.6);
     L(c,[[10,13],[12,11]],'#fff3c776',.8);
   });
-  noShadow(c, () => { R(c, 8, 15, 16, 6); c.fillStyle = content; c.fill(); L(c, [[9, 13], [10, 25]], 'rgba(255,240,210,.35)', 1.2); });
+  noShadow(c,()=>{
+    R(c,7.7,14,16.6,7); P(c,ramp(c,8,0,24,0,shade(content,-.3),shade(content,.17),content,shade(content,-.33)),null);
+    for(let x=9;x<=21;x+=4) L(c,[[x,17.4],[x+1.7,15.7],[x+3.4,17.4],[x+1.7,19.1],[x,17.4]],'#ffedb9ad',.47);
+    L(c,[[9,13],[10,25]],'#fff0d045',.73);
+  });
 }
 export function bolt(c, col, pat) {
-  R(c, 6, 11, 17, 13); P(c, col);
+  R(c,6,11,17,13); P(c,ramp(c,0,11,0,24,col,shade(col,.23),col,shade(col,-.29)));
   noShadow(c,()=>{
     for(let y=13;y<24;y+=2) L(c,[[7,y],[15,y+.4],[22,y]],shade(col,-.24),.38);
     for(let x=8;x<22;x+=2) L(c,[[x,12],[x+.6,12]],shade(col,.5),.54);
@@ -72,6 +77,9 @@ export function bolt(c, col, pat) {
 export function rock(c, col, vein, sparkle) {
   Pl(c, [[5, 22], [8, 12], [15, 7], [24, 9], [28, 18], [24, 27], [11, 28]]); P(c, col);
   noShadow(c, () => {
+    Pl(c,[[8,12],[15,7],[24,9],[18,12],[14,18]]); P(c,shade(col,.24),null);
+    Pl(c,[[24,9],[28,18],[24,27],[19,21],[22,18]]); P(c,shade(col,-.3),null);
+    Pl(c,[[5,22],[11,28],[24,27],[18,23]]); P(c,shade(col,-.22),null);
     L(c, [[9, 16], [16, 18], [20, 14]], vein, 1.6); L(c, [[12, 24], [19, 22], [25, 19]], vein, 1.2);
     if (sparkle) for (const [x, y] of [[14, 12], [22, 15], [17, 25]]) { E(c, x, y, 1, 1); c.fillStyle = sparkle; c.fill(); }
     L(c, [[8, 12], [15, 7], [24, 9]], 'rgba(255,255,255,.25)', 1);
@@ -82,6 +90,12 @@ export function horseHead(c, col, mane = '#2a1c12', armor = null) {
   c.bezierCurveTo(22, 9, 27, 15, 28, 21); c.bezierCurveTo(28, 24, 25, 25, 23, 23); c.bezierCurveTo(21, 21, 19, 21, 18, 23); c.lineTo(20, 29); c.closePath(); P(c, col);
   noShadow(c, () => {
     c.beginPath(); c.moveTo(14, 11); c.bezierCurveTo(10, 15, 8, 22, 9, 29); c.lineTo(11, 29); c.bezierCurveTo(11, 22, 12, 16, 15, 12); c.closePath(); c.fillStyle = mane; c.fill();
+    for(let j=0;j<6;j++) L(c,[[14-j*.68,11+j*2],[12-j*.57,14+j*2],[10-j*.29,18+j*2]],shade(mane,j%2 ? .27:-.36),.52);
+    L(c,[[16,10],[19,17],[25,16]],'#382214',1.2);
+    L(c,[[19,17],[23,21],[13,26]],'#c1955a',.64);
+    L(c,[[23,22],[24,18],[27,17]],'#57351f',1.16);
+    L(c,[[19,12],[21,12.7]],'#3d2216',.63);
+    L(c,[[24.5,23],[26.6,23]],'#301f1c',.54);
     E(c, 20, 13.5, 1, 1); c.fillStyle = INK; c.fill(); E(c, 26, 21, 0.8, 0.8); c.fill();
     if (armor) { Pl(c, [[16, 9], [23, 11], [27, 18], [22, 18], [17, 13]]); c.fillStyle = armor; c.fill(); L(c, [[16, 9], [23, 11], [27, 18]], INK, 0.8); }
   });
