@@ -59,7 +59,9 @@ jobs:
         run: python tools/forgecheck.py
       - name: Inspect room sprites and playback across cultures
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python tools/roomflight.py
+        run: |
+          python tools/roomflight.py
+          python tools/figurecheck.py
       - name: Start, save and resume with the origin disconnected
         run: python tools/offline.py chromium firefox
       - name: Reject torn deployments and preserve in-flight games

@@ -35,7 +35,13 @@ export function drawCloak(c, P, sy, hip, lean) {
   c.quadraticCurveTo(-32, end + 3, -6, end - 1);
   c.lineTo(pose === 'stand' ? 30 : 4, end - 5);
   c.lineTo(22, sy + 14); c.closePath();
-  c.fillStyle = person.role === 'wanderer' ? k.mainD : k.trimD; c.fill(); c.clip();
+  c.fillStyle = ramp(c,tip,hip,22,hip,k.dark,
+    person.role === 'wanderer' ? k.mainD : k.trimD,
+    person.role === 'wanderer' ? k.main : k.trim,k.dark);
+  c.fill(); c.clip();
+  crease(c,-16,sy,tip+28,hip,tip+5,end,6);
+  crease(c,-6,sy,-27,hip-5,-13,end+1,5);
+  curve(c,tip+3,end-14,tip+20,end-8,0,end-9,'#fbd99858',.85);
   c.fillStyle = '#1c142337'; c.fillRect(-62, sy - 6, 100, end - sy + 12);
   crease(c, -23, sy, -38, hip + 8, tip + 5, end + 15, -8);
   crease(c, -20, sy, -28, hip + 13, -30, end + 19, -6);
@@ -94,8 +100,28 @@ function apron(c, k, sy, cut, lean, smith) {
   crease(c, -11, waist, 1, waist + 12, -6, end - 1, 6);
   crease(c, 12, waist, 12, waist + 10, 23, end - 5, 5);
   crease(c, -10, sy + 24, -5, sy + 41, 18, sy + 49, 4, true);
+  // The bib is rolled and stitched. Aprons crease from the two fasteners.
+  curve(c,bib-11,sy+23,bib+4,sy+28,bib+19,sy+22,'#2d142443',1.42);
+  curve(c,bib-11,sy+22,bib+4,sy+27,bib+19,sy+21,'#fff1c374',.87);
+  for (const side of [-1,1]) {
+    const x=bib+4+side*12;
+    crease(c,x,sy+24,x-side*2,sy+33,x-side*8,waist,3.4);
+    curve(c,x,sy+28,side*17,waist+3,side*17+4,end,'#fff3c439',.91);
+  }
+  if (smith) {
+    c.beginPath();
+    for(let i=0;i<12;i++) {
+      const x=-12+i*2.6,y=waist+14+Math.sin(i*4)*9;
+      c.moveTo(x,y); c.lineTo(x+2,y+5+Math.cos(i*2)*3);
+    }
+    c.strokeStyle='#ffdbab39'; c.lineWidth=.86; c.stroke();
+  }
   c.restore();
-  for (const x of [-8, 16]) bead(c, bib+x, sy + 25, 1.3, smith ? k.gold : k.leather);
+  for (const x of [-8, 16]) {
+    bead(c,bib+x,sy+25,1.95,k.dark);
+    bead(c,bib+x,sy+25,1.53,smith ? k.gold : k.leather);
+    bead(c,bib+x-.47,sy+24.55,.63,'#ffecbdb0');
+  }
 }
 
 function belt(c, k, cut, sash, merchant) {
@@ -114,9 +140,14 @@ function belt(c, k, cut, sash, merchant) {
   rosette(c, x + 10, y + 4, 4.7, k.gold, k.dark);
   if (merchant) {
     curve(c, -12, y, -10, y + 6, -11, y + 10, k.dark, 4);
-    c.beginPath(); c.ellipse(-11, y + 15, 7.5, 8.5, 0, 0, Math.PI * 2);
-    c.fillStyle = k.leather; c.fill(); c.strokeStyle = k.dark; c.lineWidth = 1; c.stroke();
-    curve(c, -18, y + 13, -11, y + 17, -4, y + 13, '#fce4c956', 1.4);
+    c.beginPath(); c.moveTo(-16,y+8);
+    c.quadraticCurveTo(-11,y+6,-6,y+8); c.bezierCurveTo(-7,y+11,-1,y+13,-4,y+21);
+    c.quadraticCurveTo(-11,y+26,-18,y+21); c.bezierCurveTo(-21,y+15,-14,y+11,-16,y+8);
+    c.fillStyle = ramp(c,-19,y+14,-2,y+11,k.dark,k.leather,k.dark); c.fill();
+    c.strokeStyle=k.dark; c.lineWidth=.84; c.stroke();
+    curve(c,-17,y+12,-11,y+20,-5,y+12,k.dark,1.4);
+    curve(c,-17,y+11,-11,y+19,-5,y+11,'#fce4c98c',1);
+    curve(c,-16,y+16,-18,y+22,-12,y+22,'#fce4c95b',.9);
     bead(c, -11, y + 15, 1.4, k.gold);
   }
 }
@@ -126,13 +157,18 @@ function mantle(c, k, sy, lean, seed) {
   c.beginPath(); c.moveTo(-33, 8); c.quadraticCurveTo(-31, -8, -9, -6);
   c.quadraticCurveTo(1, 11, 13, -5); c.quadraticCurveTo(30, -5, 31, 11);
   c.quadraticCurveTo(20, 18, 8, 20); c.quadraticCurveTo(-9, 19, -33, 8);
-  c.fillStyle = k.fur; c.fill();
-  for (let i = 0; i < 30; i++) {
-    const x = i * 2.05 - 30, y = 17 - Math.abs(x - 7) * .24;
-    const d = hash01(seed, i, 1) * 5;
-    const sweep = x * .12 + d - 2;
-    curve(c, x, y - 7, x - 1, y - 2, x + sweep, y + d, k.fur, 3.4);
-    curve(c, x - sweep * .3, y - 10, x + sweep * .6, y - 5, x + sweep, y + d, i % 2 ? '#20101f38' : '#ffe0ac38', 1);
+  c.fillStyle = ramp(c,-33,0,32,5,k.leather,k.fur,k.fur,k.leather); c.fill();
+  // Root the tufts in the curved capelet. Vary the tips only, so breathing
+  // never opens a gap between the fur and the neck.
+  for (let i=0;i<29;i++) {
+    const x=i*2.05-29;
+    const y=19-Math.abs(x-6)*.27;
+    const strand=hash01(seed,i,1), sweep=x*.12+strand*3-1.5;
+    const tip=y+strand*4;
+    c.beginPath(); c.moveTo(x-2,y-8); c.quadraticCurveTo(x-2,y-3,x+sweep,tip);
+    c.quadraticCurveTo(x+1.9,y-3,x+1.5,y-8); c.closePath();
+    c.fillStyle=k.fur;c.fill();
+    curve(c,x-sweep*.3,y-10,x+sweep*.6,y-5,x+sweep,tip,i%2?'#20101f42':'#ffe0ac52',.84);
   }
   rosette(c, 10, 18, 5.4, k.gold, k.trimD);
   c.restore();
@@ -204,7 +240,7 @@ export function drawKaftan(c, P, sy, hip, lean) {
     curve(c, 9, waist, 9, waist + (hem - waist) * .38, edge, hem, k.trimD, 2.5);
     curve(c, 10, waist, 10, waist + (hem - waist) * .38, edge + 1, hem, '#fff3c360', .9);
   }
-  if (!plain && !ground) border(c, cut, seed, k.trim, noble || look.robe || role === 'bard');
+  if (!plain && !ground && role!=='guard') border(c, cut, seed, k.trim, noble || look.robe || role === 'bard');
   // From the sash towards gravity, or around the bent knee when seated.
   for (let i = -2; i <= 2; i++) {
     const u = hash01(seed, i, 12), v = hash01(seed, i, 54);
@@ -219,14 +255,33 @@ export function drawKaftan(c, P, sy, hip, lean) {
   }
   crease(c, lean - 22, sy + 2, -7, sy + 29, 18, sy + 40, 5, true);
   if (role === 'guard') {
-    c.fillStyle = k.metalD; c.fillRect(-30, sy, 60, 105);
+    // Cut the mail to a curved skirt above the hem. The surcoat and its
+    // binding bend with the chest rather than ending in straight rectangles.
+    const lower = hem-13;
+    c.save(); c.beginPath(); c.moveTo(lean-40,sy-5);
+    c.lineTo(lean+40,sy-5); c.lineTo(40,lower-6);
+    c.quadraticCurveTo(4,lower+6,-40,lower-6); c.closePath();
+    c.fillStyle=ramp(c,-28,sy,28,sy,k.metalD,k.metal,k.metalD,k.metal);
+    c.fill(); c.clip();
     c.beginPath();
-    for (let j = 0; j < 17; j++) for (let i = -4; i < 4; i++) {
-      const x = 6 * i + 3 * (j % 2), y = sy + 6 + j * 5.7;
-      c.moveTo(x, y); c.quadraticCurveTo(x + 3, y + 5, x + 6, y);
+    for (let j=0;sy+5+j*5.65<lower+4;j++) for (let i=-6;i<6;i++) {
+      const x=6*i+3*(j%2), y=sy+5+j*5.65-.003*x*x;
+      c.moveTo(x,y); c.quadraticCurveTo(x+3,y+5,x+6,y);
     }
-    c.strokeStyle = '#fff5cf55'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = k.main; c.fillRect(-9, sy, 25, 110);
+    c.strokeStyle='#1c122585'; c.lineWidth=1.83; c.stroke();
+    c.strokeStyle='#fff5cf69'; c.lineWidth=.79; c.stroke();
+    c.restore();
+    curve(c,-40,lower-6,4,lower+6,40,lower-6,k.mainD,2.2);
+    curve(c,-40,lower-4,4,lower+8,40,lower-4,'#fff3c389',.85);
+    c.beginPath(); c.moveTo(lean-13,sy-4);
+    c.quadraticCurveTo(-6,waist-20,-12,hem);
+    c.quadraticCurveTo(7,hem+1,19,hem-2);
+    c.quadraticCurveTo(12,waist+4,lean+20,sy-4); c.closePath();
+    c.fillStyle=ramp(c,-11,sy,20,sy,k.mainD,k.main,k.main,k.mainD); c.fill();
+    c.strokeStyle=k.trim;c.lineWidth=1.7;c.stroke();
+    crease(c,0,waist,-4,waist+13,4,hem,4);
+    curve(c,lean-9,sy-3,2,sy+20,lean+13,sy-4,k.mainD,3.5);
+    border(c,cut,seed,k.trim,true);
     rosette(c, 5, sy + 29, 8, k.trim, k.mainD);
   } else if (!plain) {
     c.beginPath(); c.moveTo(lean - 12, sy - 4); c.lineTo(9, sy + 24);
@@ -235,7 +290,16 @@ export function drawKaftan(c, P, sy, hip, lean) {
     curve(c, lean - 14, sy - 3, -8, sy + 12, 10, sy + 24, k.trim, 3);
     if (!work) {
       curve(c, 10, sy + 24, 13, sy + 41, 9, waist, k.trimD, 3);
-      for (let i = 0; i < 4; i++) bead(c, 9, sy + 26 + i * 9, 1.6, k.gold);
+      for (let i=0;i<4;i++) {
+        const y=sy+26+i*9;
+        if (noble || role==='merchant' || role==='lady') {
+          curve(c,3,y,9,y+1,16,y,k.trimD,2.3);
+          curve(c,3,y-.53,9,y+.47,16,y-.53,k.trim,.89);
+        }
+        bead(c,9,y+.45,1.96,k.trimD);
+        bead(c,9,y,1.62,k.gold);
+        bead(c,8.5,y-.56,.68,'#fff5d7a1');
+      }
     }
   }
   // Broad grazing light over the cloth, with no bright axial stripe.

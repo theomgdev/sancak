@@ -85,13 +85,33 @@ def run(browser, url, lang, width, height, reduced):
           c.fillStyle='#16130f';c.fillRect(0,0,cv.width,cv.height);
           tmp.width=480;tmp.height=160;
           const seen=new Set();
+          const ink=tmp.getContext('2d',{willReadFrequently:true});
+          // Foreground details must survive the ground and sky compositing passes.
+          // Count colour families instead of relying on anti-aliased pixel hashes.
+          function visible(label,x,y,w,h,match,min){
+            const data=ink.getImageData(x,y,w,h).data;
+            let hits=0;
+            for(let j=0;j<data.length;j+=4)if(match(data[j],data[j+1],data[j+2]))hits++;
+            if(hits<min)throw Error(label+' missing or occluded: '+hits+' pixels');
+          }
           kinds.forEach((k,i)=>{
-            const frame=t=>{paintHours(tmp.getContext('2d'),k,14,t);return tmp.toDataURL();};
+            const frame=t=>{paintHours(ink,k,14,t);return tmp.toDataURL();};
             const first=frame(.35);
             if(frame(.79)===first || frame(.35)!==first)throw Error(k+' motion or repeat');
             if(seen.has(first))throw Error(k+' duplicate');
             seen.add(first);
             c.drawImage(tmp,i%4*300,Math.floor(i/4)*100,300,100);
+            for(const t of [0,.25,.5,.75,1]){
+              paintHours(ink,k,t*24,t);
+              const {a,b,c,d,e,f}=ink.getTransform();
+              if(a!==1||b||c||d!==1||e||f||ink.globalAlpha!==1)throw Error(k+' leaked transform or opacity');
+              const brass=(r,g,b)=>r>140&&g>88&&b<g;
+              if(k==='battle')visible('lower shield',149,125,53,20,brass,60);
+              if(k==='build')visible('ladder feet',96,129,94,15,brass,20);
+              if(k==='shrine')visible('spring basin',189,125,103,7,(r,g,b)=>b>r+25&&g>r+20,140);
+              if(k==='field')visible('sheaf at ground level',197,123,40,15,brass,60);
+              visible(k+' elapsed track',0,158,480,1,brass,Math.floor(479*t));
+            }
           });
           document.body.append(cv);
           return kinds.length;

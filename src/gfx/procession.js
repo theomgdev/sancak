@@ -42,17 +42,48 @@ function rider(b,v,phase,tack) {
   });
 }
 
+// The far pair is set a pace forward. The hind cannon meets a high hock,
+// while the front knee is almost in line with the pastern and shoulder.
+function courserLegs(b,far) {
+  const {at,fill,grad,line,dot}=b;
+  function hoof(x){
+    at(x,0,1,()=>{
+      fill(grad(-10,0,far?'#37303a':'#8f6044','#39282d','#171821'),
+        'M-5 -9 Q2 -8 5 -10 Q9 -8 12 -1 Q7 1 -5 0 Q-7 -5 -5 -9Z','#1d1b25',.85);
+      if(!far){
+        fill(null,'M-4 -8 Q2 -7 5 -9 L9 -4 M-5 -2 Q1 -1 10 -2','#dfa26b99',1);
+        line('#ab6945',.64,3,-6,6,-3);
+      }
+      dot('#1b192348',3,0,13,1.4);
+    });
+  }
+  at(far?17:0,0,1,()=>{
+    const hide=far?'#27222c':grad(-114,-7,'#84513d','#503336','#30232c','#583631','#30242a');
+    fill(hide,'M39 -102 Q37 -79 48 -67 L52 -53 Q49 -46 53 -41 L50 -20 Q46 -12 51 -8 L60 -7 Q55 -14 58 -22 L62 -40 Q67 -45 64 -52 L68 -78 Q75 -91 58 -115Z');
+    fill(hide,'M-76 -106 Q-78 -88 -69 -72 L-76 -51 Q-81 -46 -76 -41 L-67 -18 Q-69 -12 -63 -8 L-55 -7 Q-61 -15 -60 -23 L-65 -43 Q-64 -51 -50 -66 Q-39 -73 -34 -96Z');
+    if(!far){
+      fill('#81503c8f','M-71 -97 Q-65 -86 -46 -86 Q-51 -69 -69 -56 L-64 -72Z M47 -93 Q61 -77 67 -88 L60 -54 Q57 -72 47 -74Z');
+      fill(null,'M-44 -83 Q-50 -68 -63 -55 L-69 -44 L-61 -17 M67 -86 L62 -52 Q66 -46 60 -41 L55 -17','#ecaf746d',1.9);
+      fill(null,'M-71 -82 L-69 -72 L-76 -49 M-75 -39 L-66 -18 M45 -82 Q53 -74 54 -53 L52 -20','#ad755b77',1.25);
+      fill(null,'M-75 -49 Q-72 -43 -66 -44 M53 -49 Q58 -45 63 -48 M-66 -16 Q-63 -12 -59 -14 M50 -14 L56 -14','#d19e6c7d',1.2);
+      dot('#dea66c73',60,-49,2.3,3.4,.5);
+    }
+    hoof(-60);hoof(54);
+  });
+}
+
 function beast(b,phase,camel,guide) {
   const {at,fill,dot,poly,line,box,star}=b;
   const tack=bridle(phase,camel);
   const coat=camel?'#654438':'#393039', shade='#2d2530';
   // The pack train walks left. In the snowy pass the courier is at rest.
   function feet(far) {
+    if(!camel)return courserLegs(b,far);
     for(const f of [-1,1]) {
-      const h=camel?115:87, a=phase+far*PI+(f<0?1.42:0);
-      const x=f*56+far*7, foot=x+(camel?7.6*sin(a):far*14-4), y=camel?-Math.max(0,cos(a))*14:0;
-      const knee=x+f*6+(camel?6*sin(a+.58):far*6), color=far?shade:coat;
-      poly(far?color:b.grad(-h,0,camel?'#82553d':'#60403b',coat,'#241e26'),x-16,-h-18,x+16,-h-18,knee+7,-h*.48,foot+4,y-7,foot-5,y-6,knee-7,-h*.48);
+      const h=115, a=phase+far*PI+(f<0?1.42:0);
+      const x=f*56+far*7, foot=x+7.6*sin(a), y=-Math.max(0,cos(a))*14;
+      const knee=x+f*6+6*sin(a+.58), color=far?shade:coat;
+      poly(far?color:b.grad(-h,0,'#82553d',coat,'#241e26'),x-16,-h-18,x+16,-h-18,knee+7,-h*.48,foot+4,y-7,foot-5,y-6,knee-7,-h*.48);
       dot(color,knee,-h*.48,7,8);
       poly('#28202a',foot-6,y-9,foot+5,y-8,foot+12,y,foot-6,y);
       if(!far) {
@@ -72,6 +103,10 @@ function beast(b,phase,camel,guide) {
     fill(null,'M-86 -23 Q-99 39 -117 39 M-72 -37 Q-86 -21 -86 7 M-69 -31 Q-79 -21 -82 0','#c28d6355',1.3);
     if(!camel){
       fill(b.grad(-43,10,'#986950','#594042','#251e2c'),'M-77 -23 Q-75 -45 -45 -43 Q0 -37 48 -49 Q78 -48 76 -22 Q73 9 51 9 L-44 4 Q-76 10 -77 -23Z');
+      fill(b.grad(-26,17,'#603a3300','#57363c','#332530'),'M-76 -26 Q-77 13 -63 17 Q-47 19 -40 10 Q-24 4 -7 7 Q24 9 40 15 Q60 22 73 4 L76 -22Z');
+      fill(null,'M-68 8 Q-60 17 -49 10 Q-43 4 -48 -9 M69 -13 Q67 13 53 13','#c8906438',1.6);
+      fill(null,'M-71 -36 C-102 -22 -84 40 -121 44 M-75 -28 Q-86 11 -99 24 M-79 -28 Q-86 34 -116 49','#2c2430',3);
+      fill(null,'M-77 -36 Q-93 -23 -93 13 Q-95 27 -111 38 M-80 -31 Q-88 -17 -92 4','#ecac6645',1.1);
       fill('#e1ae7752','M-71 -28 Q-49 -57 -33 -21 Q-54 -42 -68 -18Z');
       fill(null,'M39 -35 Q67 -34 48 6 M-76 -21 Q-86 1 -83 19 M-78 -23 Q-98 2 -94 21','#c8865655',1.7);
     }
@@ -98,8 +133,12 @@ function beast(b,phase,camel,guide) {
         line('#d19a595c',1.2,71-a,-99+a*.66,62-a,-88+a*.64);
       }
       at(40,-35,1,()=>{
-        fill(b.grad(-64,27,'#744838','#492f30','#332733'),'M-12 -4 Q18 -81 65 -63 L87 -34 L98 -18 Q94 -5 81 -10 L57 -24 Q46 1 31 30 L-20 28Z');
-        poly(coat,49,-60,45,-78,60,-63,64,-80,69,-58);
+        fill(b.grad(-64,27,'#744838','#492f30','#332733'),'M-12 -4 Q14 -75 63 -64 C72 -61 70 -51 82 -39 Q87 -32 97 -26 Q105 -21 97 -16 Q97 -8 90 -9 Q84 -7 79 -12 L66 -22 Q59 -20 54 -24 C47 -5 48 9 37 27 Q25 44 -15 28Z');
+        fill('#3d2630','M49 -57 Q43 -67 45 -78 Q54 -73 59 -63 Q58 -73 65 -80 Q69 -72 68 -58Z');
+        fill('#e2a06938','M53 -38 Q55 -49 68 -41 C77 -35 67 -18 58 -26Z');
+        fill('#2c2532af','M82 -17 Q82 -32 96 -26 Q104 -22 98 -16 Q96 -9 88 -10Z');
+        fill(null,'M76 -44 Q89 -29 98 -25 M96 -14 Q91 -10 85 -11 M60 -40 Q54 -35 61 -28','#efbe8c75',1.1);
+        fill(null,'M62 -47 Q66 -50 72 -47 M66 -40 Q71 -38 74 -41','#2f1c20',1.2);
         fill('#fbd2a680','M50 -63 L50 -70 L56 -64 L53 -61 M62 -60 L64 -72 L66 -60');
         fill('#bd804d6e','M76 -43 Q86 -25 94 -23 L83 -24 L75 -39Z');
         fill('#1819269d','M45 -38 Q21 7 28 26 L44 17 L54 -19Z');
@@ -110,7 +149,7 @@ function beast(b,phase,camel,guide) {
         fill('#ffe0a240','M58 -62 Q78 -44 95 -22 L88 -25 L63 -50Z');
         for(let j=0;j<7;j++)line('#a571515c',1.2,42-j*3,-60+j*2,35-j*3,-50+j*3,21-j*2,-43+j*3);
         dot('#131a21',89,-21,3.4,2);
-        line('#b07e56',1.3,94,-15,85,-15);
+        fill(null,'M97 -16 Q90 -13 84 -16','#ce9262',1.2);
         line('#985031',3,47,-45,65,-56,78,-44);
         dot('#190f1b',68,-44,3.3,2);dot('#ffe0a8',69,-45,1);
         for(let j=0;j<6;j++)dot('#ffe8ab',53+j*4,-50+j*6,1);

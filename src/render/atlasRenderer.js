@@ -11,6 +11,83 @@ import { paintTile, TILE_PX } from './atlasTiles.js';
 const MIN_DIST = 40, MAX_DIST = 6000, ZF = 2.4;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const now = () => performance.now();
+const partyRadius = (p, s) => Math.max(p.kind === 'player' ? 8 : 0,
+  clamp(3 + Math.sqrt(p.size || 1) * .55, 4, 11) * clamp((s * 3) ** .25, .7, 1.4));
+const INK = '#302116', PAPER = '#fff0c9', LIME = '#e7d3aa', SHADE = '#ae8760';
+
+// Tiny illuminated miniatures. One unit is 1/20th of the marker radius.
+// Keep ownership dyes on the roofs and reserve dark strokes for silhouettes.
+function shape(g, colour, outline, xy) {
+  g.beginPath(); g.moveTo(xy[0], xy[1]);
+  for (let i = 2; i < xy.length; i += 2) g.lineTo(xy[i], xy[i+1]);
+  g.closePath();
+  if (colour) { g.fillStyle = colour; g.fill(); }
+  if (outline) g.stroke();
+}
+
+function citadel(g, st, r, dye) {
+  const town = st.kind === 'town';
+  g.save(); g.scale(r / 20, r / 20);
+  g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = Math.max(1.45, 21 / r);
+  g.fillStyle = '#462a195e';
+  g.beginPath(); g.ellipse(1, 13, town ? 23 : 25, 5.5, 0, 0, 7); g.fill();
+  if (town) {
+    // Round enclosure, a dome in the south, steep roofs in the north.
+    g.fillStyle = SHADE; g.beginPath(); g.ellipse(0, 1, 20, 15, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = PAPER; g.beginPath(); g.ellipse(0, -2, 20, 13, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = dye; g.beginPath(); g.ellipse(0, -2, 16, 10, 0, 0, 7); g.fill();
+    shape(g, LIME, true, [-8,5,-8,-10,8,-10,8,5]);
+    g.fillStyle = SHADE; g.fillRect(3, -9, 4.5, 13);
+    if (st.culture === 'desert' || st.culture === 'empire') {
+      g.beginPath(); g.moveTo(-10,-10); g.quadraticCurveTo(-9,-18,0,-20);
+      g.quadraticCurveTo(9,-18,10,-10); g.closePath(); g.fillStyle=dye; g.fill(); g.stroke();
+    } else shape(g, dye, true, [-11,-10,0,-21,11,-10]);
+    shape(g, '#ffffff59', false, [-8,-11,-1,-19,-3,-11]);
+    g.fillStyle = INK; for (const x of [-5,0,5]) g.fillRect(x-1,-7,2,4);
+  } else {
+    shape(g, LIME, true, [-17,13,-17,-7,17,-7,17,13]);
+    g.fillStyle = PAPER; g.fillRect(-16,-6,32,2);
+    shape(g, dye, true, [-9,-7,-9,-17,9,-17,9,-7,0,-3]);
+    shape(g, PAPER, false, [-3,-11,0,-15,3,-11,0,-8]);
+  }
+  for (const s of [-1,1]) {
+    g.save(); g.scale(s,1); g.translate(town ? 16 : 18,0);
+    if (town) {
+      shape(g, LIME, true, [-5,11,-5,-4,5,-4,5,9]);
+      shape(g, dye, true, [-7,-4,0,-13,7,-4]);
+      shape(g, '#ffffff63', false, [-5,-5,0,-11,-2,-5]);
+    } else {
+      shape(g, LIME, true, [-6,14,-6,-10,-8,-11,-8,-20,-4,-20,-4,-16,-2,-16,-2,-20,2,-20,2,-16,4,-16,4,-20,8,-20,8,-11,6,-10,6,14]);
+      g.fillStyle=SHADE; g.fillRect(-5,-12,10,3);
+      g.fillStyle=dye; g.fillRect(-5,4,10,3);
+    }
+    g.fillStyle = '#56331a65'; g.fillRect(s === 1 ? 2 : -4, town ? -3 : -9, 2.5, town ? 12 : 22);
+    g.fillStyle = INK; g.fillRect(-1.25,town ? -1 : -6,2.5,6);
+    g.restore();
+  }
+  const bottom = town ? 17 : 14;
+  if (town) shape(g, LIME, true, [-12,12,-12,0,-8,0,-8,3,-4,3,-4,0,4,0,4,3,8,3,8,0,12,0,12,12,7,16,-7,16]);
+  g.fillStyle=INK; g.beginPath(); g.moveTo(-5,bottom); g.lineTo(-5,bottom-8);
+  g.quadraticCurveTo(0,bottom-15,5,bottom-8); g.lineTo(5,bottom); g.fill();
+  g.fillStyle=SHADE; g.fillRect(-2.7,bottom-7,1,6); g.fillRect(1.6,bottom-7,1,6);
+  g.restore();
+}
+
+function hamlet(g, r, dye) {
+  g.save(); g.scale(r / 20,r / 20);
+  g.lineJoin = 'round'; g.lineWidth = 19 / r; g.strokeStyle = INK;
+  g.fillStyle = '#482a185e'; g.beginPath(); g.ellipse(1,11,23,6,0,0,7); g.fill();
+  for (const [x,y] of [[0,-8],[-12,5],[11,7]]) {
+    g.save(); g.translate(x,y);
+    shape(g, LIME, true, [-9,7,-9,-3,9,-3,9,7]);
+    g.fillStyle = SHADE; g.fillRect(2,-2,6,8);
+    shape(g, dye, true, [-12,-2,0,-13,12,-2]);
+    shape(g, '#ffffff5e', false, [-7,-3,0,-10,-3,-3]);
+    g.fillStyle = INK; g.fillRect(-3,0,4,7);
+    g.restore();
+  }
+  g.restore();
+}
 
 export class AtlasRenderer {
   constructor(srcCanvas, world, opts = {}) {
@@ -26,6 +103,7 @@ export class AtlasRenderer {
     this.cx = opts.x ?? 0; this.cy = opts.y ?? 0; this.dist = (opts.zoom ?? 160) * ZF; this.goalDist = this.dist;
     this.goal = null; this.followId = null;
     this.tiles = new Map(); this.queue = []; this.pending = new Set();
+    this._miniatures = new Map();
     this._sett = []; this._parties = []; this._path = null; this._hover = null;
     this.time = 0; this.hour = 10; this.season = 'summer'; this.weather = 'clear';
     this.keys = new Set();
@@ -215,6 +293,7 @@ export class AtlasRenderer {
     this.queue = [];
     this.pending.clear();
     this.tiles.clear();
+    this._miniatures.clear();
     this.labels.dispose(); this.canvas.remove(); this.srcCanvas.style.visibility = '';
   }
 
@@ -331,8 +410,13 @@ export class AtlasRenderer {
     if (this._path) this._drawPath();
     // settlements
     for (const st of this._sett) if (!st.hidden) this._drawSettlement(st, s);
-    // parties
-    for (const p of this._parties) if (p && !p.hidden) this._drawParty(p, s);
+    // Keep the player's standard legible in a crowd at the city gates.
+    let player;
+    for (const p of this._parties) if (p && !p.hidden) {
+      if (p.kind === 'player') player = p;
+      else this._drawParty(p, s);
+    }
+    if (player) this._drawParty(player, s);
     if (this._pulse) { const p = this._pulse, q = this.worldToScreen(p.x, p.y); g.strokeStyle = p.red ? 'rgba(150,40,30,' + (1 - p.t / 0.8) + ')' : 'rgba(60,40,20,' + (1 - p.t / 0.8) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(q.x, q.y, 6 + p.t * 30, 0, 7); g.stroke(); }
     this._frame(W, Hh, s);
     this._labels(s);
@@ -399,6 +483,27 @@ export class AtlasRenderer {
     const s = this.ppu;
     const base = st.kind === 'town' ? 9 : st.kind === 'castle' ? 7 : st.kind === 'village' ? 4.2 : 4;
     return clamp(base * Math.pow(s * 2.2, 0.45), base * 0.55, base * 2.6);
+  }
+  // Cache only the static ink. Raid, hover and siege marks stay live.
+  // Fixed source sizes cover every zoom without growing or regenerating
+  // the cache while scrolling through the world or changing display scale.
+  _miniature(st, r, dye) {
+    const village = st.kind === 'village';
+    const dome = st.kind === 'town' && (st.culture === 'desert' || st.culture === 'empire');
+    const key = (dome ? 'dome' : st.kind) + ':' + dye;
+    let icon = this._miniatures.get(key);
+    if (!icon) {
+      const unit = village ? 11 : st.kind === 'castle' ? 19 : 24;
+      icon = document.createElement('canvas');
+      icon.width = icon.height = unit * 6;
+      const ctx = icon.getContext('2d');
+      ctx.translate(unit * 3, unit * 3); ctx.scale(2, 2);
+      if (village) hamlet(ctx,unit,dye);
+      else citadel(ctx,st,unit,dye);
+      if (this._miniatures.size >= 64) this._miniatures.delete(this._miniatures.keys().next().value);
+      this._miniatures.set(key,icon);
+    }
+    this.g.drawImage(icon,-1.5*r,-1.5*r,3*r,3*r);
   }
   // Piers and islands are reached through the same port town. Separate
   // screen anchors keep the offshore symbols visible when its walls scroll off.
@@ -467,6 +572,8 @@ export class AtlasRenderer {
       }
       g.closePath(); g.fill(); g.stroke();
       g.fillStyle = '#352319'; g.beginPath(); g.arc(0,0,r*.36,0,7); g.fill();
+    } else if (r >= 11 && (st.kind === 'town' || st.kind === 'castle')) {
+      this._miniature(st,r,col);
     } else if (st.kind === 'town') {
       // walled ring with towers
       g.fillStyle = '#e8dcbc'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke();
@@ -485,6 +592,9 @@ export class AtlasRenderer {
         g.stroke();
       }
       g.fillStyle = col; g.beginPath(); g.moveTo(r * 0.9, -r * 0.9); g.lineTo(r * 0.9, r * 0.2); g.stroke(); g.fillRect(r * 0.9, -r * 0.9, r * 0.45, r * 0.3);
+    } else if (st.kind === 'village' && r >= 7) {
+      this._miniature(st,r,col);
+      if (st.raided) { g.strokeStyle = '#a0321e'; g.lineWidth = 2; g.beginPath(); g.moveTo(-r, -r); g.lineTo(r, r); g.stroke(); }
     } else if (st.kind === 'village') {
       g.fillStyle = '#e8dcbc'; for (const [dx, dy] of [[-0.7, 0.2], [0.6, 0.35], [0, -0.5]]) {
         g.beginPath(); g.moveTo(dx * r - r * 0.45, dy * r + r * 0.3); g.lineTo(dx * r - r * 0.45, dy * r - r * 0.1); g.lineTo(dx * r, dy * r - r * 0.5); g.lineTo(dx * r + r * 0.45, dy * r - r * 0.1); g.lineTo(dx * r + r * 0.45, dy * r + r * 0.3); g.closePath(); g.fill(); g.stroke();
@@ -508,18 +618,47 @@ export class AtlasRenderer {
     const q = this.worldToScreen(p.x, p.y); if (!q.visible) return;
     const g = this.g, isPlayer = p.kind === 'player';
     const hover = this._hover && String(this._hover.id) === String(p.id);
-    const r = clamp(3 + Math.sqrt(p.size || 1) * 0.55, 4, 11) * clamp(Math.pow(s * 3, 0.25), 0.7, 1.4);
+    const r = partyRadius(p, s);
     g.save(); g.translate(q.x, q.y);
     // pennant on a pole
     const bob = p.moving ? Math.sin(this.time * 8 + (p.id?.length || 1)) * 0.8 : 0;
-    g.strokeStyle = '#1e150c'; g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -r * 2.2 + bob); g.stroke();
-    g.fillStyle = p.color || '#7a6a50';
-    g.beginPath(); g.moveTo(0, -r * 2.2 + bob); g.lineTo(r * 1.5, -r * 1.85 + bob); g.lineTo(0, -r * 1.5 + bob); g.closePath(); g.fill(); g.stroke();
+    const y = -r * 2.2 + bob, dye = p.color || '#7a6a50', detailed = isPlayer || r >= 7;
+    g.strokeStyle = '#1e150c'; g.lineWidth = 1.4; g.lineJoin='round';
+    g.beginPath(); g.moveTo(0,0); g.lineTo(0,y); g.stroke();
+    if (detailed) {
+      g.save(); g.translate(0,y); g.scale(r,r); g.lineWidth = 1.25/r;
+      shape(g,dye,true,[0,0,.5,-.1,1,.07,1.56,.02,1.16,.42,1.47,.8,.94,.87,.47,.72,0,.86]);
+      shape(g,'#ffe8bc65',false,[.14,.1,.47,.02,.79,.15,.48,.15,.37,.69,.14,.71]);
+      shape(g,'#21161a66',false,[.83,.1,1.03,.13,1.11,.78,.83,.75]);
+      shape(g,isPlayer?'#ffe3a0':PAPER,false,[.27,.39,.48,.17,.72,.4,.48,.61]);
+      g.beginPath(); g.arc(0,-.1,.16,0,7); g.fill(); g.stroke();
+      g.restore();
+    } else shape(g,dye,true,[0,y,r*1.5,y+r*.35,0,y+r*.7]);
     g.fillStyle = isPlayer ? '#e0bd6a' : p.hostile ? '#a33a2a' : '#e8dcbc';
     g.beginPath(); g.arc(0, 0, r * 0.55, 0, 7); g.fill(); g.lineWidth = 1.2; g.stroke();
-    if (isPlayer || hover) { g.strokeStyle = isPlayer ? 'rgba(224,189,106,.9)' : 'rgba(240,220,170,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, r * 1.2 + Math.sin(this.time * 3) * 1.2, 0, 7); g.stroke(); }
+    if (detailed) {
+      g.lineWidth=1; g.strokeStyle='#fff0c4c7';
+      g.beginPath(); g.arc(0,0,r*.38,3,5.4); g.stroke();
+      g.fillStyle = INK; g.beginPath(); g.arc(0,0,r*.18,0,7); g.fill();
+    }
+    if (isPlayer || hover) {
+      g.beginPath(); g.arc(0, 0, r * 1.2 + Math.sin(this.time * 3) * 1.2, 0, 7);
+      g.strokeStyle = '#302116c9'; g.lineWidth = 3.2; g.stroke();
+      g.strokeStyle = isPlayer ? '#ffe08a' : '#f0dcaa'; g.lineWidth = 1.6; g.stroke();
+    }
     g.restore();
+  }
+  _atlasKey(s) {
+    // In the narrow HUD the portrait moves just above the navigation.
+    // Short landscape screens hide it. No DOM measurement in the frame loop.
+    const compact = this.width <= 760, portrait = compact && this.height > 480;
+    const bottom = this.hudBounds?.bottom ?? this.height - 74;
+    const R = compact ? 24 : 34, cx = this.width - (compact ? 44 : 70), cy = bottom - R - 12;
+    const bx = compact ? 16 : 24, by = bottom - 21 - (portrait ? 72 : 0);
+    let u = 1;
+    for (const n of [2,5,10,25,50,100,250,500,1000,2500,5000]) if (n*s < 140) u=n;
+    const bw = u*s, paper = Math.max(74,bw);
+    return { R,cx,cy,bx,by,u,bw,paper,portrait,bottom };
   }
   _frame(W, H, s) {
     const g = this.g;
@@ -528,23 +667,23 @@ export class AtlasRenderer {
     v.addColorStop(0, 'rgba(60,40,20,0)'); v.addColorStop(1, 'rgba(60,40,20,.45)');
     g.fillStyle = v; g.fillRect(0, 0, W, H);
     // compass rose (bottom-right)
-    const cx = W - 70, cy = H - 120, R = 34;
+    const {cx,cy,R,bx,by,u,bw,paper} = this._atlasKey(s);
     g.save(); g.translate(cx, cy); g.globalAlpha = 0.85;
     g.strokeStyle = '#3a2a1a'; g.lineWidth = 1;
-    g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.stroke();
+    g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle='#ead7acb8'; g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.stroke();
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4 - Math.PI / 2, long = i % 2 === 0, l = long ? R * 1.05 : R * 0.6;
       g.fillStyle = i === 0 ? '#8a2a20' : long ? '#3a2a1a' : '#7a6a50';
       g.beginPath(); g.moveTo(Math.cos(a) * l, Math.sin(a) * l); g.lineTo(Math.cos(a + 0.35) * R * 0.18, Math.sin(a + 0.35) * R * 0.18); g.lineTo(0, 0); g.lineTo(Math.cos(a - 0.35) * R * 0.18, Math.sin(a - 0.35) * R * 0.18); g.closePath(); g.fill();
+      shape(g,'#ffdea563',false,[0,0,Math.cos(a)*l,Math.sin(a)*l,Math.cos(a+.35)*R*.18,Math.sin(a+.35)*R*.18]);
     }
+    g.fillStyle='#c69442'; g.beginPath(); g.arc(0,0,R*.09,0,7); g.fill(); g.stroke();
     g.fillStyle = '#3a2a1a'; g.font = '600 12px "IM Fell English SC", Georgia, serif'; g.textAlign = 'center'; g.fillText(LANG === 'en' ? 'N' : 'K', 0, -R - 6);
     g.restore();
     // scale bar (bottom-left)
-    const units = [10, 25, 50, 100, 250, 500, 1000, 2500];
-    let u = units[0]; for (const x of units) if (x * s < 140) u = x;
-    const bx = 24, by = H - 92, bw = u * s;
-    g.save(); g.fillStyle = 'rgba(232,220,188,.85)'; g.fillRect(bx - 8, by - 20, bw + 16, 32);
-    g.strokeStyle = '#3a2a1a'; g.lineWidth = 1; g.strokeRect(bx - 8, by - 20, bw + 16, 32);
+    g.save(); g.fillStyle = 'rgba(232,220,188,.85)'; g.fillRect(bx - 8, by - 20, paper + 16, 32);
+    g.strokeStyle = '#3a2a1a'; g.lineWidth = 1; g.strokeRect(bx - 8, by - 20, paper + 16, 32);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#e8dcbc' : '#3a2a1a'; g.fillRect(bx + i * bw / 4, by, bw / 4, 5); }
     g.strokeRect(bx, by, bw, 5);
     g.fillStyle = '#3a2a1a'; g.font = '12px "EB Garamond", Georgia, serif'; g.textAlign = 'left';
@@ -552,7 +691,7 @@ export class AtlasRenderer {
     g.restore();
   }
   _labels(s) {
-    const items = []; const hk = this._hover ? String(this._hover.id) : null;
+    const items = [], walls = [], rows = []; const hk = this._hover ? String(this._hover.id) : null;
     for (const st of this._sett) {
       if (st.hidden) continue;
       if (st.harbour?.island && s > .72) {
@@ -565,7 +704,15 @@ export class AtlasRenderer {
       if (isH) show = true; if (!show) continue;
       const p = this.worldToScreen(st.x, st.y); if (!p.visible) continue;
       let cls = 'map-label--' + (st.kind || 'village'); if (isH) cls += ' is-hover'; if (st.underSiege) cls += ' is-siege'; if (st.raided) cls += ' is-raided';
-      items.push({ key: 's:' + st.id, text: st.name || '', cls, sx: p.x, sy: p.y - this._settR(st) - 4, visible: true, z: st.kind === 'town' ? 30 : 20, color: st.ownerColor || null });
+      const r = this._settR(st);
+      const fortified = st.kind === 'town' || st.kind === 'castle';
+      const rise = st.underSiege ? 1.7 : st.yurt ? 1.56 : isH ? 1.5 : fortified ? 1.13 : 1;
+      const item = { key: 's:' + st.id, text: st.name || '', cls, sx: p.x, sy: p.y - r * rise - 4, visible: true, z: st.kind === 'town' ? 30 : 20, color: st.ownerColor || null };
+      items.push(item);
+      if (fortified) walls.push({ x:p.x, y:p.y, r, item });
+      // Only check neighbouring rows for labels covering other markers.
+      // Distant overview names take precedence over tiny dots.
+      if (s > .9) (rows[Math.floor(p.y/48)] ??= []).push({x:p.x,y:p.y,r,item});
     }
     // named rivers, ranges and forests: only when the view is wide enough to hold them
     if (s < 0.55) {
@@ -581,21 +728,51 @@ export class AtlasRenderer {
       if (!(isH || isP || s > 0.9)) continue;
       const q = this.worldToScreen(p.x, p.y); if (!q.visible) continue;
       let cls = 'map-label--party'; if (p.hostile) cls += ' is-hostile'; if (isP) cls += ' is-player'; if (isH) cls += ' is-hover';
-      items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: q.x, sy: q.y - 26, visible: true, z: isP ? 60 : isH ? 50 : p.hostile ? 45 : 25 });
+      // A large moving pennant reaches above the old constant 26px offset.
+      // At a city gate put the player's name below both seals, keeping the city visible.
+      const r = partyRadius(p, s);
+      const above = q.y - Math.max(21, r * 2.46 + 5);
+      let sy = above;
+      for (const wall of walls) {
+        if (Math.abs(wall.x-q.x) > wall.r+34 || Math.abs(wall.y-q.y) > wall.r+25) continue;
+        wall.item.sy = Math.min(wall.item.sy,above);
+        if (!isP && !isH) continue;
+        const below = Math.max(wall.y + wall.r + 27, q.y + r*1.2 + 26);
+        if (below < (this.hudBounds?.bottom ?? this.height)) sy = below;
+      }
+      items.push({ key: 'p:' + p.id, text: p.label || '', size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: q.x, sy, visible: true, z: isP ? 60 : isH ? 50 : p.hostile ? 45 : 25 });
     }
     // declutter: higher-priority labels win, the rest step aside (player and hover always show)
     // Reserve exclusion zones for bottom-right compass rose & bottom-left scale bar
+    const {cx,cy,R,bx,by,paper,portrait,bottom} = this._atlasKey(s);
     const placed = [
-      { x0: this.width - 122, x1: this.width - 18, y0: this.height - 178, y1: this.height - 76 },
-      { x0: 8, x1: 196, y0: this.height - 124, y1: this.height - 70 },
+      { x0:cx-R-5, x1:cx+R+5, y0:cy-R-22, y1:cy+R+5 },
+      { x0:bx-12, x1:bx+paper+12, y0:by-25, y1:by+16 },
     ];
+    if (portrait) placed.push({x0:0,x1:216,y0:bottom-72,y1:bottom});
+    const coversMarker = (it, box) => {
+      for(let row=Math.floor((box.y0-26)/48);row<=Math.floor((box.y1+26)/48);row++) {
+        if(!rows[row]) continue;
+        for(const m of rows[row]) {
+          if (m.item!==it && m.x+m.r>box.x0 && m.x-m.r<box.x1 &&
+            m.y+m.r*.8>box.y0 && m.y-m.r<box.y1) return true;
+        }
+      }
+      return false;
+    };
     for (const it of items.slice().sort((a, b) => b.z - a.z)) {
-      const w = (it.text.length * 7 + (it.size != null ? 26 : 12)), h = 18;
-      const r = { x0: it.sx - w / 2, x1: it.sx + w / 2, y0: it.sy - h, y1: it.sy };
+      const town = it.cls.startsWith('map-label--town');
+      const w = it.text.length * (town ? 9 : 7) + (it.size != null ? 44 : it.color ? 34 : town ? 24 : 18), h = town ? 28 : 23;
       const must = it.cls.includes('is-player') || it.cls.includes('is-hover');
+      if (must) {
+        const inset = Math.min(w/2+3,this.width/2);
+        it.sx = clamp(it.sx, inset, this.width-inset);
+        it.sy = clamp(it.sy, (this.hudBounds?.top ?? 0)+h, (this.hudBounds?.bottom ?? this.height)-2);
+      }
+      const r = { x0: it.sx - w / 2, x1: it.sx + w / 2, y0: it.sy - h, y1: it.sy };
       const hit = placed.some(o => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
-      const occluded = this.hudBounds && (r.y0 < this.hudBounds.top || r.y1 > this.hudBounds.bottom);
-      if ((hit || occluded) && !must) { it.visible = false; continue; }
+      const occluded = r.x0 < 0 || r.x1 > this.width || r.y0 < (this.hudBounds?.top ?? 0) || r.y1 > (this.hudBounds?.bottom ?? this.height);
+      if (!must && (hit || occluded || (s > .9 && coversMarker(it,r)))) { it.visible = false; continue; }
       placed.push(r);
     }
     this.labels.sync(items);

@@ -2,6 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenderer, layoutScene } from '../src/scenes/interior.js';
 
+test('workstations keep their attendants even with higher-ranked visitors', () => {
+  for (let seed=0;seed<20;seed++) {
+    const people=[{id:'guest',role:'ruler'},{id:'master',role:'smith'}];
+    for (const named of [false,true]) {
+      if (named) people.push({id:'helper',role:'commoner'});
+      const L=layoutScene({kind:'smithy',seed,people});
+      const helpers=[...L.people,...L.extras].filter(p=>p.action==='pump');
+      assert.equal(helpers.length,1);
+      assert.equal(helpers[0].id,named?'helper':'~bellows');
+    }
+    const bath=layoutScene({kind:'bath',seed,people:['x:barber','x:attendant'].map(id=>({id,role:'commoner'}))});
+    assert.equal(bath.people.find(p=>p.id==='x:attendant').action,'towel');
+    assert.equal(bath.people.find(p=>p.id==='x:barber').action,'gesture');
+  }
+});
+
 test('smoke starts at the roof vent for low, pitched and mirrored village houses', () => {
   for (const [culture,rise] of Object.entries({north:.8,steppe:.92,desert:.7,west:.98,forest:.98,empire:.98,highland:.98})) {
     const room = layoutScene({kind:'village',culture,seed:25});
@@ -72,6 +88,8 @@ test('spectator artwork is cached per lighting pass and released on scene close'
   ctx.drawImage = (source,x,y,w,h,...dest) => {
     if (source !== atlas) return;
     assert.ok(x >= 0 && y >= 0 && x+w <= atlas.width && y+h <= atlas.height);
+    assert.ok(Math.abs(w/dest[2]-h/dest[3]) < 1e-9, 'cheering must not stretch faces');
+    assert.ok(y%120+h <= 120, 'never pull the next row into a cheer');
     blits.push(dest);
   };
   for (let i=0;i<30;i++) room.frame(ctx);

@@ -1236,7 +1236,19 @@ function hands(c, it, h) {
     if (h.scaleCuff) { c.save(); c.clip(); scaleTex(c, 6, cy, 26, 31, BRONZE, 0.9); c.restore(); }
     if (h.cuff === 'hourglass') { L(c, [[8.2, 26], [23.8, 26]], INK, 0.5); L(c, [[7.2, 29.6], [24.8, 29.6]], 'rgba(255,255,255,.4)', 0.6); }
     if (h.band) L(c, [[6.8, 29.6], [25.2, 29.6]], cc(h.band), 1.4); }
-  else if (h.cuff === 'fur') { rr(c, 8.4, cy - 0.6, 15.2, 9.6, 3.2); c.closePath(); P(c, cc(h.cuffCol), INK, 1.3); noShadow(c, () => { for (let k = 0; k < 12; k++) L(c, [[9.4 + k * 1.2, cy + 0.6 + (k % 3)], [9.8 + k * 1.2, cy + 3 + (k % 3) * 1.6]], shade(cc(h.cuffCol), 0.3), 0.5); }); if (h.band) { R(c, 8.4, cy + 6.6, 15.2, 1.6); P(c, cc(h.band), INK, 0.5); } }
+  else if (h.cuff === 'fur') {
+    const fur = cc(h.cuffCol);
+    c.beginPath(); rr(c, 8.4, cy - 0.6, 15.2, 9.2, 2.6);
+    P(c, hammered(c,fur,8.4,15.2), INK, 1.1);
+    for (let k = 0; k < 16; k++) {
+      const x = 9 + k * .9, y = cy + 1.2 + k % 3;
+      L(c, [[x,y], [x + (x - 16) * .1,y + 2.3]], shade(fur,k % 2 ? .35 : -.27),.47);
+    }
+    if (h.band) {
+      R(c,8.4,cy + 6,15.2,1.6); P(c, cc(h.band), INK, .5);
+      for (let x = 10; x <= 22; x += 3) dot(c,x,cy + 6.8,.35,BRASS);
+    }
+  }
   else { c.beginPath(); rr(c, 10, cy - 0.6, 12, 9.4, 1.4); P(c, cc(h.cuffCol) || col, INK, 1.3); if (h.mat === 'mail') { c.beginPath(); rr(c, 10, cy - 0.6, 12, 9.4, 1.4); mailTex(c, 10, cy - 1, 22, 31, MAIL, 1); } }
   // the hand
   union(c, handParts(h), col, 1.2);

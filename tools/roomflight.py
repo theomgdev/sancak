@@ -1,4 +1,4 @@
-"""Trace cached room props and sample real playback in an isolated Chromium page.
+"""Trace cached room props and sample real playback in an isolated browser page.
 
 The normal pass checks sprite edges and a few frames. --cycle renders five
 seconds at 60 simulation steps per second, records temporal contrast outliers
@@ -121,6 +121,7 @@ def fly(browser, url, options, out):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--browser',choices=('chromium','webkit','firefox'),default='chromium')
     parser.add_argument('--cycle',action='store_true')
     parser.add_argument('--reduced',action='store_true')
     parser.add_argument('--seeds',nargs='+',type=int,default=[25])
@@ -130,12 +131,15 @@ if __name__=='__main__':
     name=f"{args.width}x{args.height}-{'cycle' if args.cycle else 'quick'}-{args.seeds[0]}"
     if args.reduced:
         name+='-reduced'
+    if args.browser != 'chromium':
+        name+='-'+args.browser
     dest=ROOT/'test-results'/'roomflight'
     dest.mkdir(exist_ok=True,parents=True)
     ThreadingHTTPServer.request_queue_size=128
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Files,directory=str(ROOT))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever,daemon=True).start()
-        browser=pw.chromium.launch(args=['--enable-gpu'])
+        engine=getattr(pw,args.browser)
+        browser=engine.launch(args=['--enable-gpu'] if args.browser=='chromium' else [])
         try:
             fly(browser,f'http://127.0.0.1:{server.server_port}',args,dest/(name+'.jsonl'))
         finally:

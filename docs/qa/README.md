@@ -63,12 +63,24 @@ and open the individual PNGs at native scale. The cyan ring in an exchange marks
 the calculated impact. Rows depict aggressive, balanced, cautious and special moves.
 Columns show left win, clash and right win. The ring is only drawn by this tool.
 
+Run `python tools/artcompare.py before after` to compare matching pairs locally.
+Open `test-results/proofs/before-vs-after.html` alongside its two image folders.
+Filter by group, step through images with the arrow keys, zoom or use **Perde**
+to slide a divider across the same pose. The address fragment selects a drawing.
+The two runs must use the same scale and crop for the divider to line up.
+
 `review.json` ranks the largest nearly uniform rectangle per image. Its bounds are
 fractions of image width and height, ordered left, top, right, bottom. Check those
 areas first, especially where an object seems unfinished. Quiet skies and space
 left for text can also rank highly. The ranking never fails a test. Use
 `--motion` on a current checkout for the slower raster tests. An older revision
 without these painter exports needs an equivalent fixture.
+
+Use `python tools/figurecheck.py --frames 16 --all-cultures` to paint individual
+room actors on transparent paper over twelve seconds, alternating left and right.
+Check `test-results/figurecheck/` for the first clipped or detached piece per
+actor. The mask ignores soft shadows and isolated glints smaller than seven pixels.
+Review the same pose in the studio for occlusion by other people and furniture.
 
 Use `python tools/roomflight.py --cycle --seeds 25 739` to check five seconds of
 continuous motion per scene at 60 simulation steps per second. Each row in
@@ -78,6 +90,8 @@ Check outliers visually, especially storms where flashes are intentional. Withou
 `--cycle`, the three samples after the first are frames 37, 244 and 300.
 With `--cycle`, 24 different seeds cover all hours for each room and culture.
 Use `--width 390 --height 844 --reduced` for a small screen with reduced motion.
+Add `--browser firefox` or `--browser webkit` after installing those Playwright
+engines to check differences in rasterization. The default engine is Chromium.
 These checks include pixel readbacks. Measure frame timing separately with
 `stages.py` on an otherwise idle GPU.
 
