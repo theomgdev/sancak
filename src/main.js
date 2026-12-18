@@ -227,6 +227,7 @@ const ABOUT_EN = `
     <li>Cormorant SC and EB Garamond typefaces (SIL Open Font License), via Google Fonts</li>
     <li>Game design, code, art and music: the Sancak team</li></ul>
     <h3>Licence</h3>
+    <p><a href="https://theomgdev.github.io/projects/sancak/" target="_blank" rel="noopener noreferrer">Cahit Karahan · Building Sancak</a> · <a href="https://theomgdev.github.io/AlienLifeEngine/" target="_blank" rel="noopener noreferrer">Another simulation · Alien Life Engine</a></p>
     <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License 1.0 (PolyForm Noncommercial 1.0.0 with the Sancak Additional Terms). Free for non-commercial use with attribution; forks stay open.</p>
     <h3>Shortcuts</h3>
     <p>Space: pause or resume · 1/2/3: speed · I: inventory · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · B: house ledger · J: chronicle · Q: quests · T: wait · F: centre on party · H: scenic view · M: atlas · F5: save · Esc: close or open settings</p>`;
@@ -240,6 +241,7 @@ function showAbout() {
     <li>Cormorant SC ve EB Garamond yazı tipleri (SIL Open Font License) — Google Fonts üzerinden</li>
     <li>Oyun tasarımı, kod, sanat ve müzik: Sancak ekibi</li></ul>
     <h3>Lisans</h3>
+    <p><a href="https://theomgdev.github.io/tr/projeler/sancak/" target="_blank" rel="noopener noreferrer">Cahit Karahan · Sancak’ın yapımı</a> · <a href="https://theomgdev.github.io/AlienLifeEngine/" target="_blank" rel="noopener noreferrer">Bir başka simülasyon · Alien Life Engine</a></p>
     <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı 1.0 ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve Sancak Ek Koşulları). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
     <h3>Kısayollar</h3>
     <p>Boşluk: duraklat veya sürdür · 1/2/3: hız · I: envanter · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · B: defter · J: vakayiname · Q: görevler · T: bekle · F: bölüğe dön · H: seyir · M: atlas · F5: kaydet · Esc: kapat veya ayarları aç</p>` }));
