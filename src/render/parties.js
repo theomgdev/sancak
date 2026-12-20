@@ -326,6 +326,8 @@ export class PartyLayer {
       e.mat.uniforms.uRoll = { value: 0 };
       e.mat.uniforms.uGrade = { value: new THREE.Vector3() };
     }
+    // Visual cadence in radians per second. Wheel rotation follows distance.
+    e.mat.uniforms.uBobSpeed.value = (kind === 'caravan' || kind === 'villager') ? 6.6 : 9.9;
     e.mat.uniforms.uGrade.value.set(0,0,e.geo.offsetX);
     e.mesh = new THREE.Mesh(e.geo.geometry, e.mat);
     e.mesh.position.x = e.geo.offsetX;
@@ -367,7 +369,7 @@ export class PartyLayer {
       e.inner.rotation.y = -e.h;
       const moving = !!p.moving;
       e.bob += ((moving ? 1 : 0) - e.bob) * Math.min(1, dt * 6);
-      if (e.mat) { e.mat.uniforms.uBob.value = 0.045 * e.bob; e.mat.uniforms.uBobSpeed.value = (p.kind === 'caravan' || p.kind === 'villager') ? 6 : 9; }
+      if (e.mat) e.mat.uniforms.uBob.value = 0.045 * e.bob;
       const vis = !p.hidden;
       e.group.visible = vis;
       // blob shadow and ring sit on the ground in world space

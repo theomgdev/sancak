@@ -74,6 +74,27 @@ test('all wheel parts share their own axle, with alternating stance pairs in eve
   }
 });
 
+test('a livelier march preserves the slower cart rhythm, world travel and idle stance',()=>{
+  const layer=new PartyLayer(new THREE.Scene(),{},null,()=>0);
+  try{
+    for(const kind of ['player','pilgrims','caravan','villager']){
+      const unit={id:'q',kind,x:4,y:1,size:8,moving:true};
+      layer.setList([unit]);
+      const e=layer.entries.get('q');
+      for(const zoom of [16,90]){
+        layer.update(.2,zoom);
+        const u=e.mat.uniforms;
+        close(u.uBobSpeed.value,['caravan','villager'].includes(kind)?6.6:9.9);
+        close(u.uBob.value,.045);
+        close(e.x,4);close(e.y,1);close(u.uRoll.value,0);
+      }
+      layer.setList([{...unit,moving:false}]);
+      layer.update(.2,16);
+      close(e.mat.uniforms.uBob.value,0);
+    }
+  }finally{layer.dispose();}
+});
+
 test('near camera hysteresis, slope and shadow agreement, cache invalidation and disposal',()=>{
   const scene=new THREE.Scene(),layer=new PartyLayer(scene,{},null,(x,z)=>.1*x-.15*z);
   const unit={id:'q',kind:'wolves',size:3,x:6,y:1,heading:Math.PI/2};
