@@ -234,9 +234,22 @@ export class MapRenderer {
     this.lanes.update(target, dist);
     this.streets.update(this.settlements, target, dist);
     this.swifts?.update(this.time, this.streets, dist, this.U);
-    this.veg.update(cam, target, dist, deadline);
+    this.veg.update(cam, target, dist, deadline, this.terrain);
     this.meadow.update(this.terrain,target,dist,this.settIndex,this.roads);
-    this.parties.update(dt, dist);
+    this.parties.update(dt, dist, camPos);
+    // Cut away only trees between the lens and a party under inspection.
+    const sight = this.U.uPartySight.value;
+    sight.w = 0;
+    if (dist < 48) {
+      let best = 5;
+      for (const e of this.parties.entries.values()) {
+        if (!e.group.visible) continue;
+        const offset = Math.hypot(e.x-target.x, e.y-target.y);
+        if (offset >= best) continue;
+        best = offset;
+        sight.set(e.x,e.group.position.y+.52,e.y,Math.min(1,(48-dist)/16,(5-offset)/2));
+      }
+    }
     this.bridges.update(camPos);
     if (this.roads.mesh) this.roads.update(dist);
     this.path.update(dt, this.time, dist);
@@ -283,7 +296,7 @@ export class MapRenderer {
     if (!this.renderer || this._disposed) return;
     if (this.shadows) {
       const rev = this.settlements.emitterVersion + ':' + this.bridges.version + ':' +
-        this.terrain.revision + ':' + this.veg.meshes[0].instanceMatrix.version;
+        this.terrain.revision + ':' + this.veg.revision;
       this.shadows.update(this.renderer, this.scene, this.rig, this.time, rev);
     }
     this.renderer.render(this.scene, this.camera);
@@ -486,7 +499,7 @@ export class MapRenderer {
       const text = this.bridges.isBroken(br) ? name + ' · ' + Tt('yıkık') : pat ? name + ' · ' + Tt('{p1} onarttı', { p1: pat }) : name;
       raw.push({ key: 'b:' + br.id, text, cls: 'map-label--feature map-label--3d map-label--f-bridge', sx: scr.x, sy: scr.y, visible: true, z: 6, pri: 150, dc, bw: Math.max(60, text.length * 7.2), bh: 18, force: false });
     }
-    const ps = this.parties.scale;
+    const ps = this.parties.scale, columns = [];
     for (const p of this._partyList) {
       if (!p || p.hidden || p.id == null) continue;
       const e = this.parties.get(p.id); if (!e) continue;
@@ -502,15 +515,32 @@ export class MapRenderer {
       if (isHover) cls += ' is-hover';
       const label = p.label || '';
       const pri = isHover ? 1050 : isPlayer ? 900 : p.hostile ? 340 : 300;
-      raw.push({ key: 'p:' + p.id, text: label, size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: scr.x, sy: scr.y, visible: true, z: isPlayer ? 60 : isHover ? 70 : 40, pri, dc, bw: Math.max(52, label.length * 7.2 + 34), bh: 21, force: isHover || isPlayer });
+      const column = this.parties.labelBounds(p.id,this.camera,w,h);
+      if (column) columns.push(column);
+      raw.push({ key: 'p:' + p.id, text: label, size: Number.isFinite(+p.size) ? Math.round(+p.size) : null, cls, sx: scr.x, sy: scr.y, column, visible: true, z: isPlayer ? 60 : isHover ? 70 : 40, pri, dc, bw: Math.max(52, label.length * 7.2 + 34), bh: 21, force: isHover || isPlayer });
     }
     // Screen-space decluttering & HUD safe margins (QA-012)
     raw.sort((a, b) => (b.pri - a.pri) || (a.dc - b.dc));
-    const placed = [];
+    const placed = columns;
     const items = [];
     const padX = 4, padY = 3;
     const minY = (this.hudBounds?.top ?? 74) + 23, maxY = (this.hudBounds?.bottom ?? h - 66) - 5, minX = 28, maxX = Math.max(minX + 40, w - 28);
     for (const it of raw) {
+      if (it.column) {
+        // At a low camera angle the projected models often occupy the old label
+        // position. Prefer overhead, then beside the unit if another rank is there.
+        const [l,t,r,b]=it.column, mid=(t+b+it.bh)/2, dx=it.bw*.5;
+        const anchors=[[it.sx,t-6],[r+dx+7,mid],[l-dx-7,mid],[it.sx,b+it.bh+6],
+          [r+dx+7,b],[l-dx-7,b],[r+dx+7,t+it.bh],[l-dx-7,t+it.bh]];
+        const clear=anchors.find(([x,y])=>x>=dx&&x<=w-dx&&y>=minY&&y<=maxY&&
+          !placed.some(a=>x-dx-padX<a[2]&&x+dx+padX>a[0]&&y-it.bh-padY<a[3]&&y+padY>a[1]));
+        if(!clear&&!it.force) continue;
+        [it.sx,it.sy]=clear||anchors[0];
+        if(!clear) {
+          it.sx=clamp(it.sx,dx,w-dx);
+          it.sy=clamp(it.sy,minY,maxY);
+        }
+      }
       if (!it.force && (it.sy < minY || it.sy > maxY || it.sx < Math.max(minX,it.bw*.5) || it.sx > Math.min(maxX,w-it.bw*.5))) continue;
       const x0 = it.sx - it.bw * 0.5 - padX, x1 = it.sx + it.bw * 0.5 + padX;
       const y0 = it.sy - it.bh - padY, y1 = it.sy + padY;

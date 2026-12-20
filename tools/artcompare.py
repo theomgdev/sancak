@@ -65,8 +65,18 @@ a{color:var(--gold)}
 const $=id=>document.getElementById(id);
 const picker=$('name'),options=Array.from(picker.options);
 const labels={arena:'Turnuva',battle:'Savaş',rooms:'Mekânlar',covers:'Açılış',sites:'Köy kuruluşu',
-hours:'Zaman',prints:'Minyatürler',items:'Eşyalar',forge:'Demirhane',creator:'Karakter',portrait:'Portreler',court:'Divan'};
+hours:'Zaman',prints:'Minyatürler',items:'Eşyalar',forge:'Demirhane',creator:'Karakter',portrait:'Portreler',court:'Divan',
+town:'Şehir',castle:'Kale',village:'Köy',building:'Köy inşası',siege:'Kuşatma',camp:'Kuşatma ordugâhı',
+player:'Oyuncu bölüğü',army:'Ordu',caravan:'Kervan',wedding:'Düğün alayı',grove:'Koru',
+stone:'Taş köprü',timber:'Ahşap köprü',boats:'Duba köprüsü',pointed:'Sivri kemerli köprü',
+hideout:'Haydut kampı',shrine:'Kümbet',ruin:'Harabe',cave:'Mağara',port:'Liman',isle:'Balıkçı adası'};
 const group=o=>o.value.split('-')[0];
+const cultures={west:'Batı',north:'Kuzey',steppe:'Bozkır',highland:'Yayla',forest:'Orman',desert:'Çöl',empire:'İmparatorluk'};
+for(const o of options){
+  const [k,c]=o.value.split('-');
+  if(['stone','timber','boats','pointed','port','isle','grove'].includes(k))o.text=labels[k];
+  else if(cultures[c]&&labels[k])o.text=labels[k]+' · '+cultures[c];
+}
 for(const k of new Set(options.map(group)))$('group').add(new Option(labels[k]||k,k));
 function display(){
   const key=picker.value;
@@ -118,13 +128,15 @@ def entries(label):
 
 
 def compare(before, after):
-    order = ['forge','covers','arena','rooms','portrait','battle','sites','hours','creator','court','prints','items']
+    order = ['forge','covers','arena','rooms','portrait','battle','sites','hours','creator','court','prints','items',
+             'town','castle','shrine','player','army','caravan','wedding','grove','port','isle','camp','siege',
+             'building','village','stone','timber','pointed','boats','cave','ruin','hideout']
     def rank(key):
         group = key.split('-')[0]
         return (order.index(group) if group in order else len(order),key)
     pairs = sorted(entries(before) & entries(after), key=rank)
     if not pairs:
-        raise ValueError("No matching PNGs under test-results/proofs")
+        raise ValueError(f"No matching PNGs under {ROOT}")
     options = ''.join(f'<option value="{key}">{html.escape(key.replace("-", " · "))}</option>' for key in pairs)
     target = ROOT / f'{before}-vs-{after}.html'
     target.write_text(PAGE.replace('__OPTIONS__',options).replace('__BEFORE__',before)
@@ -136,5 +148,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('before',type=name_arg)
     parser.add_argument('after',type=name_arg)
+    parser.add_argument('--map',action='store_true',help='Compare campaign renders from mapclose.py')
     args=parser.parse_args()
+    if args.map:
+        ROOT = ROOT.parent/'map3d'
     compare(args.before,args.after)

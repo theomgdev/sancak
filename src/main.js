@@ -761,6 +761,7 @@ function syncMap(g) {
     const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
     const wf = isWayfarer(q) ? sortOf(q) : null;
     list.push({ id: q.id, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : wf || q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: wf === 'wolves' ? q.pack || 5 : troopCount(q),
+      culture: q.culture || c?.culture || k?.culture || (q.kind === 'player' ? playerHero(g).culture : null),
       color: wf ? WAYFARER_COLOR[wf] : q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
       label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
   }

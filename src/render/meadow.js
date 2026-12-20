@@ -16,6 +16,7 @@ export function groundAt(res, i, j, u, v) {
 const vs = COMMON_GLSL + `
 attribute vec4 aRoot;
 attribute vec3 aTone;
+attribute float aBloom;
 uniform vec2 uEye;
 uniform float uGain;
 uniform float uMotion;
@@ -24,17 +25,22 @@ varying vec3 vRoot;
 void main() {
   float ang = 6.28318*aTone.y;
   float fade = 1.0-smoothstep(13.,24.,distance(aRoot.xz,uEye));
-  vec3 p = position * aRoot.w * fade * uGain;
+  vec3 p = position;
   float dry = aTone.x;
   vec3 green = mix(vec3(.112,.192,.038),vec3(.356,.265,.078), dry);
   green *= mix(vec3(1.),vec3(.76,1.23,.8),uSeason.x);
   green = mix(green,vec3(.48,.27,.07),uSeason.z*.68);
-  vec3 col = green * (.58+position.y*3.9);
-  if (position.y>.32) {
-    float flowers = uSeason.x+uSeason.y*.42;
-    p *= aTone.z<.92 ? 0. : flowers;
-    col = aTone.z>.983 ? vec3(.87,.048,.012) : (aTone.z>.95 ? vec3(1.,.68,.04) : vec3(1.,.93,.7));
+  vec3 col = green * (.44+position.y*2.7);
+  if (aBloom>0.) {
+    // Petals open around the stem end, not at the ground. The cup shares
+    // the stem's wind displacement throughout the spring/summer transition.
+    vec3 cup=vec3(0.,.32,.01);
+    float bloom=aTone.z<.92 ? 0. : uSeason.x+uSeason.y*.74;
+    p = cup + (p-cup)*bloom;
+    col = aBloom>1. ? vec3(.66,.32,.025) : (aTone.z>.983 ? vec3(.82,.036,.014)
+      : (aTone.z>.95 ? vec3(.89,.59,.04) : vec3(.95,.89,.7)));
   }
+  p *= aRoot.w * fade * uGain;
   vColor = col*(.79+aTone.y*.38);
   vRoot = aRoot.xyz;
   p.xz = mat2(cos(ang),sin(ang),-sin(ang),cos(ang))*p.xz;
@@ -58,16 +64,31 @@ export class Meadow {
     this.seed=seed;
     this.capacity=capacity;
     const g = new THREE.InstancedBufferGeometry();
-    const stalks=[];
-    for (let i=0;i<6;i++) {
-      const a=i*2.4, x=Math.cos(a), z=Math.sin(a), r=.032+i*.012;
-      stalks.push(r*x-.026*z,-.04,r*z+.026*x, r*x+.026*z,-.04,r*z-.026*x,
-        x*r*2.7,.29-.025*i,z*r*2.7);
+    const stalks=[], bloom=[];
+    const tri=(a,b,c,part=0)=>{
+      stalks.push(...a,...b,...c);
+      bloom.push(part,part,part);
+    };
+    for(let i=0;i<4;i++){
+      const a=i*2.4,x=Math.cos(a),z=Math.sin(a),r=.022+i*.012;
+      const p=(d,h,w)=>[x*d-z*w,h,z*d+x*w];
+      const left=p(r,-.04,-.023),right=p(r,-.04,.023);
+      const mid=p(r*1.64,.16-i*.015,-.018),fold=p(r*1.64,.153-i*.015,.018);
+      tri(left,right,mid);
+      tri(mid,right,fold);
+      tri(mid,fold,p(r*3.2,.285-i*.029,.029));
     }
-    // Small tilted petals. The high central stem reaches the cup.
-    stalks.push(-.015,-.02,.005,.014,-.02,.008,0,.32,.01,
-      -.066,.377,0,.066,.37,0,0,.321,.045, 0,.39,-.06,0,.379,.073,.04,.322,0);
+    const cup=[0,.32,.01];
+    tri([-.012,-.02,.005],[.012,-.02,.008],cup);
+    for(let i=0;i<5;i++){
+      const a=i*2*Math.PI/5,x=Math.cos(a),z=Math.sin(a),h=.35+.012*z;
+      tri(cup,[.079*x+.044*z,h,.01+.079*z-.044*x],[.079*x-.044*z,h,.01+.079*z+.044*x],1);
+    }
+    tri(cup,[-.028,.339,-.008],[.026,.339,-.01],2);
+    tri(cup,[.026,.339,-.01],[0,.345,.037],2);
+    tri(cup,[0,.345,.037],[-.028,.339,-.008],2);
     g.setAttribute('position',new THREE.Float32BufferAttribute(stalks,3));
+    g.setAttribute('aBloom',new THREE.Float32BufferAttribute(bloom,1));
     this.roots=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage);
     this.tones=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aRoot',this.roots);

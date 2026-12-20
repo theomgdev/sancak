@@ -12,10 +12,41 @@ import { ATLAS } from './textures.js';
 import { createObjectMaterial } from './shaders.js';
 import { HEIGHT_SCALE } from './terrain.js';
 import { bridgeDeckAt } from '../world/worldgen.js';
+import { beam } from './mapCraft.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const L = (h) => hexToLinear(h);
 export const DECK_W = 1.9;
+
+// A recessed bilge between curved gunwales. Local +Z follows the current.
+function pontoon(b, hull, plank, rope, craft) {
+  const sections=[[-1.64,.028,.223],[-1.25,.32,.044],[-.82,.47,0],[.82,.47,0],[1.25,.32,.044],[1.64,.028,.223]];
+  for(const s of [-1,1]){
+    for(let j=1;j<sections.length;j++){
+      const [z,w,h]=sections[j-1], [v,r,y]=sections[j];
+      const a=[s*w,h,z], c=[s*r,y,v], d=[s*r*.53,y-.42,v*.86], e=[s*w*.53,h-.42,z*.86];
+      b.setRect(ATLAS.wood).setColor(hull);
+      if(s>0)b.quad(a,c,d,e);else b.quad(e,d,c,a);
+      b.setColor(mulColor(plank,.64));
+      if(s>0)b.quad(e,d,c,a);else b.quad(a,c,d,e);
+      b.setColor(plank);
+      beam(b,a,c,.046,.056);
+    }
+    if(craft){
+      b.box(0,.015,1.17*s,.636,.048,.11);
+      b.setRect(null).setColor(rope);
+      for(const t of [-1,1])beam(b,[0,.19,1.58*s],[.32*t,.11,.895*s],.024);
+    }
+  }
+  b.setRect(ATLAS.wood).setColor(hull).box(0,-.19,0,.53,.062,2.38);
+}
+
+function lantern(b,x,y,z){
+  b.setRect(null).setColor(L('#f8bb62')).setAnim(.95).cylinder(x,y,z,.079,.1,.176,6);
+  b.setAnim().setColor(L('#463424')).cylinder(x,y-.035,z,.108,.102,.048,6);
+  b.lathe(x,y+.166,z,[[.134,0],[.064,.066],[.028,.07],[0,.142]],6);
+  for(const s of [-1,1])b.box(x+.085*s,y,z,.019,.18,.026);
+}
 
 // a prism slice between xa and xb: bottom and top may slope, sides at z0..z1
 function slice(b, xa, xb, ba, bb, ta, tb, z0, z1, topRect, topColor, sideRect, sideColor) {
@@ -34,7 +65,7 @@ function endCap(b, x, bot, top, z0, z1, flip) {
 
 // broken: a flood has carried away a stretch of the span (World.bridgesOut): the deck stops in jagged ends,
 // rubble or planks lie in the stream below, and a barricade of crossed poles closes each end.
-export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
+export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false, craft = true) {
   const b = new MeshBuilder();
   const rng = new RNG(hashStr(br.id));
   const C = CULTURES[br.culture] || CULTURES.west;
@@ -76,6 +107,10 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
       for (const s of [-1, 1]) {
         const z0 = s < 0 ? -hw : hw - 0.18, z1 = s < 0 ? -hw + 0.18 : hw;
         slice(b, xa, xb, deck(xa), deck(xb), deck(xa) + 0.34, deck(xb) + 0.34, z0, z1, sideRect, mulColor(face, 0.8), sideRect, mulColor(face, 0.95));
+        if(craft){
+          const cap=mulColor(stone,1.03+(i%3)*.072);
+          slice(b,xa,xb,deck(xa)+.335,deck(xb)+.335,deck(xa)+.408,deck(xb)+.408,z0-.037,z1+.037,ATLAS.plaster,cap,ATLAS.plaster,cap);
+        }
       }
     }
     b.setRect(sideRect).setColor(face);
@@ -107,7 +142,8 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
         const ia = intrados(clamp(xa, c - ahw + 1e-3, c + ahw - 1e-3)), ib = intrados(clamp(xb, c - ahw + 1e-3, c + ahw - 1e-3));
         for (const z of [-hw - 0.02, hw + 0.02]) {
           const zz = z < 0 ? [z, z + 0.04] : [z - 0.04, z];
-          slice(b, xa, xb, ia, ib, ia + 0.22, ib + 0.22, zz[0], zz[1], sideRect, mulColor(face, 0.72), sideRect, mulColor(face, 0.72));
+          const key=k===4, tint=mulColor(face,key?1.34:.9+(k%2)*.17), rise=key?.345:.222;
+          slice(b, xa, xb, ia, ib, ia+rise, ib+rise, zz[0], zz[1], ATLAS.plaster,tint,ATLAS.plaster,tint);
         }
       }
     }
@@ -115,13 +151,27 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
     b.setRect(sideRect).setColor(mulColor(face, 0.85));
     for (let k = 0; k < n - 1; k++) {
       const px = centers[k] + ahw + pw / 2;
-      for (const s of [-1, 1]) { b.push().translate(px, -1.3, s * hw).rotateY(Math.PI / 4); b.box(0, 0, 0, pw * 0.7, 1.3 + 0.75, pw * 0.7, 1); b.pop(); }
+      if(broken && px>g0 && px<g1)continue;
+      for (const s of [-1, 1]) {
+        const top=deck(px)*.64;
+        b.setRect(sideRect).setColor(mulColor(face,.85));
+        b.push().translate(px,0,s*hw).rotateY(Math.PI/4);
+        b.box(0,-1.3,0,.427,1.3+top,.427);
+        b.setRect(ATLAS.plaster).setColor(face).box(0,top,0,.48,.078,.48);
+        b.cone(0,top+.07,0,.338,.25,4,1,Math.PI/4);
+        b.pop();
+      }
     }
     // a statue or an obelisk at each end on an empire bridge, lamp posts elsewhere
     for (const ex of [-half + 0.3, half - 0.3]) for (const s of [-1, 1]) {
       const y = deck(ex);
       if (br.culture === 'empire') { b.setRect(ATLAS.ashlar).setColor(L('#e2d6bb')); b.box(ex, y, s * (hw - 0.09), 0.3, 0.55, 0.3, 1); b.cone(ex, y + 0.55, s * (hw - 0.09), 0.13, 0.7, 4, 1, Math.PI / 4); }
-      else if (s > 0) { b.setRect(ATLAS.wood).setColor(mulColor(wood, 0.6)); b.box(ex, y, s * (hw - 0.09), 0.08, 1.0, 0.08, 1); b.setRect(null).setColor(L('#ffcf7a')).setAnim(0.9); b.box(ex, y + 1.0, s * (hw - 0.09), 0.16, 0.16, 0.16, 1); b.setAnim(0); glow(ex, y + 1.08, s * (hw - 0.09), 0.7); }
+      else if (s > 0) {
+        const z=hw-.09;
+        b.setRect(ATLAS.wood).setColor(mulColor(wood,.6)).cylinder(ex,y,z,.073,.049,1,7);
+        lantern(b,ex,y+1,z);
+        glow(ex,y+1.08,z,.7);
+      }
     }
   } else if (br.style === 'timber') {
     const plank = mulColor(wood, 0.95), dark = mulColor(wood, 0.62), t = 0.2;
@@ -158,6 +208,15 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
       b.setRect(ATLAS.logs).setColor(dark);
       for (const s of [-1, 1]) b.cylinder(x, -1.3, s * (hw - 0.12), 0.12, 0.11, y + 1.3, 6, false, false, 1);
       b.setRect(ATLAS.wood).setColor(dark); b.box(x, y - 0.16, 0, 0.22, 0.16, W + 0.3, 1);
+      if(craft)for(const s of [-1,1]){
+        b.setRect(null).setColor(L('#b4925c')).cylinder(x,y-.289,s*(hw-.12),.129,.128,.094,8,false);
+        b.setRect(ATLAS.wood).setColor(plank);
+        for(const d of [-1,1]){
+          const end=x+.68*d;
+          if(!broken||Math.max(x,end)<=g0||Math.min(x,end)>=g1)
+            beam(b,[x,y-.74,s*(hw-.12)],[end,deck(end)-.215,s*(hw-.12)],.102);
+        }
+      }
       b.push().translate(x, y * 0.45, 0).rotateX(Math.atan2(y + 0.2, W)); b.box(0, -0.06, 0, 0.08, 0.12, Math.hypot(W, y + 0.2) * 0.95, 1); b.pop();
     }
     // railing: posts and a hand rail following the deck
@@ -165,21 +224,37 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
     for (const s of [-1, 1]) {
       const z = s * (hw - 0.06);
       b.setRect(ATLAS.wood).setColor(dark);
-      for (let k = 0; k <= np; k++) { const x = -half + 0.1 + (k / np) * (len - 0.2); if (broken && x > g0 && x < g1) continue; b.box(x, deck(x), z, 0.08, 0.5, 0.08, 1); }
+      for (let k=0;k<=np;k++){
+        const x=-half+.1+(k/np)*(len-.2);
+        if(broken && x>g0 && x<g1)continue;
+        b.setRect(ATLAS.wood).setColor(dark).box(x,deck(x)-.04,z,.092,.607,.092);
+        if(craft){
+          b.setRect(null).setColor(L('#b39058')).cylinder(x,deck(x)+.37,z,.075,.071,.066,6,false);
+          b.setColor(dark).cone(x,deck(x)+.56,z,.085,.087,4,1,Math.PI/4);
+          const end=x+(len-.2)/np;
+          if(k<np && (!broken || end<=g0 || x>=g1)){
+            b.setRect(ATLAS.wood).setColor(plank);
+            beam(b,[x,deck(x)+.026,z],[end,deck(end)+.443,z],.044);
+            beam(b,[x,deck(x)+.443,z],[end,deck(end)+.026,z],.044);
+          }
+        }
+      }
       for (let i = 0; i < xs.length - 1; i++) { const xa = xs[i], xb = xs[i + 1]; if (gap(xa, xb)) continue; slice(b, xa, xb, deck(xa) + 0.44, deck(xb) + 0.44, deck(xa) + 0.52, deck(xb) + 0.52, z - 0.05, z + 0.05, ATLAS.wood, plank, ATLAS.wood, dark); }
     }
   } else { // boats: hulls side by side across the stream, planks laid over them
     const hull = L('#4a3726'), plank = mulColor(wood, 1.05), rope = L('#b9a37a');
     const nbo = Math.max(2, Math.round(wl / 1.25));
     for (let k = 0; k < nbo; k++) {
-      const x = -wl / 2 + (k + 0.5) * (wl / nbo), yy = deck(x) - 0.28;
+      const x = -wl / 2 + (k + 0.5) * (wl / nbo), yy = deck(x) - 0.156;
       b.setRect(ATLAS.wood).setColor(mulColor(hull, 0.9 + (k % 3) * 0.06));
       if (broken && x > g0 && x < g1) { // torn from its moorings: swung downstream, half swamped
-        b.push().translate(x + (grng.next() - 0.5) * 0.8, -0.18 - grng.next() * 0.15, hw + 1.2 + grng.next() * 2.6).rotateY(0.5 + grng.next() * 0.9).rotateZ((grng.next() - 0.5) * 0.5).scale(0.5, 0.32, W * 0.78);
-        b.blob(0, 0, 0, 1, 1, 1, 1, k + 3); b.pop(); continue;
+        b.push().translate(x + (grng.next() - 0.5) * 0.8, -.045, hw + 1.2 + grng.next() * 2.6).rotateY(0.5 + grng.next() * 0.9).rotateZ(.52);
+        pontoon(b,hull,plank,rope,false); b.pop(); continue;
       }
-      b.push().translate(x, Math.min(yy, -0.05), 0).scale(0.5, 0.32, W * 0.78); b.blob(0, 0, 0, 1, 1, 1, 1, k + 3); b.pop();
-      b.setRect(null).setColor(rope); b.box(x, deck(x) - 0.12, hw + 0.3, 0.03, 0.03, 0.6, 1);
+      b.push().translate(x,yy,0).scale(Math.min(1,wl/nbo),1,1);
+      pontoon(b,hull,plank,rope,craft);
+      b.setColor(plank).box(0,0,0,.123,.049,W+.24);
+      b.pop();
     }
     for (let i = 0; i < xs.length - 1; i++) {
       const xa = xs[i], xb = xs[i + 1]; if (gap(xa, xb)) continue;
@@ -217,10 +292,23 @@ export function buildBridgeArrays(br, hs = HEIGHT_SCALE, broken = false) {
     b.setRect(null);
     const px = ex + 0.9, pz = side * (hw + 0.35);
     b.setColor(mulColor(wood, 0.55)); b.box(px, gy, pz, 0.1, 0.62, 0.1, 1);
-    b.push().translate(px, gy + 0.62, pz).rotateX(-side * 1.15);
+    b.push().translate(px, gy + 0.62, pz).rotateX(side * 1.15);
     for (let k = 0; k < 4; k++) { b.setColor(k % 2 ? L('#e8e0cc') : L(C.colors[0] || '#7a1f1f')); b.box(0, 0, -side * (0.12 + k * 0.42), 0.07, 0.07, 0.42, 1); }
     b.pop();
-    b.setColor(L('#ffcf7a')).setAnim(0.9); b.box(ex + 0.55, gy + 0.55, z - side * 0.3, 0.12, 0.14, 0.12, 1); b.setAnim(0);
+    lantern(b,ex+.55,gy+.55,z-side*.3);
+    if(craft){
+      b.setRect(ATLAS.wood).setColor(wood);
+      for(const s of [-1,1]){
+        b.box(ex+s*.491,gy-.22,z-side*.45,.076,.977,.073);
+        b.box(ex,gy+.699,z+s*.45,1.166,.079,.084);
+        b.box(ex+.529,gy,z+.17*s,.056,.54,.054);
+      }
+      b.box(ex+.539,gy+.504,z,.073,.065,.47);
+      b.setColor(L('#30261d')).box(ex,gy+.26,z-side*.456,.48,.298,.046);
+      b.setColor(wood).box(ex,gy+.222,z-side*.51,.631,.05,.19);
+      b.box(ex,gy+.25,z-side*.495,.041,.32,.033);
+      b.setRect(ATLAS.cloth).setColor(L(C.colors[0])).box(ex,gy+.56,z-side*.511,.61,.062,.19);
+    }
     glow(ex + 0.55, gy + 0.62, z - side * 0.3, 0.8);
   }
   return { arrays: b.arrays(), emitters, triCount: b.triCount };
@@ -246,9 +334,9 @@ export class BridgeLayer {
     for (const [id, e] of this.entries) if (!want.has(id)) { this.group.remove(e.mesh); e.mesh.geometry.dispose(); this.entries.delete(id); this.version++; }
     for (const [id, br] of want) if (!this.entries.has(id)) this._build(br);
   }
-  _build(br) {
+  _build(br,close=false) {
     const broken = this.out.has(br.site);
-    let res; try { res = buildBridgeArrays(br, this.hs, broken); } catch (err) { console.warn('[MapRenderer] bridge build failed', br.id, err); return; }
+    let res; try { res = buildBridgeArrays(br, this.hs, broken, close); } catch (err) { console.warn('[MapRenderer] bridge build failed', br.id, err); return; }
     const old = this.entries.get(br.id);
     if (old) { this.group.remove(old.mesh); old.mesh.geometry.dispose(); }
     const mesh = new THREE.Mesh(arraysToGeometry(res.arrays), this.mat);
@@ -260,7 +348,7 @@ export class BridgeLayer {
     const c = Math.cos(mesh.rotation.y), sn = Math.sin(mesh.rotation.y);
     // local (x, z) -> world: rotateY(a) maps x to (cos a, -sin a)
     const emitters = res.emitters.map(m => ({ x: br.cx + m.x * c + m.z * sn, y: m.y, z: br.cy - m.x * sn + m.z * c, type: m.type, size: m.size }));
-    this.entries.set(br.id, { br, mesh, emitters, broken });
+    this.entries.set(br.id, { br, mesh, emitters, broken, close });
     this.version++;
   }
   // which sites' bridges are down (World.bridgesOut) and who paid to mend which: rebuild the spans that changed
@@ -279,7 +367,12 @@ export class BridgeLayer {
     return null;
   }
   update(camPos) {
-    for (const e of this.entries.values()) e.mesh.visible = Math.hypot(e.br.cx - camPos.x, e.br.cy - camPos.z) < 2600;
+    for (const e of this.entries.values()) {
+      const distance=Math.hypot(e.br.cx-camPos.x, e.br.cy-camPos.z,camPos.y||0);
+      e.mesh.visible=distance<2600;
+      const close=distance<(e.close?83:61);
+      if(close!==e.close)this._build(e.br,close);
+    }
   }
   emittersNear(cx, cz, maxDist) {
     const out = [];

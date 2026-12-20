@@ -1,11 +1,13 @@
 // Vegetation & rocks: deterministic per-block scattering (pure, testable) and a manager that
-// packs visible blocks into one InstancedMesh per plant type (8 draw calls total).
+// packs visible blocks into one InstancedMesh per plant type and LOD. Only the nearest grove needs the second set of batches.
 
 import { SUN_LAYER } from './sunShadows.js';
 import * as THREE from '../vendor/three.module.js';
 import { hash01 } from '../core/rng.js';
-import { MeshBuilder, hexToLinear } from './meshBuilder.js';
-import { HEIGHT_SCALE } from './terrain.js';
+import { MeshBuilder } from './meshBuilder.js';
+import { floraModels } from './floraModels.js';
+import { groundAt } from './meadow.js';
+import { HEIGHT_SCALE, NODE_BASE, nodeKey } from './terrain.js';
 import { createVegetationMaterial } from './shaders.js';
 
 export const VEG_BLOCK = 128;
@@ -124,12 +126,15 @@ export function packItems(items) {
       mats[o] = c; mats[o + 1] = 0; mats[o + 2] = -s; mats[o + 3] = 0;
       mats[o + 4] = 0; mats[o + 5] = it.s; mats[o + 6] = 0; mats[o + 7] = 0;
       mats[o + 8] = s; mats[o + 9] = 0; mats[o + 10] = c; mats[o + 11] = 0;
-      if (it.kind < 2) {
-        const width = 1.14 - .26*it.c1;
-        for (const j of [0,2,8,10]) mats[o+j] *= width;
-        mats[o+5] *= .87 + .31*it.c1;
-        mats[o+4] = (it.c1-.5)*it.s*.18;
-      }
+      // Variation is stable across the two silhouettes. Keep the foot still
+      // and shear along the instance's orientation, not always to world east.
+      const rock = it.kind===K.rock, age = it.c1-.5;
+      const width = 1 - age*(rock ? .62 : .27);
+      mats[o] *= width; mats[o+2] *= width;
+      mats[o+8] *= 1-age*.16; mats[o+10] *= 1-age*.16;
+      mats[o+5] *= 1+age*(rock ? .76 : .3);
+      mats[o+4] = age*c*.16;
+      mats[o+6] = -age*s*.16;
       mats[o + 12] = it.x; mats[o + 13] = it.y; mats[o + 14] = it.z; mats[o + 15] = 1;
       cols[i * 3] = it.c0; cols[i * 3 + 1] = it.c1; cols[i * 3 + 2] = it.c2;
     }
@@ -138,7 +143,6 @@ export function packItems(items) {
 }
 
 // --------------------------------------------------------------------------- geometry
-const C = (h) => hexToLinear(h);
 function vegArrays(build, height) {
   const b = new MeshBuilder(); build(b);
   const a = b.arrays();
@@ -158,121 +162,34 @@ function vegArrays(build, height) {
   g.computeBoundingSphere();
   return g;
 }
-const TRUNK = 0, FOL = 1;
-export function makeVegetationGeometries() {
-  const bark = C('#5a4030'), barkD = C('#3e2c20');
-  const g = [];
-  // A broken outline at the ends of each whorl. The two planes of
-  // each bough catch different amounts of light even at map distance.
-  g[0] = vegArrays(b => {
-    b.setColor(bark).setAnim(TRUNK, -1, 0, .3);
-    b.cylinder(0,-.12,0,.116,.044,2.66,5,false);
-    b.setAnim(FOL,-1,0,1);
-    for (let k=0; k<5; k++) {
-      const y = .57+k*.46, r=.94-k*.153;
-      const n=11-k, tint=['#233f36','#2b513f','#355f46','#416e52','#56774d'][k];
-      b.setColor(C(tint));
-      for (let i=0;i<n;i++) {
-        const a=i*2*Math.PI/n + k*1.62, h=hash01(k,i,71);
-        const tip=[Math.cos(a)*r*(.75+h*.3),y-.14*h,Math.sin(a)*r*(.75+h*.3)];
-        const root=[0,y+.78-.035*k,0];
-        for (const dir of [-1,1]) {
-          const ang=a+dir*Math.PI/n;
-          const edge=[Math.cos(ang)*r*.52,y+.21,Math.sin(ang)*r*.52];
-          if (dir<0) b.tri(root,tip,edge); else b.tri(root,edge,tip);
-        }
-      }
-    }
-  },3.0);
-  // An asymmetric open crown. Tilted trunks meet the clusters even when
-  // the winter shader has pulled the leaves in towards the heartwood.
-  g[1] = vegArrays(b => {
-    b.setColor(bark).setAnim(TRUNK,-1,0,.28);
-    b.cylinder(0,-.13,0,.14,.066,1.91,5,false);
-    for (let i=0;i<5;i+=1) {
-      const ang=i*2.4, dy=hash01(i,6)*.32;
-      b.setAnim(TRUNK,-1,0,.38).setColor(barkD);
-      b.push().rotateY(ang).translate(0,.65+dy,0).rotateZ(-.62);
-      b.cylinder(0,0,0,.068,.032,.94,4,false);
-      b.pop();
-      b.push().rotateY(ang);
-      b.setAnim(FOL,-1,0,1);
-      b.setColor(C(['#385c31','#5b782e','#486a35','#486736','#527835'][i]));
-      b.blob(.58,1.33+dy,0,.60,.51,.55,0,i*6.1);
-      b.setColor(C(i%2 ? '#678637':'#557b3d'));
-      b.blob(.72,1.65+dy,-.16,.34,.35,.38,0,3+i);
-      b.pop();
-    }
-    b.setColor(C('#52793c'));
-    b.blob(.03,2.02,.11,.86,.72,.75,1,2.1);
-    b.setColor(C('#63833b'));
-    b.blob(-.32,2.44,-.11,.48,.38,.42,0,6.1);
-  },2.8);
-  // 2 palm: curved segmented trunk + fronds
-  g[2] = vegArrays((b) => {
-    b.setColor(C('#7a6040')).setAnim(TRUNK, -1, 0, 1);
-    let x = 0, y = 0;
-    for (let s = 0; s < 5; s++) { const nx = x + 0.08 + s * 0.03, ny = y + 0.62; b.push().translate(x, y, 0).rotateZ(-0.08 - s * 0.03); b.cylinder(0, 0, 0, 0.11 - s * 0.012, 0.1 - s * 0.012, 0.64, 5, true); b.pop(); x = nx; y = ny; }
-    b.setColor(C('#4f7a2e')).setAnim(FOL, -1, 0, 1);
-    for (let f = 0; f < 7; f++) {
-      const a = (f / 7) * Math.PI * 2;
-      b.push().translate(x, y, 0).rotateY(a);
-      b.tri([0, 0.05, -0.12], [1.5, -0.35, 0], [0, 0.05, 0.12]);
-      b.tri([0, 0.05, 0.12], [1.5, -0.35, 0], [0, 0.05, -0.12]);
-      b.tri([0.7, 0.05, -0.28], [1.5, -0.35, 0], [0.7, 0.05, 0.28]);
-      b.tri([0.7, 0.05, 0.28], [1.5, -0.35, 0], [0.7, 0.05, -0.28]);
-      b.pop();
-    }
-  }, 3.3);
-  // 3 bush
-  g[3] = vegArrays((b) => {
-    b.setAnim(FOL, -1, 0, 1);
-    b.setColor(C('#4b6a30')); b.blob(0, 0.32, 0, 0.55, 0.38, 0.5, 1, 1.3);
-    b.setColor(C('#587a38')); b.blob(0.3, 0.25, 0.15, 0.35, 0.28, 0.35, 1, 4.1);
-  }, 0.75);
-  // 4 dead / bare tree
-  g[4] = vegArrays((b) => {
-    b.setColor(barkD).setAnim(TRUNK, -1, 0, 1);
-    b.cylinder(0, 0, 0, 0.12, 0.06, 2.1, 5, true);
-    const br = [[0.9, 0.6, 0.7], [1.3, 2.4, 0.6], [1.6, 4.1, 0.5], [1.15, 5.3, 0.45]];
-    for (const [y, a, l] of br) { b.push().translate(0, y, 0).rotateY(a).rotateZ(-0.9); b.cylinder(0, 0, 0, 0.05, 0.02, l, 4, true); b.pop(); }
-  }, 2.2);
-  // 5 cactus
-  g[5] = vegArrays((b) => {
-    b.setColor(C('#5c7a3e')).setAnim(TRUNK, -1, 0, 0.1);
-    b.cylinder(0, 0, 0, 0.16, 0.14, 1.2, 6, true);
-    b.push().translate(0.16, 0.5, 0); b.cylinder(0.12, 0, 0, 0.08, 0.08, 0.12, 5, false); b.cylinder(0.2, 0, 0, 0.08, 0.07, 0.45, 5, true); b.pop();
-    b.push().translate(-0.16, 0.7, 0); b.cylinder(-0.12, 0, 0, 0.07, 0.07, 0.1, 5, false); b.cylinder(-0.2, 0, 0, 0.07, 0.06, 0.32, 5, true); b.pop();
-  }, 1.2);
-  // 6 reeds: crossed blade clusters
-  g[6] = vegArrays((b) => {
-    b.setAnim(FOL, -1, 0, 1);
-    for (let k = 0; k < 6; k++) {
-      const a = k * 1.05, r = 0.12 + (k % 3) * 0.08, h = 0.55 + (k % 2) * 0.25;
-      b.setColor(k % 2 ? C('#6a7a3a') : C('#7d8a44'));
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      b.tri([x - 0.05, 0, z], [x + 0.05, 0, z], [x + Math.cos(a) * 0.12, h, z + Math.sin(a) * 0.12]);
-    }
-    b.setColor(C('#5a3c22')); b.box(0.05, 0.6, 0.0, 0.05, 0.14, 0.05);
-  }, 0.8);
-  // 7 rock
-  g[7] = vegArrays((b) => {
-    b.setColor(C('#7d7a72')).setAnim(TRUNK, -1, 0, 0);
-    b.blob(0, 0.1, 0, 0.6, 0.42, 0.5, 1, 3.7);
-    b.setColor(C('#6b6860')); b.blob(0.45, 0.02, 0.2, 0.3, 0.24, 0.3, 0, 7.3);
-  }, 1);
-  return g;
+export function makeVegetationGeometries(close=false) {
+  const heights = [3,2.8,3.6,.75,2.3,1.2,1.2,1];
+  return floraModels.map((draw,k)=>vegArrays(b=>draw(b,close),heights[k]));
 }
 
+// A position sampled directly from the continuous world can float above a
+// riverbank or a cut terrace. Seat the model on the actual terrain triangles.
+export function rootHeight(terrain,x,z,fallback) {
+  if(!terrain)return fallback;
+  const key=nodeKey(0,Math.floor(x/NODE_BASE),Math.floor(z/NODE_BASE));
+  if(!terrain.displayed.has(key))return fallback;
+  const res=terrain.nodes.get(key)?.res;
+  if(!res)return fallback;
+  const u=(x-res.x0)/res.step,v=(z-res.y0)/res.step;
+  const i=clamp(Math.floor(u),0,res.V-2),j=clamp(Math.floor(v),0,res.V-2);
+  return groundAt(res,i,j,u-i,v-j)-.07;
+}
+
+const types=VEG_KINDS.length;
 // --------------------------------------------------------------------------- manager
 export class VegetationManager {
   constructor(world, scene, U, opts = {}) {
     this.world = world; this.scene = scene;
     this.hs = opts.heightScale ?? HEIGHT_SCALE;
-    this.geoms = makeVegetationGeometries();
+    this.geoms = [...makeVegetationGeometries(), ...makeVegetationGeometries(true)];
     this.mats = VEG_KINDS.map((_, k) => createVegetationMaterial(U, k));
     this.meshes = [];
-    this.cap = VEG_KINDS.map(() => 0);
+    this.cap = this.geoms.map(() => 0);
     this.blocks = new Map();
     this.jobs = new Map();
     this.exclude = null;
@@ -281,6 +198,7 @@ export class VegetationManager {
     for (let k = 0; k < VEG_KINDS.length; k++) this._alloc(k, 2048);
     this._sig = '';
     this._rev = 0;
+    this.revision = 0; // visible batches, independent of species, LOD or buffer capacity
     this._frustum = new THREE.Frustum();
     this._m = new THREE.Matrix4();
     this._box = new THREE.Box3();
@@ -289,7 +207,7 @@ export class VegetationManager {
   }
   _alloc(k, cap) {
     const old = this.meshes[k];
-    const mesh = new THREE.InstancedMesh(this.geoms[k], this.mats[k], cap);
+    const mesh = new THREE.InstancedMesh(this.geoms[k], this.mats[k%types], cap);
     mesh.layers.enable(SUN_LAYER);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
@@ -313,9 +231,16 @@ export class VegetationManager {
     }
   }
   // camera: THREE camera; target {x,y}; camDist zoom
-  update(camera, target, camDist, deadline) {
+  update(camera, target, camDist, deadline, terrain) {
     const show = this.enabled && camDist < 760;
-    if (!show) { for (const m of this.meshes) m.count = 0; this._sig = 'off'; return; }
+    if (!show) {
+      if (this._sig !== 'off') {
+        for (const m of this.meshes) if (m) m.count = 0;
+        this._sig = 'off';
+        this.revision++;
+      }
+      return;
+    }
     const R = clamp(150 + camDist * 1.05, 190, 560);
     const near = 60 + camDist * 0.35, far = R;
     const i0 = Math.floor((target.x - R) / VEG_BLOCK), i1 = Math.floor((target.x + R) / VEG_BLOCK);
@@ -341,19 +266,32 @@ export class VegetationManager {
     }
     // desired counts per block (frustum culled, distance-thinned, quantised to 1/8)
     const plan = [];
-    let sig = '';
+    // Quantise the near circle so normal camera motion does not trigger
+    // uploads every frame. Its boundary is outside the foreground.
+    // Contract the patch when zooming out so the whole grove cannot
+    // switch silhouette in one frame. Do not repack on every wheel tick.
+    const radius=clamp(60-2*Math.round(camDist/2),0,23);
+    const x=Math.round((camera.position.x+target.x*2)/12)*4;
+    const z=Math.round((camera.position.z+target.y*2)/12)*4;
+    let sig=radius ? x+','+z+':'+radius+':'+(terrain?.revision||0)+';' : '';
     for (const w of want) {
       const b = this.blocks.get(w.key); if (!b) continue;
       this._box.min.set(w.i * VEG_BLOCK, b.minY - 1, w.j * VEG_BLOCK);
       this._box.max.set((w.i + 1) * VEG_BLOCK, b.maxY + 4, (w.j + 1) * VEG_BLOCK);
       if (!this._frustum.intersectsBox(this._box)) continue;
       const f = w.d <= near ? 1 : clamp(1 - (w.d - near) / Math.max(1, far - near), 0, 1);
-      const q = Math.max(1, Math.ceil(f * f * 8 * this.densityMul)) / 8;
-      plan.push([b, q]);
+      const q = Math.max(1, Math.ceil(f * f * 8 * Math.min(1,this.densityMul))) / 8;
+      const dx=x-clamp(x,w.i*VEG_BLOCK,(w.i+1)*VEG_BLOCK);
+      const dz=z-clamp(z,w.j*VEG_BLOCK,(w.j+1)*VEG_BLOCK);
+      plan.push([b, q, dx*dx+dz*dz<radius**2]);
       sig += w.key + ':' + q + ':' + b.rev + ';';
     }
     for (const k of this.jobs.keys()) if (!want.some((w) => w.key === k)) this.jobs.delete(k);
-    if (sig !== this._sig) { this._sig = sig; this._repack(plan); }
+    if (sig !== this._sig) {
+      this._repack(plan,x,z,radius,terrain);
+      this._sig = sig;
+      this.revision++;
+    }
     // evict far blocks
     if (this.blocks.size > 160) {
       for (const [k, b] of this.blocks) {
@@ -362,31 +300,64 @@ export class VegetationManager {
       }
     }
   }
-  _repack(plan) {
+  _repack(plan,x,z,radius,terrain) {
     for (let k = 0; k < VEG_KINDS.length; k++) {
       let total = 0;
       for (const [b, q] of plan) total += Math.ceil(b.data[k].n * q);
       if (total > this.cap[k]) this._alloc(k, Math.ceil(total * 1.3) + 256);
       const mesh = this.meshes[k];
       const M = mesh.instanceMatrix.array, Cc = mesh.instanceColor.array;
-      let o = 0;
-      for (const [b, q] of plan) {
-        const d = b.data[k]; const n = Math.ceil(d.n * q);
+      let o = 0, detail = 0;
+      const id=k+types;
+      let near=this.meshes[id];
+      for (const [b, q, intersects] of plan) {
+        const d = b.data[k], n = Math.ceil(d.n * q);
         if (!n) continue;
-        M.set(d.mats.subarray(0, n * 16), o * 16);
-        Cc.set(d.cols.subarray(0, n * 3), o * 3);
-        o += n;
+        if(!intersects){
+          M.set(d.mats.subarray(0,n*16),o*16);
+          Cc.set(d.cols.subarray(0,n*3),o*3);
+          o+=n;
+          continue;
+        }
+        for(let j=0;j<n;j++){
+          const base=j*16, wx=d.mats[base+12], wz=d.mats[base+14];
+          if((wx-x)**2+(wz-z)**2 < radius**2){
+            if(detail===this.cap[id]){
+              const old=near;
+              this._alloc(id,Math.max(64,2*detail));
+              near=this.meshes[id];
+              if(old){
+                near.instanceMatrix.array.set(old.instanceMatrix.array);
+                near.instanceColor.array.set(old.instanceColor.array);
+              }
+            }
+            const mat=near.instanceMatrix.array;
+            for(let h=0;h<16;h++)mat[detail*16+h]=d.mats[base+h];
+            mat[detail*16+13]=rootHeight(terrain,wx,wz,d.mats[base+13]);
+            for(let h=0;h<3;h++)near.instanceColor.array[detail*3+h]=d.cols[j*3+h];
+            detail++;
+          }else{
+            for(let h=0;h<16;h++)M[o*16+h]=d.mats[base+h];
+            for(let h=0;h<3;h++)Cc[o*3+h]=d.cols[j*3+h];
+            o++;
+          }
+        }
       }
-      mesh.count = o;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
-      if (mesh.instanceMatrix.clearUpdateRanges) { mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, o * 16); }
-      if (mesh.instanceColor.clearUpdateRanges) { mesh.instanceColor.clearUpdateRanges(); mesh.instanceColor.addUpdateRange(0, o * 3); }
+      this._publish(mesh,o);
+      if(near)this._publish(near,detail);
     }
+  }
+  _publish(mesh,o) {
+    mesh.count = o;
+    if(!o)return;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    if (mesh.instanceMatrix.clearUpdateRanges) { mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, o * 16); }
+    if (mesh.instanceColor.clearUpdateRanges) { mesh.instanceColor.clearUpdateRanges(); mesh.instanceColor.addUpdateRange(0, o * 3); }
   }
   instanceCount() { return this.meshes.reduce((s, m) => s + m.count, 0); }
   dispose() {
-    for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
+    for (const m of this.meshes) if(m) { this.group.remove(m); m.dispose(); }
     for (const g of this.geoms) g.dispose();
     for (const m of this.mats) m.dispose();
     this.scene.remove(this.group);

@@ -50,6 +50,7 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `python tools/proofs.py --all-cultures --motion --label current` | Paint a catalogue with the game renderers. Check weapon and boot connections, gait shadows, tournament framing and transforms |
 | `python tools/roomflight.py` | Audit the four edges of cached prop bitmaps, replay the first frame and check scene teardown in all room and culture combinations |
 | `python tools/stages.py --lang tr --width 1920 --height 1080` | Chromium scenes, console, layout and frame timing |
+| `python tools/mapclose.py --label after --frames 60` | Photograph 21 WebGL campaign views at minimum distance. Collect renderer, triangle counts, draw calls, pending terrain and frame timings |
 
 For Python tools, install [Playwright as described in STAGES](../STAGES.md). Results stay in the ignored `test-results/` directory. Do not commit player saves. After changing scripts or styles run `node tools/stamp.mjs` and include both generated HTML references and `offline.js`.
 
@@ -64,6 +65,20 @@ the calculated impact. Rows depict aggressive, balanced, cautious and special mo
 Columns show left win, clash and right win. The ring is only drawn by this tool.
 
 Run `python tools/artcompare.py before after` to compare matching pairs locally.
+
+For the 3D map, run `python tools/mapclose.py --label before` before editing,
+then repeat with `--label after` and compare with
+`python tools/artcompare.py --map before after`. A separate checkout can be
+selected with `--root PATH`. Each run uses an isolated Chromium context and
+stores images and `stats.json` under `test-results/map3d/<label>/`.
+The default sun, camera and seed are fixed. The columns and sites are staged
+in the real terrain. River crossings use their actual towns and cultures.
+For a second angle try `--kinds player caravan castle shrine --cultures desert north --heading 3.4 --hour 18`.
+Inspect entrances, contact shadows and props on slopes. Check both sides of
+the 48/66 detail thresholds during play. Compare frame delivery on an idle GPU
+at the same viewport and refresh rate. The timed interval starts after streaming
+and shader warm-up. Add `--orbit --frames 240` to cross detail thresholds in
+both directions while turning the camera. Measure startup separately.
 Open `test-results/proofs/before-vs-after.html` alongside its two image folders.
 Filter by group, step through images with the arrow keys, zoom or use **Perde**
 to slide a divider across the same pose. The address fragment selects a drawing.

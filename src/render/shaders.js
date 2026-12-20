@@ -20,6 +20,7 @@ export function createCommonUniforms() {
     uFogColor: { value: new THREE.Color(0.6, 0.66, 0.7) },
     uFogSunColor: { value: new THREE.Color(0.8, 0.7, 0.6) },
     uFog: { value: new THREE.Vector2(400, 1200) },
+    uPartySight: { value: new THREE.Vector4(0,0,0,0) },
     uCloudCover: { value: 0.35 },
     uWind: { value: new THREE.Vector2(0.006, 0.0025) },
     uNight: { value: 0 },
@@ -467,6 +468,10 @@ attribute vec3 aHub;
 uniform float uBob;     // bob amplitude (0 when idle)
 uniform float uBobSpeed;
 uniform float uPhase;
+#ifdef PARTY_CARVING
+uniform float uRoll;
+uniform vec3 uGrade;
+#endif
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vCol;
@@ -483,11 +488,27 @@ void main() {
     p = aHub + vec3(q.x, c * q.y - s * q.z, s * q.y + c * q.z);
     nn = vec3(nn.x, c * nn.y - s * nn.z, s * nn.y + c * nn.z);
   }
+#ifdef PARTY_CARVING
+  if (aAnim.w == 2.0) {
+    float c = cos(uRoll), s = sin(uRoll);
+    mat2 wheel = mat2(c, s, -s, c);
+    p.xy = aHub.xy + wheel * (p.xy - aHub.xy);
+    nn.xy = wheel * nn.xy;
+  } else if (aAnim.y >= 0.0 && uBob > 0.0) {
+    // Opposite legs share a phase. Only the advancing foot leaves the ground.
+    float t = uTime * uBobSpeed + aAnim.y + uPhase;
+    float foot = 1.0 - smoothstep(0.04, 0.19, p.y);
+    p.y += uBob * (0.24 * abs(sin(t)) * (1.0 - foot) + 0.68 * max(0.0, cos(t) * aAnim.w) * foot);
+    p.x += uBob * sin(t) * aAnim.w * foot;
+  }
+  p.y += dot(vec2(p.x + uGrade.z, p.z), uGrade.xy);
+#else
   if (aAnim.y >= 0.0) {
     float t = uTime * uBobSpeed + aAnim.y + uPhase;
     p.y += abs(sin(t)) * uBob;
     p.x += sin(t) * uBob * 0.25 * step(0.5, p.y);
   }
+#endif
   mat4 M = modelMatrix;
 #ifdef USE_INSTANCING
   M = modelMatrix * instanceMatrix;
@@ -517,13 +538,22 @@ varying vec2 vUv;
 varying float vEmit;
 void main() {
   vec3 albedo = vCol;
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
   if (vRect.z > 0.0) {
     vec2 uvw = vRect.xy + fract(vUv) * vRect.zw;
     vec3 tx = textureGrad(uAtlas, uvw, dFdx(vUv) * vRect.zw, dFdy(vUv) * vRect.zw).rgb;
     albedo *= tx;
+    // Use the already filtered mortar, fibres and wood grain as shallow
+    // relief. Fade before minification, without another atlas lookup.
+    vec3 dx=dFdx(vW), dy=dFdy(vW);
+    vec3 a=cross(dy,n), b=cross(n,dx);
+    float det=dot(dx,a);
+    float tone=dot(tx,vec3(.3,.6,.1));
+    vec3 slope=(a*dFdx(tone)+b*dFdy(tone))*sign(det)/max(abs(det),1e-7);
+    float detail=1.-smoothstep(21.,58.,distance(cameraPosition,vW));
+    n=normalize(n-detail*clamp(slope*.009,vec3(-.17),vec3(.17)));
   }
-  vec3 n = normalize(vN);
-  if (!gl_FrontFacing) n = -n;
   if (uBurn > 0.0) {
     float b = smoothstep(0.35, 0.75, vnoise(vW.xz * 1.7) + uBurn * 0.4) * uBurn;
     albedo = mix(albedo, vec3(0.025, 0.02, 0.018), b * 0.85);
@@ -568,6 +598,8 @@ attribute vec3 aColor;
 attribute vec2 aVeg;    // x: part (0 trunk, 1 foliage), y: sway weight
 uniform float uKind;    // 0 conifer 1 broadleaf 2 palm 3 bush 4 dead 5 cactus 6 reeds 7 rock
 uniform float uWindAmt;
+uniform vec4 uPartySight;
+varying float vCut;
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vCol;
@@ -591,6 +623,19 @@ void main() {
 #endif
   vec4 w = M * vec4(p, 1.0);
   float ph = w.x * 0.21 + w.z * 0.17;
+  vCut = 0.;
+  if (uPartySight.w>0. && uKind<5.5) {
+    vec3 ray = cameraPosition-uPartySight.xyz;
+    vec3 root = M[3].xyz-uPartySight.xyz;
+    float t = dot(root.xz,ray.xz)/max(dot(ray.xz,ray.xz),.01);
+    float side = length(root.xz-ray.xz*t);
+    float h = ray.y*t-root.y;
+    float scale = length(M[1].xyz);
+    float corridor = 1.04+.6*scale;
+    vCut = uPartySight.w*(1.-smoothstep(corridor,corridor+1.1,side))
+         * smoothstep(-.96,-.1,t*length(ray.xz))
+         * (1.-smoothstep(2.65*scale,3.5*scale+.45,h));
+  }
   float sway = aVeg.y * uWindAmt;
   vec2 wd = normalize(uWind + vec2(1e-5));
   float g = sin(uTime * 1.6 + ph) * 0.6 + sin(uTime * 2.9 + ph * 1.7) * 0.25;
@@ -606,6 +651,7 @@ void main() {
 const VEG_FS = /* glsl */`
 ${COMMON_GLSL}
 uniform float uKind;
+varying float vCut;
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vCol;
@@ -615,6 +661,7 @@ void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 col = vCol * vInst.x;
+  if(vCut>0. && vCut>=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;
   float fol = step(0.5, vPart);
   // seasonal foliage
   if (uKind == 1.0 || uKind == 3.0) {
@@ -627,7 +674,7 @@ void main() {
   if (uKind == 6.0) col = mix(col, s2l(vec3(0.62, 0.52, 0.30)), (uSeason.z + uSeason.w) * 0.7);
   // Broken sunlit crowns, deep inner leaves and grazing backlight.
   float flecks = vnoise(vW.xz*6.2 + vW.y*4.1);
-  float leaf = vnoise(vW.xz * 23.0 + vec2(13.,17.) * vW.y);
+  float leaf = vnoise(vW.xz * 23.0 + vec2(-17.,14.) * vW.y);
   float veins = smoothstep(.28,.74,leaf*.56+flecks*.44);
   col *= mix(1.0, .48 + veins*.72 + leaf*.28, fol);
   col = mix(col, vec3(dot(col,vec3(.33,.52,.15))),.13*fol);
@@ -742,10 +789,10 @@ void main() {
     vec3 sm = s2l(vec3(0.62, 0.60, 0.58));
     c = sm * (uSkyAmb * 1.2 + uSunColor * 0.6);
   } else if (type < 1.5) {        // fire
-    p += vec3(sin(t * 9.0 + aP.x * 30.0) * 0.25, t * 2.4, cos(t * 7.0 + aP.x * 17.0) * 0.25);
-    size *= 1.0 - t * 0.6;
+    p += vec3(sin(t * 9.0 + aP.x * 30.0) * .16, t * .96, cos(t * 7.0 + aP.x * 17.0) * .16)*size;
+    size *= 1.0 - t * 0.78;
     a = smoothstep(0.0, 0.08, t) * (1.0 - t);
-    c = mix(s2l(vec3(1.0, 0.85, 0.35)), s2l(vec3(0.85, 0.22, 0.05)), t) * 2.2;
+    c = mix(s2l(vec3(1.0, 0.66, 0.16)), s2l(vec3(0.85, 0.22, 0.05)), t) * 1.6;
   } else if (type < 2.5) {        // night glow (torch / window halo)
     float fl = 0.8 + 0.2 * sin(uTime * 8.0 + aP.x * 40.0);
     a = uNight * 0.85 * fl;
@@ -773,6 +820,11 @@ void main() {
   float d = length(q) * 2.0;
   if (d > 1.0) discard;
   float soft = vType < 0.5 ? (1.0 - d) * (1.0 - d) * (0.75 + 0.25 * sin(q.x * 9.0 + q.y * 7.0)) : pow(1.0 - d, 1.6);
+  if (vType>.5 && vType<1.5) {
+    float tip = .5-q.y;
+    float x = (q.x+.085*sin(tip*7.)*tip)*(1.22+tip*2.3);
+    soft = .29*soft+.72*max(0.,1.-length(vec2(x,q.y)*2.));
+  }
   gl_FragColor = vec4(vC, vA * soft);
   ${FRAG_END}
 }
