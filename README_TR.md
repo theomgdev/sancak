@@ -2,9 +2,9 @@
 
 [Sefer rehberi](https://github.com/theomgdev/sancak/wiki) · [Topluluk](https://github.com/theomgdev/sancak/discussions) · [Kod haritası](https://github.com/theomgdev/sancak/wiki/Kod)
 
-[**Tarayıcıda oyna**](https://theomgdev.github.io/sancak/) · [Dünya nasıl kuruluyor?](https://theomgdev.github.io/tr/projeler/sancak/) · [English](README.md)
+[**Tarayıcıda oyna**](https://sancak.cahitkarahan.com/) · [Dünya nasıl kuruluyor?](https://cahitkarahan.com/tr/projeler/sancak/) · [English](README.md)
 
-[![Sancak açılış ekranında dağlar, taş köprü ve kale](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)
+[![Sancak açılış ekranında dağlar, taş köprü ve kale](docs/gallery/sancak.jpg)](https://sancak.cahitkarahan.com/)
 
 Bir avuç yol arkadaşıyla şehir kapısındasın. Heybendeki yünü öteki pazara götürebilir, ayaklanan bir şehrin beyine arka çıkabilir ya da bir harabenin peşine düşebilirsin. Gün gelir, aldığın kararların sonucunu sancağı devralan varisin görür.
 
@@ -60,7 +60,7 @@ node --test tests/*.mjs
 
 Karakter duruşlarını, portreleri, iç mekânları, savaş kamerasını ve yerleşim geometrisini hızlıca denetlemek için `npm run test:visual` çalıştır. [Chromium sahne aracı](docs/STAGES.md) iki dilde de görüntü alıp üst üste binen düğmeleri denetleyebilir.
 
-[Çizim atölyesinde](https://theomgdev.github.io/sancak/tools/studio.html) turnuva hareketlerini kare kare incele, aynı portrenin yıllar içinde nasıl değiştiğine bak veya bir mekânı farklı saatlerde gör. Bağlantıyı paylaşarak başkasının da aynı örneği açmasını sağlayabilirsin.
+[Çizim atölyesinde](https://sancak.cahitkarahan.com/tools/studio.html) turnuva hareketlerini kare kare incele, aynı portrenin yıllar içinde nasıl değiştiğine bak veya bir mekânı farklı saatlerde gör. Bağlantıyı paylaşarak başkasının da aynı örneği açmasını sağlayabilirsin.
 
 ## Katkı
 

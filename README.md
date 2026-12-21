@@ -2,9 +2,9 @@
 
 [Player handbook](https://github.com/theomgdev/sancak/wiki/English) · [Community](https://github.com/theomgdev/sancak/discussions) · [Code map](https://github.com/theomgdev/sancak/wiki/Kod)
 
-[**Play in your browser**](https://theomgdev.github.io/sancak/) · [How the world works](https://theomgdev.github.io/projects/sancak/) · [Türkçe](README_TR.md)
+[**Play in your browser**](https://sancak.cahitkarahan.com/) · [How the world works](https://cahitkarahan.com/projects/sancak/) · [Türkçe](README_TR.md)
 
-[![Sancak title screen with a mountain citadel at sunset](docs/gallery/sancak.jpg)](https://theomgdev.github.io/sancak/)
+[![Sancak title screen with a mountain citadel at sunset](docs/gallery/sancak.jpg)](https://sancak.cahitkarahan.com/)
 
 Start with a small company at a town gate. Take wool to the next market, back a claimant in a restless province or follow a rumour to a ruined sanctuary. A generation later, your heir will live with your decisions.
 
@@ -60,7 +60,7 @@ node --test tests/*.mjs
 
 Run `npm run test:visual` for a quick check of character poses, portraits, town interiors, battle framing and settlement geometry. The optional [Chromium scene checks](docs/STAGES.md) capture both languages and check for overlapping controls.
 
-The [drawing studio](https://theomgdev.github.io/sancak/tools/studio.html) lets you step through tournament poses, compare a face at different ages or change the light in a tavern. Share the URL to reproduce the scene. The studio controls are in Turkish.
+The [drawing studio](https://sancak.cahitkarahan.com/tools/studio.html) lets you step through tournament poses, compare a face at different ages or change the light in a tavern. Share the URL to reproduce the scene. The studio controls are in Turkish.
 
 ## Contributing
 

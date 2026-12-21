@@ -4,7 +4,7 @@ Sancak sofrasına hoş geldin. Bir şehirde aldığın kararın üç mevsim sonr
 
 - [Q&A](https://github.com/theomgdev/sancak/discussions/categories/q-a) · Bir kuralı sor. İşine yarayan yanıtı işaretle ki sonraki yolcu da bulsun.
 - [Ideas](https://github.com/theomgdev/sancak/discussions/categories/ideas) · Bir öneriyi, sana düşündüren oyun anıyla birlikte paylaş.
-- [Show and tell](https://github.com/theomgdev/sancak/discussions/categories/show-and-tell) · Hanedanın hikâyesini ya da [çizim atölyesinden](https://theomgdev.github.io/sancak/tools/studio.html) bir kareyi göster.
+- [Show and tell](https://github.com/theomgdev/sancak/discussions/categories/show-and-tell) · Hanedanın hikâyesini ya da [çizim atölyesinden](https://sancak.cahitkarahan.com/tools/studio.html) bir kareyi göster.
 - [General](https://github.com/theomgdev/sancak/discussions/categories/general) · Oyun dengesi, atmosfer ve erişilebilirlik üzerine konuş.
 
 [Sefer rehberi](https://github.com/theomgdev/sancak/wiki) · [Hata bildir](https://github.com/theomgdev/sancak/issues/new/choose) · [Topluluk kuralları](https://github.com/theomgdev/sancak/blob/main/CODE_OF_CONDUCT.md)

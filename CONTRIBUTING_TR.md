@@ -35,7 +35,7 @@ Konuşulmuş bir issue'yu kodlamak istersen:
 
 ## Görsel değişiklikleri sınama
 
-[Çizim atölyesinde](https://theomgdev.github.io/sancak/tools/studio.html) pozu ve sahneyi seçip bağlantıyı paylaşabilirsin. Değişiklikten önce ve sonra aynı tohum, saat, kamera açısı ve pencere boyutunda görüntü al. Hareketli figürlerde iki duruş arasından da bir kare ekle. Oyun dilini, tarayıcı yakınlaştırmasını, ekran kartını ve hareket azaltma ayarını belirt. Küçük detayları yakın planda gösterirken bir de tam ekran görüntüsü ekle.
+[Çizim atölyesinde](https://sancak.cahitkarahan.com/tools/studio.html) pozu ve sahneyi seçip bağlantıyı paylaşabilirsin. Değişiklikten önce ve sonra aynı tohum, saat, kamera açısı ve pencere boyutunda görüntü al. Hareketli figürlerde iki duruş arasından da bir kare ekle. Oyun dilini, tarayıcı yakınlaştırmasını, ekran kartını ve hareket azaltma ayarını belirt. Küçük detayları yakın planda gösterirken bir de tam ekran görüntüsü ekle.
 
 `npm run test:visual` animasyon ve geometriyi hızla denetler. Aynı testler her pull request'te otomatik çalışır. İki dilde gerçek tarayıcı kontrolleri ve sahne karşılaştırmaları için [sahne rehberine](docs/STAGES.md) bak.
 

@@ -145,7 +145,7 @@ add('Kod','Geliştirici için kod haritası',
 const nav=[...pages].map(([slug,{title}])=>'- '+link(slug,title));
 const contents='## Oyuncu rehberi\n\n'+nav.slice(0,guideCount).join('\n')+'\n\n## Koddan güncellenen cetveller\n\n'+nav.slice(guideCount).join('\n');
 add('Home','Sancak • Sefer rehberi',
-  '[Oyuna gir](https://theomgdev.github.io/sancak/) · '+link('English','English quick start')+' · [Soru sor]('+repo+'/discussions/categories/q-a)\n\nİlk gününde kısa bir yol seç. Pazarın hesabını, bölüğünün erzağını ve bir sonraki durağı birlikte düşün. Bu defterde kararın nedenlerini, tablolarda geçerli oyun değerlerini bulabilirsin.\n\n'+contents);
+  '[Oyuna gir](https://sancak.cahitkarahan.com/) · '+link('English','English quick start')+' · [Soru sor]('+repo+'/discussions/categories/q-a)\n\nİlk gününde kısa bir yol seç. Pazarın hesabını, bölüğünün erzağını ve bir sonraki durağı birlikte düşün. Bu defterde kararın nedenlerini, tablolarda geçerli oyun değerlerini bulabilirsin.\n\n'+contents);
 add('_Sidebar','',link('Home','Sancak')+'\n\n'+contents);
 add('_Footer','','[Düzeltme öner]('+repo+'/tree/main/docs/wiki) · '+source('tools/wiki.mjs','Cetveller nasıl oluşuyor?')+' · [Topluluk]('+repo+'/discussions)');
 const output=resolve(process.argv[2] || join(root,'test-results/wiki-preview'));
