@@ -2,6 +2,8 @@ import { LANG } from '../i18n/index.js';
 
 let state = 'loading';
 const messages = {
+  embedded:['Kayıtlar bu tarayıcıya ve oyun sayfasına aittir. Başka yerde devam etmek için yedeğini indir.',
+    'Saves stay in this browser on this game page. Download a backup to continue elsewhere.'],
   loading:['Çevrimdışı oyun hazırlanıyor…','Preparing offline play…'],
   ready:['Çevrimdışı oynamaya hazır.','Ready to play offline.'],
   update:['Yeni sürüm hazır. Tüm oyun pencerelerini kapatıp yeniden aç.','Update ready. Close all game windows and reopen to update.'],
@@ -19,6 +21,7 @@ export function offlineStatus() {
   return node;
 }
 async function prepare() {
+  if (window.self !== window.top) return show('embedded');
   if (!navigator.serviceWorker || new URLSearchParams(location.search).has('dev')) return show('unavailable');
   const reg = await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   function check() {

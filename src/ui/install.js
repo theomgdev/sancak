@@ -38,7 +38,7 @@ function instructions() {
 }
 
 export function installLink(backup) {
-  if (installed || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return null;
+  if (window.self !== window.top || installed || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return null;
   return el('button.sk-install', { onclick: () => {
     const p = panel(t('Sancak’ı ekle','Add Sancak'), { cls:'sk-archive', onClose: () => changes.removeEventListener('change', update) });
     const action = el('div.sk-archive__actions');
