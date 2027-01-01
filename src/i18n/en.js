@@ -629,7 +629,7 @@ export default {
   "Gençlik": "Youth",
   "Gençliğinde hangi yola saptın?": "Which road did you take in your youth?",
   "Yetişkinlik": "Adulthood",
-  "Seni kim yaptı?": "What made you?",
+  "Geçimini nasıl sağladın?": "How did you earn your living?",
   "Yola Çıkış": "Setting out",
   "Seni yollara düşüren neydi?": "What sent you onto the roads?",
   "Yüz genişliği": "Face width",

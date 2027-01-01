@@ -42,6 +42,7 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `python tools/soundcheck.py --full --wav` | Add a whole title cycle, all cultures and fallback instruments. Listen to the stereo takes under `test-results/audio/mix/` |
 | `python tools/app_icon.py` | Regenerate the three install icons locally with Chromium |
 | `python tools/pace.py` | Check sight across the former zoom threshold, all four clock speeds, enlistment and edge controls. Pass `--baseline PATH` for an old checkout. |
+| `python tools/creator_grid.py chromium firefox webkit` | Check culture and story rows, titles, bonus alignment and selection at five viewport sizes in both languages. |
 | `python tools/ux_input.py` | Reproduce town click-through and creator selection flicker with touch and keyboard. |
 | `python tools/notices.py` | Exercise tap-through, swipe, expiry, keyboard and contextual replies. Add `--legacy PATH` for an older campaign. |
 | `python tools/gait.py` | Measure planted feet and paused motion on WebGL. |

@@ -56,7 +56,8 @@ jobs:
     env:
       SANCAK_QA_ATLAS: '1'
       PYTHONUNBUFFERED: '1'
-    timeout-minutes: 15
+    # Weekly runs also cover room animations and the full creator browser matrix.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 30 || 15 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -98,6 +99,9 @@ jobs:
           python tools/pace.py
           python tools/readers.py
           python tools/ux_market.py
+      - name: Check story choices across desktop and touch viewports
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python tools/creator_grid.py chromium firefox webkit
       - name: Check scenes with reduced motion
         run: python tools/stages.py --quick --width 1024 --height 768 --lang en --reduced --canvas
       - name: Keep render evidence on failures or manual runs

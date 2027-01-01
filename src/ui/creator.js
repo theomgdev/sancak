@@ -72,8 +72,21 @@ const STAGE_META = {
   origin: { label: 'Doğum', title: 'Nerede doğdun?' },
   childhood: { label: 'Çocukluk', title: 'Çocukluğun nasıl geçti?' },
   youth: { label: 'Gençlik', title: 'Gençliğinde hangi yola saptın?' },
-  adulthood: { label: 'Yetişkinlik', title: 'Seni kim yaptı?' },
+  adulthood: { label: 'Yetişkinlik', title: 'Geçimini nasıl sağladın?' },
   calling: { label: 'Yola Çıkış', title: 'Seni yollara düşüren neydi?' },
+};
+// The same engraved charges as the banner editor. A seal identifies a
+// story by its stable id, independently of culture, language and order.
+const STORY_SEAL = {
+  herder:'stag', smith:'axes', merchant_child:'wheel', noble_child:'tower', street:'key',
+  foundling:'star8', fisher:'fish', farmhand:'tree', stable:'horseshoe', miner:'tamga3',
+  caravan:'wheel', guard:'tower', hunter:'bow', scholar:'lily', gang:'wolf',
+  squire:'sword', sailor:'ship', wrestler:'bear', performer:'star8', pilgrim:'sun',
+  mercenary:'sword', trader:'wheel', scout:'horse', courtier:'tower', smuggler:'crescent',
+  healer:'lily', homeless:'hand', heir:'crown', farmer:'tree', hermit:'star8',
+  outlaw:'wolf', pitfighter:'axes',
+  revenge:'sword', wanderlust:'sun', exile:'ship', ambition:'crown', oath:'knot',
+  lostlove:'rose', prophecy:'crescent', debt:'key', captivity:'eagle',
 };
 export const STAGE_IDS = ['origin', 'childhood', 'youth', 'adulthood', 'calling'];
 
@@ -716,6 +729,10 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       button.setAttribute('aria-pressed', String(button === chosen));
     }
   }
+  function cultureShield(cid, size, cls) {
+    const spec = makeBanner(new RNG(hash(seed, hashStr(cid), 3)), { culture: cid });
+    return shieldCanvas(spec, size, cls);
+  }
   function renderCulture() {
     const grid = el('div.skc-cultures');
     for (const cid of CULTURE_IDS) {
@@ -723,7 +740,7 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       const faceGenes = randomFaceForCreator(hash(seed, 7), cid, st.female);
       let face;
       try { face = canvasCopy(renderPortrait(faceGenes, { age: 27, female: st.female, culture: cid, size: 168, attire: { tier: 1, colors: C.colors } }), 168, 168, 'skc-ccard__face'); } catch (e) { face = el('canvas', { width: 168, height: 168 }); }
-      const sh = shieldCanvas(makeBanner(new RNG(hash(seed, hashStr(cid), 3)), { culture: cid }), 46, 'skc-ccard__shield');
+      const sh = cultureShield(cid, 46, 'skc-ccard__shield');
       const card = el('button.skc-ccard' + (cid === st.culture ? '.on' : ''), {
         style: { '--c0': C.colors[0], '--c1': C.colors[1], '--c2': C.colors[2], '--c3': C.colors[3] },
         'aria-pressed': String(cid === st.culture),
@@ -770,8 +787,22 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
         disabled: reachable ? null : true, onclick: () => { if (st.stage !== i) { st.stage = i; refresh(); } },
       }, el('span.skc-thread__num', {}, ROMAN[i]), el('span.skc-thread__lab', {}, s.label), el('span.skc-thread__pick', {}, picked ? picked.title : '—'));
     }));
-    const opts = el('div.skc-bgopts' + (cur.options.length === 1 ? '.single' : ''), {}, cur.options.map((o, i) => {
-      const on = cur.id === 'origin' || st.picks[cur.id] === o.id;
+    // The closing chronicle keeps the full story. Here the longest entries
+    // fold their warning into the lead so every cost stays in plain sight.
+    const leads = {
+      foundling: language('Tapınak taşlarında büyüdün. Rahipler karnını doyurdu, dilenciler masal anlattı. Aileni hiç tanımadın.',
+        'You grew up on temple steps. Priests fed you, beggars told you stories. You never knew your family.'),
+      homeless: language('İki dilenci yoldaşın var, kesen boş sayılır. Sokakta kimin yalan söylediğini, hangi kapının açık kaldığını öğrendin.',
+        'Two beggars at your side, a near-empty purse. You know who lies and which doors stay open.'),
+      heir: language('Babandan bir servet kaldı. Eşkıyanın gözü kesende, senin elin kılıca hâlâ yabancı.',
+        'You inherited a fortune. Bandits have their eyes on your purse, and your sword still feels strange in your hand.'),
+      hermit: language('Dağda şifalı otlarla ve eski yazmalarla yıllar geçirdin. Öğrendiklerini paylaşmak için döndün.',
+        'You spent years in the mountains with herbs and old manuscripts. You returned to share what you learned.'),
+    };
+    const opts = el('div.skc-bgopts' + (cur.options.length === 1 ? '.single' : ''),
+      { 'data-count': cur.options.length }, cur.options.map((o, i) => {
+      const origin = cur.id === 'origin';
+      const on = origin || st.picks[cur.id] === o.id;
       return el('button.skc-bgcard' + (on ? '.on' : ''), {
         'aria-pressed': String(on),
         'aria-keyshortcuts': cur.options.length > 1 && i < 10 ? String((i + 1) % 10) : null,
@@ -791,8 +822,16 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
           if (st.stage < stages.length - 1) advanceTimer = setTimeout(next, 320);
         },
       },
-        el('div.skc-bgcard__num', {}, cur.options.length > 1 ? String(i + 1) : '❧'),
-        el('h4', {}, o.title), el('p', {}, o.text), bonusChips(o));
+        el('div.skc-bgcard__head', {},
+          origin ? cultureShield(st.culture, 192, 'skc-birthshield') : el('span.skc-seal', { 'aria-hidden':'true' },
+            canvasCopy(renderCharge(STORY_SEAL[o.id] || 'star8', 96))),
+          el('h4', {}, o.title),
+          cur.options.length > 1 ? el('span.skc-bgcard__num', { 'aria-hidden':'true' }, String(i + 1).padStart(2, '0')) : null),
+        el('p.skc-bgcard__story', {},
+          o.id === 'homeless' ? el('strong.skc-hard', {}, language('Zor başlangıç. ', 'Hard start. ')) : null,
+          leads[o.id] || o.text),
+        el('div.skc-bgcard__effects', {}, bonusChips(leads[o.id] ? { ...o, note: null } : o),
+          origin ? el('span.skc-birthnext', {}, language('Çocukluğuna geç', 'Continue to childhood'), ' →') : null));
     }));
     const section = el('div.skc-pane-bg', {}, el('div.skc-bgmain', {}, thread, el('h3.skc-stagetitle', { tabindex: -1 }, cur.title), opts), backgroundTally());
     return section;

@@ -16,7 +16,7 @@
 .skc-grain { position: absolute; inset: 0; pointer-events: none; background: var(--grain); opacity: .55; mix-blend-mode: multiply; }
 
 .skc-frame {
-  position: absolute; inset: 2.2vh 2vw; display: grid; grid-template-columns: var(--rail) 1fr; gap: 0;
+  position: absolute; inset: 2.2vh 2vw; max-width: 2680px; margin-inline: auto; display: grid; grid-template-columns: var(--rail) 1fr; gap: 0;
   box-shadow: 0 0 0 1px #0b0a08, 0 0 0 2px rgba(184,144,62,.34), 0 0 0 7px rgba(20,18,14,.55), 0 0 0 8px rgba(184,144,62,.14), 0 40px 120px rgba(0,0,0,.7);
   transition: transform .6s cubic-bezier(.2,.8,.25,1);
 }
@@ -82,9 +82,20 @@
 .skc-note { font-style: italic; margin: .4rem 0; }
 
 /* ---- I. cultures ---- */
-.skc-cultures { display: grid; grid-template-columns: repeat(7, minmax(128px, 1fr)); gap: 12px; }
-@media (max-width: 1350px) { .skc-cultures { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 761px) and (max-width: 930px) { .skc-cultures { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.skc-cultures { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 12px; }
+.skc-cultures > .skc-ccard { grid-column: span 2; min-width: 0; }
+@media (min-width: 931px) and (max-width: 1350px) {
+  .skc-cultures { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .skc-cultures > :nth-child(5) { grid-column: 2 / span 2; }
+}
+@media (min-width: 761px) and (max-width: 930px) {
+  .skc-cultures { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .skc-cultures > :is(:nth-child(4), :nth-child(6)) { grid-column: 2 / span 2; }
+}
+@media (max-width: 760px) {
+  .skc-cultures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .skc-cultures > :last-child { grid-column: 2 / span 2; }
+}
 .skc-ccard {
   position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 0 .75rem; cursor: pointer; border: 0; color: var(--vellum);
   background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 22%, #15130f), #13110d 70%);
@@ -115,7 +126,7 @@
 .skc-cdetail__origin p { margin: .3rem 0 0; font-style: italic; color: var(--vellum-2); }
 
 /* ---- II. background ---- */
-.skc-pane-bg { display: grid; grid-template-columns: 1fr 280px; gap: 1.6rem; align-items: start; }
+.skc-pane-bg { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.6rem; align-items: start; }
 .skc-thread { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; margin-bottom: 1.2rem; }
 .skc-thread::before { content: ''; position: absolute; left: 10%; right: 10%; top: 17px; height: 1px; background: linear-gradient(90deg, transparent, rgba(184,144,62,.5) 10%, rgba(184,144,62,.5) 90%, transparent); }
 .skc-thread__node { position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; background: none; border: 0; cursor: pointer; color: var(--vellum-dim); padding: 0 .3rem; }
@@ -126,22 +137,124 @@
 .skc-thread__lab { font-family: var(--display); letter-spacing: .05em; font-size: .98rem; }
 .skc-thread__node.on .skc-thread__lab { color: var(--gold-hi); }
 .skc-thread__pick { font-size: .8rem; font-style: italic; color: var(--vellum-faint); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.skc-stagetitle { font-size: 1.45rem; color: var(--vellum); margin: .2rem 0 .8rem; }
-.skc-bgopts { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; animation: skc-choices .22s ease-out; }
-@keyframes skc-choices { from { opacity: .72; transform: translateY(4px); } }
-.skc-bgopts.single { grid-template-columns: minmax(0, 640px); }
-.skc-bgcard {
-  position: relative; text-align: left; border: 0; cursor: pointer; padding: .95rem 1.05rem .8rem 3.1rem; color: var(--vellum);
-  background: var(--grain), linear-gradient(180deg, rgba(42,37,29,.9), rgba(24,21,16,.92));
-  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
-  box-shadow: inset 0 0 0 1px rgba(184,144,62,.2); transition: transform .18s, box-shadow .18s;
+.skc-bgmain { min-width: 0; container: story / inline-size; }
+.skc-stagetitle { font-size: clamp(1.35rem, 1.2rem + .35vw, 1.8rem); color: var(--vellum); margin: .2rem 0 .8rem; }
+.skc-bgopts {
+  --cols: 1;
+  display: grid; grid-template-columns: repeat(calc(2 * var(--cols)), minmax(0, 1fr));
+  gap: clamp(10px, .85cqi, 18px);
+  animation: skc-choices .22s ease-out;
 }
-.skc-bgcard:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(224,189,106,.55); }
-.skc-bgcard.on { box-shadow: inset 0 0 0 1px var(--gold-hi), inset 4px 0 0 var(--oxblood-hi); background: var(--grain), linear-gradient(180deg, rgba(70,40,28,.9), rgba(30,22,16,.94)); }
-.skc-bgcard__num { position: absolute; left: .85rem; top: .85rem; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; font-family: var(--display); color: var(--gold); border: 1px solid rgba(184,144,62,.45); font-size: .85rem; }
-.skc-bgcard.on .skc-bgcard__num { background: var(--oxblood); color: #fff; border-color: var(--gold-hi); }
-.skc-bgcard h4 { font-size: 1.22rem; color: var(--gold-hi); }
-.skc-bgcard p { margin: .35rem 0 0; font-size: .98rem; line-height: 1.4; color: var(--vellum-2); }
+@keyframes skc-choices { from { opacity: .72; transform: translateY(4px); } }
+.skc-bgmain:has(.single) .skc-stagetitle { text-align: center; }
+.skc-bgmain:has([data-count="9"]) > :is(.skc-stagetitle, .skc-bgopts) {
+  max-width: 96rem; margin-inline: auto;
+}
+.skc-bgcard {
+  grid-column: span 2; display: grid; align-content: start;
+  min-width: 0; text-align: left; border: 0; cursor: pointer; color: var(--vellum);
+  padding: clamp(.85rem, 1cqi, 1.35rem);
+  row-gap: .6rem;
+  background: var(--grain), radial-gradient(ellipse at top left, #73572c29, transparent 72%),
+    linear-gradient(165deg, #2a251df5, #191610f7);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  box-shadow: inset 0 0 0 1px #b8903e52, inset 0 2px #ffde940b;
+  transition: box-shadow .18s;
+}
+/* Shared title, story and reward tracks. A long translation only affects
+   that row. The fallback keeps all copy visible on older browsers. */
+@supports (grid-template-rows: subgrid) {
+  .skc-bgcard { grid-row: span 3; grid-template-rows: subgrid; }
+}
+.skc-bgcard__head { display: flex; gap: .68rem; align-items: flex-start; }
+.skc-bgcard__num {
+  font: .92rem/1 var(--display); color: #c2ac7f; letter-spacing: .06em;
+  margin-left: auto; padding-top: .25rem; font-variant-numeric: tabular-nums;
+}
+.skc-seal {
+  flex: none; width: clamp(2.1rem, 2.2cqi, 2.9rem); aspect-ratio: 1;
+  display: grid; place-items: center;
+  border: 1px solid #ad874c83; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 75%, #614a2e, #22190e 82%);
+  box-shadow: inset 0 0 0 2px #20170d, inset 0 0 0 3px #d4b47336, 0 1px 3px #0007;
+}
+.skc-seal canvas { width: 72%; height: auto; filter: drop-shadow(0 1px 1px #140c06); }
+.skc-bgcard h4 {
+  font-size: clamp(1.1rem, .92rem + .45cqi, 1.4rem); line-height: 1.2; letter-spacing: .035em;
+  margin: .28em 0 0; color: var(--gold-hi); overflow-wrap: anywhere; text-wrap: balance;
+}
+.skc-bgcard__story {
+  margin: 0; font-size: clamp(.98rem, .86rem + .22cqi, 1.14rem); line-height: 1.38;
+  color: var(--vellum-2); text-wrap: pretty; overflow-wrap: anywhere;
+}
+.skc-hard { font-weight: 600; color: #f1ad8b; }
+.skc-bgcard__effects {
+  min-width: 0; padding-top: .63rem; border-top: 1px solid #c9a36440;
+}
+.skc-bgcard .skc-chips { margin: 0; gap: .26rem; }
+.skc-bgcard .sk-chip {
+  margin: 0; font-size: clamp(.79rem, .69rem + .18cqi, .92rem); line-height: 1.32;
+  padding: .1rem .4rem; max-width: 100%; overflow-wrap: anywhere;
+}
+.skc-bgcard:hover { box-shadow: inset 0 0 0 1px #e0bd6aaf, inset 0 0 36px #905e241a; }
+.skc-bgcard.on { box-shadow: inset 0 0 0 1px var(--gold-hi), inset 4px 0 0 var(--oxblood-hi); background: var(--grain), linear-gradient(160deg, #49271b, #211711); }
+.skc-bgcard.on .skc-seal { background: var(--oxblood); border-color: var(--gold-hi); }
+.skc-bgcard:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -4px; }
+
+/* Birth is inherited from culture. Repeat its shield and give the one
+   available action a clear destination. */
+.skc-bgopts.single { max-width: 40rem; margin-inline: auto; }
+.single .skc-bgcard { text-align: center; padding: clamp(1rem, 2.5cqi, 3rem); row-gap: 1rem; }
+.single .skc-bgcard__head { flex-direction: column; align-items: center; }
+.skc-birthshield { width: clamp(4rem, 10cqi, 8rem); height: auto; filter: drop-shadow(0 5px 8px #0008); }
+.single .skc-bgcard h4 { font-size: clamp(1.4rem, 2cqi, 1.95rem); }
+.single .skc-bgcard__story { text-wrap: balance; }
+.single .skc-chips { justify-content: center; }
+.skc-birthnext { display: block; margin-top: 1.4rem; color: var(--gold-hi); font-family: var(--display); }
+
+/* Half-column tracks centre short rows without changing reading/tab order.
+   Ten biographies fit in 3+3+2+2, 4+3+3, or two rows of five. */
+@container story (min-width: 480px) {
+  .skc-bgopts:not(.single) { --cols: 2; }
+}
+@container story (480px <= width < 710px) {
+  .skc-bgopts[data-count="9"] > :last-child { grid-column: 2 / span 2; }
+}
+@container story (min-width: 710px) {
+  .skc-bgopts:not(.single) { --cols: 3; }
+}
+@container story (710px <= width < 980px) {
+  .skc-bgopts[data-count="10"] > :is(:nth-child(7), :nth-child(9)) { grid-column: 2 / span 2; }
+}
+@container story (min-width: 980px) {
+  .skc-bgopts:is([data-count="10"],[data-count="12"]) { --cols: 4; }
+}
+@container story (980px <= width < 1200px) {
+  .skc-bgopts[data-count="10"] > :is(:nth-child(5), :nth-child(8)) { grid-column: 2 / span 2; }
+}
+@container story (min-width: 1200px) {
+  .skc-bgopts[data-count="10"] { --cols: 5; }
+}
+@container story (min-width: 1660px) {
+  .skc-bgopts[data-count="12"] { --cols: 6; }
+  /* In the two-row layout let both ranks share the longest story and
+     the deepest stack of bonuses. Allow two lines for a translated title. */
+  @supports (grid-template-rows: subgrid) {
+    .skc-bgopts[data-count="12"] { grid-auto-rows: minmax(5.25rem, auto) 1fr 1.45fr; }
+  }
+}
+/* Keep all twelve paths in view on a full-HD desk. Smaller screens
+   still scroll naturally, without truncating story text or costs. */
+@media (min-width: 1500px) and (max-height: 1160px) {
+  .skc-pane:has(.skc-pane-bg) { padding-block: .8rem; }
+  .skc-thread { margin-bottom: .6rem; }
+  .skc-stagetitle { margin-bottom: .6rem; }
+  .skc-bgcard { padding: .7rem .85rem; row-gap: .42rem; }
+  .skc-bgcard__effects { padding-top: .48rem; }
+  .skc-bgcard .sk-chip { padding: .06rem .32rem; }
+  .skc-bgcard__story { line-height: 1.31; }
+  .skc-seal { width: 2.05rem; }
+}
 .skc-tally { position: sticky; top: 0; padding: 1rem 1.05rem; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(184,144,62,.18); }
 .skc-tally__attr { display: grid; grid-template-columns: 82px 1fr 20px; align-items: center; gap: .5rem; padding: .16rem 0; font-size: .95rem; }
 .skc-tally__attr b, .skc-tally__skill b { text-align: right; color: var(--gold-hi); font-weight: 600; }
@@ -321,7 +434,6 @@
 }
 @media (max-width: 760px) {
   .skc-pane { padding: 1rem 1.15rem; }
-  .skc-bgmain { min-width: 0; }
   .skc-thread__node { padding-inline: .05rem; }
   .skc-thread__lab { max-width: 100%; font-size: clamp(.68rem, 2.92vw, .98rem); letter-spacing: 0; overflow-wrap: anywhere; }
   .skc-head, .skc-foot { padding: .7rem 1rem; gap: .6rem; }
@@ -332,6 +444,12 @@
   html .sk-creator .skc-steps__num { margin-left: 4px; width: 22px; height: 22px; }
   .skc-steps__lab { padding-left: .3rem; }
   .skc-face__left { max-width: 410px; width: 100%; justify-self: center; }
+}
+@media (max-width: 470px) {
+  .skc-footinfo { flex-direction: column; gap: .4rem; text-align: center; font-size: .9rem; }
+  .skc-head h2 { font-size: 1.38rem; }
+  .skc-head__num { font-size: 2rem; }
+  .skc-head p { font-size: .9rem; }
 }
 @media (min-width: 761px) and (max-height: 640px) {
   .skc-frame { grid-template-rows: minmax(0, 1fr); }

@@ -34,7 +34,6 @@
   html .skc-steps li button { grid-template-columns: 30px auto; padding: .3rem .4rem; white-space: nowrap; }
   html .skc-steps__num { width: 22px; height: 22px; margin-left: 2px; font-size: .7rem; }
   html .skc-steps__lab { font-size: .92rem; }
-  html .skc-cultures { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   html .skc-pane-face, html .skc-pane-arms, html .skc-pane-sum, html .skc-pane-bg, html .skc-cdetail, html .skc-cdetail__row, html .skc-fields { grid-template-columns: 1fr; }
   html .skc-sumattrs { grid-template-columns: repeat(3, 1fr); }
   html .skc-sumskills { grid-template-columns: 1fr 1fr; }
