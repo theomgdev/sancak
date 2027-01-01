@@ -18,7 +18,7 @@ import { RNG, hash, clamp, dist } from '../core/rng.js';
 import { TROOPS, troopTree, recruitsFor } from '../data/troops.js';
 import { ITEMS, shopStock, horseStock } from '../data/items.js';
 import { GOODS, GOOD_IDS, FOOD_IDS } from '../data/goods.js';
-import { SKILL_INDEX, SKILL_IDS, xpForLevel, levelForXp, learningLimit, learningRate, characterLevelXp, characterLevelFromXp, sumPerkEffects } from '../data/skills.js';
+import { SKILL_INDEX, SKILL_IDS, SKILL_TO_CHAR_XP, MAX_SKILL, attributePointsAt, xpForLevel, levelForXp, learningLimit, learningRate, characterLevelXp, characterLevelFromXp, sumPerkEffects } from '../data/skills.js';
 import { WANDERERS, fill } from '../data/flavor.js';
 import { makeGenes } from '../gfx/portrait.js';
 import { makeName } from '../data/cultures.js';
@@ -28,7 +28,7 @@ import { foodFactor } from './realism.js';
 import { difficultyOf } from './difficulty.js';
 import { cheerRows } from './tavern.js';
 import { crimeDaily } from './livelihood.js';
-import { enlistedDaily } from './enlist.js';
+import { enlistedDaily, rankOf } from './enlist.js';
 import { liesDaily, missionsDaily, SECRETS, DOUBT_DAYS, LIES } from './intrigue.js';
 import { honorSlot, honorWageFactor, femaleNotableSlot, femaleCompanionMorale, honorOf } from './standing.js';
 
@@ -105,44 +105,41 @@ export function heroExperience(h) {
   return base + (h.xp || 0);
 }
 export function giveSkillXp(g, skill, amount, heroId = g.player.heroId) {
-  const h = g.heroes[heroId]; if (!h || h.alive === false || !h.skillXp || !(amount > 0) || !Number.isFinite(amount)) return;
+  const h = g.heroes[heroId]; if (!h?.skills || h.alive === false || !(amount > 0) || !Number.isFinite(amount)) return;
   const sk = SKILL_INDEX[skill]; if (!sk) return;
-  const attr = h.attrs?.[sk.attr] || 1, focus = h.focus?.[skill] || 0;
-  const rate = learningRate(attr, focus, h.skills[skill]);
   const companion = !h.isPlayer && h.companionOf && g.player.companions.includes(h.id);
+  // A spouse can join from the world roster without the training fields
+  // carried by a tavern recruit. Preserve their existing skills on first use.
+  if (companion || h.isPlayer) {
+    h.skillXp ||= Object.fromEntries(SKILL_IDS.map(id => [id,xpForLevel(h.skills[id] || 0)]));
+    h.focus ||= {};
+  }
+  if (!h.skillXp) return;
+  const old = h.skills[skill] || 0;
+  const attr = h.attrs?.[sk.attr] || 1, focus = h.focus?.[skill] || 0;
+  const rate = learningRate(attr, focus, old);
   if (companion && !h.practiceBase) {
     // Older recruits began at level eight with zero character XP. Retain any
     // XP earned since recruitment and migrate only once, not on each level.
     h.xp = heroExperience(h);
     h.practiceBase = true;
   }
-  h.skillXp[skill] = Math.max(h.skillXp[skill] || 0, xpForLevel(h.skills[skill] || 0)) + amount * rate;
-  const nl = Math.min(levelForXp(h.skillXp[skill]), 300);
-  if (nl > h.skills[skill]) {
-    const old = h.skills[skill]; h.skills[skill] = nl;
-    h.xp = (h.xp || 0) + (nl - old) * 40;
-    if (companion) {
-      const lv = characterLevelFromXp(h.xp);
-      if (lv > h.level) {
-        h.unspentFocus = (h.unspentFocus || 0) + lv - h.level;
-        h.unspentAttr = (h.unspentAttr || 0) + Math.floor(lv/3) - Math.floor(h.level/3);
-        h.level = lv;
-        g.notify(Tt('{p1} seviye atladı. Yeni seviyesi {p2}.', {p1:h.name, p2:lv}), 'good', {type:'hero',id:h.id});
-      }
-      recomputePower(g,h);
+  h.skillXp[skill] = Math.min(xpForLevel(MAX_SKILL), Math.max(h.skillXp[skill] || 0, xpForLevel(old)) + amount * rate);
+  const nl = levelForXp(h.skillXp[skill]);
+  if (nl <= old) return;
+  h.skills[skill] = nl;
+  h.xp = (h.xp || 0) + (nl - old) * SKILL_TO_CHAR_XP;
+  if (companion || h.isPlayer) {
+    if (h.isPlayer && Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(Tt('{p1} becerin {p2} oldu. Yeni bir yetenek seçebilirsin.', { p1: sk.name, p2: nl }), 'good', { type: 'character' });
+    const lv = characterLevelFromXp(h.xp), prev = h.level || 1;
+    if (lv > prev) {
+      h.unspentFocus = (h.unspentFocus || 0) + lv - prev;
+      h.unspentAttr = (h.unspentAttr || 0) + attributePointsAt(lv) - attributePointsAt(prev);
+      h.level = lv;
+      if (companion) g.notify(Tt('{p1} seviye atladı. Yeni seviyesi {p2}.', {p1:h.name, p2:lv}), 'good', {type:'hero',id:h.id});
+      else g.notify(Tt('Seviye atladın: {p1}. Odak puanı kazandın.', { p1: lv }), 'good', { type: 'character' }, true);
     }
-    if (h.isPlayer) {
-      if (Math.floor(nl / 25) > Math.floor(old / 25)) g.notify(Tt('{p1} becerin {p2} oldu. Yeni bir yetenek seçebilirsin.', { p1: sk.name, p2: nl }), 'good', { type: 'character' });
-      const lv = characterLevelFromXp(h.xp);
-      if (lv > h.level) {
-        const prev = h.level;
-        const gained = lv - prev;
-        h.level = lv;
-        h.unspentFocus += gained;
-        for (let l = prev + 1; l <= lv; l++) if (l % 3 === 0) h.unspentAttr++;
-        g.notify(Tt('Seviye atladın: {p1}. Odak puanı kazandın.', { p1: lv }), 'good', { type: 'character' }, true);
-      }
-    }
+    recomputePower(g,h);
   }
 }
 export function perkEffects(g, heroId = g?.player?.heroId) {
@@ -152,9 +149,11 @@ export function perkEffects(g, heroId = g?.player?.heroId) {
 
 // Count only participating companions. Capture the roster before wounds
 // are applied. A huge allied army cannot multiply this indefinitely.
-export function battlePractice(g, effort) {
+export function battlePractice(g, effort, includePlayer = false) {
   if (!(effort > 0)) return;
-  for (const id of new Set(g.player.companions)) {
+  const line = new Set(g.player.companions);
+  if (includePlayer) line.add(g.player.heroId);
+  for (const id of line) {
     const h = g.heroes[id];
     if (!present(g,h) || h.hp <= 20 || !h.skills) continue;
     const skills = ['oneHanded','twoHanded','polearm','bow','crossbow','throwing'];
@@ -435,7 +434,7 @@ export function wageBreakdown(g) {
   if (gar) rows.push(['Garnizonlar', -Math.round(gar * Math.max(0.5, 1 + (ef.garrisonWage || 0)))]);
   return rows;
 }
-export function incomeBreakdown(g, sim) {
+export function incomeBreakdown(g, sim, settledHoldings) {
   const rows = [];
   let tax = 0; for (const sid of playerClan(g).fiefs) { const s = g.settlements[sid]; if (!s) continue; if (s.kind === 'town' || s.kind === 'castle') tax += taxIncome(g, s).total; else tax += s.hearth * 0.05; }
   if (tax) rows.push(['Vergiler', Math.round(tax)]);
@@ -443,8 +442,10 @@ export function incomeBreakdown(g, sim) {
   if (wn) rows.push([Tt('Atölyeler ({p1})', { p1: wn }), Math.round(ws), true]);
   const cv = Object.values(g.parties).filter(p => p.kind === 'caravan' && p.owner === 'player').length;
   if (cv || g.player.cvLog?.length) { let s7 = 0; for (const e of g.player.cvLog || []) if (e.day > g.day - 7) s7 += e.n; rows.push([Tt('Kervanlar ({p1}, haftalık ort.)', { p1: cv }), Math.round(s7 / 7), true]); }
-  if (holdings(g).length) rows.push([Tt('Çiftlik, kovan, değirmen ({p1})', { p1: holdings(g).length }), holdingsIncome(g)]);
-  if (g.player.mercenaryOf) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
+  if (holdings(g).length) rows.push([Tt('Çiftlik, kovan, değirmen ({p1})', { p1: holdings(g).length }), settledHoldings ?? holdingsIncome(g)]);
+  if (g.player.mercenaryOf && (!g.player.mercUntil || g.day <= g.player.mercUntil)) rows.push(['Paralı askerlik', g.player.mercWage || Math.round(playerClan(g).renown * 0.06 + troopCount(playerParty(g)) * 0.8)]);
+  // Paid by enlistedDaily at the rank held before that day's promotion.
+  if (g.player.enlisted) rows.push([locale().startsWith('en') ? 'Service pay' : 'Er ücreti', rankOf(g).wage, true]);
   return rows;
 }
 export function moraleBreakdown(g, sim) {
@@ -452,8 +453,10 @@ export function moraleBreakdown(g, sim) {
   const ef = perkEffects(g);
   const rows = [['Taban', 50]];
   const kinds = FOOD_IDS.filter(f => (inv[f] || 0) > 0).length;
-  rows.push(['Yiyecek çeşidi', kinds ? kinds * 2 - 2 : -10]);
-  if (p.starving) rows.push(['Açlık', -30]);
+  if (!g.player.enlisted) {
+    rows.push(['Yiyecek çeşidi', kinds ? kinds * 2 - 2 : -10]);
+    if (p.starving) rows.push(['Açlık', -30]);
+  }
   if (g.player.unpaid) rows.push(['Ödenmeyen ücret', -20]);
   const lim = partyLimit(g, sim).total, n = troopCount(p);
   if (n > lim) rows.push(['Kalabalık', -Math.ceil((n - lim) / 2)]);
@@ -473,7 +476,9 @@ export function moraleBreakdown(g, sim) {
 }
 export function playerDaily(g, sim) {
   crimeDaily(g);
-  for (const { h, v } of holdingsDaily(g, new RNG(hash(g.day, 9091)))) g.notify(Tt('{p1} yağmalandı; oradaki {p2} yandı. Köye uğrayıp onartabilirsin.', { p1: v.name, p2: HOLDINGS[h.kind].name.toLowerCase() }), 'war', { type: 'settlement', id: v.id });
+  // Village growth affects the next estimate, never today's settled yield.
+  const estate = holdingsDaily(g, new RNG(hash(g.day, 9091)));
+  for (const { h, v } of estate.burnt) g.notify(Tt('{p1} yağmalandı; oradaki {p2} yandı. Köye uğrayıp onartabilirsin.', { p1: v.name, p2: HOLDINGS[h.kind].name.toLowerCase() }), 'war', { type: 'settlement', id: v.id });
   for (const e of liesDaily(g)) {
     if (e.type === 'doubt') g.notify(Tt('{p1} anlattıklarını sorgulamaya başladı. {p2} gün içinde yüzüne çıkıp bir cevap vermezsen yalanın ortaya çıkacak.', { p1: e.lord.name, p2: DOUBT_DAYS }), 'war', { type: 'hero', id: e.lord.id });
     else { g.notify(Tt('{p1} yalanını ortaya çıkardı. Adın lekelendi (ün {p2}).', { p1: e.lord.name, p2: e.renown }), 'war', { type: 'hero', id: e.lord.id }, true); addTrait(g, 'honor', -4); g.chronicle(Tt('{p1} hakkındaki bir yalan, {p2} sarayında ortaya çıktı.', { p1: playerHero(g).name, p2: e.lord.name })); }
@@ -483,11 +488,16 @@ export function playerDaily(g, sim) {
     else if (m.caught) g.notify(Tt('{p1} {p2} sarayında yakayı ele verdi; yaralı ve eli boş döndü. Bey bunu sana yazdı.', { p1: m.c.name, p2: m.lord.name }), 'war', { type: 'hero', id: m.lord.id });
     else g.notify(Tt('{p1} döndü ve bir sır getirdi: {p2}\'in {p3}. Bunu beyle konuşurken kullanabilir ya da hükümdarına anlatabilirsin.', { p1: m.c.name, p2: m.lord.name, p3: SECRETS[m.kind].name }), 'good', { type: 'hero', id: m.lord.id });
   }
-  { const r = enlistedDaily(g); if (r?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: r.promoted }), 'good', null, true); }
   const pl = g.player, p = playerParty(g), h = playerHero(g);
   if (!p || !h) return;
   const ef = perkEffects(g);
-  // mercenary contract expiry
+  // The last day of a mercenary contract is still a day's work. Settle
+  // before ending the contract, just like the last day at a service rank.
+  const goldBefore = pl.gold;
+  const promotion = enlistedDaily(g);
+  const servicePay = pl.gold - goldBefore;
+  if (promotion?.promoted) g.notify(Tt('Rütben yükseldi: {p1}. Ücretin arttı.', { p1: promotion.promoted }), 'good', null, true);
+  const income = incomeBreakdown(g, sim, estate.income).filter(r => !r[2]).reduce((a, r) => a + r[1], 0); // flagged rows are paid separately
   if (pl.mercenaryOf && pl.mercUntil && g.day >= pl.mercUntil) {
     const c = playerClan(g), mk = g.kingdoms[pl.mercenaryOf];
     if (mk) mk.clans = mk.clans.filter(x => x !== c.id);
@@ -498,8 +508,6 @@ export function playerDaily(g, sim) {
   }
   pl.stats.days++;
   const wages = -wageBreakdown(g).reduce((a, r) => a + r[1], 0);
-  const income = incomeBreakdown(g, sim).filter(r => !r[2]).reduce((a, r) => a + r[1], 0); // flagged rows are paid by the sim as they happen
-  const goldBefore = pl.gold;
   pl.gold += income;
   const goldAfterIncome = pl.gold;
   if (pl.gold >= wages) { pl.gold -= wages; pl.unpaid = false; }
@@ -508,7 +516,8 @@ export function playerDaily(g, sim) {
   // purchases) goes into the ledger too, so the bars always add up to the change in the gold line.
   const prev = pl.ledger.length ? pl.ledger[pl.ledger.length - 1].gold : goldBefore;
   const other = Math.round(goldBefore - prev), paid = Math.round(goldAfterIncome - pl.gold);
-  pl.ledger.push({ day: g.day, income: Math.round(income + Math.max(0, other)), wages: paid + Math.max(0, -other), gold: pl.gold, fixedIn: Math.round(income), other, wagesDue: wages }); if (pl.ledger.length > 60) pl.ledger.shift();
+  const fixedIn = Math.round(income + servicePay);
+  pl.ledger.push({ day: g.day, income: fixedIn + Math.max(0, other), wages: paid + Math.max(0, -other), gold: pl.gold, fixedIn, other, wagesDue: wages }); if (pl.ledger.length > 60) pl.ledger.shift();
   // morale toward target
   const mt = moraleBreakdown(g, sim).total;
   p.morale += Math.sign(mt - p.morale) * Math.min(Math.abs(mt - p.morale), 6);
@@ -544,8 +553,8 @@ export function playerDaily(g, sim) {
   // food warnings
   const food = FOOD_IDS.reduce((a, f) => a + (pl.inventory.goods[f] || 0), 0);
   const daysRemaining = foodDays(g);
-  if (daysRemaining < 2 && food > 0) g.notify(Tt('Erzak azalıyor: yaklaşık {p1} günlük yiyecek kaldı.', { p1: Math.floor(daysRemaining) }), 'war');
-  if (food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
+  if (!pl.enlisted && daysRemaining < 2 && food > 0) g.notify(Tt('Erzak azalıyor: yaklaşık {p1} günlük yiyecek kaldı.', { p1: Math.floor(daysRemaining) }), 'war');
+  if (!pl.enlisted && food <= 0) g.notify('Bölüğün açlık çekiyor! Bir pazardan yiyecek al.', 'war');
   // quests expiring
   for (const q of pl.quests) if (q.status === 'active' && g.day > q.deadline) { q.status = 'failed'; if (pl.escort === q.id) pl.escort = null; g.notify(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war'); const n = findNotable(g, q.giver); if (n) changeRelation(g, n, -8); }
 }
@@ -600,6 +609,7 @@ export function heirsOf(g, dead = playerHero(g)) {
 export function succeed(g, sim, heir) {
   const dead = playerHero(g), c = playerClan(g), p = playerParty(g);
   if (!heir || !c || !p || dead?.alive || !heirsOf(g, dead).some(x => x.h === heir)) return false;
+  const inheritedXp = Math.max(characterLevelXp(heir.level || 1), heroExperience(heir));
   delete g.player.successor;
   delete heir.education;
   // the heir steps out of whatever role they held
@@ -620,11 +630,11 @@ export function succeed(g, sim, heir) {
   heir.companionOf = null; heir.party = p.id;
   // make them a full player character: everything they know becomes trainable
   heir.isPlayer = true; if (dead) dead.isPlayer = false;
-  heir.skills = Object.fromEntries(SKILL_IDS.map(s => [s, Math.max(5, Math.min(250, Math.round(heir.skills?.[s] || 5)))]));
-  heir.skillXp = Object.fromEntries(SKILL_IDS.map(s => [s, xpForLevel(heir.skills[s])]));
+  heir.skills = Object.fromEntries(SKILL_IDS.map(s => [s, clamp(Math.round(heir.skills?.[s] || 5), 5, MAX_SKILL)]));
+  heir.skillXp = Object.fromEntries(SKILL_IDS.map(s => [s, Math.max(heir.skillXp?.[s] || 0, xpForLevel(heir.skills[s]))]));
   heir.focus ||= Object.fromEntries(SKILL_IDS.map(s => [s, 0]));
   heir.attrs = Object.fromEntries(['might', 'aim', 'grit', 'cunning', 'heart', 'mind'].map(a => [a, clamp(Math.round(heir.attrs?.[a] || 2), 1, 10)]));
-  heir.xp ||= 0; heir.level = Math.max(1, characterLevelFromXp(heir.xp) || heir.level || 1);
+  heir.xp = inheritedXp; heir.level = characterLevelFromXp(inheritedXp);
   heir.unspentAttr = (heir.unspentAttr || 0) + 1; heir.unspentFocus = (heir.unspentFocus || 0) + 3;
   heir.perks ||= []; heir.equip ||= {}; heir.hp = Math.max(heir.hp || 0, 60);
   heir.traits = { honor: 0, mercy: 0, valor: 0, generosity: 0, calculating: 0, ...(heir.traits || {}) };

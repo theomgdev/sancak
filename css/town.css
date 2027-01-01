@@ -1,4 +1,12 @@
 /* Sancak — settlement screen, encounters, quests, tournament, talk. */
+.sk-cal td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 540px) {
+  .sk-cal, .sk-cal tbody { display:block; }
+  .sk-cal tr { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:.45rem 0; border-bottom:1px solid rgba(184,144,62,.25); }
+  .sk-cal td { border:0; padding:.12rem .16rem; }
+  .sk-cal td:nth-child(2) { text-align:right; }
+  .sk-cal td:nth-child(3) { grid-column:1/-1; }
+}
 .sk-town { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: auto 1fr; background: #0d0b09; animation: skt-in .35s ease-out both; }
 .sk-town.closing { animation: skt-out .22s ease-in both; }
 @keyframes skt-in { from { opacity: 0; transform: scale(1.015); } }

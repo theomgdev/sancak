@@ -1,6 +1,6 @@
 // Kingdom council (Divan): laws with real effects, proposals by clans, influence-weighted votes,
 // the ruler's right to overrule. The player votes as a vassal and decides as a ruler.
-import { t as Tt, tx as TXc } from '../i18n/index.js';
+import { t as Tt, tx as TXc, locale } from '../i18n/index.js';
 import { clamp, hashStr, dist } from '../core/rng.js';
 
 // Each law: who tends to like it (ruler / lords / commons, -1..1) and what it changes.
@@ -23,6 +23,33 @@ const CONFLICTS = [['feudal', 'absolute'], ['council', 'absolute'], ['marketFree
 export const conflictsWith = id => CONFLICTS.flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
 
 export const PROPOSE_COST = 100;
+// Peace instruments record the last protected day, including older saves
+// and pacts signed until (exclusive) the day after it.
+export function truceDays(g, k, o) {
+  if (!k || !o || k === o) return 0;
+  const until = Math.max(k.truces?.[o.id] || 0, o.truces?.[k.id] || 0);
+  return until > 0 ? Math.max(0, until + 1 - g.day) : 0;
+}
+export function activeTruces(g, k) {
+  return Object.values(g.kingdoms).filter(o => o.alive).map(o => [o, truceDays(g, k, o)]).filter(([, days]) => days);
+}
+
+// Autonomous rulers avoid a third front, including piling onto a weakened
+// neighbour. An explicit player campaign or a defensive oath is a choice.
+export function canCampaign(g, k, o) {
+  return k !== o && o.alive && k.wars.length < 2 && o.wars.length < 2 &&
+    !k.wars.includes(o.id) && !truceDays(g, k, o);
+}
+
+function validTreatyVote(g, k, d) {
+  if (d.type !== 'war' && d.type !== 'peace') return true;
+  const o = g.kingdoms[d.target];
+  if (!k.alive || !o?.alive || o === k) return false;
+  if (d.type === 'peace') return k.wars.includes(o.id);
+  return d.proposer === g.player?.clan
+    ? !k.wars.includes(o.id) && !truceDays(g, k, o)
+    : canCampaign(g, k, o);
+}
 export const OVERRULE_BASE = 150;
 export const VOTE_LEVELS = [{ id: 0, name: 'Sözlü destek', cost: 0, w: 1 }, { id: 1, name: 'Güçlü destek', cost: 30, w: 2.5 }, { id: 2, name: 'Tüm ağırlığımla', cost: 80, w: 5 }];
 
@@ -65,9 +92,9 @@ export function describeDecision(g, d) {
 
 // ---- proposing -------------------------------------------------------------------------------
 export function propose(g, sim, k, clan, d, { free = false } = {}) {
-  if (k.pending) return null;
+  if (k.pending || !validTreatyVote(g, k, { ...d, proposer: clan.id })) return null;
   if (!free) { if ((clan.influence || 0) < PROPOSE_COST) return null; clan.influence -= PROPOSE_COST; }
-  const dec = { ...d, id: `d${g.day}_${(k.decisionSeq = (k.decisionSeq || 0) + 1)}`, proposer: clan.id, day: g.day, until: g.day + 2, votes: {} };
+  const dec = { ...d, id: `d${g.day}_${(k.decisionSeq = (k.decisionSeq || 0) + 1)}`, proposer: clan.id, day: g.day, until: g.day + 2, votes: {}, cost: free ? 0 : PROPOSE_COST };
   k.pending = dec;
   // AI clans make up their minds at once
   for (const cid of k.clans) {
@@ -75,7 +102,7 @@ export function propose(g, sim, k, clan, d, { free = false } = {}) {
     const st = stance(g, sim, k, c, dec);
     const spend = Math.abs(st) > 55 && (c.influence || 0) > 120 ? 1 : 0;
     if (spend) c.influence -= VOTE_LEVELS[1].cost;
-    dec.votes[cid] = { yes: st >= 0, w: (Math.abs(st) < 8 ? 0.5 : 1) * VOTE_LEVELS[spend].w * (1 + Math.log10(1 + (c.tier || 1))), stance: Math.round(st) };
+    dec.votes[cid] = { yes: st >= 0, w: (Math.abs(st) < 8 ? 0.5 : 1) * VOTE_LEVELS[spend].w * (1 + Math.log10(1 + (c.tier || 1))), stance: Math.round(st), spent: VOTE_LEVELS[spend].cost };
   }
   const youIn = g.player && k.clans.includes(g.player.clan);
   if (youIn) g.notify(Tt('Divan toplandı: {p1} Oyunu iki gün içinde ver.', { p1: describeDecision(g, dec) }), 'info', { type: 'council', id: k.id });
@@ -83,6 +110,7 @@ export function propose(g, sim, k, clan, d, { free = false } = {}) {
 }
 export function playerVote(g, k, yes, level = 0) {
   const d = k.pending; if (!d) return false;
+  if (!validTreatyVote(g, k, d)) return false;
   const c = g.clans[g.player.clan]; const L = VOTE_LEVELS[level];
   if (!c || c.kingdom !== k.id || !k.clans.includes(c.id) || g.player.mercenaryOf ||
       g.day >= d.until || !L || typeof yes !== 'boolean') return false;
@@ -98,6 +126,21 @@ export function overruleCost(g, k) { return Math.round(OVERRULE_BASE * (1 + lawM
 // Resolve a decision. overrule: null (none) | true (force yes) | false (force no).
 export function resolve(g, sim, k, overrule = null) {
   const d = k.pending; if (!d) return null;
+  // Two days can change the map. Never ratify a war after a truce was
+  // signed, charge an override, or penalise the clans for a lapsed vote.
+  if (!validTreatyVote(g, k, d)) {
+    const refund = (id, amount) => {
+      const c = g.clans[id];
+      if (c && amount > 0) c.influence = (c.influence || 0) + amount;
+    };
+    refund(d.proposer, d.cost);
+    for (const [cid, v] of Object.entries(d.votes)) refund(cid, v.spent);
+    k.pending = null;
+    if (k.clans.includes(g.player?.clan)) g.notify(locale().startsWith('en')
+      ? 'The diplomatic situation changed. The council withdrew its motion and returned pledged influence.'
+      : 'Şartlar değişti. Divan öneriyi geri çekti ve harcanan nüfuzu iade etti.', 'info', { type: 'council', id: k.id });
+    return { passes: false, expired: true };
+  }
   const t = tally(d);
   let passes = t.passes;
   const ruler = g.clans[k.ruler];
@@ -149,7 +192,7 @@ export function proposalOptions(g, sim, k) {
   const have = lawsOf(k);
   for (const id of LAW_IDS) out.push(have.includes(id) ? { type: 'repeal', law: id } : { type: 'enact', law: id });
   for (const oid of k.wars) out.push({ type: 'peace', target: oid });
-  for (const o of Object.values(g.kingdoms)) if (o.alive && o.id !== k.id && !k.wars.includes(o.id) && (k.truces?.[o.id] || -1) < g.day && dist(o.x, o.y, k.x, k.y) < 2200) out.push({ type: 'war', target: o.id });
+  for (const o of Object.values(g.kingdoms)) if (o.alive && o !== k && !k.wars.includes(o.id) && !truceDays(g,k,o) && dist(o.x, o.y, k.x, k.y) < 2200) out.push({ type: 'war', target: o.id });
   return out;
 }
 
@@ -164,6 +207,7 @@ export function councilDay(g, sim, k) {
   const ri = lawMod(g, k, 'rulerInfluence'), ci = lawMod(g, k, 'clanInfluence');
   for (const cid of k.clans) { const c = g.clans[cid]; if (!c) continue; c.influence = (c.influence || 0) + (cid === k.ruler ? ri : ci * Math.min(3, (c.fiefs || []).length)); }
   if (k.pending) {
+    if (!validTreatyVote(g, k, k.pending)) { resolve(g, sim, k); return; }
     if (g.day >= k.pending.until) {
       const playerRuler = k.ruler === g.player?.clan;
       if (playerRuler && !k.pending.awaitingRuler) { k.pending.awaitingRuler = true; g.notify(Tt('Divan oyunu verdi: {p1} Son söz senin.', { p1: describeDecision(g, k.pending) }), 'info', { type: 'council', id: k.id }); }
@@ -171,11 +215,13 @@ export function councilDay(g, sim, k) {
     }
     return;
   }
-  if (!sim.rng.chance(0.07)) return;
+  if (!sim.rng.chance(0.035)) return;
   const cands = k.clans.map(id => g.clans[id]).filter(c => c && c.id !== g.player?.clan && (c.influence || 0) >= PROPOSE_COST + 20);
   if (!cands.length) return;
   const c = sim.rng.pick(cands);
-  const opts = proposalOptions(g, sim, k).map(d => [d, stance(g, sim, k, c, { ...d, proposer: c.id })]).filter(([, s]) => s > 35);
+  const opts = proposalOptions(g, sim, k)
+    .filter(d => d.type !== 'war' || canCampaign(g, k, g.kingdoms[d.target]))
+    .map(d => [d, stance(g, sim, k, c, { ...d, proposer: c.id })]).filter(([, s]) => s > 35);
   if (!opts.length) return;
   opts.sort((a, b) => b[1] - a[1]);
   const pick = opts[Math.min(opts.length - 1, Math.floor(sim.rng.next() * Math.min(3, opts.length)))][0];

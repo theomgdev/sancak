@@ -65,9 +65,11 @@ function mkCanvas(w, h) {
 }
 
 // Sky & light by time of day
-function lightFor(h, weather) {
-  const night = nightLevel(h);
-  const dusk = (h >= 5 && h < 8) || (h >= 17 && h < 21) ? 1 - Math.min(Math.abs(h - (h < 12 ? 6.2 : 19)) / 1.8, 1) : 0;
+import { solarHour } from '../sim/calendar.js';
+function lightFor(hour, weather, daylight) {
+  const night = nightLevel(hour, daylight);
+  const h = solarHour(hour, daylight);
+  const dusk = (h >= 5 && h < 8) || (h >= 17 && h < 21) ? 1 - Math.min(Math.abs(h - (daylight ? (h < 12 ? 6 : 18) : h < 12 ? 6.2 : 19)) / 1.8, 1) : 0;
   let top = [96, 128, 150], hor = [214, 214, 196];
   if (dusk > 0) { top = mixRgb(top, [58, 66, 102], dusk); hor = mixRgb(hor, [232, 162, 98], dusk); }
   if (night > 0) { top = mixRgb(top, [8, 12, 26], night); hor = mixRgb(hor, [38, 46, 72], night); }
@@ -623,7 +625,7 @@ export function openBattleScene(container, setup, opts = {}) {
   const farKey = other(nearKey);
   const leftKey = playerKey || 'attacker';
   const seed = battle.seed;
-  const light = lightFor(battle.timeOfDay, battle.weather);
+  const light = lightFor(battle.timeOfDay, battle.weather, battle.daylight);
 
   // ---------------- DOM
   const root = document.createElement('div');
@@ -969,7 +971,7 @@ export function openBattleScene(container, setup, opts = {}) {
     };
     disp[k] = { fit: S.troops.reduce((a, s) => a + s.fit, 0), wounded: S.troops.reduce((a, s) => a + s.wounded0, 0), morale: S.morale, str: 1 };
   }
-  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay)} · ${(battle.weather && battle.weather !== 'clear' ? TXb(WEATHER[battle.weather]?.name || '') : Tt('Hava açık'))}`;
+  const condText = `${terrainName(battle.terrain)} · ${timeName(battle.timeOfDay, battle.daylight)} · ${(battle.weather && battle.weather !== 'clear' ? TXb(WEATHER[battle.weather]?.name || '') : Tt('Hava açık'))}`;
   elCond.textContent = condText.charAt(0).toLocaleUpperCase(Tloc()) + condText.slice(1);
   { const fx = terrainEffects(battle.terrain, battle.weather); if (fx.length) elCond.title = fx.join('\n'); }
   function refreshTop() {

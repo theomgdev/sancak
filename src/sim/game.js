@@ -47,14 +47,22 @@ export class Game {
   get season() { return SEASONS[seasonOf(calendarDay(this))]; }
   get year() { return dateParts(calendarDay(this)).year; }
   get dayOfSeason() { return dateParts(calendarDay(this)).dos; }
-  // Weather is a pure function of place and day, so the map, the sim and the battles agree.
+  // Daily fronts travel across the world. Fog follows the local light
+  // cycle, while rain stays consistent with the farms' midnight observation.
   weatherAt(x, y) {
-    const r = (Math.sin(this.day * 0.24 + x * 0.003) + Math.sin(this.day * 0.69 + 2 + y * 0.002)) * 0.5;
+    const sun = this.daylight;
+    const [spring,summer,,winter] = sun.weights;
+    const phase = (this.seed % 4096) * .01;
+    const r = (Math.sin(this.day * .21 + x * .003 + phase) + Math.sin(this.day * .53 + 2 + y * .002 - phase)) * .5;
     const b = this.world?.biome ? this.world.biome(x, y) : 'grass';
-    if (this.season === 'winter' && (b === 'snow' || b === 'taiga' || b === 'mountain' || r > 0.3)) return r > 0.55 ? 'snow' : 'cloudy';
-    if (b === 'desert') return 'clear';
-    if (r > 0.75) return 'storm'; if (r > 0.5) return 'rain'; if (r > 0.3) return 'cloudy';
-    if (r < -0.85 && (this.hour < 9 || this.hour > 19)) return 'fog';
+    const upland = b === 'snow' || b === 'taiga' || b === 'mountain';
+    const arid = b === 'desert' || b === 'oasis';
+    const wet = r + .055*spring - .085*summer - (arid ? .34 : 0);
+    if (wet > .50 && !arid && winter > (upland ? .24 : .64)) return 'snow';
+    if (wet > .79) return 'storm';
+    if (wet > .50) return 'rain';
+    if (wet > .30 - (upland ? .14*winter : 0)) return 'cloudy';
+    if (b !== 'desert' && r < -.85 && (this.hour < sun.rise + 1.5 || this.hour >= sun.set - .5)) return 'fog';
     return 'clear';
   }
   get daylight() { return daylightAt(calendarDay(this)); }

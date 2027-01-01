@@ -27,6 +27,14 @@ function competitors(g) {
   });
 }
 
+// Ages and the circuit count March-to-February years. Ordinary town events
+// still follow the uninterrupted 21-day clock, even after a calendar upgrade.
+function opening(g,year,season,town) {
+  const first=year*DAYS_PER_YEAR+SEASON_START[season]-(g.calendarOffset || 0);
+  const phase=town.tournamentDay || 0;
+  return Math.ceil((first+phase)/PERIOD_DAYS)*PERIOD_DAYS-phase;
+}
+
 function itinerary(g,year) {
   const pp = g.parties[g.player.partyId];
   const dist = s => Math.hypot(s.x-pp.x,s.y-pp.y);
@@ -38,10 +46,27 @@ function itinerary(g,year) {
   const pool = rng.shuffle(towns);
   return Array.from({length:4},(_,i)=>{
     const s=pool[i%pool.length];
-    const first=year*DAYS_PER_YEAR+SEASON_START[i]-(g.calendarOffset || 0);
-    const phase=(s.tournamentDay || 0);
-    const start=Math.ceil((first+phase)/PERIOD_DAYS)*PERIOD_DAYS-phase;
+    const start=opening(g,year,i,s);
     return {town:s.id,start,end:start+4,final:i===3};
+  });
+}
+
+// An 84-day save carries its actual opponents, venues, played results and
+// active registration window. Only move the future legs. A route already
+// generated after migration can have synthetic past dates before cutover;
+// those are civil dates and must not be expanded a second time.
+function upgradeRoute(g,c) {
+  if (c.yearDays || !Number.isInteger(g.calendarCutover)) return;
+  c.yearDays=DAYS_PER_YEAR;
+  const oldRoute=c.stops.length===4 &&
+    c.stops.every((s,i)=>Math.floor(s.start/PERIOD_DAYS)===c.year*4+i);
+  if (!oldRoute) return;
+  c.stops.forEach((stop,i)=>{
+    if (stop.end<=g.calendarCutover) stop.legacy=true;
+    const town=g.settlements[stop.town];
+    if (!town || stop.start<=g.calendarCutover || stop.champ || stop.announced) return;
+    stop.start=Math.max(stop.start,opening(g,c.year,i,town));
+    stop.end=stop.start+4;
   });
 }
 
@@ -150,6 +175,7 @@ export function circuit(g) {
   let c = g.player.circuit;
   const year = yearOf(g);
   if (c) {
+    upgradeRoute(g,c);
     // Old saves may have an overlapping qualifier. Resolve it first.
     const [,,autumn,final]=c.stops;
     if (final && autumn && autumn.end>final.start) autumn.end=final.start;
@@ -157,7 +183,7 @@ export function circuit(g) {
   }
   if (!c || c.year !== year || !c.stops.length) {
     const stops = itinerary(g,year);
-    c = g.player.circuit = {year,stops,rivals:c?.rivals || competitors(g),
+    c = g.player.circuit = {year,yearDays:DAYS_PER_YEAR,stops,rivals:c?.rivals || competitors(g),
       fans:c?.year===year ? c.fans : Math.floor((c?.fans || 0)*.8),titles:c?.titles || 0,
       last:c?.year===year ? c.last : (c?.stops[3]?.champ || null)};
     missed(g,c);

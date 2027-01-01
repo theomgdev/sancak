@@ -18,6 +18,7 @@ export function dateParts(day) {
   return { season, year:START_YEAR+Math.floor(d/DAYS_PER_YEAR)+(month>=10?1:0),
     dos:n-SEASON_START[season]+1, month, dom:n-MONTH_START[month]+1 };
 }
+export function monthName(month,en=false) { return (en ? MONTH_EN : MONTH_TR)[month]; }
 export function civilDate(d,en=false) {
   const {year,month,dom}=dateParts(d);
   return en ? `${dom} ${MONTH_EN[month]} ${year}` : `${dom} ${MONTH_TR[month]} ${year}`;
@@ -48,6 +49,19 @@ export function migrateCalendar(g) {
     if (h.pregnantUntil>=g.day) h.shortTerm=true;
   }
   for (const k of Object.values(g.kingdoms)) if (Number.isFinite(k.founded)) k.founded=convert(k.founded);
+}
+
+// Some painters and soundscapes use a fixed 06–18 art clock. Anchor
+// it to real sunrise, solar noon and sunset without changing elapsed time.
+export function solarHour(hour, daylight) {
+  // Avoid adding 24 to an already valid fraction. The rounding can put
+  // an exact sunrise back on the night side of the horizon.
+  const h = !Number.isFinite(hour) ? 12 : hour >= 0 && hour < 24 ? hour : mod(hour,24);
+  const {rise, set} = daylight || {};
+  if (!(rise > 0 && set > rise && set < 24)) return h;
+  if (h < rise) return 6 * h / rise;
+  if (h < set) return 6 + 12 * (h - rise) / (set - rise);
+  return 18 + 6 * (h - set) / (24 - set);
 }
 
 // One immutable light profile per day, shared across renderers and campaigns.

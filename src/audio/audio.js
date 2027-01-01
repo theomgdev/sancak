@@ -5,6 +5,7 @@
 // Imports and no-ops cleanly in Node (no AudioContext): every entry point checks at call time.
 import { RNG, hashStr, clamp } from '../core/rng.js';
 
+import { solarHour } from '../sim/calendar.js';
 import { CoverAmbience, coverId } from './coverAmbience.js';
 import { titleBar } from './titleScore.js';
 
@@ -1225,7 +1226,7 @@ class Ambience {
   params() {
     const k = this.kind; if (!k || this.cover) return null;
     const h = ((fin(this.hour, 12) % 24) + 24) % 24;
-    const day = smoothstep(4.8, 7, h) * (1 - smoothstep(18.5, 20.5, h)), night = 1 - day, dawn = Math.exp(-((h - 6.2) ** 2) / 1.5), m = 0.35 + 0.65 * day;
+    const day = smoothstep(4.8, 7, h) * (1 - smoothstep(17, 19, h)), night = 1 - day, dawn = Math.exp(-((h - 6.2) ** 2) / 1.5), m = 0.35 + 0.65 * day;
     const indoor = k === 'tavern' || k === 'hall';
     const fl = k === 'forest' ? 'forest' : k === 'snow' ? 'cold' : k === 'desert' ? 'desert' : k === 'sea' ? 'coast' : (BIOME_FLAVOR[this.biome] || 'temperate');
     const W = this.weather, raining = (W === 'rain' || W === 'storm') && fl !== 'cold', snowing = W === 'snow' || ((W === 'rain' || W === 'storm') && fl === 'cold');
@@ -1522,7 +1523,7 @@ export const audio = {
     st.amb.zoom = fin(zoom, 160);
     if (st.eng) st.eng.amb.zoom = st.amb.zoom;
   },
-  setTimeOfDay(hours) { st.amb.hour = ((fin(+hours, 12) % 24) + 24) % 24; if (st.eng) { st.eng.amb.hour = st.amb.hour; st.eng.amb.p = null; } },
+  setTimeOfDay(hours, daylight) { st.amb.hour = solarHour(fin(+hours, 12), daylight); if (st.eng) { st.eng.amb.hour = st.amb.hour; st.eng.amb.p = null; } },
   setWeather(w) { st.amb.weather = WEATHERS.includes(w) ? w : 'clear'; if (st.eng) { st.eng.amb.weather = st.amb.weather; st.eng.amb.p = null; } },
   setBiome(b) { st.amb.biome = typeof b === 'string' ? b : 'plains'; if (st.eng) { st.eng.amb.biome = st.amb.biome; st.eng.amb.p = null; } },
   sfx(name, opts) {

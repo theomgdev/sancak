@@ -1,4 +1,5 @@
 import { showOnMap, setOut } from './navigation.js';
+import { solarHour } from '../sim/calendar.js';
 import { clock } from './rest.js';
 import { brush } from '../gfx/folio.js';
 import { el, panel, toast, fmt } from './ui.js';
@@ -109,11 +110,11 @@ async function crossing(ctx,root,refresh,r,cost,shelter){
   try{
     const ok=await sail(ctx.g,ctx.sim,r.id,shelter,t=>{
       if(skip)return;
-      chart.draw(t,ctx.g.hour);
+      chart.draw(t,solarHour(ctx.g.hour,ctx.g.daylight));
       label.textContent=Math.round(cost.hours*t)+' / '+cost.hours+L(' saat',' hours');
       return new Promise(resolve=>setTimeout(resolve,Math.max(10,920/cost.hours)));
     });
-    chart.draw(ok?1:0,ctx.g.hour);
+    chart.draw(ok?1:0,solarHour(ctx.g.hour,ctx.g.daylight));
     label.textContent=clock(start)+' → '+clock(ctx.g.hour)+' · '+Math.round(ctx.g.day*24+ctx.g.hour-origin)+L(' saat',' hours');
     if(!skip || reduced)await new Promise(resolve=>setTimeout(resolve,350));
     if(!ok){toast(L('Yol kapanınca limana döndün.','Passage closed. You returned to port.'),'war');return;}
@@ -131,7 +132,7 @@ async function crossing(ctx,root,refresh,r,cost,shelter){
 export function maritimePage(ctx,root,refresh){
   const g=ctx.g,p=g.player,f=p.fleet,s=pier(g),q=g.parties[p.partyId];
   const h=s?.harbour, isle=f?.island, ship=f&&SHIPS[f.ship];
-  const art=harbourArt({seed:s?.seed??g.seed,hour:g.hour,weather:g.weatherAt(q.x,q.y),island:!!isle,ship:s&&f?.port===s.id?f.ship:null});
+  const art=harbourArt({seed:s?.seed??g.seed,hour:g.hour,daylight:g.daylight,weather:g.weatherAt(q.x,q.y),island:!!isle,ship:s&&f?.port===s.id?f.ship:null});
   root.append(art,el('div.df-row.df-card',{},el('h3',{},isle?h.island.name+L(' Adası',' Island'):s?.name||L('Kıyı rehberi','Coastal pilot')),
     el('span',{},g.dateText()),el('span.gold',{},gold(p.gold)),
     ship?el('span',{},word(ship.name),' · ',f.miles,L(' fersah',' leagues')):null));

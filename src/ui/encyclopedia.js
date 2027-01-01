@@ -6,6 +6,7 @@ import { showOnMap, setOut, mapBlock } from './navigation.js';
 // ui.js touches `addEventListener` at import time, so it is loaded lazily here: this module (and
 // realm.js, which builds on the helpers exported below) imports cleanly under Node.
 import { quirkOf } from '../sim/quirks.js';
+import { activeTruces } from '../sim/council.js';
 import { t as Tt, LANG as TLANG } from '../i18n/index.js';
 const PL = (tr, en) => (TLANG === 'en' ? en : tr);
 import { locale, dsep, tx as TX, cultTx as CX, sentTx as SX } from '../i18n/index.js';
@@ -54,11 +55,13 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 // ------------------------------------------------------------------------------------------------
 // vocabulary
 export const SEASON_NAMES = ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'];
-import { dateParts, civilDate, calendarDay, historyDay } from '../sim/calendar.js';
+import { dateParts, civilDate, calendarDay, historyDay, monthName } from '../sim/calendar.js';
 export { dateParts };
 export function fmtDate(day, short = false) {
-  const p = dateParts(day);
-  return short ? `${TX(SEASON_NAMES[p.season])} ${p.year}` : civilDate(day,TLANG==='en');
+  if (!Number.isFinite(day)) return '—';
+  if (!short) return civilDate(day, TLANG === 'en');
+  const { dom, month, year } = dateParts(day);
+  return `${dom} ${monthName(month, TLANG === 'en').slice(0, 3)} ${year}`;
 }
 export const KIND_NAMES = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Sığınak' };
 const KIND_PLURAL = { town: 'Şehirler', castle: 'Kaleler', village: 'Köyler', hideout: 'Sığınaklar' };
@@ -742,7 +745,7 @@ function chronicleFor(ctx, names, nav, limit = 10) {
   const box = E('ol.cx-chron');
   const draw = n => {
     UI.clear(box);
-    for (const e of hits.slice(0, n)) box.append(E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day), true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav))));
+    for (const e of hits.slice(0, n)) box.append(E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day))), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav))));
     if (hits.length > n) box.append(E('li.cx-chron__more', {}, E('button.cx-textbtn', { onclick: () => draw(hits.length) }, Tt('Bütün kayıtlar ({p1})', { p1: hits.length }))));
   };
   draw(limit);
@@ -775,7 +778,7 @@ PAGES.home = (ctx, r, L, nav) => {
     ph ? sec('Senin Sayfan', E('div.cx-cards', {}, E('div.cx-card.cx-card--row', {}, heroPortrait(g, ph, 64), E('div', {}, L({ type: 'hero', id: ph.id }), E('div.muted', {}, pc ? L({ type: 'clan', id: pc.id }) : null), pc && g.kingdoms[pc.kingdom] ? E('div.muted', {}, L({ type: 'kingdom', id: pc.kingdom })) : E('div.muted', {}, 'Henüz kimseye biat etmedin.'))))) : null,
     sec('Güç Dengesi', powers.length ? E('div.cx-powers', {}, powers.slice(0, 12).map(([k, v]) => E('div.cx-power', {}, shieldIcon(k.banner, 18), L({ type: 'kingdom', id: k.id }, k.short || k.name), UI.bar(v, maxP, k.wars.length ? 'red' : ''), E('span.cx-power__v', {}, fmt(v))))) : empty('Henüz bilinen bir krallık yok.')),
     sec('Süregiden Savaşlar', wars.length ? E('ul.cx-wars', {}, wars.map(([a, b]) => E('li', {}, shieldIcon(a.banner, 16), L({ type: 'kingdom', id: a.id }, a.short || a.name), E('span.cx-vs', {}, 'karşı'), shieldIcon(b.banner, 16), L({ type: 'kingdom', id: b.id }, b.short || b.name)))) : empty('Bilinen dünyada şimdilik kılıçlar kınında.')),
-    g.log.length ? sec('Son Kayıtlar', E('ol.cx-chron', {}, g.log.slice(-8).reverse().map(e => E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day), true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav)))))) : null,
+    g.log.length ? sec('Son Kayıtlar', E('ol.cx-chron', {}, g.log.slice(-8).reverse().map(e => E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day))), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav)))))) : null,
     E('p.cx-colophon', {}, 'İpucu: soldaki dizinde arama kutusuna yazıp Enter’a bas; Alt+← ve Alt+→ ile sayfalar arasında gezin.'));
 };
 
@@ -795,14 +798,14 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const lords = vals(g.parties).filter(p => p.kind === 'lord' && p.kingdom === k.id);
   const men = lords.reduce((a, p) => a + troopCount(p), 0);
   const garrison = fiefs.reduce((a, s) => a + (s.garrison || []).reduce((b, t) => b + t.count, 0), 0);
-  const founded = typeof k.founded === 'number' ? dateParts(calendarDay(g,k.founded)).year : null;
+  const founded = Number.isFinite(k.founded) ? fmtDate(calendarDay(g, k.founded)) : null;
   const head = pageHead(k.name, {
     kicker: k.alive ? `${CX(C.people)} · ${CX(realmNoun(C.realmWord))}` : 'Yıkılmış krallık',
     sub: E('span', {}, rh ? [CX(C.rulerTitle) + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? (' ' + Tt('· kuruluşu {p1}', { p1: founded })) : ''),
     art: E('div.cx-art', {}, bannerArt(k.banner, 96, 150), k.alive ? null : E('div.cx-stamp', {}, 'Yıkıldı')),
   });
   const wars = k.wars.map(id => g.kingdoms[id]).filter(Boolean);
-  const truces = Object.entries(k.truces || {}).filter(([, until]) => until > g.day).map(([id, until]) => [g.kingdoms[id], until]).filter(x => x[0]);
+  const truces = activeTruces(g,k);
   const playerK = g.player ? g.playerKingdomId?.() : null;
   return E('div', {}, head,
     E('p.cx-lead', {}, k.alive
@@ -825,7 +828,7 @@ PAGES.kingdom = (ctx, r, L, nav) => {
     sec('Diplomasi', E('div.cx-dip', {},
       E('div', {}, E('h4.cx-h4', {}, 'Savaşta'), wars.length ? E('ul.cx-list2', {}, wars.map(o => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }),
         E('div.cx-exh', { tip: Tt('Savaş yorgunluğu — {p1}: {p2}, {p3}: {p4}. 30\'u aşınca barış olasılığı doğar.', { p1: k.short, p2: Math.round(k.exhaustion?.[o.id] || 0), p3: o.short, p4: Math.round(k.exhaustion?.[k.id] || 0) }) }, UI.bar(k.exhaustion?.[o.id] || 0, 40, 'red'), E('small', {}, Tt('yorgunluk {p1}', { p1: Math.round(k.exhaustion?.[o.id] || 0) })))))) : empty('Kimseyle savaşta değil.')),
-      E('div', {}, E('h4.cx-h4', {}, 'Ateşkes'), truces.length ? E('ul.cx-list2', {}, truces.map(([o, until]) => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }), E('small.muted', {}, (' ' + Tt('{p1} gün daha', { p1: Math.ceil(until - g.day) })))))) : empty('Yürürlükte ateşkes yok.')))),
+      E('div', {}, E('h4.cx-h4', {}, 'Ateşkes'), truces.length ? E('ul.cx-list2', {}, truces.map(([o, days]) => E('li', {}, shieldIcon(o.banner, 16), L({ type: 'kingdom', id: o.id }), E('small.muted', {}, (' ' + Tt('{p1} gün daha', { p1: days })))))) : empty('Yürürlükte ateşkes yok.')))),
     sec(Tt('Hanedanlar ({p1})', { p1: clans.length }), E('div.cx-clangrid', {}, clans.map(c => {
       const L0 = g.heroes[c.leader];
       return E('div.cx-clan' + (c.id === k.ruler ? '.ruler' : ''), { onclick: () => nav({ type: 'clan', id: c.id }) }, shieldIcon(c.banner, 34), E('div', {}, L({ type: 'clan', id: c.id }), E('div', {}, stars(c.tier)), E('small.muted', {}, [L0 ? L0.name : null, Tt('{p1} kale/şehir', { p1: (c.fiefs || []).filter(id => g.settlements[id]?.kind !== 'village').length })].filter(Boolean).join(' · '))));

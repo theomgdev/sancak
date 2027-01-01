@@ -4,6 +4,7 @@
 // Imports in Node without touching the DOM; everything browser-only happens inside openTourneyScene.
 import { tx as TXb } from '../i18n/index.js';
 import { RNG, hash, clamp, lerp } from '../core/rng.js';
+import { solarHour } from '../sim/calendar.js';
 import { braid, pennant, ramp, rosette, skyline, volume } from './atelier.js';
 import { drawWeapon, drawHead, grasp } from './armoury.js';
 import { spectator } from '../gfx/gallery.js';
@@ -540,12 +541,17 @@ function ensureStyles() {
   } catch (e) { /* optional */ }
 }
 
-// Light by the hour: the sand at noon, a gold evening, torches at night.
-function lightOf(h) {
-  if (h >= 20.5 || h < 5) return { sky: [[14, 18, 34], [44, 48, 70]], tint: [70, 84, 140], tintA: 0.5, night: 1, sun: 0 };
-  if (h >= 17.5) return { sky: [[70, 70, 104], [236, 162, 96]], tint: [255, 186, 130], tintA: 0.22, night: 0.25, sun: 0.5 };
-  if (h < 7.5) return { sky: [[86, 102, 140], [238, 190, 150]], tint: [255, 206, 170], tintA: 0.16, night: 0.1, sun: 0.4 };
-  return { sky: [[98, 140, 176], [222, 222, 204]], tint: [255, 255, 255], tintA: 0, night: 0, sun: 1 };
+// Blend the four original washes once per visit, centred on local sunrise and sunset.
+const midnight = { sky: [[14, 18, 34], [44, 48, 70]], tint: [70, 84, 140], tintA: 0.5, night: 1, sun: 0 };
+const dusk = { sky: [[70, 70, 104], [236, 162, 96]], tint: [255, 186, 130], tintA: 0.22, night: 0.25, sun: 0.5 };
+const dawn = { sky: [[86, 102, 140], [238, 190, 150]], tint: [255, 206, 170], tintA: 0.16, night: 0.1, sun: 0.4 };
+const noon = { sky: [[98, 140, 176], [222, 222, 204]], tint: [255, 255, 255], tintA: 0, night: 0, sun: 1 };
+export function arenaLight(hour, daylight) {
+  const h = solarHour(hour, daylight);
+  const from = h < 12 ? dawn : dusk, to = h < 6 || h > 18 ? midnight : noon;
+  const t = ease(Math.abs(Math.abs(h - 12) - 6) / 1.5);
+  return { hour: h, sky: from.sky.map((c,i) => mix(c,to.sky[i],t)), tint: mix(from.tint,to.tint,t),
+    tintA: lerp(from.tintA,to.tintA,t), night: lerp(from.night,to.night,t), sun: lerp(from.sun,to.sun,t) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -560,7 +566,7 @@ export function openTourneyScene(container, info = {}) {
   const style = ARENA_STYLE[info.culture] || ARENA_STYLE.west;
   const C = (CULTURES[info.culture] || CULTURES.west).colors.map(hexRgb);
   const town = hexRgb(info.color || '#7a1f1f');
-  const light = lightOf(info.hour ?? 13);
+  const light = arenaLight(info.hour ?? 13, info.daylight);
   const seed = info.seed || 1;
   const raining = info.weather === 'rain' || info.weather === 'storm';
   const snowing = info.weather === 'snow';
@@ -627,8 +633,18 @@ export function openTourneyScene(container, info = {}) {
     // sky
     const sk = b.createLinearGradient(0, 0, 0, horizon); sk.addColorStop(0, rgb(light.sky[0])); sk.addColorStop(1, rgb(light.sky[1]));
     b.fillStyle = sk; b.fillRect(0, 0, W, horizon + 4);
-    if (light.night) { b.fillStyle = 'rgba(255,250,230,.8)'; for (let i = 0; i < 120; i++) { const x = r.float(0, W), y = r.float(0, horizon * 0.8), s = r.float(0.4, 1.4); b.globalAlpha = r.float(0.3, 0.9); b.fillRect(x, y, s, s); } b.globalAlpha = 1; }
-    else for (let i = 0; i < 7; i++) { // soft clouds
+    // Stars and firelight cannot redraw the town or rearrange the crowd.
+    if (light.night && !overcast) {
+      const stars = r.fork('stars');
+      b.fillStyle = 'rgba(255,250,230,.8)';
+      for (let i = 0; i < 120; i++) {
+        const x = stars.float(0,W), y = stars.float(0,horizon*.8), size = stars.float(.4,1.4);
+        b.globalAlpha = stars.float(.3,.9)*light.night;
+        b.fillRect(x,y,size,size);
+      }
+      b.globalAlpha = 1;
+    }
+    for (let i = 0; i < 7; i++) { // soft clouds
       const x = r.float(-0.1, 1.1) * W, y = r.float(0.03, 0.16) * H, w = r.float(0.08, 0.2) * W;
       const cg = b.createRadialGradient(x, y, 0, x, y, w); cg.addColorStop(0, `rgba(255,250,240,${0.32 * light.sun + 0.05})`); cg.addColorStop(1, 'rgba(255,250,240,0)');
       b.fillStyle = cg; b.save(); b.translate(x, y); b.scale(1, 0.32); b.translate(-x, -y); b.beginPath(); b.arc(x, y, w, 0, Math.PI * 2); b.fill(); b.restore();
@@ -801,7 +817,10 @@ export function openTourneyScene(container, info = {}) {
       poles.push({ x, y: top - H * 0.02, h: H * 0.09, c: i % 2 ? C[0] : town, c2: i % 2 ? C[2] || [230, 220, 200] : shade(town, 0.35), ph: r.float(0, 6) });
     }
     poles.push({ x: cx, y: cy0 - H * 0.05, h: H * 0.07, c: town, c2: [212, 176, 80], ph: 1, big: true });
-    if (light.night || light.sun < 0.6) for (let i = 0; i <= n + 1; i++) torches.push({ x: i * W / (n + 1), y: bot + H * 0.005, ph: r.float(0, 6) });
+    if (light.sun < 0.6) {
+      const fire = r.fork('torches');
+      for (let i = 0; i <= n + 1; i++) torches.push({ x: i * W / (n + 1), y: bot + H * 0.005, ph: fire.float(0, 6) });
+    }
     // the barrier between stands and sand
     b.fillStyle = rgb(shade(mat, -0.05)); b.fillRect(0, bot - H * 0.025, W, H * 0.025);
     b.fillStyle = rgb(shade(mat, 0.2)); b.fillRect(0, bot - H * 0.025, W, 2);
@@ -950,7 +969,7 @@ export function openTourneyScene(container, info = {}) {
       shadeCtx.fillStyle = '#230f21'; shadeCtx.fillRect(0,0,480,340);
       shadeCtx.globalCompositeOperation = 'source-over';
       g.save(); g.translate(fx, feetY); g.scale(fs/maskScale,fs/maskScale);
-      g.transform(1,0,(info.hour < 12 ? -.58 : .58)*(1.38-light.sun*.6),.26,0,0);
+      g.transform(1,0,(light.hour < 12 ? -.58 : .58)*(1.38-light.sun*.6),.26,0,0);
       g.globalAlpha = overcast ? .14 : .35 - light.night * .17;
       g.drawImage(mask,-240,-264); g.restore();
     }

@@ -6,6 +6,7 @@
 // Only `count - wounded` men fight. Survivors keep the same convention.
 import { t as Tt, tx as TXc, locale as Tloc } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
+import { solarHour } from './calendar.js';
 import { BATTLE_MOMENTS } from '../data/battleMoments.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
@@ -68,7 +69,13 @@ export const WEATHER = {
 };
 // map weather → battle weather (storms fight like rain, clouds like a clear day)
 export function battleWeather(w) { return w === 'storm' ? 'rain' : WEATHER[w] ? w : 'clear'; }
-export function nightLevel(h) {
+export function nightLevel(h, daylight) {
+  if (daylight) {
+    const light = solarHour(h, daylight);
+    // Civil twilight softens the change in bow accuracy and concealment.
+    const u = clamp((Math.abs(light - 12) - 5.25) / 1.5, 0, 1);
+    return u*u*(3 - 2*u);
+  }
   h = ((num(h, 12) % 24) + 24) % 24;
   if (h < 5 || h >= 21) return 1;
   if (h < 6.5 || h >= 19.5) return 0.5;
@@ -274,7 +281,7 @@ export function createBattle(setup) {
   const seed = (num(setup.seed, 1) >>> 0) || 1;
   const terrain = TERRAIN[setup.terrain] ? setup.terrain : 'plains';
   const weather = WEATHER[setup.weather] ? setup.weather : 'clear';
-  const timeOfDay = ((num(setup.timeOfDay, 12) % 24) + 24) % 24;
+  const timeOfDay = solarHour(setup.timeOfDay);
   let siege = null;
   if (setup.siege) {
     const sg = setup.siege, en = sg.engines || {};
@@ -293,6 +300,7 @@ export function createBattle(setup) {
   }
   const b = {
     v: 1, seed, terrain, weather, timeOfDay, siege,
+    ...(setup.daylight ? {daylight:{rise:setup.daylight.rise,set:setup.daylight.set}} : {}),
     phase: 0, maxPhases: siege ? 9 : 6, over: false, winner: null, endReason: null, decisive: false,
     sides: { attacker: normSide(setup.attacker, 'attacker'), defender: normSide(setup.defender, 'defender') },
     log: [], history: [],
@@ -376,7 +384,7 @@ function prefScore(battle, sideKey, id) {
   const tot = Math.max(1, c.total), etot = Math.max(1, ce.total);
   const ratio = (sideStrength(battle, sideKey) + 0.01) / (sideStrength(battle, other(sideKey)) + 0.01);
   const lr = clamp(Math.log(ratio), -1.5, 1.5);
-  const terr = TERRAIN[battle.terrain], w = WEATHER[battle.weather], night = nightLevel(battle.timeOfDay);
+  const terr = TERRAIN[battle.terrain], w = WEATHER[battle.weather], night = nightLevel(battle.timeOfDay, battle.daylight);
   const rf = c.rangedAll / tot, mf = c.mounted / tot, shf = (c.shield + c.spear) / tot;
   const eRanged = ce.rangedAll / etot, eMounted = ce.mounted / etot;
   const skill = S.leader.tactics / 300;
@@ -474,7 +482,7 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   const ph = battle.phase + 1;
   const rng = new RNG(hash(battle.seed, ph, TACTIC_IDS.indexOf(tac.attacker) + 1, TACTIC_IDS.indexOf(tac.defender) + 1));
   const sg = battle.siege;
-  const terr = TERRAIN[battle.terrain], wx = WEATHER[battle.weather], night = nightLevel(battle.timeOfDay);
+  const terr = TERRAIN[battle.terrain], wx = WEATHER[battle.weather], night = nightLevel(battle.timeOfDay, battle.daylight);
   const events = [], log = [];
   const ev = (t, type, o = {}) => { events.push({ t: clamp(t, 0, 1), type, ...o }); };
 
@@ -1167,7 +1175,7 @@ function openingLine(b) {
   const A = b.sides.attacker, D = b.sides.defender;
   const tA = A.troops.reduce((a, s) => a + s.fit, 0), tD = D.troops.reduce((a, s) => a + s.fit, 0);
   const where = b.siege ? Tt('{p1} kalesinin surları önünde', { p1: D.name }) : TXc(TERRAIN[b.terrain].gen);
-  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase(Tloc()), p2: where.slice(1), p3: timeText(b.timeOfDay), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: Tt(WEATHER_LINE[b.weather] || '') });
+  return Tt('{p1}{p2}, {p3}, {p4} komutasındaki {p5} kişilik {p6} ordusu ile {p7} komutasındaki {p8} kişilik {p9} karşı karşıya geldi.{p10}', { p1: where[0].toLocaleUpperCase(Tloc()), p2: where.slice(1), p3: timeName(b.timeOfDay, b.daylight), p4: A.leader.name, p5: tA, p6: A.name, p7: D.leader.name, p8: tD, p9: D.name, p10: Tt(WEATHER_LINE[b.weather] || '') });
 }
 // What the ground and sky do to each arm, in plain words, for the player to plan around.
 export function terrainEffects(terrain, weather = 'clear') {
@@ -1179,4 +1187,10 @@ export function terrainEffects(terrain, weather = 'clear') {
   return out;
 }
 export function terrainName(id) { return TXc((TERRAIN[id] || TERRAIN.plains).name); }
-export function timeName(h) { return timeText(((num(h, 12) % 24) + 24) % 24); }
+export function timeName(h, daylight) {
+  if (!daylight) return timeText(solarHour(h));
+  const light = solarHour(h, daylight);
+  if (light >= 19) return timeText(22);
+  if (light >= 18) return timeText(20);
+  return timeText(light);
+}

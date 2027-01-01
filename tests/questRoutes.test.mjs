@@ -6,13 +6,14 @@ import { Sim } from '../src/sim/sim.js';
 import { createPlayer, playerParty, playerDaily } from '../src/sim/player.js';
 import { serialize, deserialize } from '../src/sim/save.js';
 import { setLang } from '../src/i18n/index.js';
-import { offerQuest, openQuests, questFor, questActionsAt } from '../src/ui/quests.js';
+import { offerQuest, openQuests, questFor, questActionsAt, questsDaily } from '../src/ui/quests.js';
 import { settleTerms, forecast, openMarket } from '../src/ui/questRoutes.js';
 import { tradeGoods, tradeVenue } from '../src/ui/trade.js';
 import { topPanel, closeAllPanels } from '../src/ui/ui.js';
 
 afterEach(() => { closeAllPanels(); setLang('tr'); });
 const buttons = () => topPanel().body.querySelectorAll('button');
+const honour = g => g.heroes[g.player.heroId].traitXp?.honor || 0;
 function campaign(seed = 89) {
   const g = new Game(seed);
   g.ensureRealmsAround(0,0);
@@ -62,11 +63,14 @@ for (const seed of [42,89]) test('actual delivery with ' + (seed === 42 ? 'local
   assert.equal(afterBuy.missing,0);
   assert.equal(afterBuy.source,null);
   march(ctx,to);
+  const elapsed = g.day*24 + g.hour - 21;
+  assert.ok(Math.abs(elapsed - plan.hours) < 5, `${plan.hours} estimated, ${elapsed} marched`);
   assert.equal(g.day > 5, seller === far);
   assert.ok(g.day <= q.deadline);
   assert.equal(q.status,'active');
   const before = g.player.gold;
   assert.ok(gold - before >= purchase.total);
+  assert.equal(gold - before - purchase.total,plan.wages);
   // Two immediate deliveries while the receipt is visible must settle once.
   g.player.inventory.goods.wool += 5;
   const action = questActionsAt(ctx,to)[0];
@@ -78,6 +82,66 @@ for (const seed of [42,89]) test('actual delivery with ' + (seed === 42 ? 'local
   assert.equal(g.player.inventory.goods.wool,5);
   assert.equal(g.player.gold,before + q.gold);
   assert.ok(g.player.gold > gold);
+});
+
+test('crossing a legacy winter preserves the promised deadline, birthday and days remaining', () => {
+  const { g,q } = campaign();
+  g.day = 83;
+  g.player.quests.push({ ...q, deadline:88, start:80 });
+  const legacy = JSON.parse(serialize(g));
+  delete legacy.calendarOffset;
+  delete legacy.calendarCutover;
+  legacy.heroes[g.player.heroId].birthDay = 83 - 30*84;
+  const copy = deserialize(legacy);
+  assert.equal(copy.age(copy.heroes[copy.player.heroId]),30);
+  assert.equal(copy.season,'winter');
+  assert.equal(copy.player.quests[0].deadline - copy.day,5);
+  openQuests({g:copy,sim:new Sim(copy)});
+  assert.match(topPanel().body.textContent,/Son gün 1 Mart 1085/);
+  closeAllPanels();
+  copy.day += 4;
+  const again = deserialize(serialize(copy));
+  setLang('en');
+  openQuests({g:again,sim:new Sim(again)});
+  assert.match(topPanel().body.textContent,/Due 1 March 1085/);
+  assert.match(topPanel().body.textContent,/1 day(?!s)/);
+  assert.equal(again.player.quests[0].deadline,88);
+  again.day++;
+  assert.equal(again.season,'spring');
+  assert.equal(again.dateText(),'1 March 1085');
+});
+
+test('a short night march is slower and crossing midnight includes that night’s pay', () => {
+  const { g,q,ctx,from,to } = campaign();
+  g.weatherAt = () => 'clear';
+  g.day = 300;
+  g.player.inventory.goods.wool = q.count;
+  to.x = from.x + 8; to.y = from.y;
+  g.hour = 12;
+  const noon = forecast(ctx,q);
+  g.hour = 23.75;
+  const night = forecast(ctx,q);
+  assert.ok(night.hours > noon.hours && night.hours < 6);
+  assert.equal(noon.wages,0);
+  assert.ok(night.wages > 0);
+  assert.equal(g.day,300);
+  assert.equal(g.hour,23.75);
+});
+
+test('prosperity and the winter premium affect the quote, never the accepted reward', () => {
+  const { g,ctx,q,from } = campaign();
+  from.market.wool = 8;
+  from.prosperity = 1000;
+  const spring = forecast(ctx,q).source.cost;
+  from.prosperity = 5500;
+  const richer = forecast(ctx,q).source.cost;
+  assert.ok(richer > spring);
+  g.day = 280;
+  const winter = forecast(ctx,q).source.cost;
+  assert.ok(winter > richer);
+  assert.equal(tradeGoods(g,tradeVenue(g,ctx.sim,from),'wool',q.count).total,winter);
+  assert.equal(q.gold,250);
+  assert.equal(q.deadline,5);
 });
 
 test('old contracts keep their terms across reload, reroute around blockades and expire after the last day', () => {
@@ -149,4 +213,64 @@ test('the guide, unsold partial stacks and a closed purse never spend time, mone
   assert.equal(p.x,from.x);
   buttons().find(b => b.textContent === 'Pazara git').click();
   assert.equal(topPanel() == null,true);
+});
+
+test('an expired collection penalises honour once across reloads, including legacy failures', () => {
+  const { g,ctx,q,p } = campaign();
+  Object.assign(q,{kind:'retrieve_debt',stage:'return',carry:400,parties:[p.id]});
+  p.questOf = q.id;
+  g.player.quests.push(q);
+  g.day = q.deadline + 1;
+  playerDaily(g,ctx.sim);
+  questsDaily(ctx);
+  assert.equal(q.status,'failed');
+  assert.equal(p.questOf,null);
+  assert.equal(honour(g),-6);
+  const save = JSON.parse(serialize(g));
+  for (const legacy of [false,true]) {
+    const copy = deserialize(structuredClone(save));
+    if (legacy) delete copy.player.quests[0].ended;
+    const sim = new Sim(copy);
+    copy.day++;
+    playerDaily(copy,sim);
+    questsDaily({g:copy});
+    assert.equal(honour(copy),-6);
+    assert.equal(copy.player.quests[0].ended,q.deadline+1);
+  }
+});
+
+test('keeping collected gold is a single deliberate betrayal, never a second missed deadline', async () => {
+  const { g,ctx,q,from } = campaign();
+  Object.assign(q,{kind:'retrieve_debt',stage:'return',carry:400});
+  g.player.quests.push(q);
+  const gold = g.player.gold;
+  const keep = questActionsAt(ctx,from)[0];
+  const pending = keep.run();
+  buttons().find(b => b.textContent.includes('kendine sakla')).click();
+  await pending;
+  assert.equal(q.status,'failed');
+  assert.equal(honour(g),-12);
+  assert.equal(g.player.gold,gold);
+  assert.equal(q.ended,0);
+  const copy = deserialize(serialize(g));
+  copy.day++;
+  playerDaily(copy,new Sim(copy));
+  questsDaily({g:copy});
+  assert.equal(honour(copy),-12);
+});
+
+test('two pending repayment dialogs debit one sum and award honour once', async () => {
+  const { g,ctx,q,from } = campaign();
+  Object.assign(q,{kind:'retrieve_debt',stage:'return',carry:400});
+  g.player.quests.push(q);
+  const gold = g.player.gold, repay = questActionsAt(ctx,from)[0];
+  const first = repay.run(), second = repay.run();
+  buttons()[0].click();
+  await second;
+  buttons()[0].click();
+  await first;
+  assert.equal(q.status,'done');
+  assert.equal(g.player.gold,gold - 400 + 60);
+  assert.equal(honour(g),2);
+  assert.equal(g.player.stats.quests,1);
 });

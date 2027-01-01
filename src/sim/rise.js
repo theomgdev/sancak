@@ -1,5 +1,6 @@
 // A named soldier is part of a stack, never an extra man. The same hero and
 // portrait follow him into command and, eventually, his own landed household.
+import { calendarDay, historyDay } from './calendar.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
 import { locale } from '../i18n/index.js';
 import { CULTURES } from '../data/cultures.js';
@@ -39,7 +40,7 @@ export function veteranFace(g, v) {
     // Saves normally reconstruct generated faces from _s. Keep this acquired scar.
     delete genes._s;
   }
-  const age = 21 + seed % 13 + Math.floor(Math.max(0, g.day - (v.since || 0)) / DAYS_PER_YEAR);
+  const age = 21 + seed % 13 + Math.floor(Math.max(0, calendarDay(g) - historyDay(g, v.since || 0)) / DAYS_PER_YEAR);
   return { genes, age, culture };
 }
 

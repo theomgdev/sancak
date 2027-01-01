@@ -7,7 +7,7 @@ import { makeGenes } from '../gfx/portrait.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
 import { migrateCalendar } from './calendar.js';
-const FIELDS = ['calendarOffset', 'calendarCutover', 'seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
+const FIELDS = ['calendarOffset', 'calendarCutover', 'festivalCutover', 'seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
 const BASE_ITEM_IDS = new Set(Object.keys(ITEMS));
 
 const r2 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
@@ -160,6 +160,7 @@ export function serialize(g) {
       o[f] = g[f];
     }
   }
+  o.festivalCutover ??= null;
   o.activeRealms = [...g.activeRealms];
   o.rng = g.rng.s;
   o.simRng = g.simRng.s;
@@ -177,7 +178,11 @@ export function serialize(g) {
   });
 }
 export function deserialize(json) {
-  const o = typeof json === 'string' ? JSON.parse(json) : json;
+  // Migrations change nested dates. A decoded snapshot may be reused by
+  // previews and tests, so each restored world needs its own state.
+  return restoreWorld(typeof json === 'string' ? JSON.parse(json) : structuredClone(json));
+}
+function restoreWorld(o) {
   resetCraftedItems();
   const g = new Game(o.seed);
   const v2 = (o.v || 1) >= 2;
@@ -197,7 +202,9 @@ export function deserialize(json) {
     }
   }
   g.activeRealms = new Set(o.activeRealms || []);
-  if (!Number.isSafeInteger(o.calendarOffset)) migrateCalendar(g);
+  const short = !Number.isSafeInteger(o.calendarOffset);
+  if (short) migrateCalendar(g);
+  if (o.festivalCutover === undefined) g.festivalCutover = { day:g.day, short };
   // Older campaigns needed a manual wait to make time pass during service.
   // Its deadline must never stop the lord's march when that save is resumed.
   if (g.player?.enlisted) {
@@ -404,7 +411,7 @@ export async function loadGame(id) {
     const o = JSON.parse(data), p = o?.player;
     if (!p || !o.heroes?.[p.heroId] || !o.parties?.[p.partyId] || !o.clans?.[p.clan] ||
         !p.inventory || !Number.isFinite(o.seed) || (o.v || 1) > 2) return null;
-    const g = deserialize(o);
+    const g = restoreWorld(o); // loadGame just parsed its own private copy
     g.player.campaignId = saved.id;
     revisions.set(g, entry?.at);
     return g;

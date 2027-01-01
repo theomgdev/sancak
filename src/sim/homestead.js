@@ -61,6 +61,7 @@ export function holdingsIncome(g) { let n = 0; for (const h of holdings(g)) n +=
 // once a day: count earnings, burn in raids, help the village a little
 export function holdingsDaily(g, rng) {
   const burnt = [];
+  let income = 0;
   for (const h of holdings(g)) {
     const v = g.settlements[h.village]; if (!v) continue;
     if ((v.raidedUntil || 0) > (h.seenRaid || 0)) {
@@ -72,8 +73,9 @@ export function holdingsDaily(g, rng) {
       g.settlements[h.trust].waqf.reserve+=gift;
       h.sentDay=g.day; h.sent=gift;
     }
+    income += y;
     h.earned = (h.earned || 0) + y;
     if (y > 0) v.hearth = (v.hearth || 300) + 0.05;
   }
-  return burnt;
+  return {burnt, income};
 }

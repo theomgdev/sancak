@@ -7,6 +7,7 @@ import { clamp, hashStr } from '../core/rng.js';
 import { TROOPS, recruitsFor } from '../data/troops.js';
 import { lawRows, lawMod } from './council.js';
 import { perkEffects } from './player.js';
+import { prosperityDrift } from './warzone.js';
 
 export const BUILDINGS = {
   walls:    { name: 'Surlar',          icon: '♜', kinds: ['town', 'castle'], cost: 160, max: 3, desc: 'Kuşatmada savunmanın en büyük dayanağı. Her seviye kuşatanların işini zorlaştırır.', eff: lv => `Sur seviyesi ${lv}` },
@@ -101,15 +102,29 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   if (foodShort == null) foodShort = s.lastFoodShort || 0;
   const gardens = level(s, 'gardens');
   if (isTown) add('food', foodShort > 0.5 ? 'Pazarda erzak az' : 'Pazar halkı doyuruyor', foodShort > 0.5 ? -foodShort : 2);
-  else { add('food', 'Bağlı köylerin teslimatı', 2); add('food', 'Garnizonun yediği', -garrisonCount(s) / 60); }
+  else { add('food', 'Bağlı köylerin teslimatı', 2); if (!s.siege) add('food', 'Garnizonun yediği', -garrisonCount(s) / 60); }
   if (gardens) add('food', Tt('Bağ ve bostanlar ({p1})', { p1: gardens }), gardens * 2);
-  if (s.siege) add('food', 'Kuşatma: yollar kesik', isTown ? -3 : -2);
+  if (s.siege) {
+    // The daily ledger owns wall rations, even when a relief force interrupts
+    // the camp UI. Civilian provisions are handled separately by civiliansDay.
+    add('food', 'Kuşatma: yollar kesik', isTown ? -3 : -2);
+    const onDuty = garrisonCount(s) + Math.round(s.militia || 0);
+    if (onDuty) add('food', 'Garnizonun yediği', -Math.max(4, onDuty * .08));
+  }
   const foodDelta = r.food.reduce((a, x) => a + x[1], 0);
   const starving = (s.foodStock || 0) + foodDelta < 0;
+  // Granaries prevent starvation. A shortage still hurts trade and public
+  // confidence, without applying a second penalty to a starving town.
+  const shortage = isTown && !starving && foodShort > .5 ? foodShort : 0;
 
   if (isTown) {
     // ---- prosperity
     add('prosperity', starving ? 'Kıtlık' : 'Doygun halk', starving ? -6 : 2);
+    add('prosperity', 'Pazarda erzak az', -shortage);
+    if (g.kingdomOfSettlement) {
+      const drift = prosperityDrift(g, s);
+      add('prosperity', drift < 0 ? 'Savaş' : 'Barış', drift);
+    }
     if (s.siege) add('prosperity', 'Kuşatma', -5);
     const aq = level(s, 'aqueduct'); if (aq) add('prosperity', `Su kemerleri (${aq})`, aq * 0.8);
     if (gardens) add('prosperity', 'Bağ ve bostanlar', gardens * 0.3);
@@ -122,12 +137,13 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
     }
     for (const [l, v] of lawRows(g, K, 'prosperity')) add('prosperity', l, v);
     if (s.loyalty < 25) add('prosperity', 'Huzursuz halk', -2);
-    if ((s.security || 50) < 20) add('prosperity', 'Sokaklarda haydutlar', -1);
-    if (s.prosperity > 9000) add('prosperity', 'Kalabalık ve pahalılık', -(s.prosperity - 9000) / 2000);
+    if ((s.security ?? 50) < 20) add('prosperity', 'Sokaklarda haydutlar', -1);
+    if (s.prosperity > 7000) add('prosperity', 'Kalabalık ve pahalılık', -(s.prosperity - 7000) / 600);
   }
   // ---- loyalty
   const L = s.loyalty ?? 50;
-  add('loyalty', L < 50 ? 'Yerleşen düzen' : 'Halkın beklentisi büyüyor', (50 - L) * 0.025);
+  add('loyalty', L < 50 ? 'Yerleşen düzen' : 'Halkın beklentisi büyüyor',
+    (50 - L) * 0.025 - (isTown ? Math.max(0, L - 80) * .07 : 0));
   if (owner) add('loyalty', owner.culture === s.culture ? 'Efendi bizden' : 'Yabancı efendi', owner.culture === s.culture ? 0.4 : -0.6);
   if (gov) {
     add('loyalty', `Vali: ${gov.name}`, 0.5 + Math.min(1, (gov.skills.leadership || 0) / 200));
@@ -137,6 +153,7 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
   if (s.daily === 'festival' && !s.build.queue.length) add('loyalty', 'Şenlikler', 1);
   add('loyalty', `Vergi: ${tax.name}`, tax.loyalty);
   if (starving) add('loyalty', 'Açlık', -2);
+  add('loyalty', 'Pazarda erzak az', -shortage / 8);
   for (const [l, v] of lawRows(g, K, 'loyalty')) add('loyalty', l, v);
   if (owner && owner.fiefs.length > 4 && owner.id === g.player?.clan) add('loyalty', 'Çok dağınık topraklar', -0.2 * (owner.fiefs.length - 4));
 
@@ -149,19 +166,20 @@ export function fiefReport(g, s, { foodShort = null } = {}) {
 
   // ---- militia
   const cap = militiaCap(s), mil = s.militia || 0;
-  if (mil < cap) {
+  if (mil < cap && !(s.siege && starving)) {
     add('militia', 'Gönüllüler', isTown ? s.prosperity / 3000 : 0.5);
     const ml = level(s, 'militia'); if (ml) add('militia', Tt('Milis ocağı ({p1})', { p1: ml }), ml * 0.5);
     if (s.daily === 'drills' && !s.build.queue.length) add('militia', 'Milis talimi', 1);
     if (gov) add('militia', `Vali: ${gov.name}`, Math.min(1, (gov.skills.leadership || 0) / 250));
     for (const [l, v] of lawRows(g, K, 'militia')) add('militia', l, v);
   } else if (mil > cap + 1) add('militia', 'Tavanın üstünde, dağılıyor', -Math.min(3, (mil - cap) * 0.1));
-  if (starving) add('militia', 'Açlık', -1);
+  if (starving) add('militia', 'Açlık', s.siege ? -mil * .1 : -1);
 
   // ---- garrison
   const bl = level(s, 'barracks');
-  if (bl && garrisonCount(s) < garrisonCap(s) && !s.siege) add('garrison', Tt('Kışla ({p1})', { p1: bl }), bl);
-  if (starving && s.siege) add('garrison', 'Kuşatmada açlık', -Math.ceil(garrisonCount(s) * 0.02));
+  if (bl && garrisonCount(s) < garrisonCap(s) && !s.siege)
+    add('garrison', Tt('Kışla ({p1})', { p1: bl }), Math.min(bl, garrisonCap(s) - garrisonCount(s)));
+  if (starving && s.siege) add('garrison', 'Kuşatmada açlık', -Math.ceil(garrisonCount(s) * 0.06));
 
   const sum = k => Math.round(r[k].reduce((a, x) => a + x[1], 0) * 10) / 10;
   return { ...r, foodDelta: Math.round(foodDelta * 10) / 10, starving, totals: { prosperity: sum('prosperity'), loyalty: sum('loyalty'), security: sum('security'), militia: sum('militia'), garrison: sum('garrison') } };
@@ -186,7 +204,21 @@ export function fiefDay(sim, s, { foodShort = 0 } = {}) {
     if (root && TROOPS[root]) { const st = s.garrison.find(t => t.id === root); if (st) st.count += gGrow; else s.garrison.push({ id: root, count: gGrow, wounded: 0, xp: 0 }); }
   }
   const gLoss = -rep.garrison.filter(x => x[1] < 0).reduce((a, x) => a + x[1], 0);
-  for (let i = 0; i < gLoss; i++) { const t = s.garrison[Math.floor(sim.rng.next() * s.garrison.length)]; if (t) t.count--; }
+  if (s.siege) s.siege.starving = rep.starving;
+  // Pick a soldier, not a row. Splitting a stack must never change the
+  // number lost, nor leave more wounded than survivors.
+  let left = garrisonCount(s);
+  for (let i = 0; i < gLoss && left > 0; i++, left--) {
+    let index = Math.floor(sim.rng.next() * left);
+    for (const t of s.garrison) {
+      if (index < t.count) {
+        t.count--;
+        t.wounded = Math.min(t.wounded || 0,t.count);
+        break;
+      }
+      index -= t.count;
+    }
+  }
   s.garrison = s.garrison.filter(t => t.count > 0);
   // drill: xp and upgrades
   const dl = level(s, 'drill');

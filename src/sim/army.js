@@ -26,8 +26,18 @@ export function armyMembers(g) {
 }
 export function hasArmy(g) { return armyMembers(g).length > 0; }
 
-export function armyTotals(g) {
-  const p = P(g); const ms = armyMembers(g);
+// Keep the full muster on the army roster, but count only banners able to
+// take part here. At a siege they have to reach the camp before the assault.
+export function fieldArmy(g, opponent) {
+  const p = P(g);
+  return armyMembers(g).filter(q => q !== opponent && !q.inSettlement && !q.prisonerHold &&
+    !q.hidden && !g.heroes[q.leader].prisonerOf && healthyCount(q) > 0 &&
+    (p.besieging ? q.besieging === p.besieging && dist(p.x,p.y,q.x,q.y) <= 4
+      : !q.besieging && dist(p.x,p.y,q.x,q.y) <= 40));
+}
+
+export function armyTotals(g, ms = armyMembers(g)) {
+  const p = P(g);
   let men = healthyCount(p), wounded = troopCount(p) - healthyCount(p), power = partyPower(p, g);
   for (const q of ms) { men += healthyCount(q); wounded += troopCount(q) - healthyCount(q); power += partyPower(q, g); }
   return { men, wounded, power, parties: ms.length + 1 };

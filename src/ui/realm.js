@@ -1,4 +1,4 @@
-import { calendarDay, historyDay } from '../sim/calendar.js';
+import { calendarDay, civilDate, historyDay, monthName } from '../sim/calendar.js';
 import { present } from '../sim/presence.js';
 import { followNotice, noticeAction, showOnMap } from './navigation.js';
 import { earlierFamily } from './household.js';
@@ -275,6 +275,9 @@ function clanFinance(ctx, c) {
   const tIn = inc.reduce((a, r) => a + r[1], 0), tOut = wag.reduce((a, r) => a + r[1], 0); // tOut <= 0
   const net = tIn + tOut;
   const ledger = (g.player.ledger || []).slice(-30);
+  // Thirty old ledger entries can straddle several months after migration.
+  const gaps = ledger.length > 1 && historyDay(g,ledger.at(-1).day) - historyDay(g,ledger[0].day) !== ledger.length - 1;
+  const entries = LANGr === 'en' ? 'Last ' + ledger.length + ' entries' : 'Son ' + ledger.length + ' kayıt';
   const sumIn = ledger.reduce((a, l) => a + (l.income || 0), 0), sumOut = ledger.reduce((a, l) => a + (l.wages || 0), 0);
   const days = net < 0 ? Math.floor(g.player.gold / -net) : null;
   const table = (title, rows, cls) => E('div.rl-ledger', {}, E('h4', {}, title),
@@ -287,8 +290,8 @@ function clanFinance(ctx, c) {
       stat('Günlük gelir', sgn(tIn) + currency(), 'pos'),
       stat('Günlük gider', sgn(tOut) + currency(), 'neg'),
       stat('Net', sgn(net) + currency(), net >= 0 ? 'pos' : 'neg'),
-      days != null ? stat('Hazine yeter', Tt('{p1} gün', { p1: fmt(days) }), days < 10 ? 'neg' : '', 'Bugünkü gelir ve giderle, hazinen boşalana kadar geçecek gün') : stat(Tt('Son {p1} gün', { p1: ledger.length || 0 }), sgn(sumIn - sumOut) + currency(), sumIn - sumOut >= 0 ? 'pos' : 'neg')),
-    sec('Son 30 Günün Defteri', chart),
+      days != null ? stat('Hazine yeter', Tt('{p1} gün', { p1: fmt(days) }), days < 10 ? 'neg' : '', 'Bugünkü gelir ve giderle, hazinen boşalana kadar geçecek gün') : stat(gaps ? entries : Tt('Son {p1} gün', { p1: ledger.length || 0 }), sgn(sumIn - sumOut) + currency(), sumIn - sumOut >= 0 ? 'pos' : 'neg')),
+    sec(gaps ? (LANGr === 'en' ? 'Ledger · ' : 'Defter · ') + entries : 'Son 30 Günün Defteri', chart),
     E('div.sk-grid2', {}, table('Gelirler', inc, 'pos'), table('Giderler', wag, 'neg')),
     g.player.workshopIncome ? E('p.rl-note', {}, (LANGr === 'en' ? 'Workshop income to date · ' : 'Bugüne dek atölye geliri · ') + sgn(g.player.workshopIncome) + currency()) : null);
 }
@@ -304,6 +307,14 @@ export function ledgerChart(ledger,g={}) {
   const legend = E('div.rl-chart__leg', {}, E('span.inc', {}, 'Bütün gelirler'), E('span.out', {}, 'Ücretler ve harcamalar'), E('span.gold', {}, 'Hazine'));
   wrap.append(cv, read, legend);
   const n = ledger.length;
+  // Some entries in a converted campaign can precede the calendar cutover.
+  // Project each date once; a mouse hover redraws this chart frequently.
+  const dates = ledger.map(l => {
+    const day = historyDay(g, l.day);
+    const { dom, month, year } = dateParts(day);
+    const name = monthName(month, LANGr === 'en');
+    return { month, year, name, full: fmtDate(day), mark: dom + ' ' + name.slice(0, 3) };
+  });
   const nice = v => { if (v <= 0) return 10; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
   const maxIn = nice(Math.max(1, ...ledger.map(l => l.income || 0)));
   const maxOut = nice(Math.max(1, ...ledger.map(l => l.wages || 0)));
@@ -325,8 +336,15 @@ export function ledgerChart(ledger,g={}) {
     // grid
     c2.strokeStyle = 'rgba(184,144,62,.12)'; c2.lineWidth = 1;
     for (let i = 0; i <= 4; i++) { const y = M.t + ph * i / 4; c2.beginPath(); c2.moveTo(M.l, Math.round(y) + .5); c2.lineTo(M.l + pw, Math.round(y) + .5); c2.stroke(); }
-    // season boundaries
-    for (let i = 1; i < n; i++) { if (dateParts(historyDay(g,ledger[i].day)).season !== dateParts(historyDay(g,ledger[i - 1].day)).season) { const x = M.l + slot * i; c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]); c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]); c2.fillStyle = 'rgba(224,189,106,.6)'; c2.textAlign = 'left'; c2.fillText(TXr(SEASON_NAMES[dateParts(historyDay(g,ledger[i].day)).season]), x + 4, M.t + 10); } }
+    for (let i = 1; i < n; i++) {
+      const d = dates[i];
+      if (d.month === dates[i - 1].month && d.year === dates[i - 1].year) continue;
+      const x = M.l + slot * i, right = x + 100 > W - M.r;
+      c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]);
+      c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]);
+      c2.fillStyle = 'rgba(224,189,106,.85)'; c2.textAlign = right ? 'right' : 'left';
+      c2.fillText(d.name + ' ' + d.year, x + (right ? -4 : 4), M.t - 5);
+    }
     if (hover >= 0) { c2.fillStyle = 'rgba(224,189,106,.09)'; c2.fillRect(M.l + slot * hover, M.t, slot, ph); }
     // bars
     const bw = Math.max(2, slot * 0.56);
@@ -350,15 +368,20 @@ export function ledgerChart(ledger,g={}) {
     c2.textAlign = 'left'; c2.fillStyle = 'rgba(224,189,106,.9)';
     c2.fillText(fmt(gMax), M.l + pw + 6, M.t + 8); c2.fillText(fmt((gMax + gMin) / 2), M.l + pw + 6, M.t + ph / 2 + 4); c2.fillText(fmt(gMin), M.l + pw + 6, M.t + ph);
     c2.textAlign = 'center'; c2.fillStyle = 'rgba(168,154,122,.9)';
-    const step = n > 20 ? 5 : n > 10 ? 3 : 1;
-    for (let i = 0; i < n; i += step) c2.fillText(String(dateParts(historyDay(g,ledger[i].day)).dos), xOf(i), H - 10);
+    c2.font = '14px "EB Garamond", Georgia, serif';
+    const count = Math.min(n, 10);
+    for (let tick = 0; tick < count; tick++) {
+      const i = Math.round(tick * (n - 1) / Math.max(1, count - 1));
+      c2.fillText(dates[i].mark, xOf(i), H - 10);
+    }
   };
   const setRead = i => {
     UI.clear(read);
-    const l = ledger[i >= 0 ? i : n - 1]; if (!l) return;
+    const index = i >= 0 ? i : n - 1;
+    const l = ledger[index]; if (!l) return;
     const net = (l.income || 0) - (l.wages || 0);
     const o = l.other || 0;
-    read.append(E('b', {}, fmtDate(historyDay(g,l.day))), E('span.pos', {}, (LANGr === 'en' ? 'Income ' : 'Gelir ') + sgn(l.income || 0)), E('span.neg', {}, (LANGr === 'en' ? 'Expenses ' : 'Gider ') + sgn(-(l.wages || 0))), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, TXr('Hazine') + ' ' + fmt(l.gold) + currency()),
+    read.append(E('b', {}, dates[index].full), E('span.pos', {}, (LANGr === 'en' ? 'Income ' : 'Gelir ') + sgn(l.income || 0)), E('span.neg', {}, (LANGr === 'en' ? 'Expenses ' : 'Gider ') + sgn(-(l.wages || 0))), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, TXr('Hazine') + ' ' + fmt(l.gold) + currency()),
       o ? E('span.muted', {}, o > 0 ? Tt('içinde ticaret, ganimet ve kazançlar {p1}', { p1: sgn(o) }) : Tt('içinde alışveriş ve harcamalar {p1}', { p1: sgn(o) })) : '');
   };
   // Keep a chosen day on touch and keyboard. A mouse hover only previews it.
@@ -493,9 +516,9 @@ function kingdomWars(ctx, k) {
   const g = ctx.g;
   const wars = k.wars.map(id => g.kingdoms[id]).filter(Boolean);
   if (!wars.length) {
-    const truces = Object.entries(k.truces || {}).filter(([, u]) => u > g.day).map(([id, u]) => [g.kingdoms[id], u]).filter(x => x[0]);
+    const truces = CN.activeTruces(g,k);
     return E('div.rl-pane', {}, E('div.rl-none', {}, ornamentRule(), E('p', {}, 'Kılıçlar kınında. Krallık şu an kimseyle savaşta değil.'),
-      truces.length ? E('p.muted', {}, 'Yürürlükteki ateşkesler: ', ...truces.flatMap(([o, u], i) => [i ? ', ' : '', codexLink(ctx, { type: 'kingdom', id: o.id }), (' ' + Tt('({p1} gün)', { p1: Math.ceil(u - g.day) }))])) : null));
+      truces.length ? E('p.muted', {}, 'Yürürlükteki ateşkesler: ', ...truces.flatMap(([o, days], i) => [i ? ', ' : '', codexLink(ctx, { type: 'kingdom', id: o.id }), (' ' + Tt('({p1} gün)', { p1: days }))])) : null));
   }
   const pw = kingdomPower(ctx, k);
   return E('div.rl-pane', {}, wars.map(o => {
@@ -549,10 +572,10 @@ function relationMatrix(ctx, highlightId = null) {
   const cell = (a, b) => {
     if (a === b) return E('td.rl-mx__self', { 'aria-hidden': 'true' });
     const war = a.wars.includes(b.id);
-    const tr = (a.truces?.[b.id] || -1) > g.day;
+    const tr = CN.truceDays(g,a,b);
     const ex1 = Math.round(a.exhaustion?.[b.id] || 0), ex2 = Math.round(b.exhaustion?.[a.id] || 0);
-    const tipText = war ? Tt('<b>{p1}</b> ile <b>{p2}</b> savaşta.<br>Yorgunluk: {p3} / {p4}', { p1: a.short, p2: b.short, p3: ex1, p4: ex2 }) : tr ? Tt('<b>{p1}</b> ile <b>{p2}</b> arasında ateşkes: {p3} gün kaldı.', { p1: a.short, p2: b.short, p3: Math.ceil(a.truces[b.id] - g.day) }) : Tt('<b>{p1}</b> ile <b>{p2}</b> barış içinde.', { p1: a.short, p2: b.short });
-    return E('td.rl-mx__c' + (war ? '.war' : tr ? '.truce' : '.peace') + ((a.id === highlightId || b.id === highlightId) ? '.hl' : ''), { tip: tipText }, war ? E('span', {}, '×') : tr ? E('small', {}, Math.ceil(a.truces[b.id] - g.day)) : '');
+    const tipText = war ? Tt('<b>{p1}</b> ile <b>{p2}</b> savaşta.<br>Yorgunluk: {p3} / {p4}', { p1: a.short, p2: b.short, p3: ex1, p4: ex2 }) : tr ? Tt('<b>{p1}</b> ile <b>{p2}</b> arasında ateşkes: {p3} gün kaldı.', { p1: a.short, p2: b.short, p3: tr }) : Tt('<b>{p1}</b> ile <b>{p2}</b> barış içinde.', { p1: a.short, p2: b.short });
+    return E('td.rl-mx__c' + (war ? '.war' : tr ? '.truce' : '.peace') + ((a.id === highlightId || b.id === highlightId) ? '.hl' : ''), { tip: tipText }, war ? E('span', {}, '×') : tr ? E('small', {}, tr) : '');
   };
   return E('div.rl-mxwrap', {},
     E('table.rl-mx', {},
@@ -689,23 +712,35 @@ function chronicleTab(ctx) {
   const renderBook = () => {
     UI.clear(book);
     const q = searchKey(state.q);
-    // search the line as written (Turkish) and, in English, as shown on screen too
-    const hit = e => { if (!q) return true; const raw = String(e.text ?? ''); if (searchKey(raw).includes(q)) return true;
-      return LANGr === 'en' && searchKey(SXr(raw).replace(/<[^>]*>/g, '')).includes(q); };
+    // Match either calendar vocabulary, even after changing language.
+    const hit = e => {
+      if (!q) return true;
+      const raw = String(e.text ?? '');
+      if (searchKey(raw).includes(q) || (LANGr === 'en' && searchKey(SXr(raw).replace(/<[^>]*>/g, '')).includes(q))) return true;
+      const day = historyDay(g, e.day);
+      const { season, year } = dateParts(day);
+      const name = SEASON_NAMES[season];
+      // A search for 1 March should not return 11 March or 21 March.
+      return [civilDate(day), civilDate(day, true), name + ' ' + year, TXr(name) + ' ' + year]
+        .some(label => searchKey(' ' + label).includes(' ' + q));
+    };
     const ents = g.log.filter(e => (state.kind === 'all' || chronicleKind(e.text) === state.kind) && hit(e)).slice().reverse();
     if (!ents.length) { book.append(E('p.rl-empty', {}, g.log.length ? 'Bu süzgeçle eşleşen kayıt yok.' : 'Kâtip henüz kalemini mürekkebe batırmadı.')); return; }
-    let year = null, season = null, sbox = null, first = false;
+    let year = null, month = null, sbox = null, first = false;
     for (const e of ents) {
-      const d = dateParts(historyDay(g,e.day));
-      if (d.year !== year) { year = d.year; season = null; book.append(E('div.rl-year', {}, E('span.rl-year__n', {}, `${year}`), LANGr === 'en' ? '' : E('span.rl-year__w', {}, 'yılı'), ornamentRule('rl-year__orn'))); }
-      if (d.season !== season) {
-        season = d.season;
+      const day = historyDay(g, e.day), d = dateParts(day);
+      if (d.year !== year) { year = d.year; month = null; book.append(E('div.rl-year', {}, E('span.rl-year__n', {}, `${year}`), LANGr === 'en' ? '' : E('span.rl-year__w', {}, 'yılı'), ornamentRule('rl-year__orn'))); }
+      if (d.month !== month) {
+        month = d.month;
         sbox = E('ol.rl-entries');
-        book.append(E('div.rl-season.s' + season, {}, seasonIcon(season), E('h4', {}, SEASON_NAMES[season]), E('span.muted', {}, ` ${year}`)), sbox);
+        book.append(E('div.rl-season.s' + d.season, {}, seasonIcon(d.season),
+          E('h4', {}, monthName(month, LANGr === 'en')), E('span.muted', {}, SEASON_NAMES[d.season], ' · ' + year)), sbox);
         first = true;
       }
       const kind = chronicleKind(e.text);
-      sbox.append(E('li.rl-ent.k-' + kind + (first ? '.first' : ''), {}, E('span.rl-ent__d', { tip: fmtDate(historyDay(g,e.day)) }, `${d.dos}.`), E('i.rl-ent__m', { tip: (CHRON_KINDS.find(k => k.id === kind) || { name: 'Kayıt' }).name }), E('span.rl-ent__t', {}, linkify(ctx, e.text))));
+      sbox.append(E('li.rl-ent.k-' + kind + (first ? '.first' : ''), {},
+        E('span.rl-ent__d', { tip: fmtDate(day), 'aria-label': fmtDate(day) }, String(d.dom) + (LANGr === 'en' ? '' : '.')),
+        E('i.rl-ent__m', { tip: (CHRON_KINDS.find(k => k.id === kind) || { name: 'Kayıt' }).name }), E('span.rl-ent__t', {}, linkify(ctx, e.text))));
       first = false;
     }
   };
@@ -721,8 +756,9 @@ function noticesTab(ctx) {
   if (!ns.length) return E('div.rl-pane', {}, empty('Henüz bir bildirim yok.'));
   let lastBucket = null;
   for (const n of ns) {
-    const ago = g.day - n.day;
-    const bucket = ago <= 0 ? 'Bugün' : ago === 1 ? 'Dün' : ago < 7 ? Tt('{p1} gün önce', { p1: ago }) : fmtDate(historyDay(g,n.day), true);
+    const day = historyDay(g, n.day), ago = calendarDay(g) - day;
+    const relative = ago === 0 ? TXr('Bugün') : ago === 1 ? TXr('Dün') : ago > 1 && ago < 7 ? Tt('{p1} gün önce', { p1: ago }) : '';
+    const bucket = relative ? relative + ' · ' + fmtDate(day) : fmtDate(day);
     if (bucket !== lastBucket) { lastBucket = bucket; list.append(E('div.rl-nday', {}, bucket)); }
     const r = n.ref;
     const open = noticeAction(ctx, r) ? () => followNotice(ctx, r) : null;
@@ -771,7 +807,7 @@ function throneTab(ctx, k, panelApi) {
   const ns = neighbours(g, k);
   const rows = ns.map(o => {
     const atWar = k.wars.includes(o.id);
-    const truce = (k.truces[o.id] || -1) > g.day ? Math.ceil(k.truces[o.id] - g.day) : 0;
+    const truce = CN.truceDays(g,k,o);
     const pw = sim.kingdomPower(k), po = sim.kingdomPower(o);
     let act;
     if (atWar) {
@@ -852,10 +888,21 @@ function councilTab(ctx, k, panelApi) {
     }
     if (isRuler) {
       const oc = CN.overruleCost(g, k);
+      const rule = overrule => {
+        if (k.pending !== d) return;
+        const r = CN.resolve(g, sim, k, overrule);
+        if (!r) return;
+        if (!r.expired) {
+          if (overrule == null) UI.toast(Tt('Divanın kararına uydun: {p1}.', { p1: TXr(r.passes ? 'kabul' : 'ret') }));
+          else if (overrule) UI.toast('Fermanın: kabul.', 'good');
+          else UI.toast('Fermanın: ret.');
+        }
+        ctx.refresh?.(); redraw();
+      };
       card.append(E('div.sk-section', {}, 'Son söz senin'), E('div.cn-vote', {},
-        E('button.sk-btn.small', { onclick: () => { const r = CN.resolve(g, sim, k); UI.toast(Tt('Divanın kararına uydun: {p1}.', { p1: TXr(r.passes ? 'kabul' : 'ret') })); ctx.refresh?.(); redraw(); } }, Tt('Divana uy ({p1})', { p1: TXr(t.passes ? 'kabul' : 'ret') })),
-        E('button.sk-btn.small.green', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, true); UI.toast('Fermanın: kabul.', 'good'); ctx.refresh?.(); redraw(); } }, Tt('Ferman: kabul ({p1})', { p1: oc })),
-        E('button.sk-btn.small.danger', { disabled: mine.influence < oc ? true : null, onclick: () => { CN.resolve(g, sim, k, false); UI.toast('Fermanın: ret.'); ctx.refresh?.(); redraw(); } }, Tt('Ferman: ret ({p1})', { p1: oc }))));
+        E('button.sk-btn.small', { onclick: () => rule(null) }, Tt('Divana uy ({p1})', { p1: TXr(t.passes ? 'kabul' : 'ret') })),
+        E('button.sk-btn.small.green', { disabled: mine.influence < oc ? true : null, onclick: () => rule(true) }, Tt('Ferman: kabul ({p1})', { p1: oc })),
+        E('button.sk-btn.small.danger', { disabled: mine.influence < oc ? true : null, onclick: () => rule(false) }, Tt('Ferman: ret ({p1})', { p1: oc }))));
     }
     root.append(sec('Divanın önündeki mesele', card));
   } else root.append(sec('Divanın önündeki mesele', E('p.muted', {}, 'Şu an oylanan bir mesele yok. Hanedan reisleri nüfuzları yettiğinde kanun, savaş ve barış önerir.')));
@@ -871,6 +918,9 @@ function councilTab(ctx, k, panelApi) {
       E('button.sk-btn.small', { disabled: canProp ? null : true, onclick: () => { const dd = CN.propose(g, sim, k, mine, { type: on ? 'repeal' : 'enact', law: id }); if (dd) { UI.toast('Önerin divana sunuldu.'); redraw(); } } }, on ? 'Kaldırılmasını öner' : 'Öner'));
   };
   root.append(sec('Kanunlar', E('div.cn-laws', {}, [...have, ...CN.LAW_IDS.filter(x => !have.includes(x))].map(lawRow))));
-  if (k.councilLog?.length) root.append(sec('Divan defteri', E('table.sk-table.rl-table', {}, E('tbody', {}, k.councilLog.slice(0, 12).map(r => E('tr', {}, E('td.muted', {}, g.dateText ? Tt('{p1}. gün', { p1: r.day }) : r.day), E('td', {}, r.text), E('td', { class: r.passes ? 'pos' : 'neg' }, r.passes ? 'Kabul' : 'Ret'), E('td.muted', {}, `${r.yes} / ${r.no}${r.overruled ? ' · ' + TXr('ferman') : ''}`)))))));
+  if (k.councilLog?.length) root.append(sec('Divan defteri', E('table.sk-table.rl-table', {}, E('tbody', {}, k.councilLog.slice(0, 12).map(r =>
+    E('tr', {}, E('td.muted', {}, fmtDate(historyDay(g, r.day))), E('td', {}, r.text),
+      E('td', { class: r.passes ? 'pos' : 'neg' }, r.passes ? 'Kabul' : 'Ret'),
+      E('td.muted', {}, `${r.yes} / ${r.no}${r.overruled ? ' · ' + TXr('ferman') : ''}`)))))));
   return root;
 }

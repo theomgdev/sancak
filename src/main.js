@@ -311,6 +311,16 @@ async function continueGame(id) {
   }
   startGame(g);
   toast(T('Kaldığın yerden devam ediyorsun.'), 'good');
+  const camp = g.settlements[party.besieging];
+  if (camp?.siege?.byPlayer && camp.siege.by === party.id && playerHero(g)?.alive &&
+      !party.prisonerHold && Math.hypot(party.x-camp.x,party.y-camp.y) <= 16) {
+    const { beginPlayerSiege } = await import('./ui/siege.js');
+    if (ctx.g === g && camp.siege?.by === party.id) {
+      await beginPlayerSiege(ctx,camp);
+      hud.refresh();
+      autosave();
+    }
+  }
 }
 function showLoading(text) { hideLoading(); document.body.append(el('div.sk-loading', { id: 'sk-loading' }, el('div.sk-loading__seal'), el('div', {}, text))); }
 function hideLoading() { $('#sk-loading')?.remove(); }
@@ -592,9 +602,9 @@ function partyTip(q) {
   const cmp = vq > vp * 1.04 ? (g.hostile(pp, q) ? ['Senden hızlı: kaçamazsın', 'neg'] : ['Senden hızlı', '']) : vq < vp * 0.96 ? (g.hostile(pp, q) ? ['Senden yavaş: yetişebilirsin, kaçabilirsin', 'pos'] : ['Senden yavaş', '']) : ['Seninle aynı hızda', ''];
   rows.push(el('div', {}, (Tt('Hız {p1} ·', { p1: dsep(vq.toFixed(1)) }) + ' '), el('span', { class: cmp[1] }, cmp[0])));
   if (g.hostile(pp, q)) rows.push(el('div.neg', {}, 'Düşman'));
-  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: Tt('Yurdundan göçüyor{p1}', { p1: g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : '' }) }[q.mode];
+  const mode = { patrol: 'Devriye geziyor', chase: 'Birini kovalıyor', flee: 'Kaçıyor', raid: 'Yağmaya gidiyor', siege: 'Kuşatmaya gidiyor', muster: LANG === 'en' ? 'Waiting for reinforcements' : 'Takviye bekliyor', trade: 'Ticaret yolunda', deliver: 'Pazara mal götürüyor', return: 'Köyüne dönüyor', roam: 'Av arıyor', replenish: 'İkmale gidiyor', army: 'Orduya katıldı', resting: 'Dinleniyor', refugee: Tt('Yurdundan göçüyor{p1}', { p1: g.settlements[q.dest] ? ': ' + g.settlements[q.dest].name + ' yolunda' : '' }) }[q.mode];
   if (isWayfarer(q)) rows.push(el('div.muted', {}, wayfarerLine(g, q)));
-  else if (mode) rows.push(el('div.muted', {}, mode));
+  else if (mode && !q.besieging) rows.push(el('div.muted', {}, mode));
   if (q.besieging) rows.push(el('div.neg', {}, Tt('{p1} kuşatmasında', { p1: g.settlements[q.besieging]?.name })));
   if (q.kind === 'lord' && strainSeen(g, q, pp, ctx.sim.sight(pp))) { const st = strainsOf(g, q, ctx.sim.partyLimit(q)); if (st.length) rows.push(el('div.pos', {}, Tt('İzcilerin: {p1}', { p1: strainLine(st).toLocaleLowerCase('tr') }))); }
   return el('div', {}, rows);
@@ -717,8 +727,8 @@ function loop(t) {
         const wn = g.player ? weatherNow(g) : 'clear';
         ctx.map.setTime(g.hour, g.season, wn, g.daylight);
         // the map's own sounds follow the sky and the ground under the player
-        const ak = wn + '|' + Math.floor(g.hour) + '|' + (g.player ? Math.floor(g.day) : 0);
-        if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
+        const ak = wn + '|' + Math.floor(g.hour * 4) + '|' + (g.player ? Math.floor(g.day) : 0);
+        if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour, g.daylight); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
         syncMap(g);
       }
       ctx.map.update(renderDt);
@@ -818,6 +828,10 @@ ctx.markSettlementsDirty = () => { settDirty = true; };
 
 // ---------------------------------------------------------------------------------------------
 // HUD
+function marchingParty(g) {
+  const lord = g.heroes[g.player.enlisted?.lord];
+  return (lord && g.parties[lord.party]) || playerParty(g);
+}
 const hud = {
   root: null,
   build() {
@@ -880,9 +894,11 @@ const hud = {
     tip(this.sGold, () => { const w = wageBreakdown(g), i = incomeBreakdown(g, ctx.sim); return el('div', {}, breakdown('Günlük gelir', i, i.reduce((a, r) => a + r[1], 0)), el('div', { style: { height: '.5rem' } }), breakdown('Günlük gider', w, w.reduce((a, r) => a + r[1], 0))); });
     tip(this.sTroops, () => { const l = partyLimit(g, ctx.sim); return breakdown('Bölük sınırı', l.rows, l.total); });
     tip(this.sMorale, () => { const m = moraleBreakdown(g, ctx.sim); return breakdown('Moral', m.rows, m.total); });
-    tip(this.sFood, () => { const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => FOOD_IDS.includes(k)).map(([k, n]) => el('div', {}, `${GOODS[k]?.name || k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.'), ...(() => { const p = playerParty(g), rows = foodRows(g, p, biomeHere(g, p)); return rows.length ? [el('div', { style: { marginTop: '.4rem' } }, el('b', {}, 'Bugünkü tüketim')), ...rows.map(([l, f]) => el('div', {}, `${l}: ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`))] : []; })()); });
+    tip(this.sFood, () => {
+      if (g.player.enlisted) return el('div', {}, LANG==='en' ? 'Your lord feeds the company. Your provisions will last ' + foodDaysText(foodDays(g)) + ' after leave.' : 'Bölüğün iaşesi beyden. Ayrıldığında kendi erzağın ' + foodDaysText(foodDays(g)) + ' yeter.');
+      const inv = g.player.inventory.goods; return el('div', {}, el('h4', {}, 'Erzak'), ...Object.entries(inv).filter(([k]) => FOOD_IDS.includes(k)).map(([k, n]) => el('div', {}, `${GOODS[k]?.name || k}: ${n}`)), el('div.muted', {}, 'Çeşitlilik morali yükseltir.'), ...(() => { const p = playerParty(g), rows = foodRows(g, p, biomeHere(g, p)); return rows.length ? [el('div', { style: { marginTop: '.4rem' } }, el('b', {}, 'Bugünkü tüketim')), ...rows.map(([l, f]) => el('div', {}, `${l}: ${f > 1 ? '+' : '−'}%${Math.round(Math.abs(f - 1) * 100)}`))] : []; })()); });
     tip(this.sRenown, () => { const c = playerClan(g); const next = TIER_RENOWN[c.tier + 1]; return el('div', {}, el('h4', {}, Tt('Hanedan katmanı {p1}', { p1: c.tier })), el('div', {}, Tt('Ün: {p1}{p2}', { p1: fmt(c.renown), p2: next ? ' / ' + fmt(next) : '' })), next ? bar(c.renown - TIER_RENOWN[c.tier], next - TIER_RENOWN[c.tier]) : null, el('div.muted', {}, 'Zaferler, turnuvalar ve görevler ün kazandırır.')); });
-    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(playerParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, Tt('Hava: {p1}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün; sık arazide atlar yedekte yürür.', { p1: WEATHER_TR[r.weather] || r.weather }))); });
+    tip(this.sSpeed, () => { const r = ctx.sim.speedRows(marchingParty(g), true); return el('div', {}, breakdown('Yol hızı (fersah/saat)', r.rows.map(([l, v]) => [l, Math.round(v * 10) / 10]), Math.round(r.total * 10) / 10), el('div.muted', { style: { fontSize: '.8rem', marginTop: '.3rem' } }, Tt('Hava: {p1}. Ormanda, bataklıkta ve dağda, dik yokuşta ve taşıma sınırını aşınca daha yavaş yürürsün; sık arazide atlar yedekte yürür.', { p1: WEATHER_TR[r.weather] || r.weather }))); });
     tip(this.sInf, 'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.');
     this.refresh();
   },
@@ -924,7 +940,7 @@ const hud = {
     this.waitBtn.classList.toggle('primary', !!g.player.waiting);
     this.date.textContent = g.dateText();
     this.date.title = T(SEASON_TR[g.season])+' · '+g.dayOfSeason+' · '+(LANG==='en'?'Daylight ':'Gündüz ')+clock(g.daylight.rise)+'–'+clock(g.daylight.set);
-    this.timeTxt.textContent = `${clock(g.hour)} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
+    this.timeTxt.textContent = `${clock(g.hour)} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < Math.min(17, g.daylight.set-1.5) ? 'gündüz' : 'akşam')}`;
     const waiting = g.player.waiting;
     const building = waiting && siteOf(g) && atSite(g);
     const camp = waiting && !g.player.enlisted && !playerParty(g)?.inSettlement;
@@ -960,9 +976,9 @@ const hud = {
   },
   // food and morale change by the hour on the march: keep them fresh, written the same way the market writes them
   liveStats(g, p) {
-    const fd = foodDays(g), txt = foodDaysText(fd);
+    const fd = foodDays(g), txt = g.player.enlisted ? (LANG==='en' ? 'Supplied' : 'İaşeli') : foodDaysText(fd);
     if (this.sFood._v.textContent !== txt) this.sFood._v.textContent = txt;
-    this.sFood.classList.toggle('warn', fd < 3);
+    this.sFood.classList.toggle('warn', !g.player.enlisted && fd < 3);
     const m = String(Math.round(p.morale));
     if (this.sMorale._v.textContent !== m) this.sMorale._v.textContent = m;
     this.sMorale.classList.toggle('warn', p.morale < 30);
@@ -970,10 +986,11 @@ const hud = {
   // pace: the speed readout shows the real march (terrain and slope included) and, quietly, why it is slow
   paceTick(g, p) {
     if (!ctx.sim || !this.sSpeed) return;
+    if (g.player.enlisted) p = marchingParty(g);
     const r = ctx.sim.speedRows(p, true);
-    const w = cargoWeight(g), cap = carryCapacity(g), over = w > cap;
+    const w = cargoWeight(g), cap = carryCapacity(g), over = !g.player.enlisted && w > cap;
     const climb = p.moving && (p.slope ?? 1) < 0.85;
-    this.sSpeed._v.textContent = dsep((p.moving ? r.total : ctx.sim.partySpeed(p)).toFixed(1));
+    this.sSpeed._v.textContent = dsep(r.total.toFixed(1));
     const tag = TXm(over ? 'yük ağır' : climb ? (p.grade > 0 ? '▲ yokuş' : '▼ iniş') : '');
     if (this.sSpeedTag.textContent !== tag) this.sSpeedTag.textContent = tag;
     this.sSpeed.classList.toggle('slow', over || climb);

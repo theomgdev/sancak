@@ -8,7 +8,8 @@ const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(
   parseInt(a.slice(i,i+2),16)*(1-t) + parseInt(b.slice(i,i+2),16)*t
 ).toString(16).padStart(2,'0')).join('');
 
-export function harbourArt({ seed = 0, hour = 16, weather = 'clear', island = false, ship = null } = {}) {
+import { solarHour } from '../sim/calendar.js';
+export function harbourArt({ seed = 0, hour = 16, daylight, weather = 'clear', island = false, ship = null } = {}) {
   const cv = document.createElement('canvas');
   cv.width = W * 2; cv.height = H * 2;
   Object.assign(cv.style, { display: 'block', width: '100%', height: 'auto' });
@@ -18,7 +19,8 @@ export function harbourArt({ seed = 0, hour = 16, weather = 'clear', island = fa
   const vessel = ship === 'cog' || ship === 'skiff';
   const storm = weather === 'storm', rain = storm || weather === 'rain';
   const mist = weather === 'fog' || weather === 'mist';
-  const night = hour < 5.5 || hour >= 19.5, dusk = !night && (hour < 8 || hour > 16);
+  hour = solarHour(hour, daylight);
+  const night = daylight ? hour < 6 || hour >= 18 : hour < 5.5 || hour >= 19.5, dusk = !night && (hour < 8 || hour > 16);
   const place = say(island ? 'Balıkçı adası' : 'Liman', island ? 'Fishing island' : 'Harbour');
   const type = ship === 'cog' ? say('Ticaret gemisi','Trading cog') : say('Kayık','Skiff');
   cv.setAttribute('role','img');

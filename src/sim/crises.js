@@ -29,7 +29,9 @@ const PULSE = 3;
 const heading = e => L(...CRISES[e.kind].name);
 const townsOf = (g,e) => e.towns.map(id=>g.settlements[id]).filter(s=>s && g.kingdomOfSettlement(s)?.id===e.realm);
 const villagesOf = (g,s) => (s.villages || []).map(id=>g.settlements[id]).filter(v=>v && v.kind==='village');
-const day = (old,x) => x ? Math.min(30,(old||0)+1) : 0;
+// The warning ledger shows actual consecutive days. A summer drought
+// can now last beyond the former 30-day cap.
+const day = (old,x) => x ? (old||0)+1 : 0;
 const stock = (s,n) => { s.foodStock=clamp((s.foodStock||0)+n,0,foodCap(s)); };
 const stat = (s,key,n) => { s[key]=clamp((s[key]??50)+n,0,100); };
 

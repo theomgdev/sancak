@@ -4,6 +4,7 @@ import { locale } from '../i18n/index.js';
 import { matchTerms, arrange } from './dynasty.js';
 import { recordDeed } from './annals.js';
 import { clamp } from '../core/rng.js';
+import { truceDays } from './council.js';
 
 const L = (tr,en) => locale().startsWith('en') ? en : tr;
 export const PACTS = {
@@ -156,7 +157,7 @@ export function pactWar(g,sim,attacker,defender) {
     }
     if (!military(p.kind)) continue;
     const ally = defender === home ? k : defender === k ? home : null;
-    if (!ally || ally === attacker || g.atWar(ally,attacker) || ally.truces[attacker.id] >= g.day) continue;
+    if (!ally || ally === attacker || g.atWar(ally,attacker) || truceDays(g,ally,attacker)) continue;
     // Defence must not automatically break a separate safe-conduct or charter.
     if (ally === home && g.player.pacts.some(q => q.target === attacker.id && active(g,q))) continue;
     if (p.kind === 'secret' && !p.revealed) {

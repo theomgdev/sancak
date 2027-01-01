@@ -126,7 +126,7 @@ export default {
   'Envanter': 'Inventory', 'Karakter': 'Character', 'Bölük': 'Party', 'Görevler': 'Quests', 'Hanedan': 'Clan',
   'Krallık': 'Kingdom', 'Ordu': 'Army', 'Ansiklopedi': 'Encyclopedia', 'Vakayiname': 'Chronicle', 'Ayarlar': 'Settings',
   'Kaydedildi': 'Saved', 'Bağımsız': 'Independent', 'Paralı asker, ': 'Mercenary, ', 'Vasal, ': 'Vassal, ', 'ordu': 'army',
-  'Günlük gelir': 'Daily income', 'Günlük gider': 'Daily expenses', 'Bölük sınırı': 'Party limit', 'Yol hızı (fersah/saat)': 'Road speed (leagues/hour)',
+  'Askerler': 'Soldiers', 'Günlük gelir': 'Daily income', 'Günlük gider': 'Daily expenses', 'Bölük sınırı': 'Party limit', 'Yol hızı (fersah/saat)': 'Road speed (leagues/hour)',
   'Nüfuz: krallık içinde söz hakkın. Vasal olunca kazanılır; karar ve tımar taleplerinde harcanır.': 'Influence: your say within a kingdom. Earned as a vassal; spent on decisions and fief claims.',
   'Kapat': 'Close', 'Kapat (Esc)': 'Close (Esc)', 'Vazgeç': 'Never mind', 'Tamam': 'OK', 'Geri': 'Back', 'İleri': 'Next',
   // settings
@@ -3830,7 +3830,7 @@ export default {
   "{p1} çeşit": "{p1} kinds",
   "· {p1} fiyatlarına bağlı": "· tied to {p1} prices",
   "<p>Cebinde {p1} altın, arkanda bir avuç köylü delikanlı var. {p2} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>\n  <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek. Zenginleşince atölye satın al, kendi kervanını yola çıkar, demirhanede kendi kılıcını döv.</p>\n  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>": "<p>You have {p1} gold in your pocket and a handful of village lads behind you. Banners wave in the wind over the walls of {p2}.</p>\n  <p>Click a place on the <em>map</em> to walk there, click a town to enter it. Click parties you meet on the road to chase them. Recruit troops from villages and towns, buy cheap and sell dear in markets, clear out bandits, catch the eye of the lords. Once you grow rich, buy workshops, send out your own caravan, forge your own sword at the smithy.</p>\n  <p>Time flows only when you move or wait. The space bar pauses time.</p>",
-  "<p>Kuşatmanın {p1}. günü. {p2} surları {p3} · Sur sağlamlığı %{p4}</p>\n      <p>Savunanlar: <b>{p5}</b> kişi · Erzak: {p6} · Senin bölüğün: <b>{p7}</b> sağlam asker</p>\n      <p class=\"muted\">Kuşatma aletleri: {p8} merdiven · {p9} · {p10} kule · {p11} mancınık</p>": "<p>Day {p1} of the siege. Walls of {p2}: {p3} · Wall integrity {p4}%</p>\n      <p>Defenders: <b>{p5}</b> men · Supplies: {p6} · Your company: <b>{p7}</b> healthy troops</p>\n      <p class=\"muted\">Siege engines: {p8} ladders · {p9} · {p10} towers · {p11} mangonels</p>",
+  "<p>Kuşatmanın {p1}. günü. {p2} surları {p3} · Sur sağlamlığı %{p4}</p>\n      <p>Savunanlar: <b>{p5}</b> kişi · Erzak: {p6} · Senin bölüğün: <b>{p7}</b> sağlam asker</p>\n      <p class=\"muted\">Kuşatma aletleri: {p8} merdiven · {p9} · {p10} kule · {p11} mancınık</p>": "<p>Day {p1} of the siege. Walls of {p2}: {p3} · Wall integrity {p4}%</p>\n      <p>Defenders: <b>{p5}</b> men · Supplies: {p6} · Your company: <b>{p7}</b> healthy troops</p>\n      <p class=\"muted\">Siege engines: {p8} ladders · {p9} · {p10} towers · {p11} catapults</p>",
   // Sim templates
   "İlişki ({p1})": "Relation ({p1})",
   "Soğukluk ({p1})": "Coldness ({p1})",

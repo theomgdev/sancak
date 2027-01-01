@@ -1,4 +1,5 @@
 import { HOURS } from './time.js';
+import { calendarDay, daylightAt } from './calendar.js';
 import { present } from './presence.js';
 // Ways to get by: field work, begging, theft from villages, night work in towns, the thugs who wait
 // for a fat purse in a dark lane. Plain numbers and outcomes; screens live in ui/livelihood.js.
@@ -9,10 +10,11 @@ import { troopCount } from './game.js';
 
 const party = g => g.parties[g.player.partyId];
 const hero = g => g.heroes[g.player.heroId];
-export const isNight = g => g.isNight ?? (g.hour >= 20 || g.hour < 5);
-export const isDay = g => !isNight(g) && g.hour >= 6 && g.hour < 18;
+const sun = g => g.daylight ?? daylightAt(calendarDay(g));
+export const isNight = g => g.isNight ?? (g.hour >= sun(g).set || g.hour < sun(g).rise);
+export const isDay = g => !isNight(g);
 // Night shifts date from dusk, including the hours after midnight.
-export const nightOf = g => g.day - (g.hour < (g.daylight?.rise ?? 5) ? 1 : 0);
+export const nightOf = g => g.day - (g.hour < sun(g).rise ? 1 : 0);
 
 // the companions riding with you, the sharpest first
 export function companionsWithYou(g) {
@@ -40,17 +42,26 @@ export function crimeDaily(g) {
 const notablesShift = (s, d) => { for (const n of s.notables || []) n.relation = clamp((n.relation || 0) + d, -100, 100); };
 
 // ---- honest work ----------------------------------------------------------------------------------
-// Half a day in the fields. You and whoever wants a coin; the pay is what a village can spare.
+// The steward hires for whole half-hours and needs at least two hours of
+// daylight. Short shifts use up the same daily opportunity and pay pro rata.
+export function fieldHours(g) {
+  if (!isDay(g)) return 0;
+  const left = Math.floor((sun(g).set - g.hour) * 2 + 1e-9) / 2;
+  return left >= 2 ? Math.min(HOURS.field, left) : 0;
+}
+
 export function fieldWork(g, s) {
-  if (s.kind !== 'village' || !isDay(g)) return null;
+  const hours = fieldHours(g);
+  if (s.kind !== 'village' || !hours) return null;
   const used = (g.player.fieldWork ||= {}); if (used[s.id] === g.day) return { tired: true };
   used[s.id] = g.day;
   const p = party(g), rng = rollFor(g, s, 'field');
   const hands = Math.min(troopCount(p), Math.round(s.hearth / 12));
   const harvest = g.season === 'autumn' ? 1.6 : g.season === 'winter' ? 0.5 : 1;
-  const gold = Math.round((rng.int(4, 9) + hands * 0.6) * harvest);
-  notablesShift(s, 1);
-  return { gold, hands, hours: HOURS.field, lowly: (g.clans[g.player.clan]?.renown || 0) > 150 };
+  const share = hours / HOURS.field;
+  const gold = Math.max(1, Math.round((rng.int(4, 9) + hands * 0.6) * harvest * share));
+  if (share >= .5) notablesShift(s, 1);
+  return { gold, hands, hours, xp: Math.round(20 * share), lowly: (g.clans[g.player.clan]?.renown || 0) > 150 };
 }
 // begging: only when the purse is really empty; a little bread money and a little shame
 export function canBeg(g) { return g.player.gold < 30; }

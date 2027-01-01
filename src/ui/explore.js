@@ -1,6 +1,7 @@
 import { passage, HOURS, costTime } from './rest.js';
-import { t, tx } from '../i18n/index.js';
-import { LORE, explore, withinReach } from '../sim/explore.js';
+import { LANG, t, tx, locale } from '../i18n/index.js';
+import { civilDate, historyDay } from '../sim/calendar.js';
+import { LORE, explore, withinReach, shrineMorale } from '../sim/explore.js';
 import { SKILL_INDEX } from '../data/skills.js';
 import { choice, el, toast } from './ui.js';
 import { playerParty } from '../sim/player.js';
@@ -12,11 +13,15 @@ export async function inspectLandmark(ctx, site) {
   const info = LORE[site.kind];
   const text = el('div.sk-legend', {}, el('div.gold', {}, tx(info.name) + ' · ' + site.town), el('p', {}, site.story));
   const skill = tx(SKILL_INDEX[info.skill].name);
-  const gain = site.kind === 'shrine' ? tx('Pınarda soluklan · +4 moral') : t('Eski keseyi al · +{gold} altın', { gold: site.gold });
-  if (done) text.append(el('p.muted', {}, t('Buradan {day}. gün geçtin.', { day: done.day })));
+  const en = LANG === 'en', spring = site.kind === 'shrine', bonus = spring && shrineMorale(g);
+  const gain = spring ? (en ? `Rest by the spring · +${bonus.toLocaleString(locale())} morale`
+    : `Pınarda soluklan · +${bonus.toLocaleString(locale())} moral`)
+    : t('Eski keseyi al · +{gold} altın', { gold: site.gold });
+  if (done) text.append(el('p.muted', {}, (en ? 'Visited · ' : 'Ziyaret · ') + civilDate(historyDay(g, done.day), en)));
   const actions = !here ? [{ label: 'Yola koyul', value: 'go' }] : done ? [] : [
     { label: tx(info.action) + ' · ' + skill + ' +65 XP · ' + tx('Ün') + ' +1'+costTime(HOURS.explore), value: 'study' },
-    { label: gain+costTime(HOURS.shrine), value: 'purse' },
+    { label: gain+costTime(HOURS.shrine), value: 'purse', disabled: spring && !bonus,
+      tip: spring && !bonus ? (en ? 'Morale is already full.' : 'Bölüğün morali zaten tam.') : null },
   ];
   const answer = await choice(site.name, text, [...actions, { label: 'Dön', value: null }]);
   if (answer === 'go') ctx.visitLandmark(site);

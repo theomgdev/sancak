@@ -1,7 +1,7 @@
 // Demanding that a party on the map lay down its arms. The player may always ask, however foolish:
 // a lone rider shouting at a host of two hundred is laughed at, and a lord may have him seized as a madman.
 import { healthyCount, partyPower } from './game.js';
-import { armyMembers, armyTotals } from './army.js';
+import { fieldArmy, armyTotals } from './army.js';
 
 const MOCK = {
   lord: ['“Şaka mı yapıyorsun? Adamlarım gülmekten atlarından düşecek.”', '“Bu kadar azla mı? Git, büyüyünce gel.”', '“Cesaretini takdir ettim, aklını etmedim.”'],
@@ -12,7 +12,8 @@ const MAD = ['“Bu adamın aklı yerinde değil. Bağlayın, şehre götürüp 
 
 // Returns { kind: 'yield' | 'ransom' | 'lordYields' | 'refuse' | 'mock' | 'arrest', line, ratio }
 export function demandOutcome(g, p, q, roll = Math.random()) {
-  const army = armyMembers(g).length ? armyTotals(g) : null;
+  const present = fieldArmy(g,q);
+  const army = present.length ? armyTotals(g,present) : null;
   const mine = army ? army.power : partyPower(p, g), theirs = Math.max(1, partyPower(q, g));
   const ratio = mine / theirs;
   const alone = !army && healthyCount(p) <= 1;

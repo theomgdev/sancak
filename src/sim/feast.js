@@ -1,8 +1,8 @@
 // Your own hall: a feast for the lords (they come by how they feel about you; at the table there is
 // a match to talk about, a drunk guest's secret, a pledge, or a quarrel to settle) and the divan,
-// where your town's people bring their troubles and you judge. Feasts are costly and once a season;
+// where your town's people bring their troubles and you judge. Feasts are costly and every three weeks;
 // the divan is a few short cases, once a week.
-import { t as Tt } from '../i18n/index.js';
+import { LANG, t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { recruitsFor } from '../data/troops.js';
 import { addTroops } from './game.js';
@@ -34,7 +34,9 @@ export function comeChance(g, h) {
 export function canHoldFeast(g, s) {
   if (!isHall(g, s)) return { ok: false, why: Tt('Bu salon sana ait değil; yalnızca kendi şehrinin ya da kalenin salonunda ziyafet verebilirsin.') };
   const wait = Math.max(0, FEAST_GAP - (g.day - (g.player.lastLordFeast ?? -99)));
-  if (wait) return { ok: false, why: Tt('Son ziyafetin üstünden bir mevsim geçmedi ({p1} gün kaldı).', { p1: wait }) };
+  if (wait) return { ok: false, why: LANG === 'en'
+    ? `Leave three weeks between feasts. ${wait} ${wait === 1 ? 'day' : 'days'} left.`
+    : `İki ziyafet arasında üç hafta geçmeli. ${wait} gün kaldı.` };
   if (g.player.gold < feastCost(g)) return { ok: false, why: Tt('Kesen bu sofraya yetmiyor.') };
   if (!invitees(g, s).length) return { ok: false, why: Tt('Davetine gelecek bir bey yok yakında.') };
   return { ok: true };

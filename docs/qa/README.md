@@ -144,8 +144,14 @@ Pull requests and pushes to main run the suite, deployment stamp check, short ca
 
 Run `npm run test:time` to exercise quarter-hour movement, hourly food, daily
 listeners, age and save continuity. Override `QA_DAYS` and `QA_SEEDS` for
-longer campaigns. A full year uses 365 days. The audit varies action durations
-without buying the services themselves.
+longer campaigns. Use `npm run test:year` for 365 days on seed 89 or set
+`QA_SEEDS=89,99,202` to repeat across three worlds. Each run checks that the
+ledger reconciles to the purse, quest expiry runs after the player update,
+1 January advances the civil year and the seasons last 92, 92, 91 and 90 days.
+Every third day it reloads and compares the date, daylight, ledger and random
+state. The player stays in town and varies action durations without buying the
+services themselves. Weekly and manually triggered GitHub tests run this year
+in a separate job. Use `test:campaign` separately for travel and trade.
 
 Run `python tools/hours.py` for real barber, bath and recovery controls,
 cancellation, double input, reduced motion and replayable frames. The contact

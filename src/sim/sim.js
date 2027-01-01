@@ -28,26 +28,26 @@ import { GOODS, GOOD_IDS, FOOD_IDS, TOWN_CONSUMPTION, priceFor, WORKSHOP_INDEX, 
 import { autoResolve, battleWeather } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
-import { councilDay, propose as councilPropose } from './council.js';
-import { armyDay, armyTotals, ARMY_SPEED_CAP } from './army.js';
+import { councilDay, propose as councilPropose, canCampaign } from './council.js';
+import { armyDay, armyTotals, fieldArmy, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
 import { difficultyOf } from './difficulty.js';
 import { enlistedStep, enlistedBattle } from './enlist.js';
 import { banditBoldness } from './standing.js';
-import { warPriceMul, prosperityDrift, banditMul, deserterChance } from './warzone.js';
+import { warPriceMul, banditMul, deserterChance } from './warzone.js';
 import { hasDog, DOG_SIGHT, DOG_GUARD } from './hunt.js';
 import { hunterDue, makeHunters, bountyOf, HUNTER_SPEED } from './bounty.js';
 import { lordBuysFood, lordPayday } from './strain.js';
 import { spawnColumn, columnArrives, COLUMN_DAYS, COLUMN_SPEED } from './refugees.js';
-import { bridgeDay, syncBridgesOut } from './bridges.js';
+import { bridgeDay, syncBridgesOut, springFlood } from './bridges.js';
 import { sagaDay } from './sagas.js';
 import { settlersDay, foundedGrowth, foundingHour } from './founding.js';
 import { taleDay } from './tales.js';
 import { isWayfarer, wayfarerHour, thinkWayfarer, thinkWolves, wolvesWant, wayfarerName, sortOf, SPEED as WAYFARER_SPEED } from './wayfarers.js';
 import { mountedLoss, thickWord, sightFactor, spoilFood, spoilText } from './realism.js';
 import { BIOMES, CROSSING_TR } from '../world/worldgen.js';
-import { ensureWorkshops, depositCargo, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop } from './economy.js';
+import { ensureWorkshops, depositCargo, caravanProfitMul, logIncome, workshopDay, aiRetoolWorkshop, marketOpen, weeklyMarket } from './economy.js';
 import { PathFinder } from './pathfind.js';
 import { makeName } from '../data/cultures.js';
 import { inheritGenes } from '../gfx/portrait.js';
@@ -142,7 +142,10 @@ export class Sim {
     }
     if (p.kind === 'player' && g.player.inventory) { const of = overloadFactor(cargoWeight(g), carryCapacity(g)); if (of < 1) mul('Aşırı yük', of); }
     const capped = (p.army && this.g.parties[p.army]) || (p.kind === 'player' && (g.player.army || []).length);
-    if (capped && s > ARMY_SPEED_CAP) add('Ordu düzeni', ARMY_SPEED_CAP - s);
+    // A campaigning marshal sets a slower pace so the rear can close the gap.
+    const column = p.kind === 'lord' && p.armyFormed != null && !p.army;
+    const limit = column ? ARMY_SPEED_CAP * 0.8 : ARMY_SPEED_CAP;
+    if ((capped || column) && s > limit) add('Ordu düzeni', limit - s);
     if (s < 1) add('En düşük', 1 - s); else if (s > 12) add('En yüksek', 12 - s);
     if (withTerrain) {
       const b = this.pf.biomeAt(p.x, p.y);
@@ -150,7 +153,7 @@ export class Sim {
       if (ml && mounted && (p.kind === 'player' || p.kind === 'lord')) add(`Atlar ${thickWord(b)} yedekte`, -Math.min(s - 0.5, 1.6 * (mounted / n) * ml));
       const f = Math.max(0.35, this.pf.speedAt(p.x, p.y));
       if (f !== 1) mul(b === 'river' ? `Nehir: ${CROSSING_TR[g.world.crossing(p.x, p.y)].toLowerCase()}` : `Arazi: ${BIOMES[b]?.name || 'arazi'}`, f);
-      if (b === 'river' && g.season === 'spring' && g.world.crossing(p.x, p.y) !== 'bridge') mul('Bahar seli', 0.7);
+      if (b === 'river' && g.world.crossing(p.x, p.y) !== 'bridge' && springFlood(g,p.x,p.y,w)) mul('Bahar seli', 0.7);
       const sf = travelGrade !== null ? slopeFactor(travelGrade) : p.moving ? (p.slope ?? 1) : 1;
       if (sf < 1) mul((travelGrade ?? p.grade) > 0 ? 'Yokuş' : 'Dik iniş', sf);
     }
@@ -159,13 +162,20 @@ export class Sim {
   setDestination(p, x, y, target = null) {
     const player = p.kind === 'player';
     if (player && ['arrive','legend','blocked'].includes(this.interrupt?.type)) this.interrupt = null;
-    if (player && p.besieging) p.besieging = null;
+    if (player && p.besieging && !this.g.settlements[p.besieging]?.siege) p.besieging = null;
     p._seaRepath = p._repathAt = -1;
     p.path = this.pf.find(p.x, p.y, x, y, player ? 20000 : 5000, player);
     if (!p.path.length) {
       p.target = null; p.moving = false;
       if (player) this.g.notify(Tt('Oraya giden bir yol bulunamadı.'), 'war');
       return false;
+    }
+    // Only a valid march leaves camp. A volunteer may leave without
+    // lifting the marshal's siege.
+    if (player && p.besieging) {
+      const site = this.g.settlements[p.besieging];
+      if (site?.siege?.by === p.id) this.endSiege(site);
+      p.besieging = null;
     }
     p.target = target; p.tx = x; p.ty = y;
     p.inSettlement = null;
@@ -219,7 +229,7 @@ export class Sim {
       let base = this.partySpeed(p);
       const bNow = this.pf.biomeAt(p.x, p.y);
       if (p.kind === 'player' || p.kind === 'lord') { const ml = mountedLoss(bNow); if (ml) base -= this.mountedBonus(p) * ml; }
-      const flood = (bNow === 'river' && g.season === 'spring' && g.world.crossing(p.x, p.y) !== 'bridge') ? 0.7 : 1;
+      const flood = (bNow === 'river' && g.world.crossing(p.x, p.y) !== 'bridge' && springFlood(g,p.x,p.y)) ? 0.7 : 1;
       let budget = Math.max(0.5, base) * dt * Math.max(0.35, this.pf.speedAt(p.x, p.y)) * p.slope * flood;
       while (budget > 0 && p.path.length) {
         const [wx, wy] = p.path[0];
@@ -459,7 +469,8 @@ export class Sim {
     let threat = null, tp = 0;
     for (const q of this.nearbyParties(p, reach)) {
       if (!this.g.hostile(p, q) || q.inSettlement || q.prisonerHold || q.hidden || dist(p.x,p.y,q.x,q.y) > reach) continue;
-      const leader = q.army && this.g.parties[q.army] ? this.g.parties[q.army] : q;
+      const army = this.g.parties[q.army];
+      const leader = army && (army.kind === 'player' || this.inFormation(army, q)) ? army : q;
       const qp = this.armyPower(leader);
       if (qp > my * 1.25 && qp > tp) { tp = qp; threat = q; }
     }
@@ -569,8 +580,9 @@ export class Sim {
     const v = this.g.settlements[p.home];
     if (!v) { this.g.removeParty(p); return; }
     if (p.mode === 'return') { this.setDestination(p, v.x, v.y, { type: 'settlement', id: v.id }); return; }
-    const t = this.g.settlements[v.boundTo] || this.marketTownFor(v);
-    if (t) { this.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); p.mode = 'deliver'; }
+    // A castle can own a village, but only a town can buy the load.
+    const t = this.marketTownFor(v);
+    if (marketOpen(t)) { this.setDestination(p, t.x, t.y, { type: 'settlement', id: t.id }); p.mode = 'deliver'; }
   }
   thinkLord(p) {
     const g = this.g;
@@ -584,9 +596,7 @@ export class Sim {
     }
     if (p.army && g.parties[p.army]) {
       const a = g.parties[p.army];
-      if (a.besieging) { p.besieging = a.besieging; p.x = a.x + this.rng.float(-3, 3); p.y = a.y + this.rng.float(-3, 3); p.path = null; return; }
-      p.besieging = null;
-      if (dist(p.x, p.y, a.x, a.y) > 4) this.steerTo(p, a.x, a.y, { type: 'party', id: a.id });
+      this.followArmy(p, a);
       return;
     } else p.army = null;
     if (p.besieging) return; // siege logic handles
@@ -637,12 +647,36 @@ export class Sim {
     }
     return best;
   }
+  // A summons is a marching order, not proof of arrival. The last four
+  // units must be on the same shore, even on a restored partial route.
+  inFormation(leader, q) {
+    return !q.inSettlement && !q.prisonerHold && !q.hidden &&
+      dist(q.x,q.y,leader.x,leader.y) <= 4 && this.pf.landLine(q.x,q.y,leader.x,leader.y);
+  }
+  readyFollower(p, q, marching = false) {
+    return q.army === p.id && q.kind === 'lord' && q.kingdom === p.kingdom &&
+      !q.inSettlement && !q.prisonerHold && !q.hidden && healthyCount(q) > 0 && !this.g.heroes[q.leader]?.prisonerOf &&
+      (marching ? dist(p.x,p.y,q.x,q.y) < 160 : this.inFormation(p,q));
+  }
+  followArmy(q, leader) {
+    if (this.inFormation(leader, q)) {
+      q.besieging = leader.besieging || null;
+      q.path = null; q.target = null; q.moving = false;
+      return;
+    }
+    q.besieging = null;
+    if (q.inSettlement || q.prisonerHold) return;
+    // moveAll already corrects a moving destination. Do not restart the
+    // same detour every watch, especially while the camp is stationary.
+    if (q.target?.type === 'party' && q.target.id === leader.id && q.path?.length) return;
+    this.steerTo(q, leader.x, leader.y, {type: 'party', id: leader.id});
+  }
   marshalThink(p, k) {
     const g = this.g;
     // gather army: nearby friendly lords
-    const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20 && q.food >= troopCount(q) * 0.05 * 3);
-    for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; }
-    if (!p.armyFormed) { p.armyFormed = g.day; g.chronicle(Tt('{p1}, {p2} için ordu topluyor.', { p1: g.heroes[p.leader].name, p2: k.name })); }
+    const followers = Object.values(g.parties).filter(q => q.kind === 'lord' && q !== p && q.kingdom === k.id && !q.army && !q.besieging && !q.inSettlement && !q.prisonerHold && dist(q.x, q.y, p.x, p.y) < 160 && healthyCount(q) > 20 && q.food >= troopCount(q) * 0.05 * 3);
+    for (const q of followers.slice(0, 5)) { q.army = p.id; q.mode = 'army'; q.target = null; q.path = null; q.raidHours = 0; }
+    if (p.armyFormed == null) { p.armyFormed = g.day; g.chronicle(Tt('{p1}, {p2} için ordu topluyor.', { p1: g.heroes[p.leader].name, p2: k.name })); }
     const claims=new Set();
     for(const id of k.clans){
       const h=g.heroes[g.clans[id]?.leader], a=h?.wish;
@@ -650,31 +684,50 @@ export class Sim {
     }
     // pick target: nearest enemy castle/town
     let best = null, bs = -Infinity;
+    // Plan with the marching column. The order to invest the town still
+    // requires the men to be present, not just expected on the next watch.
+    const army = this.armyPower(p, true);
+    const edge = 1.05; // garrisonPower already prices walls and stationed banners
     for (const s of g.settlementsNear(p.x, p.y, 420, ['castle', 'town'])) {
+      if (s.siege) continue;
       const sk = g.kingdomOfSettlement(s); if (!sk || !k.wars.includes(sk.id)) continue;
       const def = this.garrisonPower(s);
-      const army = this.armyPower(p);
       const order = g.player?.expedition;
       const priority = (order?.realm === k.id && order.target === s.id ? 12 + order.supplies * 3 : 0) + (claims.has(s.id) ? 16 : 0);
       const score = army / (def + 1) * 50 - dist(s.x, s.y, p.x, p.y) * 0.2 + (s.kind === 'town' ? 15 : 0) + priority;
-      if (army > def * 1.2 && score > bs) { bs = score; best = s; }
+      if (army > def * edge && score > bs) { bs = score; best = s; }
     }
     if (best) {
-      if (dist(p.x, p.y, best.x, best.y) < 3) { this.startSiege(p, best); return true; }
+      if (dist(p.x, p.y, best.x, best.y) < 3 && this.pf.landLine(p.x,p.y,best.x,best.y)) {
+        if (this.armyPower(p) > this.garrisonPower(best) * edge) {
+          p.musterUntil = null; this.startSiege(p, best); return true;
+        }
+        const now = g.day * 24 + g.hour;
+        if (p.musterUntil == null) p.musterUntil = now + 18;
+        if (now >= p.musterUntil) return false;
+        p.path = null; p.target = null; p.mode = 'muster';
+        return true;
+      }
+      p.musterUntil = null;
       this.setDestination(p, best.x, best.y, { type: 'siege', id: best.id }); p.mode = 'siege'; return true;
     }
     return false;
   }
-  armyPower(p) {
-    if (p.kind === 'player') return this.g.player.army?.length ? armyTotals(this.g).power : partyPower(p, this.g);
+  armyPower(p, marching = false) {
+    if (p.kind === 'player') return this.g.player.army?.length ? armyTotals(this.g,fieldArmy(this.g)).power : partyPower(p, this.g);
     let v = partyPower(p, this.g);
-    for (const q of Object.values(this.g.parties)) if (q.army === p.id) v += partyPower(q, this.g);
+    for (const q of Object.values(this.g.parties)) if (this.readyFollower(p,q,marching)) v += partyPower(q, this.g);
     return v;
+  }
+  stationedLords(s) {
+    const g = this.g, realm = g.kingdomOfSettlement(s)?.id;
+    return Object.values(g.parties).filter(q => q.inSettlement === s.id && q.kind === 'lord' &&
+      q.kingdom === realm && !q.prisonerHold && !g.heroes[q.leader]?.prisonerOf && healthyCount(q) > 0);
   }
   garrisonPower(s) {
     let v = 0; for (const t of s.garrison) { const tr = TROOPS[t.id]; if (tr) v += (t.count - t.wounded) * Math.pow(2 + tr.tier, 1.5); }
     v += (s.militia || 0) * 6; v *= 1 + 0.5 * (s.wallLevel || 1);
-    for (const q of Object.values(this.g.parties)) if (q.inSettlement === s.id && q.kind === 'lord') v += partyPower(q, this.g) * 1.5;
+    for (const q of this.stationedLords(s)) v += partyPower(q, this.g) * 1.5;
     return v;
   }
   aiArriveSettlement(p, s) {
@@ -697,7 +750,10 @@ export class Sim {
     }
     if (p.kind === 'villager') {
       if (p.mode === 'deliver') {
-        for (const [gid, n] of Object.entries(p.cargo)) s.market && (s.market[gid] = (s.market[gid] || 0) + n);
+        // The gate could have closed on the road. Keep the cargo for the
+        // next watch, also repairing old orders that led to a castle.
+        if (!marketOpen(s)) { p.target = null; p.path = null; return; }
+        for (const [gid, n] of Object.entries(p.cargo)) s.market[gid] = (s.market[gid] || 0) + n;
         p.cargo = {}; p.mode = 'return'; p.target = null; p.path = null;
       } else { g.removeParty(p); }
       return;
@@ -806,21 +862,24 @@ export class Sim {
   }
   aiBattle(att, def) {
     const g = this.g;
-    const setup = { attacker: this.sideFromParty(att), defender: this.sideFromParty(def), terrain: terrainFor(g.world.biome(att.x, att.y)), timeOfDay: g.hour, weather: battleWeather(g.weatherAt(att.x, att.y)), seed: hash(g.day, g.hour | 0, att.id.length * 31 + def.id.length) };
+    const setup = { attacker: this.sideFromParty(att), defender: this.sideFromParty(def), terrain: terrainFor(g.world.biome(att.x, att.y)), timeOfDay: g.hour, daylight: g.daylight, weather: battleWeather(g.weatherAt(att.x, att.y)), seed: hash(g.day, g.hour | 0, att.id.length * 31 + def.id.length) };
     let res;
     try { res = autoResolve(setup); } catch (e) { console.warn('autoResolve', e); return; }
+    // Credit the strength actually faced, before casualties or capture.
+    const e = g.player?.enlisted;
+    const mine = e && (att.leader === e.lord ? att : def.leader === e.lord ? def : null);
+    const opposed = mine ? healthyCount(mine === att ? def : att) : 0;
     this.applyResult(att, res, 'attacker');
     this.applyResult(def, res, 'defender');
     const w = res.winner === 'attacker' ? att : res.winner === 'defender' ? def : null;
     const l = w === att ? def : w === def ? att : null;
     if (w && l) this.afterVictory(w, l);
-    const e = g.player?.enlisted;
-    if (e && (att.leader === e.lord || def.leader === e.lord)) {
-      const mine = att.leader === e.lord ? att : def, foe = mine === att ? def : att;
-      const r = enlistedBattle(g, w === mine, troopCount(foe));
-      if (r) g.notify(r.won ? Tt('Beyin saflarında savaştın ve kazandınız. {p1} altın pay, {p2} yara.{p3}', { p1: r.share, p2: r.hurt, p3: r.promoted ? (' ' + Tt('Rütben yükseldi: {p1}.', { p1: r.promoted })) : '' }) : Tt('Beyin bölüğü bozguna uğradı. {p1} yara aldın.', { p1: r.hurt }), r.won ? 'good' : 'war');
-    }
+    if (mine && e === g.player.enlisted) this.serviceBattle(w === mine, opposed);
     g.emit('battle', { a: att.id, d: def.id, winner: w?.id, x: att.x, y: att.y });
+  }
+  serviceBattle(won, opposed) {
+    const g = this.g, r = enlistedBattle(g, won, opposed);
+    if (r) g.notify(r.won ? Tt('Beyin saflarında savaştın ve kazandınız. {p1} altın pay, {p2} yara.{p3}', { p1: r.share, p2: r.hurt, p3: r.promoted ? (' ' + Tt('Rütben yükseldi: {p1}.', { p1: r.promoted })) : '' }) : Tt('Beyin bölüğü bozguna uğradı. {p1} yara aldın.', { p1: r.hurt }), r.won ? 'good' : 'war');
   }
   applyResult(p, res, side) {
     const cas = res.casualties?.[side] || {};
@@ -887,9 +946,10 @@ export class Sim {
   // ---------------- sieges & raids ----------------
   startSiege(p, s) {
     const g = this.g;
+    if (s.siege || !this.inFormation(s,p) || !g.atWar(p.kingdom,g.kingdomOfSettlement(s))) return;
     s.siege = { by: p.id, kingdom: p.kingdom, start: g.day * 24 + g.hour, progress: 0, assaultAt: g.day * 24 + g.hour + this.rng.int(36, 90) };
     p.besieging = s.id; p.path = null; p.target = null;
-    for (const q of Object.values(g.parties)) if (q.army === p.id) q.besieging = s.id;
+    for (const q of Object.values(g.parties)) if (q.army === p.id) this.followArmy(q, p);
     const k = g.kingdoms[p.kingdom];
     g.chronicle(Tt('{p1} ordusu {p2} kuşatmasına başladı.', { p1: k?.name || '', p2: s.name }));
     const pk = g.playerKingdomId();
@@ -903,46 +963,64 @@ export class Sim {
       if (!s.siege) continue;
       const p = g.parties[s.siege.by];
       if (!p) { this.endSiege(s); continue; }
-      if (s.siege.byPlayer) continue; // handled via UI
+      if (s.siege.byPlayer) {
+        // A broken or pre-fix checkpoint must not blockade a market forever.
+        if (p.besieging !== s.id || p.prisonerHold || dist(p.x,p.y,s.x,s.y) > 16) this.endSiege(s);
+        continue;
+      }
+      if (p.besieging !== s.id || !this.inFormation(s,p) || !g.atWar(p.kingdom,g.kingdomOfSettlement(s))) {
+        this.endSiege(s); continue;
+      }
       s.siege.progress = clamp((now - s.siege.start) / (s.siege.assaultAt - s.siege.start), 0, 1);
       if (now >= s.siege.assaultAt) this.assault(p, s);
     }
   }
   assault(p, s) {
     const g = this.g;
-    const followers = Object.values(g.parties).filter(q => q !== p && (q.army === p.id || (q.besieging === s.id && !g.hostile(p, q))));
+    if (s.siege?.by !== p.id || s.siege.byPlayer) return;
+    const followers = Object.values(g.parties).filter(q => {
+      if (q === p) return false;
+      // The player may have expressly joined this camp at the town gate.
+      if (q.kind === 'player') return q.besieging === s.id && !g.hostile(p,q) && this.inFormation(s,q);
+      return this.readyFollower(p,q);
+    });
+    const attackers = [p, ...followers], stationed = this.stationedLords(s);
+    const guard = {troops:s.garrison}, defenders = [guard, ...stationed];
     const att = this.sideFromParty(p);
     for (const q of followers) att.troops.push(...q.troops.map(stackFor).filter(Boolean));
     const def = {
       name: s.name, color: g.clans[s.owner]?.color || '#888', isPlayer: false, leader: { name: 'Muhafız Komutanı', tactics: 60, leadership: 60 }, heroes: [],
-      troops: [...s.garrison.map(stackFor).filter(Boolean), ...(s.militia > 0 ? [{ ...stackFor({ id: MILITIA.spear, count: Math.round(s.militia), wounded: 0 }), id: 'militia' }] : [])], morale: 70,
+      troops: [...defenders.flatMap(q => q.troops.map(stackFor).filter(Boolean)), ...(s.militia > 0 ? [{ ...stackFor({ id: MILITIA.spear, count: Math.round(s.militia), wounded: 0 }), id: 'militia' }] : [])], morale: 70,
     };
-    const res = autoResolve({ attacker: att, defender: def, terrain: terrainFor(s.biome), timeOfDay: g.hour, weather: 'clear', seed: hash(g.day, s.seed), siege: { wallLevel: s.wallLevel || 1, wallHp: 0.6, engines: { ladders: 6, ram: true, towers: 1, trebuchets: 1 }, defenderAdvantage: 0.2 } });
-    // apply to attacker parties (approx proportional)
-    shareCasualties([p, ...followers], res, 'attacker');
-    for (const q of [p, ...followers]) { q.disorganized = 6; q.lastBattle = g.day; }
+    const res = autoResolve({ attacker: att, defender: def, terrain: terrainFor(s.biome), timeOfDay: g.hour, daylight: g.daylight, weather: battleWeather(g.weatherAt(s.x, s.y)), seed: hash(g.day, s.seed), siege: { wallLevel: s.wallLevel || 1, wallHp: 0.6, engines: { ladders: 6, ram: true, towers: 1, trebuchets: 1 }, defenderAdvantage: 0.2 } });
+    const lord = g.player?.enlisted?.lord;
+    const servingSide = lord && (attackers.some(q => q.leader === lord) ? 'attacker' : stationed.some(q => q.leader === lord) ? 'defender' : null);
+    if (servingSide) this.serviceBattle(res.winner === servingSide, healthyCount(servingSide === 'attacker' ? def : att));
+    shareCasualties(attackers, res, 'attacker');
+    shareCasualties(defenders, res, 'defender');
+    for (const q of [...attackers, ...stationed]) { q.disorganized = 6; q.lastBattle = g.day; }
     if (p.leader && res.heroWounds?.[p.leader]) { const h = g.heroes[p.leader]; if (h) h.hp = Math.max(5, h.hp - res.heroWounds[p.leader]); }
     const cs = res.casualties?.defender || {};
-    for (const st of s.garrison) { const c = cs[st.id]; if (c) { st.count = Math.max(0, st.count - (c.killed || 0)); st.wounded = clamp(st.wounded + (c.wounded || 0), 0, st.count); } }
-    s.garrison = s.garrison.filter(t => t.count > 0);
-    if (cs.militia) s.militia = Math.max(0, s.militia - (cs.militia.killed || 0) - (cs.militia.wounded || 0));
-    if (res.winner === 'attacker') this.captureSettlement(p, s);
+    s.garrison = guard.troops;
+    if (cs.militia) s.militia = Math.max(0, s.militia - (cs.militia.killed || 0) - (cs.militia.wounded || 0) - (cs.militia.captured || 0));
+    if (res.winner === 'attacker') this.captureSettlement(p, s, false, followers);
     else { g.chronicle(Tt('{p1} surları saldırıya dayandı.', { p1: s.name })); this.endSiege(s); }
   }
-  captureSettlement(p, s, byPlayer = false) {
+  captureSettlement(p, s, byPlayer = false, followers = []) {
     const g = this.g;
     const oldK = g.kingdomOfSettlement(s);
     let newClan = g.clans[p.clan];
     if (!byPlayer) {
       // fief decision: lord in army with fewest fiefs
-      const cands = [p, ...Object.values(g.parties).filter(q => q.army === p.id)].map(q => g.clans[q.clan]).filter(Boolean);
+      const cands = [p, ...followers.filter(q => q.kind === 'lord')].map(q => g.clans[q.clan]).filter(Boolean);
       cands.sort((a, b) => a.fiefs.length - b.fiefs.length);
       const claimant=cands.find(c=>{const a=g.heroes[c.leader]?.wish;return a?.kind==='return' && !a.done && a.site===s.id && g.day-a.start<42;});
       newClan = claimant || cands[0] || newClan;
     }
     if (!newClan) return;
     g.setOwner(s, newClan);
-    if (byPlayer && g.player?.expedition?.joined && g.player.expedition.target === s.id) g.player.expedition.taken = true;
+    if (g.player?.expedition?.joined && g.player.expedition.target === s.id &&
+        (byPlayer || followers.some(q => q.id === g.player.partyId))) g.player.expedition.taken = true;
     s.loyalty = 30; s.garrison = []; s.militia = Math.round((s.militia || 0) * 0.3);
     // leave some troops as garrison
     const n = Math.min(40, Math.floor(troopCount(p) * 0.2));
@@ -961,10 +1039,10 @@ export class Sim {
     if (s.siege) {
       const p = g.parties[s.siege.by];
       if (p) {
-        p.besieging = null; p.mode = 'idle'; p.armyFormed = null;
+        p.besieging = null; p.mode = 'idle'; p.armyFormed = null; p.musterUntil = null;
         for (const q of Object.values(g.parties)) if (q.army === p.id) {
           q.besieging = null;
-          if (p.kind !== 'player') { q.army = null; q.follow = null; q.mode = 'idle'; }
+          if (p.kind !== 'player') { q.army = null; q.follow = null; q.mode = 'idle'; q.path = null; q.target = null; }
         }
       }
       for (const q of Object.values(g.parties)) if (q.besieging === s.id) q.besieging = null;
@@ -976,7 +1054,9 @@ export class Sim {
     for (const p of Object.values(g.parties)) {
       if (p.kind !== 'lord' || p.target?.type !== 'raid') continue;
       const v = g.settlements[p.target.id];
-      if (!v) { p.target = null; continue; }
+      if (!v || v.raidedUntil > g.day || !g.atWar(p.kingdom, g.kingdomOfSettlement(v))) {
+        p.target = null; p.path = null; p.raidHours = 0; p.mode = 'idle'; continue;
+      }
       if (dist(p.x, p.y, v.x, v.y) < 2.5) {
         p.raidHours = (p.raidHours || 0) + 1; p.path = null;
         if (p.raidHours >= 8) {
@@ -1065,11 +1145,21 @@ export class Sim {
   }
   marketTownFor(v) {
     const g = this.g;
-    if (v._mt && g.settlements[v._mt]) return g.settlements[v._mt];
-    let b = g.settlements[v.boundTo];
-    if (!b || b.kind !== 'town') { let bd = Infinity; b = null; for (const o of Object.values(g.settlements)) if (o.kind === 'town') { const d = Math.hypot(o.x - v.x, o.y - v.y); if (d < bd) { bd = d; b = o; } } }
-    if (b) Object.defineProperty(v, '_mt', { value: b.id, writable: true, enumerable: false, configurable: true });
-    return b;
+    const bound = g.settlements[v.boundTo];
+    if (bound?.kind === 'town') return bound;
+    // Activating a neighbouring realm may reveal a closer market.
+    const count = Object.keys(g.kingdoms).length;
+    const cached = v._mt?.count === count && g.settlements[v._mt.id];
+    if (cached?.kind === 'town') return cached;
+    let nearest = null, distance = Infinity;
+    for (const s of Object.values(g.settlements)) if (s.kind === 'town') {
+      const d = Math.hypot(s.x - v.x, s.y - v.y);
+      if (d < distance) { distance = d; nearest = s; }
+    }
+    if (nearest) Object.defineProperty(v, '_mt', {
+      value: { id: nearest.id, count }, writable: true, enumerable: false, configurable: true
+    });
+    return nearest;
   }
   economy() {
     const g = this.g;
@@ -1087,11 +1177,11 @@ export class Sim {
           s.store[pr.good] = (s.store[pr.good] || 0) + amt;
         }
         s.hearth = Math.min(900, s.hearth + 0.4 * foundedGrowth(s));
-        s.security = clamp((s.security || 50) + 0.3, 0, 100);
+        s.security = clamp((s.security ?? 50) + 0.3, 0, 100);
         // Far from the player no villager parties are simulated: their trips to market happen off-screen.
         if (!pp || Math.abs(s.x - pp.x) >= 1300 || Math.abs(s.y - pp.y) >= 1300) {
           const t = this.marketTownFor(s);
-          if (t) { for (const [gid, n] of Object.entries(s.store)) if (n > 0) t.market[gid] = (t.market[gid] || 0) + n * 0.85; s.store = {}; }
+          if (marketOpen(t)) { for (const [gid, n] of Object.entries(s.store)) if (n > 0) t.market[gid] = (t.market[gid] || 0) + n * 0.85; s.store = {}; }
         }
       } else if (s.kind === 'town') {
         // Food is fungible: people eat whatever the market has, in proportion to what is there.
@@ -1123,9 +1213,9 @@ export class Sim {
             if (g.day % 7 === 0 && w.history.length >= 7 && w.history.slice(-7).reduce((a, b) => a + b, 0) < 0) g.notify(Tt('{p1} şehrindeki {p2} bu hafta zarar etti. Başka bir zanaata dönüştürmeyi düşünebilirsin.', { p1: s.name, p2: WORKSHOP_INDEX[w.type]?.name || 'atölyen' }), 'war', { type: 'settlement', id: s.id });
           } else if (g.day % 7 === (hashStr(s.id) % 7) && w.history.length >= 10 && w.history.reduce((a, b) => a + b, 0) < 0) aiRetoolWorkshop(this, s, w);
         }
+        weeklyMarket(g, s);
         s.foodShortFrac = foodNeed > 0 ? foodShort / foodNeed : 0;
         fiefDay(this, s, { foodShort: Math.max(0, s.foodShortFrac - 0.35) * 12 });
-        s.prosperity = clamp(s.prosperity + prosperityDrift(g, s), 500, 14000);
         const c = g.clans[s.owner]; if (c && c.id !== g.player?.clan) c.gold += taxIncome(g, s).total;
       } else if (s.kind === 'castle') {
         fiefDay(this, s, { foodShort: 0 });
@@ -1159,12 +1249,16 @@ export class Sim {
       }
       if (s.kind === 'town' && bandits < 170 && this.rng.chance(deserterChance(g, s) * (nearPlayer ? 4 : 1))) { const p = this.spawnDeserters(s); if (p) { banditList.push(p); bandits++; } }
       if (s.kind === 'village' && g.day >= s.raidedUntil) {
-        const val = Object.entries(s.store).reduce((a, [gid, n]) => a + n * GOODS[gid].basePrice, 0);
-        if (val > 400 && (s.boundTo || s.founded) && villagers < 140 && this.rng.chance(0.5)) {
+        const val = Object.entries(s.store).reduce((a, [gid, n]) => a + Math.floor(n) * GOODS[gid].basePrice, 0);
+        if (val > 400 && (s.boundTo || s.founded) && villagers < 140 && this.rng.chance(0.5) && marketOpen(this.marketTownFor(s))) {
           const p = g.makeParty('villager', s.x + 1, s.y + 1, { home: s.id, name: Tt('{p1} Köylüleri', { p1: s.name }) });
           addTroops(p, PEASANTS[2] || PEASANTS[0], this.rng.int(6, 16));
-          for (const [gid, n] of Object.entries(s.store)) { const m = Math.floor(n); if (m > 0) p.cargo[gid] = m; }
-          s.store = {}; villagers++;
+          for (const [gid, n] of Object.entries(s.store)) {
+            const m = Math.floor(n);
+            if (m > 0) p.cargo[gid] = m;
+            if (n > m) s.store[gid] = n - m; else delete s.store[gid];
+          }
+          villagers++;
           // Reserve cargo immediately. Distant haulers set out on their
           // first watch instead of all searching for routes at midnight.
           if (localParty(p, pp)) this.thinkVillager(p);
@@ -1305,10 +1399,18 @@ export class Sim {
   politics() {
     const g = this.g;
     const ks = Object.values(g.kingdoms).filter(k => k.alive);
+    // Accrue both sides before any ruler decides. Old campaigns only
+    // created an entry after a raid or capture, leaving distant wars eternal.
     for (const k of ks) {
-      for (const [oid, v] of Object.entries(k.exhaustion)) k.exhaustion[oid] = Math.max(0, v - 0.15 + (k.wars.includes(oid) ? 0.45 : 0));
-      const playerRuled = k.id === g.playerKingdomId() && k.ruler === g.player?.clan;
-      const playerVassal = k.id === g.playerKingdomId() && !playerRuled && !g.player?.mercenaryOf;
+      const book = k.exhaustion ||= {};
+      for (const oid of k.wars) book[oid] = Math.min(100, (book[oid] || 0) + 0.3);
+      for (const oid in book) if (!k.wars.includes(oid)) book[oid] = Math.max(0, book[oid] - 0.15);
+    }
+    const pk = g.playerKingdomId();
+    const warChance = g.season === 'winter' ? 0.009 : 0.026;
+    for (const k of ks) {
+      const playerRuled = k.id === pk && k.ruler === g.player?.clan;
+      const playerVassal = k.id === pk && !playerRuled && !g.player?.mercenaryOf;
       councilDay(g, this, k);
       // In the player's own realm war and peace go through the council, so the player gets a vote.
       const decide = (type, o) => { if (playerVassal) { if (!k.pending && g.clans[k.ruler]) councilPropose(g, this, k, g.clans[k.ruler], { type, target: o.id }, { free: true }); } else if (type === 'war') this.declareWar(k, o); else this.makePeace(k, o); };
@@ -1319,8 +1421,9 @@ export class Sim {
         if ((k.exhaustion[oid] || 0) > 30 && this.rng.chance(0.06)) decide('peace', o);
       }
       // war
-      if (!playerRuled && k.wars.length < 2 && this.rng.chance(0.03)) {
-        const neigh = ks.filter(o => o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && o.id !== g.playerKingdomId() || (o.id === g.playerKingdomId() && o !== k && !k.wars.includes(o.id) && dist(o.x, o.y, k.x, k.y) < 1700 && (k.truces[o.id] || -1) < g.day && this.rng.chance(0.3)));
+      if (!playerRuled && k.wars.length < 2 && this.rng.chance(warChance * (k.wars.length ? 0.3 : 1))) {
+        const neigh = ks.filter(o => canCampaign(g, k, o) && dist(o.x, o.y, k.x, k.y) < 1700 &&
+          (o.id !== pk || this.rng.chance(0.3)));
         if (neigh.length) {
           const myP = this.kingdomPower(k);
           const target = neigh.map(o => [o, this.kingdomPower(o)]).sort((a, b) => a[1] - b[1])[0];
@@ -1342,8 +1445,10 @@ export class Sim {
   }
   declareWar(k, o) {
     const g = this.g;
-    if (k.wars.includes(o.id)) return;
+    if (k === o || !k.alive || !o.alive || k.wars.includes(o.id)) return;
     k.wars.push(o.id); o.wars.push(k.id);
+    (k.exhaustion ||= {})[o.id] = 0;
+    (o.exhaustion ||= {})[k.id] = 0;
     g.chronicle(Tt('{p1}, {p2} üzerine savaş ilan etti.', { p1: k.name, p2: o.name }));
     { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, Tt('{p1} ile {p2} arasında savaş başladı!', { p1: k.short || k.name, p2: o.short || o.name }), 'war', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
     g.emit('war', { a: k.id, b: o.id });
@@ -1351,9 +1456,30 @@ export class Sim {
   }
   makePeace(k, o) {
     const g = this.g;
+    if (!k.wars.includes(o.id)) return;
     k.wars = k.wars.filter(x => x !== o.id); o.wars = o.wars.filter(x => x !== k.id);
-    k.truces[o.id] = g.day + 30; o.truces[k.id] = g.day + 30;
-    k.exhaustion[o.id] = 0; o.exhaustion[k.id] = 0;
+    // Thirty protected days including today, the same convention as pacts.
+    k.truces[o.id] = o.truces[k.id] = g.day + 29;
+    (k.exhaustion ||= {})[o.id] = 0;
+    (o.exhaustion ||= {})[k.id] = 0;
+    for (const p of Object.values(g.parties)) {
+      if (p.kind !== 'lord') continue;
+      const own = p.kingdom === k.id ? k : p.kingdom === o.id ? o : null;
+      if (!own) continue;
+      const formerFoe = own === k ? o : k;
+      if (!own.wars.length) {
+        p.armyFormed = null; p.musterUntil = null;
+        if (p.mode === 'muster') p.mode = 'idle';
+        if (g.parties[p.army]?.kind === 'lord') {
+          p.army = null; p.follow = null; p.target = null; p.path = null; p.mode = 'idle';
+        }
+      }
+      const site = ['siege', 'raid'].includes(p.target?.type) && g.settlements[p.target.id];
+      const quarry = p.mode === 'chase' && p.target?.type === 'party' && g.parties[p.target.id];
+      if ((site && g.kingdomOfSettlement(site) === formerFoe) || (quarry && g.partyKingdomId(quarry) === formerFoe.id)) {
+        p.raidHours = 0; p.target = null; p.path = null; p.mode = 'idle';
+      }
+    }
     for (const s of Object.values(g.settlements)) if (s.siege) { const p = g.parties[s.siege.by]; if (p && ((p.kingdom === k.id && g.kingdomOfSettlement(s) === o) || (p.kingdom === o.id && g.kingdomOfSettlement(s) === k))) this.endSiege(s); }
     g.chronicle(Tt('{p1} ile {p2} barış yaptı.', { p1: k.name, p2: o.name }));
     { const pk = g.playerKingdomId(); g.notifyFrom((k.x + o.x) / 2, (k.y + o.y) / 2, Tt('{p1} ile {p2} barış imzaladı.', { p1: k.short || k.name, p2: o.short || o.name }), 'peace', { type: 'kingdom', id: k.id }, pk === k.id || pk === o.id); }
@@ -1366,13 +1492,13 @@ export class Sim {
       const age = g.age(h);
       // death by old age (yearly probability spread over days)
       const pYear = age < 50 ? 0.002 : 0.01 * Math.pow(1.12, age - 50);
-      if (this.rng.chance(pYear / DAYS_PER_YEAR)) { this.killHero(h, 'yaşlılık'); continue; }
+      if (this.rng.chance(pYear / DAYS_PER_YEAR)) { this.killHero(h, age < 50 ? 'hastalık' : 'yaşlılık'); continue; }
       // births
       if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
         const sp = g.heroes[h.spouse];
         const first = (h.id===g.player?.heroId || sp?.id===g.player?.heroId) &&
-          !h.children.some(id=>g.heroes[id]?.father===sp?.id);
-        if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(first ? .08/28 : CONCEPTION)) {
+          !h.children.some(id=>g.heroes[id]?.alive && g.heroes[id].father===sp?.id);
+        if (sp?.alive && sp.spouse===h.id && g.age(sp)>=18 && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(first ? .08/28 : CONCEPTION)) {
           h.conceived = g.day;
           h.pregnantUntil = addMonths(g,g.day,9);
           h.childFather = sp.id;
@@ -1396,8 +1522,8 @@ export class Sim {
         else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }
       // AI marriages (QA-093: preserve clan leadership & never empty a clan into a 0-member ghost)
-      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player?.clan && h.id !== g.player?.heroId && this.rng.chance(MARRIAGE)) {
-        const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player?.clan && o.id !== g.player?.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
+      if (!h.spouse && !h.prisonerOf && age > 19 && age < 40 && h.clan && h.clan !== g.player?.clan && h.id !== g.player?.heroId && this.rng.chance(MARRIAGE)) {
+        const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && !o.prisonerOf && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player?.clan && o.id !== g.player?.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
         if (cand) {
           const wife = h.female ? h : cand, husband = h.female ? cand : h;
           const wc = g.clans[wife.clan], hc = g.clans[husband.clan];
@@ -1485,7 +1611,15 @@ export function stackFor(t) {
 export function shareCasualties(parties, result, side) {
   const lost = parties.map(() => ({ killed: 0, wounded: 0 }));
   for (const [id, c] of Object.entries(result.casualties?.[side] || {})) {
-    const held = parties.map((p, i) => ({ i, st: p.troops.find(t => t.id === id) })).filter(h => h.st);
+    // Garrisons and transferred companies may have several rows of the
+    // same troop. The battle report groups them by troop ID.
+    const held = [];
+    parties.forEach((p,i) => {
+      for (const st of p.troops) if (st.id === id && st.count > 0) {
+        st.wounded ||= 0;
+        held.push({i,st,fielded:st.count > st.wounded});
+      }
+    });
     const split = (n, room, take) => {
       let pool = held.reduce((a, h) => a + room(h.st), 0), left = Math.min(n || 0, pool);
       for (const h of held) { const r = room(h.st); if (!r) continue; const k = Math.round(left * r / pool); left -= k; pool -= r; take(h, k); }
@@ -1495,7 +1629,10 @@ export function shareCasualties(parties, result, side) {
     split(c.captured, st => Math.max(0, st.count - (st.wounded || 0)), (h, k) => { h.st.count -= k; });
     if (c.captured > fit) split(c.captured - fit, st => st.count, (h,k) => { h.st.count -= k; });
     split(c.wounded, st => st.count - Math.min(st.wounded, st.count), (h, k) => { h.st.wounded += k; lost[h.i].wounded += k; });
-    for (const h of held) { h.st.wounded = Math.min(h.st.wounded, h.st.count); h.st.xp += result.xp?.[side]?.[id] || 0; }
+    for (const {st,fielded} of held) {
+      st.wounded = Math.min(st.wounded, st.count);
+      if (fielded) st.xp = (st.xp || 0) + (result.xp?.[side]?.[id] || 0);
+    }
   }
   for (const p of parties) p.troops = p.troops.filter(t => t.count > 0);
   return lost;

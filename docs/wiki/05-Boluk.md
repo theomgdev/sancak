@@ -5,7 +5,7 @@
 
 **P** ile sağlam ve yaralıları ayır. Birlik bir sonraki kademeye hazır görünse de ücretini, gereken malı ve terfi sonrası maaşı denetle. Her birlik türünün ilerleyişi [[Birlikler]] sayfasında. **C** üzerinden hüner, odak ve nitelikleri birlikte planla. [[Hunerler]] aynı eşikteki alternatifleri gösterir.
 
-- **Başkasının hizmeti.** Kendi bölüğüne komuta eden bir beyle konuş. Bağımsız olman ve en fazla {{enlist.MAX_OWN_MEN}} askerin bulunması gerekir. İlişki ve suç kaydı da hesaba katılır. İzin için {{enlist.LEAVE_AFTER}} gün hizmet et. Firarın sonuçlarını seçenek metninden oku.
+- **Başkasının hizmeti.** Kendi bölüğüne komuta eden bir beyle konuş. Bağımsız olman ve en fazla {{enlist.MAX_OWN_MEN}} askerin bulunması gerekir. İlişki ve suç kaydı da hesaba katılır. Sancak altındayken iaşeyi bey sağlar. Haritadaki hız da yürüdüğün ordunun hızıdır. İzin için {{enlist.LEAVE_AFTER}} gün hizmet et. Firarın sonuçlarını seçenek metninden oku.
 - **Gaziler.** Adı duyulan bir gazi zaten saftaki askerlerden biridir. B → Gaziler üzerinden yoldaşlığa yükseltirken aynı insanı ayrıca bölükte sayma. Yurt için emekliye ayırmak başka bir karardır.
 - **Yoldaş bağları.** Birlikte geçen günler dostluğu ve sürtüşmeyi besler. Kervana göndermek birlikte geçirilen süreyi etkiler. B → Yoldaş bağları ile aralarını bul. Kişisel dilekler çıkarsa görev ve yol süresini tart.
 - **Asker ocağı.** B → Asker ocağı ile hanene özgü yolu ve alameti seç. Mevcut saftan adam ayır. Talim, ücret ve tecrübe tüketimini işlemden önce kontrol et. Bu birlikler olağan savaş ve kayıp hesabına katılır.

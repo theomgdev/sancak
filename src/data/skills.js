@@ -266,8 +266,8 @@ export function characterLevelFromXp(xp) {
   let L = 1; while (L < MAX_LEVEL && characterLevelXp(L + 1) <= xp) L++;
   return L;
 }
-// Character XP gained from skill XP (all skill XP feeds the character level).
-export const SKILL_TO_CHAR_XP = 1;
+// Character XP per completed skill level. Fractions stay with the skill.
+export const SKILL_TO_CHAR_XP = 40;
 // Points gained per character level.
-export const attributePointsAt = level => Math.floor(level / 4);   // +1 attribute every 4 levels
+export const attributePointsAt = level => Math.floor(level / 3);   // +1 attribute every 3 levels
 export const focusPointsAt = level => Math.max(0, level - 1);        // +1 focus every level

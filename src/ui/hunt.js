@@ -34,7 +34,8 @@ export async function openHunt(ctx) {
   if (!v) return;
   const spent=await passage(ctx,G.fish?'fish':'hunt',HUNT_HOURS,{save:false});
   if(spent?.interrupt || !h.alive) return;
-  const r = hunt(g, p, biome, sk.value);
+  const r = hunt(g, p, biome, sk.value, undefined, odds);
+  if (!r) return;
   giveSkillXp(g, 'scouting', r.ok ? 40 : 20, sk.who ? sk.who.id : h.id);
   if (!r.fish) giveSkillXp(g, 'bow', 15);
   if (r.hurt) h.hp = Math.max(10, (h.hp ?? 100) - r.hurt);

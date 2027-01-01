@@ -3,12 +3,13 @@
 import { spectator } from './gallery.js';
 import { ramp, braid, rosette } from '../scenes/atelier.js';
 import { brush, TAU, fir } from './folio.js';
+import { solarHour } from '../sim/calendar.js';
 
-export function paintHours(c,kind,time,u) {
+export function paintHours(c,kind,time,u,daylight) {
   const b=brush(c), {box,poly,line,dot,glow,star,at,fill,grad}=b;
   const {sin,cos}=Math, phase=TAU*u, wave=sin(phase);
   const ink='#101d24', gilt='#f2c579', bone='#ffe5ae', trim='#aa6a35';
-  const a=(time%24-12)*TAU/24, light=Math.max(0,Math.min(1,.5+.78*cos(a)));
+  const a=(solarHour(time,daylight)-12)*TAU/24, light=Math.max(0,Math.min(1,.5+(daylight?1.25:.78)*cos(a)));
   const copper=grad(89,141,'#ffeab0','#b57136','#693824','#ecaf59','#321f19');
   const paper=grad(65,138,'#946034','#ffefbf','#e8bd7a','#8f5736');
   const steel=grad(60,129,'#162834','#8db0b0','#fff4cc','#3a5660','#141c26');

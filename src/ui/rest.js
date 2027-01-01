@@ -1,6 +1,7 @@
 import { el, panel } from './ui.js';
 import { LANG } from '../i18n/index.js';
 import { HOURS, spendTime } from '../sim/time.js';
+import { daylightAt } from '../sim/calendar.js';
 import { paintHours } from '../gfx/hours.js';
 export { HOURS };
 
@@ -50,7 +51,7 @@ export async function passage(ctx,kind,hours=HOURS[kind],opts={}) {
   if (receipt.hours>0 && typeof document!=='undefined') {
     const place=opts.place || ctx.inTown?.s?.name;
     const title=labels[kind][+en]+(place?' · '+place:'');
-    await restDial(title,receipt,kind);
+    await restDial(title,receipt,kind,g.calendarOffset);
   }
   ctx.inTown?.refreshTime?.();
   ctx.refresh?.();
@@ -58,7 +59,7 @@ export async function passage(ctx,kind,hours=HOURS[kind],opts={}) {
   return receipt;
 }
 
-export function restDial(title,{start,hours,gold,healed},kind) {
+export function restDial(title,{start,hours,gold,healed},kind,calendarOffset=0) {
   return new Promise(resolve=>{
     let frame,timer;
     const p=panel(title,{cls:'sk-rest',onClose:()=>{
@@ -89,7 +90,9 @@ export function restDial(title,{start,hours,gold,healed},kind) {
       const t=u*u*(3-2*u), hour=start+hours*t;
       // For multi-day stays animate a representative day, avoiding a strobe.
       const sky=hours>24 ? start+(hours%24 || 24)*t : hour;
-      paintHours(c,kind,sky,t);
+      // The clock shows elapsed campaign time. Light follows the calendar
+      // day, including pre-migration saves and the last day of a long rest.
+      paintHours(c,kind,sky,t,daylightAt(Math.floor(hour/24)+calendarOffset));
       label.textContent=clock(hour)+'  ·  +'+duration(hours);
       if(u<1) frame=requestAnimationFrame(paint);
       else timer=setTimeout(p.close,reduced?650:270);

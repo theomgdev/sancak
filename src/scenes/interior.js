@@ -20,6 +20,7 @@ import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 import { tx } from '../i18n/index.js';
 import { roomExpression } from './roomMood.js';
+import { solarHour } from '../sim/calendar.js';
 import { paintProfile, profilePainter } from './miniature.js';
 import { skinColor } from '../gfx/portrait.js';
 
@@ -94,6 +95,12 @@ const WEATHERS = {
   snow: 'snow', snowy: 'snow', kar: 'snow', 'karlı': 'snow', blizzard: 'snow', fog: 'fog', mist: 'fog', foggy: 'fog', sis: 'fog', sisli: 'fog',
 };
 const lowerTr = s => String(s == null ? '' : s).trim().toLocaleLowerCase('tr');
+// Avoid adding 24 to an already normalized hour. The resulting rounding
+// error can move an exact sunrise or sunset across the day/night boundary.
+const localHour = value => {
+  const h = Number.isFinite(+value) ? +value % 24 : 0;
+  return h < 0 ? h + 24 : h;
+};
 
 function normPerson(p, culture, i) {
   const c = CULTURES[culture];
@@ -122,7 +129,7 @@ export function normalizeOpts(o) {
   const culture = CULTURES[o.culture] ? o.culture : 'west';
   const wealth = clamp(Number.isFinite(+o.wealth) && o.wealth !== null && o.wealth !== '' ? +o.wealth : 0.5, 0, 1);
   let tod = Number.isFinite(+o.timeOfDay) && o.timeOfDay !== null && o.timeOfDay !== '' ? +o.timeOfDay : 19;
-  tod = ((tod % 24) + 24) % 24;
+  tod = localHour(tod);
   const season = SEASONS[lowerTr(o.season)] || 'summer';
   const weather = WEATHERS[lowerTr(o.weather)] || 'clear';
   const seed = typeof o.seed === 'number' && Number.isFinite(o.seed) ? (Math.floor(Math.abs(o.seed)) >>> 0)
@@ -158,7 +165,7 @@ export function normalizeOpts(o) {
 const CLOUD = { clear: 0, cloudy: 0.6, rain: 0.78, storm: 0.92, snow: 0.66, fog: 0.72 };
 
 export function lightingAt(hours, weather = 'clear', outdoor = false, light) {
-  const h = ((((+hours) || 0) % 24) + 24) % 24;
+  const h = localHour(hours);
   const rise=light?.rise ?? 6.3, set=light?.set ?? 18.8;
   const day = smooth(rise-1.3, rise+1.3, h) * (1 - smooth(set-1.4, set+1.4, h));
   const warm = clamp(Math.exp(-(((h - rise - .4) / 1.15) ** 2)) + Math.exp(-(((h - set + .1) / 1.15) ** 2)), 0, 1);
@@ -170,15 +177,16 @@ export function lightingAt(hours, weather = 'clear', outdoor = false, light) {
   skyBot = mixc(skyBot, weather === 'storm' ? mulc(gray, 0.7) : gray, cloud * 0.85);
   const a = clamp((h - rise) / (set-rise), -0.1, 1.1) * Math.PI;
   const sunX = 0.5 - Math.cos(a) * 0.46, sunY = 0.95 - Math.sin(a) * 0.8;
-  const ma = frac((h - 18 + 24) / 24) * 2 * Math.PI;
+  const solar = solarHour(h, light);
+  const ma = frac((solar - 18 + 24) / 24) * 2 * Math.PI;
   const moonX = 0.5 - Math.cos(ma) * 0.42, moonY = 0.9 - Math.sin(ma) * 0.7;
   const lum = outdoor ? lerp(0.3, 1, day) * (1 - cloud * 0.28) : lerp(0.27, 0.84, day) * (1 - cloud * 0.22);
   const darkTint = outdoor ? mixc('#0a1222', '#2a1a12', warm * 0.5) : mixc('#120b07', '#0d0d14', 0.2);
   return {
-    h, day, warm, cloud, weather, outdoor, skyTop, skyBot, sunX, sunY, sunUp: day > 0.03, moonX, moonY,
+    h, day, warm, cloud, weather, outdoor, skyTop, skyBot, sunX, sunY, sunUp: h >= rise && h < set, moonX, moonY,
     moonUp: day < 0.6 && Math.sin(ma) > 0.05, stars: clamp(1 - day * 1.7, 0, 1) * (1 - cloud * 0.9),
     dark: clamp(1 - lum, 0, 0.92), darkTint, warmTint: [255, 150, 70],
-    shaft: day * (1 - cloud * 0.85) * (1 - warm * 0.25), sunDir: clamp((h - 12.5) / 5.5, -1, 1),
+    shaft: day * (1 - cloud * 0.85) * (1 - warm * 0.25), sunDir: clamp((solar - 12) / 6, -1, 1),
     lampsOn: day < 0.55,
   };
 }
@@ -5272,10 +5280,14 @@ function drawCrowd(R,c,t) {
 // renderer (DOM-free: give it a canvas factory; it draws into any 2D context)
 // =============================================================================================
 const TOD_LABELS = [[5, 'Gece'], [7, 'Şafak'], [11, 'Sabah'], [14, 'Öğle'], [17, 'İkindi'], [20, 'Akşam'], [24, 'Gece']];
-export function timeLabel(h) {
-  h = ((((+h) || 0) % 24) + 24) % 24;
-  const name = TOD_LABELS.find(e => h < e[0])[1];
-  const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+export function timeLabel(h, light) {
+  h = localHour(h);
+  const name = !light ? TOD_LABELS.find(e => h < e[0])[1]
+    : h < light.rise || h >= light.set ? 'Gece'
+    : h < light.rise + 1 ? 'Şafak' : h < 11 ? 'Sabah' : h < 14 ? 'Öğle'
+    : h < Math.min(17, light.set - 1.5) ? 'İkindi' : 'Akşam';
+  const minutes = Math.floor(h * 60 + 1e-7);
+  const hh = Math.floor(minutes / 60) % 24, mm = minutes % 60;
   return `${tx(name)} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 export const WEATHER_LABELS = { clear: 'Hava açık', cloudy: 'Bulutlu', rain: 'Yağmurlu', storm: 'Fırtınalı', snow: 'Karlı', fog: 'Sisli' };
@@ -5497,7 +5509,7 @@ export function createRenderer(L, env = {}) {
     if (sky !== L.weather) {
       L.weather = sky; R.wx.length = 0; R.wAcc = 0; R.lightning = 0; R.nextBolt = 4;
     }
-    L.timeOfDay = ((((+hours) || 0) % 24) + 24) % 24;
+    L.timeOfDay = localHour(hours);
     R.dirty = true;
   };
   R.setPeople = (people, spirit) => { relayoutPeople(L, people, spirit); R.peopleDirty = true; R.hover = null; };
@@ -5835,7 +5847,7 @@ export function openInterior(container, opts = {}) {
   const audio = o.audio;
   const sfx = (name, so) => { try { if (audio && typeof audio.sfx === 'function') audio.sfx(name, { culture: o.culture, ...(so || {}) }); } catch (e) { /* audio is optional */ } };
   try {
-    if (audio && typeof audio.setTimeOfDay === 'function') audio.setTimeOfDay(o.timeOfDay);
+    if (audio && typeof audio.setTimeOfDay === 'function') audio.setTimeOfDay(o.timeOfDay, o.daylight);
     if (audio && typeof audio.setWeather === 'function') audio.setWeather(o.weather);
     if (audio && typeof audio.ambience === 'function') audio.ambience(AMBIENCE_FOR[o.kind] || 'town');
   } catch (e) { /* optional */ }
@@ -5882,7 +5894,7 @@ export function openInterior(container, opts = {}) {
     onError: e => { if (typeof console !== 'undefined') console.warn('[interior]', e); },
   });
 
-  const setMeta = () => { tMeta.textContent = [timeLabel(L.timeOfDay), WEATHER_LABELS[L.weather], SEASON_LABELS[L.season]].filter(Boolean).map(tx).join(' · '); };
+  const setMeta = () => { tMeta.textContent = [timeLabel(L.timeOfDay, L.daylight), WEATHER_LABELS[L.weather], SEASON_LABELS[L.season]].filter(Boolean).map(tx).join(' · '); };
   setMeta();
 
   // --- portraits --------------------------------------------------------------------------------
@@ -6157,7 +6169,7 @@ export function openInterior(container, opts = {}) {
     setTime(hours, weather, daylight) {
       if (!alive) return;
       R.setTime(hours, weather, daylight); setMeta();
-      try { audio?.setTimeOfDay?.(L.timeOfDay); audio?.setWeather?.(L.weather); } catch (e) { /* optional */ }
+      try { audio?.setTimeOfDay?.(L.timeOfDay, L.daylight); audio?.setWeather?.(L.weather); } catch (e) { /* optional */ }
     },
     flash,
   };

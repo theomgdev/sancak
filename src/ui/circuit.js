@@ -2,7 +2,7 @@ import { showOnMap, setOut } from './navigation.js';
 import { el } from './ui.js';
 import { locale, t } from '../i18n/index.js';
 import { circuit, standings, qualified, entered, fanBonus, FINAL_GOLD, FINAL_RENOWN } from '../sim/circuit.js';
-import { dateParts, historyDay } from '../sim/calendar.js';
+import { calendarDay, civilDate, dateParts, historyDay, monthName } from '../sim/calendar.js';
 import { disciplineFor } from '../sim/tourney.js';
 import { faceOf } from './tournament.js';
 import { freeParty, townOpen } from '../sim/annals.js';
@@ -10,7 +10,15 @@ import { freeParty, townOpen } from '../sim/annals.js';
 const L = (tr,en) => locale().startsWith('en')?en:tr;
 const days = n => L(n+' gün',n+(n===1?' day':' days'));
 const pts = n => L(n+' puan',n+' pts');
-const seasons = [['İlkbahar','Spring'],['Yaz','Summer'],['Sonbahar','Autumn'],['Kış','Winter']];
+
+function dateRange(g,stop) {
+  const en=locale().startsWith('en'), map=stop.legacy ? historyDay : calendarDay;
+  const from=map(g,stop.start), to=map(g,stop.end-1);
+  const a=dateParts(from), b=dateParts(to);
+  if (from===to) return civilDate(from,en);
+  const start=a.year!==b.year ? civilDate(from,en) : a.month!==b.month ? a.dom+' '+monthName(a.month,en) : a.dom;
+  return start+'–'+civilDate(to,en);
+}
 
 function itinerary(ctx,c) {
   const g = ctx.g, pp = g.parties[g.player.partyId];
@@ -19,9 +27,7 @@ function itinerary(ctx,c) {
   c.stops.forEach((stop,i)=>{
     const town = g.settlements[stop.town];
     if (!town) return;
-    const first=dateParts(historyDay(g,stop.start)), last=dateParts(historyDay(g,stop.end-1));
-    const when = L(...seasons[first.season])+' · '+first.dos+'–'+(last.season!==first.season ? L(...seasons[last.season])+' ' : '')+last.dos;
-    const row = el('div.df-entry',{},el('small.gold',{},when));
+    const row = el('div.df-entry',{},el('small.gold',{},dateRange(g,stop)));
     const details = el('div',{},el('strong',{},town.name,stop.final ? L(' · Büyük final',' · Championship') : ''),
       el('div.df-note',{},t(disciplineFor(town).name)));
     if (stop.champ) {
@@ -32,7 +38,7 @@ function itinerary(ctx,c) {
     } else {
       const now = g.day>=stop.start;
       const status = !now ? L('Başlamasına ','Opens in ')+days(stop.start-g.day)
-        : entered(g,town) ? L('Katıldın','Entered') : L('Meydan açık · Son ','Arena open · ')+days(stop.end-g.day);
+        : entered(g,town) ? L('Katıldın','Entered') : L('Meydan açık · Son '+days(stop.end-g.day),'Arena open · '+days(stop.end-g.day)+' left');
       details.append(el(now?'strong.pos':'span',{},status));
       if (stop.final && ready) details.append(el('div.pos',{},L('Finale kaldın!', 'You qualified!')));
       const actions = el('div.df-row');

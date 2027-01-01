@@ -5,6 +5,8 @@
 
 Bir köyden 8 çuvalı 10’ar altına alıp 13’e sattığını varsay. Brüt fark 24 altın. Fazladan iki günlük yol 18 altın tutarsa geriye 6 kalır. Fiyatı ilk çuval üzerinden çarpmak yanıltır. Büyük alışverişlerde **toplam bedeli** kontrol et. Stok değiştikçe sonraki birimin fiyatı da değişebilir.
 
+Şehrin haftalık pazarını [[Takvim]] üzerinden bul. Gezgin satıcılar tahıl ve alet gibi temel mallar getirir, alıcılar da fazla stokun bir kısmını götürür. Kış ve savaş sevkiyatı azaltır. Kuşatma veya karantina sırasında bu kervanlar gelmez. Acil teslimatlarda haftalık pazara güvenmeden önce görev süreni kontrol et.
+
 1. [[Pazar]] içinden kaynağı ve tüketiciyi eşleştir. İmalathanenin girdisini düzenli satan köyü, sonra ona yakın bir şehri seç.
 2. Yük sınırını ve açlığını kontrol et. Pahalı malın ağırlık başına getirisi daha iyi olabilir. Kış, savaş ve kıtlık önceden bildiğin fiyatı değiştirebilir.
 3. **B → Ticaret yolları** üzerinden düzenli bir hattın alım ve satım koşullarını gözden geçir. Depoda bırakılan stok, bölüğün yanındaki yükten ayrı izlenir. Yolun iki ucundan biri kapanırsa emirleri yeniden kontrol et.

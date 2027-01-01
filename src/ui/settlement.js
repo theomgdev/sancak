@@ -1,4 +1,5 @@
 import { passage, HOURS, costTime, clock } from './rest.js';
+import { calendarDay, daylightAt } from '../sim/calendar.js';
 import { breachAgainst } from '../sim/pacts.js';
 // Settlement screen: a living diorama per venue (market, tavern, hall, arena, keep, dungeon, village square)
 // with a venue rail on the left, the scene in the middle and a ledger of the place on the right.
@@ -51,6 +52,14 @@ import { canTakeSettlers, familiesFrom, takeFamilies } from '../sim/founding.js'
 
 const NOTABLE_NAME = Object.fromEntries(NOTABLE_TYPES.map(t => [t.id, t.name]));
 const SEASON_KEY = ['spring', 'summer', 'autumn', 'winter'];
+
+export function bridgeWorkHours(g) {
+  // Matches repairBridge's overnight contract. Use the first full minute
+  // of daylight so a fractional starting time never leaves the player in darkness.
+  const tomorrow = g.hour >= 2 ? 1 : 0;
+  const {rise} = daylightAt(calendarDay(g) + tomorrow);
+  return tomorrow * 24 + Math.ceil(rise * 60) / 60 - g.hour;
+}
 
 export function notablePortrait(g, n, size = 96) {
   try {
@@ -291,7 +300,7 @@ function inside(ctx, s) {
       { const ro = repairOffer(g, s);
         if (ro) act(Tt('Köprüyü onart ({p1})', { p1: fmt(ro.cost) }), async () => {
           const crew = { stone: 'Taş ustaları kireç ocağını yakacak, yıkılan kemeri kalıba alıp taş taş yeniden örecek.', pointed: 'Ustalar sivri kemeri yeniden kuracak; kerpiç ve taşı nehrin iki yakasından taşıyacaklar.', timber: 'Dülgerler ormandan meşe kazık indirecek, yeni ayaklar çakıp kalasları döşeyecek.', boats: 'Kayıkçılar yeni tekneleri yan yana bağlayıp üstüne tahta döşeyecek.' }[ro.br.style] || 'Ustalar köprüyü yeniden kuracak.';
-          const untilDawn = g.hour<2 ? 6-g.hour : 30-g.hour;
+          const untilDawn = bridgeWorkHours(g);
           const ok = await choice(Tt('{p1} Köprüsü', { p1: s.name }),
             Tt('<p>Sel köprünün ortasını alıp götürmüş. {p1}</p><p>Şehir kendi parasıyla ancak <b>{p2} gün</b> sonra bitirebilir. Masrafı sen karşılarsan ustalar bu gece işe koyulur ve köprü yarın sabah açılır.</p><p class="muted">Bekçi bundan sonra senden köprü parası almaz; şehrin ileri gelenleri ve bey bu iyiliği unutmaz.</p>', { p1: Tt(crew), p2: ro.days }),
             [{ label: Tt('Masrafı öde ({p1} altın)', { p1: fmt(ro.cost) })+costTime(untilDawn), value: 1, primary: true, disabled: !ro.canPay }, { label: 'Şehir kendisi yapsın', value: 0 }]);
@@ -303,7 +312,7 @@ function inside(ctx, s) {
           }
         }, { tip: Tt('Sel köprüyü yıktı. Şehir {p1} gün içinde onarır; parasını verirsen yarın açılır.', { p1: ro.days }) }); }
       { const fest = festivalAt(g, s);
-        if (fest && s.kind !== 'castle') act('✦ ' + Tt(fest.name), async () => { await feast(ctx, s, fest); drawRail(); drawHead(); drawSide(); refreshPeople(); }, { tip: Tt(fest.line), disabled: joinedFeast(g, s, fest) }); }
+        if (fest) act('✦ ' + Tt(fest.name), async () => { await feast(ctx, s, fest); drawRail(); drawHead(); drawSide(); refreshPeople(); }, { tip: Tt(fest.line), disabled: joinedFeast(g, s, fest) }); }
       act('Bayram takvimi', () => feastCalendar(ctx, s), { tip: 'Yakın diyarların bayramları ve şehirlerin pazar günleri' });
       act('Bir gün dinlen', () => wait(HOURS.rest), { tip: 'Yaralılar daha hızlı iyileşir. Zaman akar.' });
       act('Yaralılar iyileşene dek kal', () => waitHeal(), { tip: 'Çok yaralı varsa birkaç gün sürebilir.' });

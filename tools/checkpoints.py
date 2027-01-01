@@ -35,6 +35,39 @@ def exercise(browser, url, lang, fallback):
     page.locator('.sk-title__menu button').first.click()
     page.wait_for_function(ready)
     assert not page.evaluate('__sancak.g.parties[__sancak.g.player.partyId].inSettlement')
+    # Resume the camp through the title screen. Complete a one-day project,
+    # reload its own checkpoint and lift without leaving an orphaned blockade.
+    assert page.evaluate("""() => {
+        const c=__sancak, g=c.g, p=g.parties[g.player.partyId];
+        const s=Object.values(g.settlements).find(x=>x.kind==='castle' && !x.siege);
+        p.x=s.x; p.y=s.y; p.besieging=s.id;
+        s.siege={byPlayer:true,by:p.id,start:g.day*24+g.hour,progress:0,wallHp:1,
+                 engines:{ladders:0,ram:false,towers:0,trebuchets:0}};
+        return c.save();
+    }""")
+    for expected in (0,4):
+        page.goto(url, wait_until="domcontentloaded")
+        page.locator('.sk-title__menu button').first.click()
+        page.locator('.sk-siege .sk-choice__opts').wait_for(timeout=10000)
+        assert page.evaluate("""() => {
+            const g=__sancak.g;
+            return g.settlements[g.parties[g.player.partyId].besieging].siege.engines.ladders;
+        }""")==expected
+        at=page.evaluate("JSON.parse(localStorage.getItem('sancak.campaigns'))[0].at")
+        if not expected:
+            button=page.locator('.sk-siege .sk-choice__opts button').first
+            if lang=='en':
+                assert 'Build ladders (1 day)' in button.text_content()
+            button.click()
+        else:
+            page.locator('.sk-siege button.danger').click()
+        page.wait_for_function("at => JSON.parse(localStorage.getItem('sancak.campaigns'))[0].at > at",
+                               arg=at,timeout=15000)
+    assert page.evaluate("""() => {
+        const g=__sancak.g;
+        return !g.parties[g.player.partyId].besieging &&
+            !Object.values(g.settlements).some(s=>s.siege?.byPlayer);
+    }""")
     page.goto(url, wait_until="domcontentloaded")
     page.locator('.sk-title__menu button').nth(2).click()
     page.locator('.sk-camp button.danger').first.click()
@@ -42,7 +75,7 @@ def exercise(browser, url, lang, fallback):
     page.wait_for_function("JSON.parse(localStorage.getItem('sancak.campaigns')).length===0")
     page.wait_for_function("document.querySelectorAll('.sk-title__menu button').length===2")
     assert not errors, errors
-    print(lang, entry['store'], 'checkpoint, resume, town, deletion OK')
+    print(lang, entry['store'], 'checkpoint, resume, town, siege, deletion OK')
     page.context.close()
 
 

@@ -24,4 +24,6 @@ Köy kurarken arazi hakkını ve komşulara mesafeyi denetle. İnşaat {{foundin
 
 **B → Elçiler** sayfasında geçiş, ticaret, barış, savunma, gizli temas ve evlilik teklifleri var. Bir elçiyi yollarken gidiş süresince üstlenemeyeceği görevleri tart. **B → Emeller** ile kişisel hedefleri, **Buhranlar** ile diyarın ihtiyaçlarını ayır. Taht kavgasıyla kuraklığa sunulan yardım farklıdır.
 
+Çağırdığın sancakların tamamını ordu defterinde görürsün. Açık arazide yalnızca yakındaki birlikler desteğe yetişir. Kuşatmada **Kamptaki takviye** satırını kontrol et. Yoldaki askerler hücuma katılamaz. İçerideki beyler garnizonla birlikte savunur. Erzak bittiğinde savunma zayıflar, halkın açlığı da artar.
+
 **B → Büyük sefer** üzerinden erzak, yardım, başarı ve elçilik katkını izle. **Kuşatma divanı** mevcut kuşatmanın halkıyla ilgilidir. Kararlarında surların yanında içerideki gıdayı ve halkın bağlılığını da hesaba kat.

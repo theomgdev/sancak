@@ -1,4 +1,4 @@
-import { calendarDay, historyDay } from '../sim/calendar.js';
+import { calendarDay } from '../sim/calendar.js';
 // Sancak — the dynasty tree: every generation of the player's house, couples side by side,
 // children hanging beneath, the fallen in ash-grey, the head of the house crowned.
 // Built from plain DOM cards over one SVG of connecting lines, inside a scrollable vellum sheet.
@@ -11,8 +11,9 @@ export function lineageTree(ctx, c, UI) {
   const E = (...a) => UI.el(...a);
   const g = ctx.g;
   const H = id => (id && g.heroes[id]) || null;
-  const blood = (c.members || []).map(H).filter(h => h && !h.companionOf);
-  if (!blood.length) return E('p.rl-empty', {}, 'Soyağacın henüz tek bir daldan ibaret.');
+  const members = (c.members || []).map(H).filter(Boolean);
+  const blood = members.filter(h => !h.companionOf || H(h.spouse)?.clan === c.id);
+  if (!blood.length) return E('p.rl-empty', {}, LANG==='en' ? 'Your family tree has only one branch.' : 'Soyağacın henüz tek bir daldan ibaret.');
   const inHouse = h => h && (h.clan === c.id || blood.includes(h));
   // find the oldest ancestor of each member that still belongs to the house
   const roots = new Set();
@@ -21,12 +22,25 @@ export function lineageTree(ctx, c, UI) {
     while (guard++ < 40) { const p = [H(x.father), H(x.mother)].find(inHouse); if (!p) break; x = p; }
     roots.add(x);
   }
-  // a married-in spouse is drawn beside the partner, never as a root of its own
-  for (const r of [...roots]) { const sp = H(r.spouse); if (sp && roots.has(sp) && r.id !== [r, sp].sort((a, b) => (a.female ? 1 : 0) - (b.female ? 1 : 0))[0].id) roots.delete(r); }
+  // A late spouse keeps the link after the survivor becomes single. Display
+  // that pair once, unless the survivor has since formed a new household.
+  const partners = new Map();
+  for (const h of members) {
+    const sp = H(h.spouse);
+    if (!sp || sp===h || (sp.spouse && sp.spouse!==h.id) || partners.has(sp.id)) continue;
+    partners.set(h.id,sp); partners.set(sp.id,h);
+  }
+  // A married-in partner is drawn alongside the branch already in the tree.
+  for (const r of roots) {
+    const sp = partners.get(r.id);
+    if (sp && [H(sp.father),H(sp.mother)].some(inHouse)) roots.delete(r);
+  }
   const seen = new Set();
   const unit = (h, depth) => {
     seen.add(h.id);
-    const sp = H(h.spouse); if (sp) seen.add(sp.id);
+    const partner = partners.get(h.id);
+    const sp = partner && !seen.has(partner.id) ? partner : null;
+    if (sp) seen.add(sp.id);
     const kidIds = [...new Set([...(h.children || []), ...(sp?.children || [])])];
     const kids = kidIds.map(H).filter(k => k && !seen.has(k.id)).sort((a, b) => a.birthDay - b.birthDay);
     const u = { h, sp, depth, kids: [] };
@@ -36,7 +50,10 @@ export function lineageTree(ctx, c, UI) {
     u.w = Math.max(u.own, kw);
     return u;
   };
-  const tops = [...roots].sort((a, b) => a.birthDay - b.birthDay).map(r => unit(r, 0));
+  const tops = [];
+  for (const r of [...roots].sort((a, b) => a.birthDay - b.birthDay)) {
+    if (!seen.has(r.id)) tops.push(unit(r, 0));
+  }
   let maxD = 0;
   const place = (u, x0) => {
     maxD = Math.max(maxD, u.depth);
@@ -47,7 +64,7 @@ export function lineageTree(ctx, c, UI) {
   let X = PAD; for (const t of tops) { place(t, X); X += t.w + GAP * 4; }
   const W = X - GAP * 4 + PAD, Ht = PAD * 2 + maxD * ROW + 150;
 
-  const sheet = E('div.ln-sheet', { style: { width: W + 'px', height: Ht + 'px' } });
+  const sheet = E('div.ln-sheet', { style: { width: W + 'px', minWidth:0, height: Ht + 'px' } });
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('width', W); svg.setAttribute('height', Ht); svg.setAttribute('class', 'ln-lines');
@@ -61,9 +78,11 @@ export function lineageTree(ctx, c, UI) {
     const hero = H(g.player.heroId), partner = H(hero.spouse);
     const earlier = partner && [h.mother,h.father].includes(partner.id) && ![h.mother,h.father].includes(hero.id);
     const outsider = married && h.clan !== c.id;
-    const el = E('div.ln-card' + (h.alive ? '' : '.dead') + (h.isPlayer ? '.me' : '') + (outsider ? '.in-law' : ''), {
-      style: { left: x + 'px', top: y + 'px', width: CARD + 'px' },
-      tip: `<b>${h.name}</b><br>${life}${h.deathCause ? '<br>' + h.deathCause : ''}${outsider ? '<br>Evlilikle gelen' : ''}`,
+    const el = E('button.ln-card' + (h.alive ? '' : '.dead') + (h.isPlayer ? '.me' : '') + (outsider ? '.in-law' : ''), {
+      type:'button', style: { left: x + 'px', top: y + 'px', width: CARD + 'px', border:0 },
+      tip: () => E('div', {}, E('b',{},h.name), E('div',{},life),
+        h.deathCause ? E('div',{},h.deathCause) : null,
+        outsider ? E('div',{},LANG==='en' ? 'By marriage' : 'Evlilikle gelen') : null),
       onclick: () => { if (h.alive && ctx.openCharacter && h.clan === c.id) ctx.openCharacter(h.id); else openEncyclopedia(ctx, { type: 'hero', id: h.id }); },
     },
       h.id === leader ? E('div.ln-crown', {}, '♛') : null,
@@ -100,7 +119,8 @@ export function lineageTree(ctx, c, UI) {
   const wrap = E('div.ln', {},
     E('div.ln-head', {},
       E('span', {}, Tt('{p1}. kuşak', { p1: gens })), E('span', {}, Tt('{p1} yaşayan, {p2} ölü kan bağı', { p1: living, p2: blood.length - living })),
-      E('span.muted', {}, 'Bir yüze tıkla: o kişinin sayfası açılır. Taç, hanedanın reisini gösterir.')),
+      E('span.muted', {}, LANG==='en' ? 'Select a portrait to see that person’s story. The crown marks the head of the house.'
+        : 'Bir portre seçerek kişinin hikâyesini açabilirsin. Taç, hanedanın reisini gösterir.')),
     scroller);
   // bring the player's card into view once the sheet is on the page
   requestAnimationFrame(() => { if (meCard) { scroller.scrollLeft = Math.max(0, meCard.x - scroller.clientWidth / 2 + CARD / 2); scroller.scrollTop = Math.max(0, meCard.y - 40); } });
@@ -108,7 +128,8 @@ export function lineageTree(ctx, c, UI) {
   let drag = null;
   scroller.addEventListener('pointerdown', e => { if (e.target.closest('.ln-card')) return; drag = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop }; scroller.setPointerCapture(e.pointerId); scroller.classList.add('grab'); });
   scroller.addEventListener('pointermove', e => { if (!drag) return; scroller.scrollLeft = drag.l - (e.clientX - drag.x); scroller.scrollTop = drag.t - (e.clientY - drag.y); });
-  scroller.addEventListener('pointerup', () => { drag = null; scroller.classList.remove('grab'); });
+  const release = () => { drag = null; scroller.classList.remove('grab'); };
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) scroller.addEventListener(event,release);
   return wrap;
 }
 function romanGen(n) { return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n - 1] || String(n); }

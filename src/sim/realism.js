@@ -56,7 +56,9 @@ export function spoilFood(g, biome, rng = Math.random) {
     const n = inv[gid] || 0; if (!n) { delete g.player.spoilAcc[gid]; continue; }
     const acc = (g.player.spoilAcc[gid] || 0) + n * spoilRate(g, gid, biome, hasSalt);
     const k = Math.min(n, Math.floor(acc));
-    g.player.spoilAcc[gid] = acc - k;
+    // An exhausted lot cannot age a fresh purchase made later the same day.
+    if (k === n) delete g.player.spoilAcc[gid];
+    else g.player.spoilAcc[gid] = acc - k;
     if (k > 0) { inv[gid] = n - k; if (!inv[gid]) delete inv[gid]; lost.push([gid, k]); }
   }
   return lost;

@@ -1,11 +1,43 @@
 // Sancak — ownership economy: town workshops and player caravans.
 // Pure functions over the game state; UI lives in src/ui/commerce.js.
 import { t as Tt, locale } from '../i18n/index.js';
-import { WORKSHOPS, WORKSHOP_INDEX, GOODS, GOOD_IDS } from '../data/goods.js';
+import { WORKSHOPS, WORKSHOP_INDEX, GOODS, GOOD_IDS, TOWN_CONSUMPTION } from '../data/goods.js';
 import { CARAVAN } from '../data/troops.js';
-import { RNG, hash, clamp } from '../core/rng.js';
+import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { addTroops, troopCount } from './game.js';
 import { perkEffects } from './player.js';
+import { isMarketDay } from './faith.js';
+import { plagued } from './plague.js';
+import { warPressure } from './warzone.js';
+
+export const marketOpen = s => s?.kind === 'town' && !!s.market && !s.siege && !(plagued(s) && s.plague.quarantine);
+
+// Peddlers from beyond the active map join the weekly bazaar. A few days'
+// provisions can bridge a late harvest, but cannot feed a town all week.
+// Off-map buyers take part of the glut so years of unsold stock don't pile up.
+const staples = new Set(['grain','salt','hardwood','charcoal','iron_ore','tools']);
+export function weeklyMarket(g, s) {
+  if (!isMarketDay(g, s) || s.lastMarketDay === g.day || !marketOpen(s)) return;
+  s.lastMarketDay = g.day;
+  const seed = hash(g.seed, hashStr(s.id), g.day);
+  const access = (1 - .6 * warPressure(g, s)) * (g.season === 'winter' ? .78 : 1);
+  const wealth = s.prosperity / 1000;
+  for (let i=0; i<GOOD_IDS.length; i++) {
+    const id = GOOD_IDS[i], category = GOODS[id].category;
+    const food = category === 'food', demand = wealth * TOWN_CONSUMPTION[id];
+    const stock = s.market[id] || 0, surplus = stock - Math.max(24, demand * (food ? 56 : 28));
+    if (surplus > 0) {
+      s.market[id] -= Math.floor(surplus * .35 * access);
+      continue;
+    }
+    // The finest damask steel stays with the smiths. Traders bring ordinary
+    // stock every week, other crafts and delicacies only on some market days.
+    const roll = hash(seed, i);
+    if (id === 'hare_steel' || (!staples.has(id) && roll % 100 >= (food ? 68 : category === 'luxury' ? 12 : 38))) continue;
+    const lot = Math.max(food ? 2 : 1, Math.round(demand * (3 + (roll >>> 8) % 4) * access));
+    if (stock < lot) s.market[id] = stock + Math.ceil(lot - stock);
+  }
+}
 
 export const MAX_WS_LEVEL = 3;
 

@@ -43,14 +43,18 @@ export function huntOdds(g, p, biome, skill) {
   const rows = [['Arazi', G.rich], ['Mevsim', SEASON[g.season] || 1], ['Kalan av', gameLeft(g, p.x, p.y)], ['İzcilik', 1 + skill / 300]];
   if (hasDog(g)) rows.push(['Köpek', 1.25]);
   const v = rows.reduce((a, r) => a * r[1], 1);
-  return { p: clamp(0.15 + v * 0.65, 0.05, 0.95), rows };
+  return { p: clamp(0.15 + v * 0.65, 0.05, 0.95), rows, day:g.day, season:g.season, cell:cellOf(p.x,p.y) };
 }
 // days of food a successful hunt aims for, scaled by luck: never more than two days for the whole company
-export function hunt(g, p, biome, skill, rng = new RNG(hash(g.day, hashStr(cellOf(p.x, p.y)), hashStr('hunt')))) {
+// A hunt begun at summer dusk may finish after midnight. Keep the displayed
+// odds and charge the departure day, even when the season changes overnight.
+export function hunt(g, p, biome, skill, rng, plan = huntOdds(g,p,biome,skill)) {
   const G = GAME[biome];
-  const odds = huntOdds(g, p, biome, skill).p;
-  g.player.huntDay = g.day;
-  const spots = (g.player.huntSpots ||= {}), key = cellOf(p.x, p.y);
+  const { day, season, cell:key, p:odds } = plan;
+  if (!G || (g.player.huntDay ?? -1) >= day || day > g.day || g.day-day > 1 || key !== cellOf(p.x,p.y)) return null;
+  rng ||= new RNG(hash(day,hashStr(key),hashStr('hunt')));
+  g.player.huntDay = day;
+  const spots = (g.player.huntSpots ||= {});
   spots[key] = { left: Math.max(0, gameLeft(g, p.x, p.y) - 0.35), day: g.day };
   // drop cells that have grown back, so the save stays small
   for (const k of Object.keys(spots)) if (spots[k].left + (g.day - spots[k].day) * 0.1 >= 1) delete spots[k];
@@ -60,10 +64,10 @@ export function hunt(g, p, biome, skill, rng = new RNG(hash(g.day, hashStr(cellO
     const days = rng.float(0.8, 2) * (hasDog(g) ? 1.15 : 1);
     res.goods[G.fish ? 'fish' : 'meat'] = clamp(Math.round(eat * days), 1, 8);
     if (rng.chance(G.hides)) res.goods.hides = 1;
-    if (rng.chance(G.fur * (g.season === 'winter' ? 2 : 1))) res.goods.fur = 1;
+    if (rng.chance(G.fur * (season === 'winter' ? 2 : 1))) res.goods.fur = 1;
   }
   // whatever the prey did, the scouts come back with a fistful of herbs now and then
-  if (!G.fish && g.season !== 'winter' && rng.chance(biome === 'forest' || biome === 'hills' || biome === 'mountain' ? 0.25 : 0.1)) res.goods.herbs = 1;
+  if (!G.fish && season !== 'winter' && rng.chance(biome === 'forest' || biome === 'hills' || biome === 'mountain' ? 0.25 : 0.1)) res.goods.herbs = 1;
   // a cornered boar, a slip on the rocks: rare, never deadly
   if (!G.fish && rng.chance(biome === 'forest' || biome === 'mountain' ? 0.06 : 0.03)) {
     res.hurt = rng.int(6, 14);

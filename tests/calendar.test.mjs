@@ -59,6 +59,21 @@ test('old 84-day saves keep aged heroes, due dates, local market days and daily 
   }
 });
 
+test('previewing the same decoded legacy save twice never converts founding dates or ages twice',()=>{
+  for(const v of [1,2]){
+    const snapshot={v,seed:89,day:84,hour:8,heroes:{h:{id:'h',alive:true,birthDay:-84}},
+      player:{heroId:'h'},kingdoms:{r:{founded:-84}}};
+    for(let n=0;n<2;n++){
+      const g=deserialize(snapshot);
+      assert.equal(g.age(g.heroes.h),2);
+      assert.equal(calendarDay(g,g.kingdoms.r.founded),-365);
+      g.player.gold=42;
+      assert.equal(snapshot.player.gold,undefined);
+      assert.equal(snapshot.kingdoms.r.founded,-84);
+    }
+  }
+});
+
 test('old enlisted saves shed manual camp orders without losing service or advancing time',()=>{
   const legacy={v:2,seed:89,day:23,hour:9,player:{partyId:'p',waiting:true,campSince:550,waitUntil:562,
     enlisted:{lord:'a',since:22,paid:3}},parties:{p:{id:'p',kind:'player',march:[[4,5]],target:{type:'point'}}}};

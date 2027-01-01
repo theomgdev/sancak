@@ -5,8 +5,12 @@
 import { t as Tt } from '../i18n/index.js';
 import { addRenown, addTrait, changeRelation } from './player.js';
 import { remember } from './memory.js';
+import { DAYS_PER_YEAR } from './calendar.js';
 
-export const WASH = { storm: 0.2, flood: 0.05 };          // chance a bridge goes, per day of storm / of spring rain
+// Preserve the annual risk budget of the old 84-day year. A repair still
+// takes actual working days, not a fixed fraction of the year.
+const wetDayRisk = p => 1 - (1-p)**(84/DAYS_PER_YEAR);
+export const WASH = { storm: wetDayRisk(.2), flood: wetDayRisk(.05) };
 export const STYLE_RISK = { stone: 0.35, pointed: 0.45, timber: 1, boats: 1.4 };
 export const DOWN_DAYS = { stone: [12, 22], pointed: [12, 20], timber: [6, 11], boats: [3, 5] };
 export const NEAR = 420;     // only bridges in the player's part of the world fall (where it is seen and felt)
@@ -30,11 +34,19 @@ export function repairCost(br) {
   return Math.round((base + (br?.len || 10) * 3) / 10) * 10;
 }
 
+// The same weather makes the crossing hard and threatens the bridge.
+// Clear spring days no longer slow every ford for three straight months.
+export function springFlood(g,x,y,weather) {
+  if (g.season !== 'spring') return false;
+  weather ??= g.weatherAt?.(x,y);
+  return weather === 'rain' || weather === 'storm';
+}
+
 export function washoutChance(g, s, br) {
   if (!br || isBridgeOut(g, s)) return 0;
   if (s.bridgeFixed != null && g.day - s.bridgeFixed < SPARE) return 0;
   const w = g.weatherAt ? g.weatherAt(br.cx, br.cy) : 'clear';
-  const base = w === 'storm' ? WASH.storm : (w === 'rain' && g.season === 'spring') ? WASH.flood : 0;
+  const base = w === 'storm' ? WASH.storm : springFlood(g,br.cx,br.cy,w) ? WASH.flood : 0;
   const maintained = s.waqf?.kind === 'bridge' && s.waqf.open !== false;
   return base * (STYLE_RISK[br.style] || 1) * (maintained ? .5 : 1);
 }

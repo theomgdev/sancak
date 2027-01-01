@@ -3,8 +3,67 @@ import assert from 'node:assert';
 import { Game } from '../src/sim/game.js';
 import { Sim } from '../src/sim/sim.js';
 import { createPlayer } from '../src/sim/player.js';
+import { demandOutcome } from '../src/sim/demand.js';
 import * as A from '../src/sim/army.js';
 import { serialize, deserialize } from '../src/sim/save.js';
+
+test('distant banners count on the roster but cannot win a surrender or join a siege from afar', () => {
+  const g = new Game(89);
+  createPlayer(g,{name:'Alp',culture:'steppe',x:20,y:20,gold:500});
+  const sim = new Sim(g), p = g.parties[g.player.partyId], id = p.troops[0].id;
+  const foe = g.makeParty('bandit',20,20);
+  foe.troops=[{id,count:30,wounded:0}];
+  const alone = demandOutcome(g,p,foe,0);
+  const base = sim.armyPower(p);
+  const h = g.makeHero(g.simRng,{culture:'steppe',age:28});
+  const q = g.makeParty('lord',61,20,{leader:h.id});
+  q.troops=[{id,count:240,wounded:0}];
+  g.player.army=[q.id];
+  q.army=p.id;
+  assert.equal(A.armyTotals(g).parties,2);
+  assert.equal(sim.armyPower(p),base);
+  assert.deepEqual(demandOutcome(g,p,foe,0),alone);
+  q.x=60;
+  assert.equal(sim.armyPower(p),A.armyTotals(g).power);
+  assert.equal(demandOutcome(g,p,foe,0).kind,'yield');
+  q.inSettlement='v';
+  assert.equal(sim.armyPower(p),base);
+  q.inSettlement=null;
+  p.besieging='t';
+  q.x=24;
+  assert.equal(sim.armyPower(p),base);
+  q.besieging='t';
+  assert.deepEqual(A.fieldArmy(g),[q]);
+  q.x=120;
+  assert.equal(sim.armyPower(p),base);
+  const s={id:'t',siege:{by:p.id,byPlayer:true}};
+  sim.endSiege(s);
+  assert.equal(q.besieging,null);
+  assert.equal(q.army,p.id);
+  assert.equal(A.fieldArmy(deserialize(serialize(g))).length,0);
+});
+
+test('a rejected route preserves camp, a real march lifts the blockade, an orphaned save recovers',()=>{
+  const g = new Game(89);
+  createPlayer(g,{name:'Alp',culture:'steppe',x:20,y:20,gold:500});
+  const sim=new Sim(g), p=g.parties[g.player.partyId];
+  const s=g.settlements.t={id:'t',x:p.x+1,y:p.y,kind:'castle',siege:{by:p.id,byPlayer:true}};
+  p.besieging=s.id;
+  sim.pf.find=()=>[];
+  assert.equal(sim.setDestination(p,120,20),false);
+  assert.ok(s.siege && p.besieging==='t');
+  sim.pf.find=()=>[[30,20]];
+  assert.equal(sim.setDestination(p,30,20),true);
+  assert.equal(s.siege,null);
+  s.siege={by:p.id,byPlayer:true};
+  new Sim(g).sieges();
+  assert.equal(s.siege,null);
+  p.besieging=s.id;
+  s.siege={by:'lord'};
+  sim.setDestination(p,30,20);
+  assert.equal(s.siege.by,'lord');
+  assert.equal(p.besieging,null);
+});
 
 test('player summons lords, they follow, cohesion frays and the host disbands', () => {
   const g = new Game(4242);

@@ -17,7 +17,9 @@ test('distant idle parties get one planning slot per watch, including midnight a
   for (let i = 0; i < 150; i++) g.makeParty('lord', p.x + 200 + i, p.y);
   function watch(game) {
     const sim = new Sim(game), calls = [];
-    sim.think = q => calls.push([q.id, game.hour]);
+    // A traveller may spawn midway through a watch. Only the original
+    // cohort of lords was present for the whole three-hour interval.
+    sim.think = q => { if (q.kind === 'lord') calls.push([q.id, game.hour]); };
     sim.encounters = () => {};
     for (const hour of [23, 0, 1]) {
       game.hour = hour;

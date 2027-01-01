@@ -4,7 +4,7 @@ import { present } from '../sim/presence.js';
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
 import { t as Tt, tx as TXe, LANG, dsep } from '../i18n/index.js';
 import { withdrawalPlan, withdraw } from '../sim/withdrawal.js';
-import { armyMembers, armyTotals, armyState } from '../sim/army.js';
+import { fieldArmy, armyTotals, armyState } from '../sim/army.js';
 import { breachAgainst } from '../sim/pacts.js';
 import { campaignWin } from '../sim/expedition.js';
 import { witness, loseRelic } from '../sim/annals.js';
@@ -39,7 +39,8 @@ export function shieldOf(g, clanId, size = 96) {
   try { return canvasCopy(renderShield(c.banner, size), size, size); } catch (e) { return null; }
 }
 function strengthLine(g, p, q) {
-  const army = armyMembers(g).length ? armyTotals(g) : null;
+  const present = fieldArmy(g,q);
+  const army = present.length ? armyTotals(g,present) : null;
   const a = army ? army.power : partyPower(p, g), b = partyPower(q, g);
   const r = b / Math.max(1, a);
   const word = Tt(r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf');
@@ -309,21 +310,25 @@ export function fight(ctx, q, attacker = 'player', extra = {}) {
   them.bannerCanvas = ctx.clanBannerCanvas?.(q.clan || opponent?.clan);
   if (opponent?.genes) them.leader.portraitCanvas = ctx.heroPortrait?.(opponent, 104);
   // the player's own army marches into battle with them
-  const joined = new Set();
-  for (const a of armyMembers(g)) {
-    if (a === q || Math.hypot(a.x - p.x, a.y - p.y) > 40) continue;
-    me.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.allies ||= []).push(a.id); joined.add(a.id);
+  for (const a of fieldArmy(g,q)) {
+    me.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.allies ||= []).push(a.id);
     const ah = g.heroes[a.leader]; if (ah) me.heroes.push({ id: ah.id, name: ah.name, power: ah.power, hp: ah.hp });
+  }
+  if (extra.siege && q.kind === 'garrison') {
+    for (const guard of ctx.sim.stationedLords(g.settlements[q.home])) {
+      them.troops.push(...guard.troops.map(stackFor).filter(Boolean));
+      (extra.enemyAllies ||= []).push(guard.id);
+    }
   }
   // allies nearby join (friendly lords within 6 units)
   for (const a of ctx.sim.nearbyParties(p, 6)) {
-    if (a === q || a.kind !== 'lord' || a.inSettlement || joined.has(a.id)) continue;
+    if (a === q || a.kind !== 'lord' || a.inSettlement || a.army === p.id || a.prisonerHold || a.hidden) continue;
     if (g.hostile(a, q) && !g.hostile(a, p)) { me.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.allies ||= []).push(a.id); }
     else if (g.hostile(a, p) && !g.hostile(a, q) && a !== q) { them.troops.push(...a.troops.map(stackFor).filter(Boolean)); (extra.enemyAllies ||= []).push(a.id); }
   }
   const setup = {
     attacker: attacker === 'player' ? me : them, defender: attacker === 'player' ? them : me,
-    terrain: terrainFor(g.world.biome(p.x, p.y)), timeOfDay: g.hour, weather: extra.weather || battleWeather(g.weatherAt(p.x, p.y)),
+    terrain: terrainFor(g.world.biome(p.x, p.y)), timeOfDay: g.hour, daylight: g.daylight, weather: extra.weather || battleWeather(g.weatherAt(p.x, p.y)),
     seed: hash(g.day, g.hour * 100 | 0, q.id.length), siege: extra.siege || null,
   };
   return new Promise(res => {
@@ -365,10 +370,11 @@ async function aftermath(ctx, q, result, side, extra) {
   { const d = dogAfterBattle(g, won, () => new RNG(hash(g.day, g.hour | 0, 919)).next()); if (d) g.notify(Tt('{p1} savaştan dönmedi. Ordugâhta ateşin yanındaki yeri boş.', { p1: d.name }), 'war'); }
   syncVeterans(g, p);
   for (const a of allies) { if (won && a?.leader && g.heroes[a.leader]) { changeRelation(g, g.heroes[a.leader], 2); remember(g, g.heroes[a.leader], 'aided'); } }
-  if (won && armyMembers(g).length) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
+  if (won && allies.some(a => a.army === p.id)) { const st = armyState(g); st.cohesion = Math.min(100, st.cohesion + 4); st.log.unshift({ day: g.day, text: 'Zafer orduyu kenetledi: birlik +4.' }); }
   const enemyTotals = result.totals?.[enemySide] || {};
-  shareCasualties([q, ...(extra.enemyAllies || []).map(id => g.parties[id]).filter(Boolean)], result, enemySide);
-  q.disorganized = 6; q.lastBattle = g.day;
+  const opponents = [q, ...(extra.enemyAllies || []).map(id => g.parties[id]).filter(Boolean)];
+  shareCasualties(opponents, result, enemySide);
+  for (const a of opponents) { a.disorganized = 6; a.lastBattle = g.day; }
   const xpHero = Math.round((enemyTotals.killed || 0) * 4 + (enemyTotals.wounded || 0) * 2);
   battlePractice(g, xpHero);
   // hero wounds
@@ -405,7 +411,12 @@ async function aftermath(ctx, q, result, side, extra) {
       }
       await choice('Geri çekildin', Tt('<p>Meydanı terk ettin. {p1} adamın toprağa düştü, {p2} yaralı var.</p>', { p1: fmt(lost.killed), p2: fmt(lost.wounded) }), [{ label: 'Toparlan', primary: true }]);
       g.player.safeUntil = g.day * 24 + g.hour + 4;
-      const ang = Math.atan2(p.y - q.y, p.x - q.x); ctx.sim.setDestination(p, p.x + Math.cos(ang) * 10, p.y + Math.sin(ang) * 10, { type: 'point' });
+      // A failed wall assault falls back to camp, not a field retreat that
+      // silently cancels the blockade under the still-open siege council.
+      if (!extra.siege) {
+        const ang = Math.atan2(p.y - q.y, p.x - q.x);
+        ctx.sim.setDestination(p, p.x + Math.cos(ang) * 10, p.y + Math.sin(ang) * 10, { type: 'point' });
+      }
     }
   }
   ctx.refresh();
@@ -485,6 +496,8 @@ export async function playerCaptured(ctx, q, opts = {}) {
   g.player.prisonerHeroes = [];
   await choice('Esir düştün', opts.text ? Tt('{p1}<p>Kesendeki {p2} altın gitti. {p3} gün sonra bir fırsatını bulup kaçtın.</p>', { p1: opts.text, p2: fmt(goldLost), p3: days }) : Tt('<p>{p1} seni yere serdi. Adamların dağıldı ya da zincire vuruldu. Kesendeki {p2} altın gitti.</p><p>{p3} gün boyunca bir arabanın arkasında sürüklendin. Sonunda bir gece, nöbetçi uyuklarken iplerini kemirip kaçtın.</p>', { p1: partyName(g, q), p2: fmt(goldLost), p3: days }), [{ label: 'Yeniden başla', primary: true }]);
   if (scattered) toast(Tt('Seninle yürüyen {p1} göçmen baskında dağıldı; kimi köylerine döndü, kimi yollarda kayboldu.', { p1: scattered }), 'war');
+  const camp = g.settlements[p.besieging];
+  if (camp?.siege?.by === p.id) ctx.sim.endSiege(camp);
   p.target=null; p.path=null; p.besieging=null;
   g.player.waiting=false; g.player.waitUntil=0;
   await passage(ctx,'captivity',days*24,{save:false});

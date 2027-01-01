@@ -40,6 +40,17 @@ jobs:
           QA_SEEDS: ${{ github.event_name == 'schedule' && '89,202,99,41,621,775,557,0,115,3456,817,235432' || '89,202,99' }}
         run: npm run test:campaign
 
+  year:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Play through four seasons with ledger and reload checks
+        run: npm run test:year
   browser:
     runs-on: ubuntu-latest
     env:

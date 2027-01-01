@@ -12,7 +12,7 @@ import { isPitched } from './camp.js';
 export const WAYFARER_SORTS = ['pilgrims', 'wedding', 'wounded', 'fugitive'];
 export const NEAR = 90;          // how far around you the road "lives"
 export const MAX_NEAR = 2;       // at most this many at once around you
-export const SPAWN_CHANCE = 0.04; // per hour, when there is room
+export const SPAWN_CHANCE = 0.02; // per hour, when there is room
 export const FORGET = 160;       // left this far behind, they are gone
 export const WOLF_BOLD = 30;     // a pack will only try a band of this many able men or fewer
 export const SPEED = { pilgrims: 0.62, wedding: 0.72, wounded: 0, fugitive: 1.12, wolves: 1.3 };
@@ -79,12 +79,15 @@ export function wayfarerHour(sim) {
     if (!isWayfarer(q)) continue;
     if (g.day > q.until || Math.hypot(q.x - pp.x, q.y - pp.y) > FORGET) g.removeParty(q);
   }
-  if (pp.inSettlement || g.player.enlisted) return null;
+  if (pp.inSettlement || pp.prisonerHold || g.player.enlisted || g._staying || g._sailing) return null;
+  const now = g.day*24 + Math.floor(g.hour);
+  if (now - (g.player.lastRoadHour ?? -Infinity) < (g.player.waiting ? 24 : 12)) return null;
   if (wayfarersNear(g, pp.x, pp.y).length >= MAX_NEAR) return null;
-  const rng = new RNG(hash(g.day, (g.hour | 0) * 7 + 3, Math.floor(pp.x) ^ Math.floor(pp.y)));
-  if (!rng.chance(SPAWN_CHANCE)) return null;
+  const rng = new RNG(hash(g.day, (g.hour | 0) * 7 + 3, g.seed ^ Math.floor(pp.x) ^ Math.floor(pp.y)));
+  if (!rng.chance(SPAWN_CHANCE * (g.player.waiting ? .5 : 1))) return null;
   const sort = pickSort(g, rng, g.world.biome(pp.x, pp.y)); if (!sort) return null;
   const q = spawnWayfarer(g, rng, pp, sort);
+  if (q) g.player.lastRoadHour = now;
   if (q) g.notify(Tt({ pilgrims: 'Yolun ilerisinde bastonlu bir kafile ilahi söyleyerek yürüyor.', wedding: 'Uzaktan davul zurna sesi geliyor: yolda bir düğün alayı var.', wounded: 'Gözcülerin yol kenarında yatan birini gördü.', fugitive: 'Tarlaların arasında biri koşuyor; arkasından toz kalkıyor.', wolves: 'Ağaçların arasından kurt ulumaları geliyor.' }[q.sort]), q.sort === 'wolves' ? 'war' : 'info', { type: 'party', id: q.id });
   return q;
 }
@@ -106,7 +109,7 @@ export function thinkWayfarer(sim, p) {
 }
 // a pack goes after a small band at night, or in winter by day; a pitched camp's fires keep it off
 export function wolvesWant(g, w, pp) {
-  if (!pp || pp.inSettlement || g.player.enlisted) return false;
+  if (!pp || pp.inSettlement || pp.prisonerHold || g.player.enlisted || g._sailing) return false;
   if (isPitched(g)) return false;
   if (!(g.isNight || g.season === 'winter')) return false;
   return healthyCount(pp) <= WOLF_BOLD;
@@ -114,7 +117,8 @@ export function wolvesWant(g, w, pp) {
 export function thinkWolves(sim, w) {
   const g = sim.g, pp = g.parties[g.player?.partyId];
   if (pp && wolvesWant(g, w, pp) && Math.hypot(pp.x - w.x, pp.y - w.y) < 16) {
-    w.target = { type: 'party', id: pp.id }; w.tx = pp.x; w.ty = pp.y; w.path = [[pp.x, pp.y]]; w.mode = 'chase'; return;
+    if (sim.steerTo(w,pp.x,pp.y,{ type:'party', id:pp.id })) { w.mode = 'chase'; return; }
+    w.target = null;
   }
   if (w.mode === 'chase') { w.target = null; w.path = null; }
   if (w.path && w.path.length) return;

@@ -8,11 +8,15 @@ import { MORE_CAMP_EVENTS } from '../data/campEvents.js';
 export const CAMP_HOURS = 4; // hours of waiting before the tents go up
 export function campState(g, p) {
   const now = g.day * 24 + g.hour;
-  if (!g.player.waiting || p.inSettlement || g.player.enlisted) { g.player.campSince = 0; return null; }
+  if (!g.player.waiting || p.inSettlement || p.prisonerHold || g.player.enlisted || g._sailing) { g.player.campSince = 0; return null; }
   if (!g.player.campSince) g.player.campSince = now;
   return now - g.player.campSince >= CAMP_HOURS ? 'pitched' : 'pitching';
 }
-export const isPitched = g => !!g.player.campSince && g.player.waiting && g.day * 24 + g.hour - g.player.campSince >= CAMP_HOURS;
+export function isPitched(g) {
+  const p = g.parties?.[g.player.partyId];
+  return !!(g.player.campSince && g.player.waiting && !g.player.enlisted && !g._sailing &&
+    !p?.inSettlement && !p?.prisonerHold && g.day * 24 + g.hour - g.player.campSince >= CAMP_HOURS);
+}
 export const CAMP_HEAL = 1.5, CAMP_MORALE = 3, CAMP_GUARD = 1.25; // bandits want this much more strength to try a fortified camp
 
 // Fireside events. Each choice: text shown after, and effects { morale, honor, mercy, generosity, valor, gold, relComp }.

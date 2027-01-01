@@ -1,29 +1,35 @@
-import { HOURS, costTime } from './rest.js';
+import { HOURS, costTime, clock } from './rest.js';
 // "Bread money": the honest and the less honest ways to fill a purse in a village or a town,
 // and the knives that wait in dark lanes. Numbers live in sim/livelihood.js.
-import { t as Tt } from '../i18n/index.js';
+import { LANG, t as Tt } from '../i18n/index.js';
 import { choice, toast, fmt } from './ui.js';
 import { playerHero, playerParty, addTrait, addRenown, giveSkillXp, changeRelation } from '../sim/player.js';
 import { GOODS } from '../data/goods.js';
 import { companionsReact, companionLeaves } from '../sim/standing.js';
 import {
-  canSellCompany, sellCompany, isNight, nightOf, isDay, fieldWork, canBeg, beg, youngKin, sendKinToBeg, rustle, rustleOdds, herdsOf, NIGHT_JOBS, nightOdds, nightJob,
+  canSellCompany, sellCompany, isNight, nightOf, fieldHours, fieldWork, canBeg, beg, youngKin, sendKinToBeg, rustle, rustleOdds, herdsOf, NIGHT_JOBS, nightOdds, nightJob,
   rollStreetAmbush, fightThugs, bandSkill, companionsWithYou, crimeIn,
 } from '../sim/livelihood.js';
 
 const pct = x => `%${Math.round(x * 100)}`;
+const goodName = id => Tt(GOODS[id]?.name || id).toLocaleLowerCase(LANG);
 
 export async function breadMoney(ctx, s, { wait, redraw }) {
   const g = ctx.g, h = playerHero(g);
   const rog = bandSkill(g, 'roguery');
   const opts = [];
-  const night = isNight(g), day = isDay(g);
+  const night = isNight(g), en = LANG === 'en';
   if (s.kind === 'village') {
-    opts.push({ label: 'Tarlada çalış', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
-      tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
+    const hours = fieldHours(g), worked = g.player.fieldWork?.[s.id] === g.day;
+    const tip = worked ? Tt('Bugün zaten çalıştın.') : !hours
+      ? (en ? 'Field work needs at least two hours of daylight.' : 'Tarla işi için en az iki saat gün ışığı gerek.')
+      : hours < HOURS.field
+        ? (en ? 'A short shift until dusk. Pay follows hours worked. Only one shift per day.' : 'Gün batımına dek kısa iş. Ücret çalıştığın süreye göre. Günde bir kez çalışabilirsin.')
+        : Tt('Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.');
+    opts.push({ label: 'Tarlada çalış', value: 'field', hours, disabled: !hours || worked, tip });
     const rustled = g.player.rustled?.[s.id] === nightOf(g);
     for (const what of [...herdsOf(s), 'grain']) {
-      opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: GOODS[what]?.name?.toLowerCase() || what }), value: 'rustle:' + what, disabled: !night || rustled,
+      opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: goodName(what) }), value: 'rustle:' + what, disabled: !night || rustled,
         tip: !night ? 'Bunun için gece olmalı.' : rustled ? 'Bu gece burada zaten iş çevirdin; köpekler ayakta.' : Tt('Başarı şansı aşağı yukarı {p1}. Yakalanırsan köy ve diyarın sana düşman olur.{p2}', { p1: pct(rustleOdds(g, s)), p2: rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : '' }) });
     }
   }
@@ -43,19 +49,26 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   const kin = youngKin(g);
   if (kin.length && g.player.gold < 100) opts.push({ label: Tt('{p1} dilensin', { p1: kin[0].name }), value: 'kin', tip: 'Birkaç kuruş getirir, ama çocuk sana küser ve dersinden geri kalır. Hanedanın adı da zarar görür.' });
   if (!opts.length) return choice('Ekmek parası', '<p>Burada şu saatte yapılacak bir iş yok.</p>', [{ label: 'Tamam', primary: true }]);
-  for(const o of opts) o.label=Tt(o.label)+costTime(HOURS[o.value.split(':')[0]]);
+  for(const o of opts) o.label=Tt(o.label)+costTime(o.hours ?? HOURS[o.value.split(':')[0]]);
   opts.push({ label: 'Vazgeç', value: 'x' });
-  const lead = night ? '<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>' : '<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>';
+  const lead = night ? Tt('<p>Gece çökmüş. Sokak fenerleri seyrek; bekçilerin adımları uzaktan duyuluyor.</p>') : Tt('<p>Kesenin dibini gördüğün günler de olur. Ya da daha hızlı bir yol ararsın.</p>');
+  const sun = g.daylight;
+  const at = h => clock(Math.ceil(h*60)/60);
+  const daylight = sun ? `<p class="muted">${en ? 'Daylight' : 'Gün ışığı'} · ${at(sun.rise)}–${at(sun.set)}</p>` : '';
   const crime = crimeIn(g, s);
-  const v = await choice('Ekmek parası', lead + (crime ? Tt('<p class="muted">Bu diyarda adın {p1} ({p2}).</p>', { p1: crime > 30 ? 'kara listede' : 'şüpheli', p2: crime }) : ''), opts, { cls: 'sk-enc' });
+  const v = await choice('Ekmek parası', lead + daylight + (crime ? Tt('<p class="muted">Bu diyarda adın {p1} ({p2}).</p>', { p1: crime > 30 ? 'kara listede' : 'şüpheli', p2: crime }) : ''), opts, { cls: 'sk-enc' });
   if (!v || v === 'x') return;
 
   if (v === 'field') {
     const r = fieldWork(g, s); if (!r || r.tired) return;
-    await wait(r.hours,false,'field');
-    g.player.gold += r.gold; giveSkillXp(g, 'athletics', 20);
+    // Include the wage and practice in the time passage's autosave.
+    g.player.gold += r.gold; giveSkillXp(g, 'athletics', r.xp);
     if (r.lowly) addRenown(g, -1);
-    await choice('Tarla', Tt('<p>Güneş tepeye çıkana dek orak salladınız.{p1} Akşamüstü köyün kâhyası {p2} altını avucuna sayıyor.</p>{p3}', { p1: r.hands ? (' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1: r.hands })) : '', p2: fmt(r.gold), p3: r.lowly ? '<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>' : '' }), [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
+    await wait(r.hours,false,'field');
+    const hands = r.hands ? ' ' + Tt('Adamlarından {p1} kişi de kollarını sıvadı.', { p1:r.hands }) : '';
+    const pay = en ? `The steward counts ${fmt(r.gold)} gold into your palm.` : `Köyün kâhyası ${fmt(r.gold)} altını avucuna sayıyor.`;
+    const warning = r.lowly ? Tt('<p class="muted">Bir yolcu seni tanıdı; adı duyulmuş birinin tarlada ne işi var diye fısıldaşıyorlar.</p>') : '';
+    await choice('Tarla', `<p>${pay}${hands}</p>${warning}`, [{ label: 'Ekmeğimizi çıkardık', primary: true }]);
   } else if (v.startsWith('rustle:')) {
     const what = v.slice(7);
     const r = rustle(g, s, what); if (!r || r.tired) return;
@@ -63,7 +76,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
     await wait(HOURS[v.split(':')[0]],false,v.split(':')[0]);
     if (r.ok) {
       addTrait(g, 'honor', -2); await companionsJudge(ctx, 'theft');
-      await choice('Gece', Tt('<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. {p1} {p2} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>', { p1: r.n, p2: GOODS[what]?.name?.toLowerCase() || what }), [{ label: 'Sessizce uzaklaş', primary: true }]);
+      await choice('Gece', Tt('<p>Köpekler havlamadı, çoban uyandı ama geç uyandı. {p1} {p2} şimdi senin.</p><p class="muted">Sabah köylüler bir şeylerin eksik olduğunu fark edecek.</p>', { p1: r.n, p2: goodName(what) }), [{ label: 'Sessizce uzaklaş', primary: true }]);
     } else if (r.chase) {
       addTrait(g, 'honor', -3);
       await choice('Gece', '<p>Bir köpek havladı, sonra bir kapı açıldı. Meşaleler, tırpanlar, bağrışmalar. Eli boş kaçıyorsun.</p><p class="neg">Köy ve diyar adını not etti.</p>', [{ label: 'Kaç', primary: true }]);

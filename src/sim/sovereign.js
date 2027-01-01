@@ -5,6 +5,7 @@ import { CULTURES } from '../data/cultures.js';
 import { playerClan, playerHero, playerParty, changeRelation, addRenown } from './player.js';
 import { troopCount } from './game.js';
 import { dist, clamp } from '../core/rng.js';
+import { truceDays } from './council.js';
 
 export const FOUND_TIER = 3;
 export const FOUND_TROOPS = 60;
@@ -81,7 +82,8 @@ export function warCheck(g, k, o) {
   if (g.player.pacts?.some(p => p.target === o.id && p.until > g.day)) return {
     ok: false, why: locale().startsWith('en') ? 'First break the pact in the ledger under Embassies.' : 'Önce Sancak defterindeki Elçiler sayfasından ahdi bozmalısın.',
   };
-  if ((k.truces[o.id] || -1) >= g.day) return { ok: false, why: Tt('Ateşkes {p1} gün daha sürüyor.', { p1: k.truces[o.id] - g.day }) };
+  const days = truceDays(g,k,o);
+  if (days) return { ok: false, why: Tt('Ateşkes {p1} gün daha sürüyor.', { p1: days }) };
   if ((c.influence || 0) < WAR_INFLUENCE) return { ok: false, why: Tt('{p1} nüfuz gerekir.', { p1: WAR_INFLUENCE }) };
   return { ok: true };
 }

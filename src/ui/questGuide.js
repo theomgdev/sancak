@@ -49,7 +49,7 @@ export function fieldGuide(ctx, offersWork) {
     blocked || L('Haritada bir yer seç. Yol çizilince bölüğün ilerler. Durup düşünmek için saati durdur. Olduğun yerde zaman geçirmek için Bekle seçeneğini kullan.',
       'Pick a place on the map to plot a route and start moving. Pause the clock to plan. Use Wait to pass time where you stand.')));
   const days = foodDays(g), wages = -wageBreakdown(g).reduce((sum, [,n]) => sum+n,0);
-  const provisions = days < 3 ? L('İlk pazarda erzak al.', 'Buy food at the next market.')
+  const provisions = g.player.enlisted ? L('Hizmette iaşe beyden. Gösterilen erzak, ayrılışından sonraki yolculuk içindir.', 'Your lord provides meals during service. Food days show your own reserves after leave.') : days < 3 ? L('İlk pazarda erzak al.', 'Buy food at the next market.')
     : L('Yeni asker alırken her gün yiyecek ve ulufe gerektiğini unutma.', 'New recruits need food and pay every day.');
   wrap.append(section(L(`Erzak · ${foodDaysText(days)}`,`Food · ${foodDaysText(days)}`),
     L(`Günlük ulufe ${fmt(wages)} altın. `,`Daily wages are ${fmt(wages)} gold. `) + provisions,

@@ -30,6 +30,8 @@ function decode(raw) {
   inspect(o);
   if (o.calendarOffset !== undefined && (!whole(o.calendarOffset) || !whole(o.calendarOffset+o.day))) invalid();
   if (o.calendarCutover !== undefined && (!whole(o.calendarCutover) || o.calendarCutover>o.day || !whole(o.calendarOffset))) invalid();
+  const cut = o.festivalCutover;
+  if (cut != null && (!record(cut) || !whole(cut.day) || cut.day > o.day || typeof cut.short !== 'boolean')) invalid();
   const p = o.player;
   if (![p, o.heroes, o.clans, o.parties, o.settlements, o.kingdoms, p?.inventory, p?.inventory?.goods].every(record)
       || ![p.inventory.items, p.companions, o.activeRealms, o.log, o.notices, o.quests].every(Array.isArray)

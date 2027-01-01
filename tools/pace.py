@@ -82,6 +82,8 @@ def check(browser,url,old,lang,w,h,atlas):
             const {g,map}=__sancak, p=g.parties[g.player.partyId], lord=g.parties[lordId];
             return p.hidden && !g.player.waiting && p.x===lord.x && p.y===lord.y && map.followId===p.id;
         }""")
+        assert page.locator('.sk-stat.food b').inner_text().strip() == 'İaşeli'
+        assert not page.locator('.sk-stat.food.warn').count()
         page.screenshot(path=OUT/(label+'-service.jpg'))
         page.keyboard.press('t')
         page.locator('.sk-choice:not(.closing) button').filter(has_text='Yürüyüşe devam').click(timeout=6000)

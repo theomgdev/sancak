@@ -1,8 +1,9 @@
 import { passage, HOURS, costTime } from './rest.js';
 // Screens for the town's temple and bathhouse, and the feast calendar. The rules live in sim/faith.js and sim/bath.js;
 // this file only asks, shows and reports.
-import { t as Tt, tx } from '../i18n/index.js';
-import { choice, toast, fmt } from './ui.js';
+import { LANG, t as Tt, tx } from '../i18n/index.js';
+import { calendarDay, civilDate } from '../sim/calendar.js';
+import { choice, el, esc, toast, fmt } from './ui.js';
 import { playerHero } from '../sim/player.js';
 import { renderPortrait, makeGenes } from '../gfx/portrait.js';
 import { CULTURES } from '../data/cultures.js';
@@ -34,12 +35,14 @@ export function priestPortrait(g, s, size = 96) {
 export async function priestTalk(ctx, s, redraw = () => {}) {
   const g = ctx.g, f = faithOf(s.culture), pr = priestOf(g, s);
   const title = `${pr.name} · ${Tt(pr.title)}`;
-  let first = true;
+  let first = true, result = '';
   while (true) {
     const fest = festivalAt(g, s);
-    const body = (first ? `<p><i>“${Tt(priestGreeting(g, s))}”</i></p>` : '') +
+    const body = (result ? `<p class="pos">${esc(result)}</p>` : '') +
+      (first ? `<p><i>“${Tt(priestGreeting(g, s))}”</i></p>` : '') +
       `<p>${Tt('{p1} burada {p2} yolunu bekliyor.', { p1: Tt(pr.title), p2: Tt(f.name) })}${fest ? ' ' + Tt('Bugün {p1}: {p2}', { p1: Tt(fest.name), p2: Tt(fest.line) }) : ''}</p>`;
     first = false;
+    result = '';
     const v = await choice(title, body, [
       { label: 'İnancınızı anlat', value: 'creed' },
       { label: 'Bayramlar ne zaman?', value: 'cal', tip: 'Yakın diyarların bayramları ve pazar günleri' },
@@ -50,7 +53,7 @@ export async function priestTalk(ctx, s, redraw = () => {}) {
     if (v === 'creed') await choice(Tt(f.name), `<p><i>“${Tt(f.creed)}”</i></p><p class="muted">${Tt(f.hall)}</p>`, [{ label: 'Anlıyorum', primary: true }], { portrait: priestPortrait(g, s, 140) });
     else if (v === 'cal') await feastCalendar(ctx, s);
     else if (v === 'feast') { await feast(ctx, s, fest); redraw(); }
-    else if (v === 'heal') { await infirmary(ctx, s); redraw(); }
+    else if (v === 'heal') { result = await infirmary(ctx, s, true); redraw(); }
     else return;
   }
 }
@@ -71,7 +74,7 @@ export async function altar(ctx, s, redraw = () => {}) {
 }
 
 // --- the infirmary ------------------------------------------------------------------------------------
-export async function infirmary(ctx, s) {
+export async function infirmary(ctx, s, inTalk = false) {
   const g = ctx.g, n = woundedCount(g), cost = healCost(g);
   if (!n) return choice('Şifahane', '<p>Sedirler boş. Bölüğünde yaralı yok; rahipler buna da şükrediyor.</p>', [{ label: 'Tamam', primary: true }]);
   const ok = await choice('Şifahane', Tt('<p>Rahipler yaraları sirkeyle yıkar, merhemler ve dualarla sarar. {p1} yaralın var; adam başı {p2} altın.</p><p class="muted">Çoğu birkaç saat içinde ayağa kalkar, ağır yaralılar biraz daha yatar.</p>', { p1: n, p2: HEAL_PER }), [
@@ -79,8 +82,11 @@ export async function infirmary(ctx, s) {
     { label: 'Vazgeç', value: 0 }]);
   if (!ok) return;
   const r = healWounded(g);
-  if (r.ok) await passage(ctx,'heal',HOURS.heal,{paid:cost});
-  if (r.ok) toast(Tt('{p1} adamın sargıları değişti, ayağa kalktı.', { p1: r.healed }), 'good');
+  if (!r.ok) return;
+  await passage(ctx, 'heal', HOURS.heal, { paid: r.cost });
+  const msg = Tt('{p1} adamın sargıları değişti, ayağa kalktı.', { p1: r.healed });
+  if (inTalk) return msg;
+  toast(msg, 'good');
 }
 
 // --- alms box: alms and penance -----------------------------------------------------------------------
@@ -92,45 +98,59 @@ export async function almsBox(ctx, s, redraw = () => {}) {
   opts.push({ label: 'Vazgeç', value: 0 });
   const v = await choice('Sadaka sandığı', `<p>${Tt('Demir kuşaklı bir sandık. Üstündeki yarığın kenarı, yıllardır atılan sikkelerden parlamış.')}</p>${pi.crime > 0 ? `<p class="muted">${Tt('Bu diyarın defterinde adın {p1} suç puanıyla yazılı. Rahipler bağışla birlikte yapılan tövbeyi kadıya da duyurur.', { p1: pi.crime })}</p>` : ''}`, opts);
   if (typeof v === 'string' && v[0] === 'a') { const r = giveAlms(g, s, ALMS[+v.slice(1)]); if (r.ok) { ctx.audio?.sfx?.('coins'); toast('Sandığın içinde sikkelerin sesi. Kapıdaki dilenciler seni gözleriyle uğurluyor.', 'good'); } }
-  if (v === 'pen') { const r = doPenance(g, s); if (r.ok) await passage(ctx,'penance'); if (r.ok) toast(r.left ? Tt('Kefaretin kabul edildi. Defterde hâlâ {p1} puan var.', { p1: r.left }) : 'Kefaretin kabul edildi. Bu diyarın defterinde adın temizlendi.', 'good'); }
+  if (v === 'pen') { const r = doPenance(g, s); if (r.ok) await passage(ctx,'penance',HOURS.penance,{paid:r.cost}); if (r.ok) toast(r.left ? Tt('Kefaretin kabul edildi. Defterde hâlâ {p1} puan var.', { p1: r.left }) : 'Kefaretin kabul edildi. Bu diyarın defterinde adın temizlendi.', 'good'); }
   redraw();
 }
 
 // --- the library --------------------------------------------------------------------------------------
 export async function library(ctx, s) {
   const g = ctx.g, k = loreKeeping(s.culture);
+  let result = '';
   while (true) {
     const books = libraryOf(g, s);
-    const v = await choice(k.spot, `<p>${Tt(k.intro)}</p>`, [
+    const v = await choice(k.spot, result ? `<p class="pos">${esc(result)}</p>` : `<p>${Tt(k.intro)}</p>`, [
       ...books.map(b => ({ label: `${Tt(b.title)}${b.read ? ' ✓' : costTime(HOURS.book)}`, value: b.key, disabled: b.read, tip: b.read ? k.heard : skillName(b.skill)+' +'+BOOK_XP+' XP'+costTime(HOURS.book) })),
       { label: k.leave, value: 0 }]);
     if (!v) return;
     const r = readBook(g, s, v);
-    if (r.ok) { await passage(ctx,'book'); toast(Tt(k.done, { p1: Tt(r.book.title), p2: skillName(r.book.skill) }), 'good'); }
+    if (r.ok) {
+      const receipt = await passage(ctx, 'book');
+      if (receipt?.interrupt || playerHero(g)?.alive === false) return;
+      result = Tt(k.done, { p1: Tt(r.book.title), p2: skillName(r.book.skill) });
+    }
   }
 }
 
 // --- feasts -------------------------------------------------------------------------------------------
 export async function feast(ctx, s, f) {
-  const g = ctx.g; if (!f) return;
-  const chk = joinFeastCheck(g, s, f), a = f.act;
+  const g = ctx.g;
+  if (!f || g.parties[g.player.partyId]?.inSettlement !== s.id) return;
+  const chk = joinFeastCheck(g, s, f);
+  const today = festivalAt(g, s);
+  if (!today || today.id !== f.id || today.year !== f.year) return toast(chk.why, 'info');
+  const a = today.act;
   const bits = [];
   if (a.cost) bits.push(Tt('{p1} altın', { p1: a.cost }));
   if (a.skill) bits.push(Tt('{p1} deneyimi', { p1: skillName(a.skill) }));
   if (a.prize) bits.push(Tt('kazanana {p1} altın', { p1: a.prize }));
   if (a.hurt) bits.push(Tt('kaybedersen hırpalanırsın'));
-  const v = await choice(Tt(f.name), `<p>${Tt(f.line)}</p>${f.left > 1 ? `<p class="muted">${Tt('Bayram {p1} gün daha sürecek.', { p1: f.left })}</p>` : `<p class="muted">${Tt('Bugün bayramın son günü.')}</p>`}${bits.length ? `<p class="muted">${bits.join(' · ')}</p>` : ''}`, [
+  const last = civilDate(calendarDay(g) + today.left - 1, LANG === 'en');
+  const until = today.left === 1 ? Tt('Bugün bayramın son günü.') : (LANG === 'en' ? 'Last day · ' : 'Son gün · ') + last;
+  const v = await choice(Tt(today.name), `<p>${Tt(today.line)}</p><p class="muted">${until}</p>${bits.length ? `<p class="muted">${bits.join(' · ')}</p>` : ''}`, [
     { label: Tt(a.label)+costTime(HOURS.feast), value: 1, primary: true, disabled: !chk.ok, tip: chk.ok ? null : Tt(chk.why) },
     { label: 'Uzaktan izle', value: 0 }]);
-  if (!v) return;
+  if (!v || g.parties[g.player.partyId]?.inSettlement !== s.id) return;
   const r = joinFeast(g, s, f);
-  if (!r.ok) return;
-  await passage(ctx,'feast');
+  if (!r.ok) return toast(r.why, 'info');
+  const receipt = await passage(ctx, 'feast', HOURS.feast, { paid: (r.cost || 0) - r.gold });
+  if (receipt?.interrupt || playerHero(g)?.alive === false) return;
   ctx.audio?.sfx?.(a.odds ? 'dice' : 'coins');
   let msg;
   if (a.odds) msg = r.won ? Tt('Kazandın! Kalabalık adını haykırıyor.{p1}', { p1: r.gold ? ' ' + Tt('{p1} altın senin.', { p1: r.gold }) : '' }) : (r.hurt ? 'Bu sefer olmadı; biraz hırpalandın ama herkes cesaretini konuştu.' : 'Bu sefer olmadı. Kalabalık yine de sana bir kadeh uzatıyor.');
   else msg = Tt('{p1} kutlamasına katıldın. Adamların bu günü uzun süre anlatacak.', { p1: Tt(f.name) });
-  toast(msg, r.won || !a.odds ? 'good' : null);
+  await choice(Tt(today.name), el('div.sk-choice__text', {}, el('p', {}, msg),
+    r.hurt ? el('p.neg', {}, (LANG === 'en' ? 'Health' : 'Can') + ' −' + fmt(r.hurt)) : null),
+    [{ label: 'Anlaşıldı.', primary: true }], { sub: s.name });
 }
 
 // the calendar: feasts of the peoples around, and the market days of nearby towns
@@ -141,9 +161,12 @@ export async function feastCalendar(ctx, s = null) {
   const towns = Object.values(g.settlements || {}).filter(t => t.kind === 'town').map(t => [t, Math.hypot(t.x - px, t.y - py)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(x => x[0]);
   const cultures = [s?.culture || me?.culture, ...towns.map(t => t.culture)].filter(Boolean);
   const up = upcomingFestivals(g, cultures, 8);
-  const row = u => `<tr><td><b>${Tt(u.festival.name)}</b><div class="muted">${Tt(faithOf(u.culture).name)} · ${Tt(CULTURES[u.culture]?.name || '')}</div></td><td>${u.inDays === 0 ? `<b class="pos">${Tt('Bugün')}</b>` : Tt('{p1} gün sonra', { p1: u.inDays })}</td><td class="muted">${Tt(u.festival.line)}</td></tr>`;
-  const mrow = t => { const d = daysToMarket(g, t); return `<tr><td><b>${t.name}</b></td><td>${Tt(WEEKDAYS[marketDayOf(t)])}</td><td>${d === 0 ? `<b class="pos">${Tt('Bugün')}</b>` : Tt('{p1} gün sonra', { p1: d })}</td></tr>`; };
-  await choice('Bayram takvimi', `<p class="muted">${Tt('Bugün {p1}.', { p1: Tt(weekday(g)) })}</p>
+  const date = d => civilDate(calendarDay(g) + d, LANG === 'en');
+  const when = d => d === 0 ? `<b class="pos">${Tt('Bugün')}</b>`
+    : (d === 1 ? (LANG === 'en' ? 'Tomorrow' : 'Yarın') : Tt('{p1} gün sonra', { p1: d })) + `<div class="muted">${date(d)}</div>`;
+  const row = u => `<tr><td><b>${Tt(u.festival.name)}</b><div class="muted">${Tt(faithOf(u.culture).name)} · ${Tt(CULTURES[u.culture]?.name || '')}</div></td><td>${when(u.inDays)}</td><td class="muted">${Tt(u.festival.line)}</td></tr>`;
+  const mrow = t => `<tr><td><b>${esc(t.name)}</b><div class="muted">${Tt(WEEKDAYS[marketDayOf(t)])}</div></td><td>${when(daysToMarket(g, t))}</td></tr>`;
+  await choice('Bayram takvimi', `<p class="muted">${date(0)} · ${Tt(weekday(g))}</p>
     <table class="sk-table sk-cal"><tbody>${up.map(row).join('')}</tbody></table>
     <div class="sk-section">${Tt('Yakın şehirlerin pazar günleri')}</div>
     <table class="sk-table sk-cal"><tbody>${towns.map(mrow).join('')}</tbody></table>

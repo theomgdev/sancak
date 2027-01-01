@@ -4,11 +4,14 @@ import assert from 'node:assert/strict';
 import { Game, DAYS_PER_YEAR } from '../src/sim/game.js';
 import { Sim } from '../src/sim/sim.js';
 import { createPlayer, playerParty, playerHero, playerDaily } from '../src/sim/player.js';
+import { questsDaily } from '../src/ui/quests.js';
 import { serialize, deserialize } from '../src/sim/save.js';
 import { spendTime, now, HOURS } from '../src/sim/time.js';
 
-const seeds=(process.env.QA_SEEDS || '89,99,202').split(',').map(Number);
-const days=Number(process.env.QA_DAYS || 3);
+const fullYear=process.argv.includes('--year');
+const seeds=(process.env.QA_SEEDS || (fullYear ? '89' : '89,99,202')).split(',').map(Number);
+const days=fullYear ? DAYS_PER_YEAR : Number(process.env.QA_DAYS || 3);
+assert.ok(Number.isSafeInteger(days) && days>0 && seeds.every(Number.isSafeInteger));
 for (const seed of seeds) {
   let g=new Game(seed);
   g.ensureRealmsAround(0,0);
@@ -16,13 +19,35 @@ for (const seed of seeds) {
   createPlayer(g,{name:'Zaman',culture:town.culture,x:town.x,y:town.y,gold:30000});
   const start=now(g), age=g.age(playerHero(g));
   let hours=0, midnights=0, stays=0, reloads=0, error;
+  const seasons={spring:0,summer:0,autumn:0,winter:0};
+  let lastYear=g.year, yearTurns=0, conquests=0;
+  const camps=new Set();
   const durations=Object.values(HOURS).filter(x=>x<=12);
   function connect(g){
     const sim=new Sim(g);
-    g.on('hour',()=>hours++);
+    g.on('hour',()=>{
+      hours++;
+      // A siege spans many watches and can outlive several reloads.
+      for(const s of Object.values(g.settlements)) if(s.siege)
+        camps.add(s.id+'@'+s.siege.start);
+    });
+    g.on('owner',s=>{if(s?.siege)conquests++;});
     g.on('day',()=>{
       midnights++;
-      try{playerDaily(g,sim);}catch(e){error=e;}
+      try {
+        const prev=g.player.ledger.at(-1);
+        playerDaily(g,sim);
+        questsDaily({g,sim});
+        const entry=g.player.ledger.at(-1);
+        assert.equal(entry.day,g.day);
+        if(prev) assert.equal(entry.gold-prev.gold,entry.income-entry.wages);
+        seasons[g.season]++;
+        if(g.year!==lastYear){
+          assert.equal(g.day % DAYS_PER_YEAR,306); // 1 January
+          assert.equal(g.year,++lastYear);
+          yearTurns++;
+        }
+      } catch(e){error ||= e;}
     });
     return sim;
   }
@@ -50,10 +75,17 @@ for (const seed of seeds) {
     if(d%3===2){
       const other=deserialize(serialize(g));
       assert.equal(now(other),now(g));
+      assert.equal(other.dateText(),g.dateText());
+      assert.deepEqual(other.daylight,g.daylight);
+      assert.deepEqual(other.player.ledger,g.player.ledger);
       assert.equal(g.player.gold,other.player.gold);
       assert.equal(g.simRng.s,other.simRng.s);
       g=other;sim=connect(g);reloads++;
     }
   }
-  console.log({seed,midnights,hours,stays,reloads});
+  if(days===DAYS_PER_YEAR){
+    assert.equal(yearTurns,1);
+    assert.deepEqual(seasons,{spring:92,summer:92,autumn:91,winter:90});
+  }
+  console.log({seed,midnights,hours,stays,reloads,seasons,yearTurns,sieges:camps.size,conquests});
 }

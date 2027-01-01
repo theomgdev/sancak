@@ -11,6 +11,17 @@ const party = count => ({ troops: [{ id, count, wounded: 0, xp: 0 }] });
 const side = parties => ({ troops: parties.flatMap(p => p.troops.map(stackFor)), leader: {}, morale: 70 });
 const total = (r, k) => r.totals[k].killed + r.totals[k].wounded + r.totals[k].captured;
 
+test('an assault applies losses to every matching row and only trains troops able to fight',()=>{
+  const garrison={troops:[{id,count:2,wounded:0},{id,count:12,wounded:2,xp:1},{id,count:4,wounded:4,xp:2}]};
+  const res={casualties:{defender:{[id]:{killed:5,captured:1,wounded:3}}},xp:{defender:{[id]:20}}};
+  const [lost]=shareCasualties([garrison],res,'defender');
+  assert.deepEqual(lost,{killed:5,wounded:3});
+  assert.equal(garrison.troops.reduce((n,t)=>n+t.count,0),12);
+  assert.equal(garrison.troops.reduce((n,t)=>n+t.wounded,0),9);
+  assert.ok(garrison.troops.every(t=>Number.isFinite(t.xp)&&t.wounded<=t.count));
+  assert.equal(garrison.troops.at(-1).xp,2);
+});
+
 test('allies with the same troop type keep every loss, and share it instead of repeating it', () => {
   for (let seed = 1; seed < 20; seed++) {
     const a = party(30), b = party(30), foe = party(70);

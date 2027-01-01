@@ -1,4 +1,4 @@
-import { t as Tt } from '../i18n/index.js';
+import { t as Tt, LANG } from '../i18n/index.js';
 import { xpForLevel } from '../data/skills.js';
 import { freeParty, recordDeed } from './annals.js';
 import { addTroops } from './game.js';
@@ -18,8 +18,9 @@ export function pregnancyDay(g, mother) {
   const left = mother.pregnantUntil - g.day;
   if (left <= 0) return;
   const due = mother.pregnantUntil;
-  const near = mother.shortTerm ? due-7 : addMonths(g,due,-1);
-  const news = mother.shortTerm ? due-49 : addMonths(g,mother.conceived ?? addMonths(g,due,-9),2);
+  const start = mother.conceived ?? addMonths(g,due,-9);
+  const near = mother.shortTerm ? due-7 : addMonths(g,start,8);
+  const news = mother.shortTerm ? due-49 : addMonths(g,start,2);
   const stage = g.day >= near ? 2 : g.day >= news ? 1 : 0;
   if (stage <= (mother.pregnancyStage || 0)) return;
   mother.pregnancyStage = stage;
@@ -147,8 +148,23 @@ export function canStudy(g, h) {
 export function teach(g, h, school) {
   if (!canStudy(g, h) || !Object.hasOwn(SCHOOLS, school) || g.player.gold < 120) return false;
   g.player.gold -= 120;
-  h.education = { school, next: addMonths(g,g.day,3), left: 4 };
+  h.education = { school, started: g.day, next: addMonths(g,g.day,3), left: 4 };
   return true;
+}
+
+// Announce the decision when it opens, without a modal or a yearly reminder.
+function milestone(g,h) {
+  if (!h?.alive || h.isPlayer || h.companionOf || h.prisonerOf) return;
+  const age = g.age(h);
+  if (h.milestoneAge === age) return;
+  const en = LANG === 'en';
+  let note;
+  if (age === 6 && canStudy(g,h)) note = en ? 'You can now hire a tutor.' : 'Artık bir usta tutabilirsin.';
+  if (age === 16 && heirsOf(g).some(x=>x.h===h)) note = en ? 'You can now name an heir.' : 'Artık veliaht ilan edebilirsin.';
+  if (age === 18 && eligibleMatch(g,h)) note = en ? 'You can now arrange a marriage.' : 'Artık görücü gönderebilirsin.';
+  if (!note) return;
+  h.milestoneAge = age;
+  g.notify(en ? `${h.name} turned ${age}. ${note}` : `${h.name} ${age} yaşına bastı. ${note}`, 'family', { type:'hero', id:h.id });
 }
 
 export function educationDay(g) {
@@ -156,7 +172,13 @@ export function educationDay(g) {
   if (!c) return;
   for (const id of c.members) {
     const h = g.heroes[id], ed = h?.education;
+    milestone(g,h);
     if (!ed || !h.alive || ed.next > g.day || h.isPlayer) continue;
+    // Existing courses from the 84-day calendar finish as promised. New
+    // courses anchor all quarters to enrolment so February cannot move
+    // the final lesson before the birthday. Late lessons never stack up.
+    if (ed.started == null && ed.next <= g.calendarCutover + 21) ed.shortTerm = true;
+    if (ed.started != null) ed.delay = (ed.delay || 0) + g.day - ed.next + (h.prisonerOf ? 1 : 0);
     if (h.prisonerOf) { ed.next = g.day + 1; continue; }
     const course = SCHOOLS[ed.school];
     if (!Object.hasOwn(SCHOOLS, ed.school)) { delete h.education; continue; }
@@ -168,11 +190,11 @@ export function educationDay(g) {
         h.skillXp[skill] = xpForLevel(h.skills[skill]) + progress;
       }
     }
-    ed.next = addMonths(g,g.day,3);
     if (--ed.left === 0) {
       h.lessons = (h.lessons || 0) + 1;
       delete h.education;
       g.notify(Tt('{name} bir yıllık tahsilini tamamladı.', { name: h.name }), 'family', { type: 'hero', id });
-    }
+    } else if (ed.started != null) ed.next = addMonths(g,ed.started,3*(5-ed.left)) + ed.delay;
+    else ed.next = ed.shortTerm ? g.day+21 : addMonths(g,g.day,3);
   }
 }

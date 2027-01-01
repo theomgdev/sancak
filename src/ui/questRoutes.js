@@ -2,7 +2,6 @@
 // time while the player is reading an offer. Recheck shelves in the journal.
 import { GOODS } from '../data/goods.js';
 import { playerParty, wageBreakdown } from '../sim/player.js';
-import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from '../sim/load.js';
 import { plagued } from '../sim/plague.js';
 import { availableUnits, tradeVenue, quoteGoods } from './marketQuote.js';
 
@@ -47,11 +46,25 @@ function suppliers(g, sim, origin, to, gid, count) {
   return nearby.sort((a,b) => b.n - a.n || a.score - b.score);
 }
 
-// Use the campaign's land routing, not a straight chord across a bay.
-// Sum travel time over each segment's terrain and grade at grid resolution.
-function leg(pf, from, to, speed) {
+// Preview speedRows on a private clock. The second leg starts at the first
+// leg's arrival, so a dusk crossing, spring thaw or midnight can change it.
+// The real party, inventory, calendar, and random streams are untouched.
+function travelView(ctx, cargo, escort) {
+  const g = Object.create(ctx.g);
+  g.player = { ...ctx.g.player };
+  if (escort) g.player.escort = true;
+  if (cargo) {
+    const inv = g.player.inventory, goods = { ...inv.goods };
+    goods[cargo.good] = (goods[cargo.good] || 0) + cargo.count;
+    g.player.inventory = { ...inv, goods };
+  }
+  return Object.assign(Object.create(ctx.sim), { g });
+}
+
+function leg(ctx, view, from, to, elapsed = 0) {
   if (distance(from,to) < 0.01) return 0;
-  const path = pf.find(from.x,from.y,to.x,to.y,9000,true);
+  const { pf, g } = view, party = { ...playerParty(g) };
+  const path = pf.find(from.x,from.y,to.x,to.y,20000,true);
   const last = path.at(-1);
   if (!last || Math.hypot(last[0]-to.x,last[1]-to.y) > 1) return Infinity;
   let hours = 0, { x, y } = from;
@@ -59,9 +72,22 @@ function leg(pf, from, to, speed) {
     const dx = u-x, dy = v-y, d = Math.hypot(dx,dy), heading = Math.atan2(dy,dx);
     const n = Math.ceil(d/8);
     for (let i = 0; i < n; i++) {
-      const a = x + dx*i/n, b = y + dy*i/n;
-      const terrain = Math.max(0.35, pf.speedAt(a,b));
-      hours += d/n / (speed * terrain * slopeFactor(pf.gradeAt(a,b,heading)));
+      party.x = x + dx*i/n; party.y = y + dy*i/n;
+      const grade = pf.gradeAt(party.x,party.y,heading);
+      let remaining = d/n;
+      while (remaining > 1e-6) {
+        const clock = ctx.g.hour + elapsed + hours;
+        g.day = ctx.g.day + Math.floor(clock/24);
+        g.hour = clock % 24;
+        const { rise, set } = g.daylight;
+        const next = g.hour < rise ? rise : g.hour < set ? set : 24;
+        const rate = view.speedRows(party,true,grade).total;
+        if (!(rate > 0)) return Infinity;
+        // Avoid stalling one floating-point ulp before sunrise or midnight.
+        const step = Math.min(remaining/rate, Math.max(1e-6, next-g.hour));
+        remaining -= step*rate;
+        hours += step;
+      }
     }
     x = u; y = v;
   }
@@ -75,31 +101,24 @@ export function forecast(ctx, q, offer = false) {
   const supplied = offer && q.giveGoods;
   const missing = cargo && !supplied ? Math.max(0, q.count - availableUnits(g,q.good)) : 0;
   const extra = supplied ? q.count : missing;
-  const burden = cargoWeight(g), capacity = carryCapacity(g);
-  const load = overloadFactor(burden + extra * (GOODS[q.good]?.weight || 0), capacity);
-  // partySpeed includes the present night penalty and current load. Average
-  // day and night over a march, and only add the change from the new cargo.
-  const sun=g.daylight;
-  const average = sun ? .75 + .25*(sun.set-sun.rise)/24 : .9;
-  const speed = sim.partySpeed(p) * (g.isNight ? 1/0.75 : 1) * average;
-  const laden = speed * load / overloadFactor(burden,capacity)
-    * (offer && q.kind === 'caravan_guard' ? 0.85 : 1);
+  const laden = travelView(ctx, extra && {good:q.good,count:extra}, offer && q.kind === 'caravan_guard');
   let source = null, hours = Infinity;
   if (missing && !supplied) {
+    const light = travelView(ctx);
     const options = suppliers(g,sim,p,to,q.good,missing);
     for (const candidate of options.slice(0,3)) {
       if (offer && candidate.n < missing) break;
-      const first = leg(sim.pf,p,candidate.s,speed);
+      const first = leg(ctx,light,p,candidate.s);
       if (!Number.isFinite(first)) continue;
-      const second = leg(sim.pf,candidate.s,to,laden);
+      const second = leg(ctx,laden,candidate.s,to,first);
       if (!Number.isFinite(second)) continue;
       source = candidate;
       hours = first + second;
       break;
     }
   } else {
-    hours = leg(sim.pf,p,to,laden);
-    if (offer && thereAndBack.has(q.kind)) hours += leg(sim.pf,to,g.settlements[q.from],speed);
+    hours = leg(ctx,laden,p,to);
+    if (Number.isFinite(hours) && offer && thereAndBack.has(q.kind)) hours += leg(ctx,laden,to,g.settlements[q.from],hours);
   }
   const payroll = -wageBreakdown(g).reduce((sum, [,n]) => sum+n,0);
   const wages = Number.isFinite(hours) ? Math.floor((g.hour + hours)/24) * payroll : 0;
