@@ -9,8 +9,10 @@ import { troopCount } from './game.js';
 
 const party = g => g.parties[g.player.partyId];
 const hero = g => g.heroes[g.player.heroId];
-export const isNight = g => g.hour >= 20 || g.hour < 5;
-export const isDay = g => g.hour >= 6 && g.hour < 18;
+export const isNight = g => g.isNight ?? (g.hour >= 20 || g.hour < 5);
+export const isDay = g => !isNight(g) && g.hour >= 6 && g.hour < 18;
+// Night shifts date from dusk, including the hours after midnight.
+export const nightOf = g => g.day - (g.hour < (g.daylight?.rise ?? 5) ? 1 : 0);
 
 // the companions riding with you, the sharpest first
 export function companionsWithYou(g) {
@@ -86,9 +88,10 @@ export function herdsOf(s) {
   return out.length ? out : ['sheep'];
 }
 export function rustle(g, s, what) {
+  if (!isNight(g) || s.kind !== 'village') return null;
   const done = (g.player.rustled ||= {});
-  if (done[s.id] === g.day) return { tired: true };
-  done[s.id] = g.day;
+  if (done[s.id] === nightOf(g)) return { tired: true };
+  done[s.id] = nightOf(g);
   const rng = rollFor(g, s, 'rustle' + what);
   const ok = rng.next() < rustleOdds(g, s);
   if (ok) {
@@ -124,8 +127,8 @@ export function nightOdds(g, s, job) {
 }
 export function nightJob(g, s, job) {
   const j = NIGHT_JOBS[job]; if (!j || !isNight(g) || s.kind !== 'town') return null;
-  const done = (g.player.nightJobs ||= {}); if (done[s.id] === g.day) return { tired: true };
-  done[s.id] = g.day;
+  const done = (g.player.nightJobs ||= {}); if (done[s.id] === nightOf(g)) return { tired: true };
+  done[s.id] = nightOf(g);
   const rng = rollFor(g, s, 'night' + job);
   const rich = clamp((s.prosperity || 3000) / 5000, 0.5, 1.6);
   if (rng.next() < nightOdds(g, s, job)) {
@@ -151,8 +154,8 @@ export function canSellCompany(g, s) {
 }
 export function sellCompany(g, s) {
   if (!canSellCompany(g, s)) return null;
-  const done = (g.player.nightJobs ||= {}); if (done[s.id] === g.day) return { tired: true };
-  done[s.id] = g.day;
+  const done = (g.player.nightJobs ||= {}); if (done[s.id] === nightOf(g)) return { tired: true };
+  done[s.id] = nightOf(g);
   const rng = rollFor(g, s, 'company');
   const rich = clamp((s.prosperity || 3000) / 5000, 0.5, 1.6);
   const renown = g.clans[g.player.clan]?.renown || 0;
@@ -172,7 +175,7 @@ export function streetAmbushChance(g, s) {
 }
 export function rollStreetAmbush(g, s) {
   const c = streetAmbushChance(g, s); if (!c) return null;
-  const key = `${s.id}:${g.day}`; if (g.player.lastAmbush === key) return null;
+  const key = `${s.id}:${nightOf(g)}`; if (g.player.lastAmbush === key) return null;
   const rng = rollFor(g, s, 'thugs');
   if (rng.next() >= c) return null;
   g.player.lastAmbush = key;

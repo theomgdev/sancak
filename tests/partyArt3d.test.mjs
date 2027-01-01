@@ -54,8 +54,8 @@ test('changing detail never recolours the next rider or mount',()=>{
 });
 
 test('all wheel parts share their own axle, with alternating stance pairs in every gait phase',()=>{
-  for(const [kind,n] of [['caravan',4],['wedding',4],['villager',2],['wolves',0]]){
-    const a=make(kind).arrays,axles=new Set(),strides=new Map();
+  for(const near of [true,false])for(const [kind,n] of [['caravan',4],['wedding',4],['villager',2],['wolves',0],['player',0]]){
+    const a=make(kind,near).arrays,axles=new Set(),strides=new Map();
     for(let i=0;i<a.count;i++){
       const role=a.aAnim[i*4+3],phase=a.aAnim[i*4+1],p=i*3;
       if(role===2){
@@ -64,6 +64,8 @@ test('all wheel parts share their own axle, with alternating stance pairs in eve
         close(h[1],.105);
         assert.ok(Math.hypot(a.position[p]-h[0],a.position[p+1]-h[1])<.104);
       }else if(a.position[p+1]===0&&role){
+        const leg=Math.abs(a.aAnim[i*4+2]);
+        assert.ok(leg>.1 && leg<.25,kind+' leg height');
         if(!strides.has(phase))strides.set(phase,new Set());
         strides.get(phase).add(role);
       }
@@ -74,25 +76,72 @@ test('all wheel parts share their own axle, with alternating stance pairs in eve
   }
 });
 
-test('a livelier march preserves the slower cart rhythm, world travel and idle stance',()=>{
+test('stale movement flags cannot march a paused column; the last interpolated step counts',()=>{
   const layer=new PartyLayer(new THREE.Scene(),{},null,()=>0);
   try{
-    for(const kind of ['player','pilgrims','caravan','villager']){
+    for(const kind of ['player','pilgrims','caravan','villager','wolves']){
       const unit={id:'q',kind,x:4,y:1,size:8,moving:true};
       layer.setList([unit]);
       const e=layer.entries.get('q');
-      for(const zoom of [16,90]){
-        layer.update(.2,zoom);
-        const u=e.mat.uniforms;
-        close(u.uBobSpeed.value,['caravan','villager'].includes(kind)?6.6:9.9);
-        close(u.uBob.value,.045);
-        close(e.x,4);close(e.y,1);close(u.uRoll.value,0);
-      }
-      layer.setList([{...unit,moving:false}]);
+      const u=e.mat.uniforms,phase=()=>u.uGait.value.x;
       layer.update(.2,16);
-      close(e.mat.uniforms.uBob.value,0);
+      close(phase(),0);close(u.uBob.value,0);close(u.uRoll.value,0);
+      layer.setList([{...unit,x:4.04,y:1.03,moving:false}]);
+      layer.update(.1,16);
+      const distance=Math.hypot(e.x-4,e.y-1)/layer.scale;
+      close(phase(),distance/u.uGait.value.y);
+      close(u.uRoll.value,-distance/.103);
+      assert.ok(u.uBob.value>0);
+      const first=phase();
+      layer.update(.1,90);
+      assert.ok(phase()>first);
+      for(let i=0;i<60;i++)layer.update(1/60,90);
+      const stopped=phase(),roll=u.uRoll.value;
+      close(u.uBob.value,0);
+      layer.setList([{...unit,x:4.04,y:1.03}]);
+      layer.update(.1,16);
+      close(phase(),stopped);close(u.uRoll.value,roll);close(u.uBob.value,0);
+      layer.setList([{...unit,x:104}]); // teleport, not a hundred-unit step
+      layer.update(.1,16);
+      close(e.x,104);close(phase(),stopped);close(u.uRoll.value,roll);close(u.uBob.value,0);
+      layer.setList([]);
     }
   }finally{layer.dispose();}
+});
+
+test('cadence follows actual pace at 30–120 Hz, including fast forward, with slower cart rhythm',()=>{
+  function cadence(speed,fps,kind='player'){
+    const layer=new PartyLayer(new THREE.Scene(),{},null,()=>0);
+    try{
+      const p={id:'q',kind,x:0,y:0,size:2,heading:Math.PI/2};
+      layer.setList([p]);
+      const e=layer.entries.get('q'),u=e.mat.uniforms;
+      let cycles=0;
+      for(let i=1;i<=fps*2;i++){
+        layer.setList([{...p,y:i*speed/fps}]);
+        const prev=u.uGait.value.x,roll=u.uRoll.value,old=e.y;
+        layer.update(1/fps,16);
+        const travel=(e.y-old)/layer.scale;
+        const step=(u.uGait.value.x+1-prev)%1;
+        close(step,travel/u.uGait.value.y);
+        close(u.uRoll.value,(roll-travel/.103)%(2*Math.PI));
+        assert.ok(i*speed/fps-e.y<.181);
+        if(i>fps)cycles+=step;
+      }
+      const pose=u.uGait.value.x;
+      layer.update(0,90);
+      close(pose,u.uGait.value.x);
+      return cycles;
+    }finally{layer.dispose();}
+  }
+  let last=0;
+  for(const speed of [.3,2,5,10,30,80]){
+    const normal=cadence(speed,60);
+    assert.ok(last<normal&&normal<4);
+    close(normal,cadence(speed,30));close(normal,cadence(speed,120));
+    close(normal,cadence(speed,60,'caravan')*1.5);
+    last=normal;
+  }
 });
 
 test('near camera hysteresis, slope and shadow agreement, cache invalidation and disposal',()=>{

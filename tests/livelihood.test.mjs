@@ -46,6 +46,10 @@ test('night jobs: one try a night, companions and skill help, failure costs bloo
   assert.ok(nightOdds(g, town, 'burgle') > low);
   const r = nightJob(g, town, 'burgle'); assert.ok(r.ok !== undefined);
   assert.ok(nightJob(g, town, 'burgle').tired);
+  g.day++; g.hour=1;
+  assert.ok(nightJob(g, town, 'burgle').tired);
+  g.hour=22;
+  assert.ok(!nightJob(g, town, 'burgle').tired);
 });
 
 test('thugs only try for a fat purse after dark', () => {

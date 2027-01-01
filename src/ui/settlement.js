@@ -12,6 +12,7 @@ import { pickRumor, heardRumor } from '../sim/rumors.js';
 import { HOLDINGS, holdingAt, canHold, buyHolding, sellHolding, repairHolding, repairCost, holdingYield, maxHoldings, holdings, SELL_BACK } from '../sim/homestead.js';
 import { spawnColumn } from '../sim/refugees.js';
 import { el, choice, toast, fmt, clear, tip, bar } from './ui.js';
+import { roomConditions, ambientExpression } from '../scenes/roomMood.js';
 import { openInterior } from '../scenes/interior.js';
 import { remember } from '../sim/memory.js';
 import { chiefParty, bounty, chiefRumors } from '../sim/chiefs.js';
@@ -53,7 +54,10 @@ const SEASON_KEY = ['spring', 'summer', 'autumn', 'winter'];
 
 export function notablePortrait(g, n, size = 96) {
   try {
-    const c = renderPortrait(n.genes, { age: n.age, female: n.female, culture: n.culture, size, attire: { tier: n.type === 'landowner' ? 3 : 2, colors: CULTURES[n.culture]?.colors }, frame: true });
+    const s = g.settlements?.[n.settlement];
+    const face = ambientExpression(n, s ? roomConditions(s, g.day).spirit : 0);
+    const mood = { warm:'happy', stern:'angry', weary:'sad', calm:'neutral' }[face];
+    const c = renderPortrait(n.genes, { age: n.age, female: n.female, culture: n.culture, size, mood, attire: { tier: n.type === 'landowner' ? 3 : 2, colors: CULTURES[n.culture]?.colors }, frame: true });
     const out = document.createElement('canvas'); out.width = size; out.height = size; out.getContext('2d').drawImage(c, 0, 0, size, size); return out;
   } catch (e) { return null; }
 }
@@ -180,7 +184,7 @@ function inside(ctx, s) {
       if (!scene || (sceneHour === g.hour && sceneDay === g.day)) return;
       if (sceneSeason !== g.season || (venue === 'arena' && sceneTournament !== isTournament(g, s))) { go(venue); return; }
       sceneDay = g.day; sceneHour = g.hour;
-      scene.setTime(g.hour, localWeather());
+      scene.setTime(g.hour, localWeather(), g.daylight);
     }
     const musicFor = v => v === 'tavern' || v === 'loft' ? 'tavern' : (v === 'hall' || v === 'keep' || v === 'court' || v === 'dungeon' || v === 'temple') ? 'castle' : 'town';
     let closed = false, resting = false;
@@ -352,10 +356,12 @@ function inside(ctx, s) {
     }
     function personList(v) {
       const people = [];
-      const add = (id, name, title, role, portrait, extra = {}) => people.push({ id, name, title, role, portrait, ...extra });
+      const add = (id, name, title, role, portrait, extra = {}) => people.push({
+        id, name, title, role, portrait, identity: s.id + '/' + id, ...extra,
+      });
       // Keep the same face when a lord, traveller or notable changes room or role.
       const likeness = (person, age = person.age) => ({
-        identity: person.id, genes: person.genes, age, female: person.female,
+        identity: person.id, genes: person.genes, age, female: person.female, relation: person.relation,
       });
       const notables = s.notables || [];
       if (v === 'market' || v === 'village') {
@@ -417,7 +423,7 @@ function inside(ctx, s) {
       list.push(v === 'loft' ? H('downstairs', 'exit', 'Merdivenden in') : H('exit', 'exit', 'Dışarı çık'));
       return list;
     }
-    function refreshPeople() { if (scene && scene.setPeople) scene.setPeople(personList(venue)); }
+    function refreshPeople() { if (scene && scene.setPeople) scene.setPeople(personList(venue), roomConditions(s, g.day).spirit); }
     function go(v) {
       if (root.dataset.view === 'ledger') view('ledger');
       venue = v;
@@ -426,7 +432,7 @@ function inside(ctx, s) {
       sceneDay = g.day; sceneHour = g.hour; sceneSeason = g.season; sceneTournament = isTournament(g, s);
       const weather = localWeather();
       scene = openInterior(stageHost, {
-        kind: v, culture, wealth: Math.min(1, (s.kind === 'village' ? s.hearth / 700 : s.prosperity / 7000)), timeOfDay: g.hour,
+        kind: v, culture, ...roomConditions(s, g.day), timeOfDay: g.hour, daylight:g.daylight,
         season: g.season || 'summer', weather, settlementName: s.name, seed: hash(hashStr(s.id), v.length),
         kindLabel: v === 'temple' ? Tt(faithOf(culture).temple) : v === 'bath' ? Tt(bathName(s)) : '',
         people: personList(v), hotspots: hotspots(v), audio: ctx.audio,

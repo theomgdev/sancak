@@ -17,7 +17,8 @@ import { bondsDay } from './bonds.js';
 import { housesDay } from './houses.js';
 import { t as Tt, tx as TXs } from '../i18n/index.js';
 import { revoltDay } from './unrest.js';
-import { educationDay, familyMoment, pregnancyDay, PREGNANCY } from './dynasty.js';
+import { educationDay, familyMoment, pregnancyDay } from './dynasty.js';
+import { addMonths } from './calendar.js';
 import { plagueDay, plagued } from './plague.js';
 import { chiefsDaily, chiefParty, chiefBandSize } from './chiefs.js';
 import { isPitched, CAMP_GUARD } from './camp.js';
@@ -28,7 +29,7 @@ import { autoResolve, battleWeather } from './combat.js';
 import { addTroops, removeTroops, troopCount, healthyCount, partyPower, DAYS_PER_YEAR } from './game.js';
 import { fiefDay, taxIncome, ensureFief } from './fief.js';
 import { councilDay, propose as councilPropose } from './council.js';
-import { armyDay, ARMY_SPEED_CAP } from './army.js';
+import { armyDay, armyTotals, ARMY_SPEED_CAP } from './army.js';
 import { informantReports } from './guard.js';
 import { cargoWeight, carryCapacity, overloadFactor, slopeFactor } from './load.js';
 import { difficultyOf } from './difficulty.js';
@@ -52,6 +53,23 @@ import { makeName } from '../data/cultures.js';
 import { inheritGenes } from '../gfx/portrait.js';
 import { dailyRations, perkEffects, roleHolder, roleSkill, giveSkillXp } from './player.js';
 
+const outlaw = p => p.kind === 'bandit' || p.kind === 'deserter';
+const localParty = (p, player) => player && Math.abs(p.x - player.x) < 80 && Math.abs(p.y - player.y) < 80;
+
+// Closest approach during this movement step, including two groups crossing
+// between frames (QA-029). _px/_py are overwritten on the very next step.
+function sweptHit(p, q) {
+  const rx = (p._px ?? p.x) - (q._px ?? q.x), ry = (p._py ?? p.y) - (q._py ?? q.y);
+  const vx = p.x - q.x - rx, vy = p.y - q.y - ry, v2 = vx * vx + vy * vy;
+  const t = v2 > 1e-8 ? clamp(-(rx * vx + ry * vy) / v2, 0, 1) : 1;
+  const dx = rx + vx * t, dy = ry + vy * t;
+  return dx * dx + dy * dy <= 1.6 * 1.6;
+}
+
+// Preserve the annual odds of family events when spreading rolls over
+// 365 days. Newly married players keep the original first-child wait.
+const dailyOdds = p => 1 - (1-p)**(84/DAYS_PER_YEAR);
+const MARRIAGE = dailyOdds(.004), CONCEPTION = dailyOdds(.08/28);
 export class Sim {
   constructor(game) {
     this.g = game; this.pf = new PathFinder(game.world);
@@ -72,7 +90,7 @@ export class Sim {
       const untilHour = Math.floor(g.hour) + 1 - g.hour;
       const step = Math.min(remaining, 0.25, untilHour);
       remaining -= step;
-      this.moveAll(step);
+      const parties = this.moveAll(step);
       const before = Math.floor(g.hour);
       g.hour += step;
       if (Math.ceil(g.hour) - g.hour < 1e-10) g.hour = Math.ceil(g.hour);
@@ -80,7 +98,7 @@ export class Sim {
         if (g.hour >= 24) { g.hour -= 24; g.day++; this.daily(); }
         this.hourly();
         if (g.heroes?.[g.player?.heroId]?.alive === false) return null;
-      }
+      } else this.roadContact(parties);
       // surface interrupts after every step, not only on the hour: when the player reaches a
       // settlement mid-hour its path is empty, the game loop stops advancing time, and an arrival
       // held for the next hour boundary would strand the player at the gate
@@ -93,7 +111,7 @@ export class Sim {
   partySpeed(p) { return this.speedRows(p).total; }
   mountedBonus(p) { const n = Math.max(1, troopCount(p)); let m = 0; for (const t of p.troops) if (TROOPS[t.id]?.mounted) m += t.count; return 1.6 * (m / n); }
   // Travel speed with its reasons, each step as an added amount so the rows sum to the total.
-  speedRows(p, withTerrain = false) {
+  speedRows(p, withTerrain = false, travelGrade = null) {
     const g = this.g, rows = [];
     const n = Math.max(1, troopCount(p));
     let mounted = 0; for (const t of p.troops) if (TROOPS[t.id]?.mounted) mounted += t.count;
@@ -128,25 +146,47 @@ export class Sim {
     if (s < 1) add('En düşük', 1 - s); else if (s > 12) add('En yüksek', 12 - s);
     if (withTerrain) {
       const b = this.pf.biomeAt(p.x, p.y);
-      const ml = mountedLoss(b); if (ml && mounted) add(`Atlar ${thickWord(b)} yedekte`, -1.6 * (mounted / n) * ml);
-      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y)); if (Math.abs(f - 1) > 0.01) add(b === 'river' ? `Nehir: ${CROSSING_TR[g.world.crossing(p.x, p.y)].toLowerCase()}` : `Arazi: ${BIOMES[b]?.name || 'arazi'}`, s * (f - 1));
-      if (b === 'river' && g.season === 'spring' && g.world.crossing(p.x, p.y) !== 'bridge') add('Bahar seli', -s * f * 0.3);
-      const sf = p.moving ? (p.slope ?? 1) : 1; if (sf < 0.995) add(p.grade > 0 ? 'Yokuş' : 'Dik iniş', s * (sf - 1));
+      const ml = mountedLoss(b);
+      if (ml && mounted && (p.kind === 'player' || p.kind === 'lord')) add(`Atlar ${thickWord(b)} yedekte`, -Math.min(s - 0.5, 1.6 * (mounted / n) * ml));
+      const f = Math.max(0.35, this.pf.speedAt(p.x, p.y));
+      if (f !== 1) mul(b === 'river' ? `Nehir: ${CROSSING_TR[g.world.crossing(p.x, p.y)].toLowerCase()}` : `Arazi: ${BIOMES[b]?.name || 'arazi'}`, f);
+      if (b === 'river' && g.season === 'spring' && g.world.crossing(p.x, p.y) !== 'bridge') mul('Bahar seli', 0.7);
+      const sf = travelGrade !== null ? slopeFactor(travelGrade) : p.moving ? (p.slope ?? 1) : 1;
+      if (sf < 1) mul((travelGrade ?? p.grade) > 0 ? 'Yokuş' : 'Dik iniş', sf);
     }
     return { rows, total: s, weather: w };
   }
   setDestination(p, x, y, target = null) {
-    if (p.kind === 'player') {
-      if (this.interrupt && this.interrupt.type === 'arrive') this.interrupt = null; // a new order replaces a stale arrival
-      if (p.besieging) p.besieging = null;
+    const player = p.kind === 'player';
+    if (player && ['arrive','legend','blocked'].includes(this.interrupt?.type)) this.interrupt = null;
+    if (player && p.besieging) p.besieging = null;
+    p._seaRepath = p._repathAt = -1;
+    p.path = this.pf.find(p.x, p.y, x, y, player ? 20000 : 5000, player);
+    if (!p.path.length) {
+      p.target = null; p.moving = false;
+      if (player) this.g.notify(Tt('Oraya giden bir yol bulunamadı.'), 'war');
+      return false;
     }
     p.target = target; p.tx = x; p.ty = y;
-    p.path = this.pf.find(p.x, p.y, x, y, p.kind === 'player' ? 20000 : 5000);
     p.inSettlement = null;
+    return true;
+  }
+  // Older saves can carry a partial route or a straight shortcut through sea.
+  // Repair once, and never treat an exhausted path as proof of arrival.
+  repairRoute(p, x, y) {
+    const nowH = this.g.day * 24 + this.g.hour, player = p.kind === 'player';
+    if ((p._seaRepath ?? -1) <= nowH && Number.isFinite(x) && Number.isFinite(y)) {
+      p._seaRepath = nowH + 2;
+      p.path = this.pf.find(p.x,p.y,x,y,player ? 20000 : 800,player);
+      if (p.path.length) return;
+    }
+    p.path = null; p.target = null; p.moving = false;
+    if (player) this.interrupt = { type: 'blocked' };
   }
   moveAll(dt) {
     const g = this.g;
-    for (const p of Object.values(g.parties)) {
+    const parties = Object.values(g.parties);
+    for (const p of parties) {
       p._px = p.x; p._py = p.y;
       if (p.inSettlement || p.besieging || p.prisonerHold) { p.moving = false; continue; }
       if (p.kind === 'player' && (g._staying || g.player.waiting)) { p.moving = false; continue; }
@@ -155,10 +195,22 @@ export class Sim {
         const q = g.parties[p.target.id];
         const nowH = g.day * 24 + g.hour;
         if (!q) { p.target = null; p.path = null; }
-        else if (dist(q.x, q.y, p.tx, p.ty) > 5 && (this.pf.clearLine(p.x, p.y, q.x, q.y) || (p._repathAt ?? -1) <= nowH)) {
-          p.tx = q.x; p.ty = q.y;
-          p._repathAt = nowH + 2;
-          this.steerTo(p, q.x, q.y, p.target, 600);
+        else {
+          // Keep the long-distance detour budget, but don't wait for five
+          // units of drift once within striking distance of a moving party.
+          const close = dist(p.x, p.y, q.x, q.y) < 8;
+          const drift = dist(q.x, q.y, p.tx, p.ty);
+          if (drift > (close ? 0.4 : 5) || (!p.path?.length && drift > 0.01)) {
+            if (this.canSteerDirectly(p, q.x, q.y)) {
+              p.tx = q.x; p.ty = q.y; p.path = [[q.x, q.y]];
+            } else if ((p._repathAt ?? -1) <= nowH) {
+              p._repathAt = nowH + 2;
+              if (!this.steerTo(p, q.x, q.y, p.target, p.kind === 'player' ? 20000 : 600) && p.kind === 'player') {
+                p.target = null;
+                this.interrupt = { type:'blocked' };
+              }
+            }
+          }
         }
       }
       if (!p.path || !p.path.length) { p.moving = false; continue; }
@@ -176,14 +228,9 @@ export class Sim {
         const m = Math.min(budget, d);
         const nx = p.x + (wx - p.x) / d * m, ny = p.y + (wy - p.y) / d * m;
         // prevent stepping into deep impassable sea if a stale waypoint crossed a bay (QA-025)
-        if (this.pf.speedAt(nx, ny) <= 0 && this.pf.speedAt(p.x, p.y) > 0) {
-          const nowH = g.day * 24 + g.hour;
-          if ((p._seaRepath ?? -1) <= nowH) {
-            p._seaRepath = nowH + 2;
-            p.path = this.pf.find(p.x, p.y, p.tx ?? wx, p.ty ?? wy, p.kind === 'player' ? 8000 : 800);
-          } else {
-            p.path = null;
-          }
+        const blocked = p.kind === 'player' ? !this.pf.landLine(p.x,p.y,nx,ny) : this.pf.speedAt(nx, ny) <= 0;
+        if (blocked && (p.kind === 'player' ? !this.pf.returningToShore(p.x,p.y,wx,wy) : this.pf.speedAt(p.x,p.y) > 0)) {
+          this.repairRoute(p,p.tx ?? wx,p.ty ?? wy);
           break;
         }
         p.heading = Math.atan2(wy - p.y, wx - p.x);
@@ -207,6 +254,7 @@ export class Sim {
       if (!p.path || !p.path.length) { p.moving = false; this.arrived(p); }
     }
     if (g.player?.enlisted) { const d = enlistedStep(g); if (d) g.notify(Tt('{p1} bölüğü dağıldı; sancağın altından çözüldün. {p2} gün hizmet ettin.', { p1: d.lord || 'Beyin', p2: d.days }), 'war'); }
+    return parties;
   }
   arrived(p) {
     const g = this.g;
@@ -223,7 +271,10 @@ export class Sim {
     }
     if (t.type === 'settlement') {
       const s = g.settlements[t.id];
-      if (!s || dist(p.x,p.y,s.x,s.y) >= 8) {
+      if (!s || dist(p.x,p.y,s.x,s.y) >= 1.6 || !this.pf.landLine(p.x,p.y,s.x,s.y)) {
+        // Resume only an explicit march order. A bare or stale target id
+        // must not launch an unsolicited journey on a player's behalf.
+        if (p.kind === 'player' && s && dist(p.tx,p.ty,s.x,s.y) < .02) { this.repairRoute(p,s.x,s.y); return; }
         p.target = null;
         if (p.kind === 'player') this.interrupt = { type:'blocked' };
         return;
@@ -231,11 +282,14 @@ export class Sim {
       if (p.kind === 'player') { this.interrupt = { type: 'arrive', settlement: s.id }; return; }
       this.aiArriveSettlement(p, s);
     }
-    if (t.type === 'legend' && p.kind === 'player') {
+    if (p.kind === 'player' && (t.type === 'legend' || t.type === 'point')) {
+      if (!(dist(p.x,p.y,p.tx,p.ty) <= (t.type === 'legend' ? 4 : .02)) || !this.pf.landLine(p.x,p.y,p.tx,p.ty)) {
+        this.repairRoute(p,p.tx,p.ty);
+        return;
+      }
       p.target = null;
-      this.interrupt = { type: 'legend', id: t.id };
+      if (t.type === 'legend') this.interrupt = { type: 'legend', id: t.id };
     }
-    if (t.type === 'point' && p.kind === 'player') { p.target = null; }
   }
 
   // ---------------- hourly ----------------
@@ -243,11 +297,22 @@ export class Sim {
     const g = this.g;
     const parties = Object.values(g.parties);
     this.buildGrid();
-    // AI decisions (staggered: each AI party thinks every ~3 hours)
+    // Distant parties get one planning slot per three hours. Grouping by the
+    // last character and re-rolling every hour could starve some parties
+    // while all newly activated idle lords planned paths on the same frame.
+    const watch = Math.floor(g.hour) % 3, player = g.parties[g.player?.partyId];
     for (const p of parties) {
       if (p.kind === 'player') continue;
       if (!this.isActive(p)) continue;
-      if ((hash(p.id.length, g.hour | 0, g.day) + p.id.charCodeAt(p.id.length - 1)) % 3 === 0 || !p.mode || p.mode === 'idle') this.think(p);
+      const due = localParty(p, player)
+        ? !p.mode || p.mode === 'idle' || (hash(p.id.length, g.hour | 0, g.day) + p.id.charCodeAt(p.id.length - 1)) % 3 === 0
+        : hashStr(p.id) % 3 === watch;
+      if (due) this.think(p);
+      else if (outlaw(p)) {
+        // A mounted column can cross the entire night watch radius between
+        // two normal decisions. Only nearby sentries need the extra scan.
+        if (player && (p.target?.id === player.id || (Math.abs(p.x-player.x) < 25 && Math.abs(p.y-player.y) < 25))) this.thinkBandit(p, true);
+      }
       if (p.disorganized > 0) p.disorganized--;
     }
     this.encounters(parties);
@@ -361,15 +426,19 @@ export class Sim {
     const isP = p.kind === 'player';
     const scoutBonus = isP ? (roleSkill(this.g, 'scout', 'scouting') / 500 + Math.max(0, perkEffects(this.g).viewRange || 0)) : 0;
     const base = (this.g.isNight ? 7 : 12) * (isP ? 1 + (this.g.player.sightBonus || 0) + scoutBonus : 1);
+    if (outlaw(p)) return base * 1.5 * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt?.(p.x, p.y) || 'clear');
     if (!isP) return base;
     return base * (this.g.isNight && hasDog(this.g) ? 1 + DOG_SIGHT : 1) * sightFactor(this.g, this.pf.biomeAt(p.x, p.y), this.g.weatherAt ? this.g.weatherAt(p.x, p.y) : 'clear');
   }
 
   // Land-safe steering for AI chase/follow/flee (QA-025): direct line when dry, bounded A* detour when blocked by water.
+  canSteerDirectly(p, x, y) {
+    return this.pf.clearLine(p.x, p.y, x, y) && (p.kind !== 'player' || this.pf.landLine(p.x, p.y, x, y));
+  }
   steerTo(p, x, y, target = null, maxIter = 700) {
     p.target = target; p.tx = x; p.ty = y;
-    if (this.pf.clearLine(p.x, p.y, x, y)) { p.path = [[x, y]]; return true; }
-    const path = this.pf.find(p.x, p.y, x, y, maxIter);
+    if (this.canSteerDirectly(p, x, y)) { p.path = [[x, y]]; return true; }
+    const path = this.pf.find(p.x, p.y, x, y, maxIter, p.kind === 'player');
     if (path && path.length) { p.path = path; return true; }
     p.path = null;
     return false;
@@ -385,11 +454,11 @@ export class Sim {
   }
 
   // returns true if fleeing
-  dangerCheck(p) {
+  dangerCheck(p, reach = this.sight(p)) {
     const my = partyPower(p, this.g);
     let threat = null, tp = 0;
-    for (const q of this.nearbyParties(p, this.sight(p))) {
-      if (!this.g.hostile(p, q) || q.inSettlement) continue;
+    for (const q of this.nearbyParties(p, reach)) {
+      if (!this.g.hostile(p, q) || q.inSettlement || q.prisonerHold || q.hidden || dist(p.x,p.y,q.x,q.y) > reach) continue;
       const leader = q.army && this.g.parties[q.army] ? this.g.parties[q.army] : q;
       const qp = this.armyPower(leader);
       if (qp > my * 1.25 && qp > tp) { tp = qp; threat = q; }
@@ -401,15 +470,23 @@ export class Sim {
     }
     return false;
   }
-  chaseCheck(p, filter) {
+  chaseCheck(p, filter, reach = this.sight(p)) {
     const my = partyPower(p, this.g);
+    const quarry = p.mode === 'chase' && p.target?.type === 'party' ? p.target.id : null;
     let best = null, bs = 0;
-    for (const q of this.nearbyParties(p, this.sight(p))) {
-      if (!this.g.hostile(p, q) || q.inSettlement || (filter && !filter(q))) continue;
+    for (const q of this.nearbyParties(p, reach * (quarry ? 1.25 : 1))) {
+      if (!this.g.hostile(p, q) || q.inSettlement || q.prisonerHold || q.hidden || (filter && !filter(q))) continue;
+      const d = dist(p.x,p.y,q.x,q.y), tracking = q.id === quarry;
+      if (d > reach * (tracking ? 1.25 : 1)) continue;
       const qp = partyPower(q, this.g);
-      if (qp < my * 0.9) { const sc = (qp + 20) / (1 + dist(p.x, p.y, q.x, q.y)); if (sc > bs) { bs = sc; best = q; } }
+      if (q.kind === 'player' ? !this.wantsAttack(p, q) : qp >= my * 0.9) continue;
+      const sc = (qp + 20) * (tracking ? 1.3 : 1) / (1 + d);
+      if (sc > bs) { bs = sc; best = q; }
     }
     if (best && this.steerTo(p, best.x, best.y, { type: 'party', id: best.id })) { p.mode = 'chase'; return true; }
+    // Finish the route to the last known position without following a target
+    // through fog, a town gate or across the entire map.
+    if (quarry || best) { p.target = null; p.mode = 'roam'; }
     return false;
   }
 
@@ -420,12 +497,13 @@ export class Sim {
     const b = this.pf.biomeAt(pp.x, pp.y);
     return 7 * (b === 'forest' || b === 'taiga' ? 1.5 : 2.6);
   }
-  thinkBandit(p) {
-    if (this.dangerCheck(p)) return;
+  thinkBandit(p, scanOnly = false) {
+    const reach = this.sight(p);
+    if (this.dangerCheck(p, reach)) return;
     const fire = this.campfireReach();
     if (fire) {
       const pp = this.g.parties[this.g.player.partyId];
-      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && partyPower(pp, this.g) * (isPitched(this.g) ? CAMP_GUARD : 1) * (hasDog(this.g) ? DOG_GUARD : 1) < partyPower(p, this.g) * 1.1) {
+      if (dist(p.x, p.y, pp.x, pp.y) < fire && this.g.hostile(p, pp) && this.wantsAttack(p, pp)) {
         if (this.steerTo(p, pp.x, pp.y, { type: 'party', id: pp.id })) {
           p.mode = 'chase';
           if (!this.g.player.fireSeenDay || this.g.player.fireSeenDay !== this.g.day) { this.g.player.fireSeenDay = this.g.day; this.g.notify('Karanlıkta kamp ateşinizi gören biri yaklaşıyor.', 'war'); }
@@ -433,7 +511,8 @@ export class Sim {
         }
       }
     }
-    if (this.chaseCheck(p, q => q.kind !== 'lord' || troopCount(q) < troopCount(p))) return;
+    if (this.chaseCheck(p, q => q.kind !== 'lord' || troopCount(q) < troopCount(p), reach)) return;
+    if (scanOnly) return;
     if (!p.path || !p.path.length || this.rng.chance(0.15)) {
       const home = this.g.settlements[p.home];
       const cx = home ? home.x : p.haunt ? p.haunt.x : p.x, cy = home ? home.y : p.haunt ? p.haunt.y : p.y;
@@ -586,7 +665,12 @@ export class Sim {
     }
     return false;
   }
-  armyPower(p) { let v = partyPower(p, this.g); for (const q of Object.values(this.g.parties)) if (q.army === p.id) v += partyPower(q, this.g); return v; }
+  armyPower(p) {
+    if (p.kind === 'player') return this.g.player.army?.length ? armyTotals(this.g).power : partyPower(p, this.g);
+    let v = partyPower(p, this.g);
+    for (const q of Object.values(this.g.parties)) if (q.army === p.id) v += partyPower(q, this.g);
+    return v;
+  }
   garrisonPower(s) {
     let v = 0; for (const t of s.garrison) { const tr = TROOPS[t.id]; if (tr) v += (t.count - t.wounded) * Math.pow(2 + tr.tier, 1.5); }
     v += (s.militia || 0) * 6; v *= 1 + 0.5 * (s.wallLevel || 1);
@@ -649,8 +733,21 @@ export class Sim {
   }
 
   // ---------------- encounters ----------------
+  roadContact(parties) {
+    const g = this.g, p = g.parties[g.player?.partyId];
+    if (!p || p.inSettlement || p.prisonerHold || g.player.enlisted || this.interrupt || g.player.safeUntil > g.day * 24 + g.hour) return;
+    for (const q of parties) {
+      // Reject distant parties cheaply. A step is capped at a quarter hour.
+      if (Math.abs(q.x - p.x) > 12 || Math.abs(q.y - p.y) > 12 || q === p || q.inSettlement || q.prisonerHold || q.hidden) continue;
+      if (!g.parties[q.id] || !sweptHit(p, q) || !g.hostile(p, q) || !this.wantsAttack(q, p)) continue;
+      this.interrupt = { type: 'encounter', party: q.id, forced: true };
+      return;
+    }
+  }
   encounters(parties) {
     const g = this.g;
+    this.roadContact(parties);
+    const engaged = this.interrupt?.type === 'encounter' ? this.interrupt.party : null;
     const grid = new Map(); const C = 10;
     const put = (p, x, y) => {
       const k = Math.floor(x / C) + ',' + Math.floor(y / C);
@@ -658,23 +755,13 @@ export class Sim {
       if (!arr.includes(p)) arr.push(p);
     };
     for (const p of parties) {
-      if (p.inSettlement || p.prisonerHold) continue;
+      if (p.kind === 'player' || p.id === engaged || p.inSettlement || p.prisonerHold) continue;
       put(p, p.x, p.y);
       if (p._px != null && p._py != null) put(p, p._px, p._py);
     }
-    // Swept relative-motion closest distance over t in [0, 1] prevents fast-party tunneling (QA-029).
-    const sweptHit = (p, q) => {
-      const rx0 = (p._px ?? p.x) - (q._px ?? q.x), ry0 = (p._py ?? p.y) - (q._py ?? q.y);
-      const rx1 = p.x - q.x, ry1 = p.y - q.y;
-      const vx = rx1 - rx0, vy = ry1 - ry0;
-      const v2 = vx * vx + vy * vy;
-      const t = v2 > 1e-8 ? clamp(-(rx0 * vx + ry0 * vy) / v2, 0, 1) : 1;
-      const dx = rx0 + vx * t, dy = ry0 + vy * t;
-      return dx * dx + dy * dy <= 1.6 * 1.6;
-    };
     const done = new Set();
     for (const p of parties) {
-      if (done.has(p.id) || p.inSettlement || p.prisonerHold || !g.parties[p.id]) continue;
+      if (p.kind === 'player' || p.id === engaged || done.has(p.id) || p.inSettlement || p.prisonerHold || !g.parties[p.id]) continue;
       const ci = Math.floor(p.x / C), cj = Math.floor(p.y / C);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         for (const q of grid.get((ci + i) + ',' + (cj + j)) || []) {
@@ -685,14 +772,6 @@ export class Sim {
           const aggressor = this.wantsAttack(p, q) ? p : this.wantsAttack(q, p) ? q : null;
           if (!aggressor) continue;
           const defender = aggressor === p ? q : p;
-          if (p.kind === 'player' || q.kind === 'player') {
-            if (aggressor.kind === 'player') continue; // player initiates via UI
-            if (g.player.safeUntil > g.day * 24 + g.hour) continue;
-            if (this.interrupt && this.interrupt.type === 'arrive') continue; // already through the gates
-            this.interrupt = { type: 'encounter', party: aggressor.id, forced: true };
-            done.add(p.id); done.add(q.id);
-            return;
-          }
           this.aiBattle(aggressor, defender);
           done.add(p.id); done.add(q.id);
         }
@@ -704,10 +783,13 @@ export class Sim {
     if (a.kind === 'wayfarer') return false;
     if (a.kind === 'player' && b.kind === 'wolves') return false; // you meet a pack by clicking it, not by bumping into it
     if (a.kind === 'wolves') return b.kind === 'player' && wolvesWant(this.g, a, b);
-    if (a.target?.type === 'party' && a.target.id === b.id) return true;
-    const pa = partyPower(a, this.g), pb = partyPower(b, this.g);
-    const bait = b.kind === 'player' && a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1; // a caravan's bales draw the wolves
-    return pa > pb * (b.kind === 'player' ? difficultyOf(this.g).boldness * bait * (a.kind === 'bandit' ? banditBoldness(this.g) : 1) : 1.05);
+    if (b.kind !== 'player' && a.target?.type === 'party' && a.target.id === b.id) return true;
+    const pa = partyPower(a, this.g), pb = b.kind === 'player' ? this.armyPower(b) : partyPower(b, this.g);
+    if (b.kind !== 'player') return pa > pb * 1.05;
+    if (a.disorganized > 0 || b.prisonerHold || this.g.player.enlisted) return false;
+    const bait = a.kind === 'bandit' && this.g.player.escort ? 0.8 : 1;
+    const guard = outlaw(a) && this.g.player.waiting ? (isPitched(this.g) ? CAMP_GUARD : 1) * (hasDog(this.g) ? DOG_GUARD : 1) : 1;
+    return pa > pb * difficultyOf(this.g).boldness * bait * guard * (a.kind === 'bandit' ? banditBoldness(this.g) : 1);
   }
   sideFromParty(p, isPlayer = false) {
     const g = this.g;
@@ -1083,7 +1165,9 @@ export class Sim {
           addTroops(p, PEASANTS[2] || PEASANTS[0], this.rng.int(6, 16));
           for (const [gid, n] of Object.entries(s.store)) { const m = Math.floor(n); if (m > 0) p.cargo[gid] = m; }
           s.store = {}; villagers++;
-          this.thinkVillager(p);
+          // Reserve cargo immediately. Distant haulers set out on their
+          // first watch instead of all searching for routes at midnight.
+          if (localParty(p, pp)) this.thinkVillager(p);
         }
       } else if (s.kind === 'town' && caravans < 60 && this.rng.chance(0.06)) {
         const p = g.makeParty('caravan', s.x + 1, s.y - 1, { home: s.id, name: Tt('{p1} Kervanı', { p1: s.name }) });
@@ -1091,7 +1175,7 @@ export class Sim {
         p.gold = 800; caravans++;
         const cheap = GOOD_IDS.slice().sort(() => this.rng.next() - 0.5).slice(0, 3);
         for (const gid of cheap) { const n = Math.min(Math.floor((s.market[gid] || 0) * 0.3), 20); if (n > 0) { s.market[gid] -= n; p.cargo[gid] = n; } }
-        this.thinkCaravan(p);
+        if (localParty(p, pp)) this.thinkCaravan(p);
       } else if (s.kind === 'hideout' && !s.cleared) {
         s.spawnTimer = (s.spawnTimer || 0) - 1;
         const mine = based.get(s.id) || 0;
@@ -1286,8 +1370,11 @@ export class Sim {
       // births
       if (h.female && h.spouse && age > 18 && age < 41 && h.pregnantUntil < 0) {
         const sp = g.heroes[h.spouse];
-        if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(0.08 / 28)) {
-          h.pregnantUntil = g.day + PREGNANCY;
+        const first = (h.id===g.player?.heroId || sp?.id===g.player?.heroId) &&
+          !h.children.some(id=>g.heroes[id]?.father===sp?.id);
+        if (sp?.alive && !h.prisonerOf && !sp.prisonerOf && this.rng.chance(first ? .08/28 : CONCEPTION)) {
+          h.conceived = g.day;
+          h.pregnantUntil = addMonths(g,g.day,9);
           h.childFather = sp.id;
         }
       }
@@ -1297,6 +1384,7 @@ export class Sim {
         const father = g.heroes[h.childFather || h.spouse];
         delete h.childFather;
         delete h.pregnancyStage;
+        delete h.conceived; delete h.shortTerm;
         const female = this.rng.chance(0.5);
         const kid = g.makeHero(this.rng.fork(h.id + g.day), { culture: father?.culture || h.culture, female, age: 0, clan: father?.clan || h.clan, father: father?.id, mother: h.id });
         kid.genes = inheritGenes(this.rng, h.genes, father?.genes || h.genes, female);
@@ -1308,7 +1396,7 @@ export class Sim {
         else if (h.relation > 10 || father?.relation > 10) g.notify(Tt('{p1} bir {p2} doğurdu: {p3}.', { p1: h.name, p2: female ? 'kız' : 'oğul', p3: kid.name }), 'family', { type: 'hero', id: kid.id });
       }
       // AI marriages (QA-093: preserve clan leadership & never empty a clan into a 0-member ghost)
-      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player?.clan && h.id !== g.player?.heroId && this.rng.chance(0.004)) {
+      if (!h.spouse && age > 19 && age < 40 && h.clan && h.clan !== g.player?.clan && h.id !== g.player?.heroId && this.rng.chance(MARRIAGE)) {
         const cand = Object.values(g.heroes).find(o => o.alive && !o.spouse && o.female !== h.female && o.clan && o.clan !== h.clan && o.clan !== g.player?.clan && o.id !== g.player?.heroId && Math.abs(g.age(o) - age) < 10 && g.age(o) > 18 && g.kingdomOfClan(o.clan) === g.kingdomOfClan(h.clan));
         if (cand) {
           const wife = h.female ? h : cand, husband = h.female ? cand : h;

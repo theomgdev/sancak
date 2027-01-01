@@ -2,7 +2,8 @@ import { passage } from './rest.js';
 import { battlePractice } from '../sim/player.js';
 import { present } from '../sim/presence.js';
 // Encounters on the map: talk, fight (battle scene), flee, surrender; battle aftermath & loot.
-import { t as Tt, tx as TXe } from '../i18n/index.js';
+import { t as Tt, tx as TXe, LANG, dsep } from '../i18n/index.js';
+import { withdrawalPlan, withdraw } from '../sim/withdrawal.js';
 import { armyMembers, armyTotals, armyState } from '../sim/army.js';
 import { breachAgainst } from '../sim/pacts.js';
 import { campaignWin } from '../sim/expedition.js';
@@ -17,7 +18,7 @@ import { companionsJudge } from './livelihood.js';
 import { veteransAfterBattle, syncVeterans, veteranTitle, SCARS } from '../sim/veterans.js';
 import { chiefOfParty, TEMPERS, bounty, famed, chiefDuelOdds, chiefFalls } from '../sim/chiefs.js';
 import { playerHero, playerParty, playerClan, addRenown, giveSkillXp, addTrait, changeRelation, addItem, partyLimit, perkEffects, roleHolder } from '../sim/player.js';
-import { troopCount, healthyCount, partyPower, addTroops, removeTroops } from '../sim/game.js';
+import { troopCount, healthyCount, partyPower, addTroops } from '../sim/game.js';
 import { partyName, stackFor, terrainFor, shareCasualties } from '../sim/sim.js';
 import { TROOPS } from '../data/troops.js';
 import { battleWeather, terrainEffects, terrainName } from '../sim/combat.js';
@@ -42,7 +43,9 @@ function strengthLine(g, p, q) {
   const a = army ? army.power : partyPower(p, g), b = partyPower(q, g);
   const r = b / Math.max(1, a);
   const word = Tt(r > 2 ? 'ezici biçimde üstün' : r > 1.2 ? 'senden güçlü' : r > 0.8 ? 'seninle denk' : r > 0.45 ? 'senden zayıf' : 'çok zayıf');
-  const mine = army ? Tt('Ordunda {p1} sancak altında <em>{p2}</em> kişi var.', { p1: army.parties, p2: fmt(army.men) }) : Tt('Senin yanında <em>{p1}</em> kişi var.', { p1: fmt(healthyCount(p)) });
+  const mine = army ? Tt('Ordunda {p1} sancak altında <em>{p2}</em> kişi var.', { p1: army.parties, p2: fmt(army.men) })
+    : healthyCount(p) ? Tt('Senin yanında <em>{p1}</em> kişi var.', { p1: fmt(healthyCount(p)) })
+    : LANG === 'en' ? 'No soldiers are fit to fight beside you.' : 'Yanında savaşabilecek askerin yok.';
   let ground = '';
   try { const t = terrainFor(g.world.biome(p.x, p.y)), fx = terrainEffects(t, battleWeather(g.weatherAt(p.x, p.y))); if (fx.length) ground = `<p class="muted">${terrainName(t)}: ${fx.join(', ')}.</p>`; } catch (e) { }
   return ground + Tt('<p class="sk-enc__str">Karşındaki birlik <em>{p1}</em> sağlam savaşçıdan oluşuyor ve {p2} görünüyor. {p3}</p>', { p1: fmt(healthyCount(q)), p2: word, p3: mine });
@@ -56,6 +59,11 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.owner === 'player') return ownCaravan(ctx, q);
   if (isWayfarer(q)) return openWayfarer(ctx, q, forced);
   const hostile = g.hostile(p, q);
+  // Clicking on a pursuer just before contact must not turn an ambush into
+  // a voluntary meeting with a free pass.
+  if (hostile && !forced && !(g.player.safeUntil > g.day * 24 + g.hour) &&
+      (q.target?.id === p.id || Math.hypot(p.x-q.x, p.y-q.y) <= 1.6) && ctx.sim.wantsAttack(q, p)) forced = true;
+  if (forced && p.target?.type === 'party' && p.target.id === q.id) p.target = p.path = null;
   const art = h ? ctx.heroPortrait(h, 140) : shieldOf(g, q.clan, 120);
   const name = partyName(g, q);
   let text = '';
@@ -101,12 +109,18 @@ export async function openEncounter(ctx, partyId, forced) {
   if (q.kind === 'hunter' && bountyOf(g, q.kingdom)) { const b = bountyOf(g, q.kingdom); opts.push({ label: Tt('Ödülü öde ({p1} altın)', { p1: fmt(b) }), value: 'paybounty', disabled: g.player.gold < b, tip: 'Diyardaki suç kaydın silinir, avcılar çekip gider.' }); }
   if (chief?.temper === 'proud' && hostile) opts.push({ label: Tt('{p1} ile teke tek dövüş', { p1: chief.name }), value: 'single', tip: Tt('Kazanırsan reis düşer, çetesi dağılır. Kaybedersen yaralanır, kesenin üçte birini bırakırsın. Şansın aşağı yukarı %{p1}.', { p1: Math.round(chiefDuelOdds(playerHero(g).power || 80, chief) * 100) }) });
   const caught = forced && hostile;
+  const escape = caught ? withdrawalPlan(ctx.sim, p, q) : null;
   const toll = caught ? tributeFor(g, p, q) : null;
   if (caught && toll) opts.push({ label: Tt('Haraç ver ({p1})', { p1: toll.label }), value: 'tribute', tip: toll.tip });
-  if (forced) {
-    const fleeOk = ctx.sim.partySpeed(p) >= ctx.sim.partySpeed(q) * 0.9 || troopCount(p) < 6;
-    opts.push({ label: fleeOk ? 'Geri çekil' : Tt('Artçıları bırakıp kaç ({p1} adam)', { p1: Math.ceil(troopCount(p) * 0.12) }), value: 'flee',
-      tip: fleeOk ? 'Senin bölüğün onlardan hızlı; arkana bakmadan uzaklaşırsın.' : 'Onlar senden hızlı. Bir avuç adam yolu tutar, geri kalanınız kaçar; o adamlar dönmez.' });
+  if (escape) {
+    const en = LANG === 'en', pace = s => dsep(s.toFixed(2));
+    if (escape.route) text += `<p class="muted">${en ? 'Escape pace' : 'Kaçış hızı'} · ${en ? 'You' : 'Sen'} <b>${pace(escape.ours)}</b> · ${en ? 'Pursuer' : 'Takipçi'} <b>${pace(escape.theirs)}</b></p>`;
+    const tip = escape.reason === 'blocked' ? (en ? 'No clear route away from them.' : 'Geri çekilmek için açık yol yok.')
+      : escape.reason === 'short' ? (en ? 'Too few fit soldiers to hold them back.' : 'Yolu tutacak kadar sağlam askerin yok.')
+      : escape.cost ? (en ? 'You cannot pull ahead. The rearguard will not return.' : 'Arayı açamazsın. Yolu tutan artçılar geri dönmez.')
+      : 'Senin bölüğün onlardan hızlı; arkana bakmadan uzaklaşırsın.';
+    const label = escape.cost ? (en ? `Leave ${escape.cost} behind and flee` : `Artçıları bırakıp kaç (${escape.cost} kişi)`) : 'Geri çekil';
+    opts.push({ label, value:'flee', disabled:!escape.ok, danger:!!escape.cost, tip });
     opts.push({ label: 'Teslim ol', value: 'surrender', danger: true });
   } else opts.push({ label: 'Yoluna devam et', value: 'leave' });
   // caught on the road by people who mean harm: there is no stepping out of this moment, only a choice
@@ -114,7 +128,11 @@ export async function openEncounter(ctx, partyId, forced) {
   if (v === 'tribute') return payTribute(ctx, q, toll);
   if (v === 'paybounty') { const paid = payBounty(g, q.kingdom); if (paid) { toast(Tt('{p1} altın ödedin. Avcılar atlarını çevirip gidiyor; {p2} artık seni aramıyor.', { p1: fmt(paid), p2: g.kingdoms[q.kingdom]?.name || 'diyar' }), 'good'); ctx.refresh(); } return; }
   if (v === 'single') return singleCombat(ctx, q, chief);
-  if (v === 'lure') return lureMen(ctx, q, h, lureRoom, name, art);
+  if (v === 'lure') {
+    await lureMen(ctx, q, h, lureRoom, name, art);
+    if (caught && g.parties[q.id] && g.hostile(p,q)) return openEncounter(ctx, q.id, true);
+    return;
+  }
   if (v && String(v).startsWith('rf_')) return refugeeDeed(ctx, q, v, name, art);
   if (v === 'attack') {
     if (!hostile) declareHostile(ctx, q);
@@ -139,18 +157,13 @@ export async function openEncounter(ctx, partyId, forced) {
     } else { toast('Seni ciddiye almadılar. Saldırmaya hazırlanıyorlar!', 'war'); declareHostile(ctx, q); return fight(ctx, q, 'enemy'); }
     return;
   }
-  if (v === 'flee') {
-    const fleeOk = ctx.sim.partySpeed(p) >= ctx.sim.partySpeed(q) * 0.9 || troopCount(p) < 6;
-    if (!fleeOk) { const lose = Math.ceil(troopCount(p) * 0.12); for (let i = 0; i < lose; i++) { const t = p.troops[i % p.troops.length]; if (t) removeTroops(p, t.id, 1); } toast(Tt('{p1} adam artçı olarak geride kaldı.', { p1: lose }), 'war'); }
-    g.player.safeUntil = g.day * 24 + g.hour + 3;
-    const ang = Math.atan2(p.y - q.y, p.x - q.x);
-    ctx.sim.setDestination(p, p.x + Math.cos(ang) * 12, p.y + Math.sin(ang) * 12, { type: 'point' });
-    q.disorganized = 3;
+  if (v === 'flee' && escape) {
+    if (!withdraw(ctx.sim, p, q, escape.cost)) return openEncounter(ctx, q.id, true);
+    if (escape.cost) toast(LANG === 'en' ? `${escape.cost} stayed behind as a rearguard.` : `${escape.cost} kişi artçı olarak geride kaldı.`, 'war');
+    ctx.refresh();
     return;
   }
   if (v === 'surrender') return playerCaptured(ctx, q);
-  // leave
-  g.player.safeUntil = g.day * 24 + g.hour + 1;
 }
 
 // what a stronger party asks to let you pass: gold first, then goods from the packs
@@ -207,11 +220,11 @@ async function demand(ctx, q, forced) {
     return playerCaptured(ctx, q, { text: Tt('<p>{p1} seni deli sanıp zincire vurdurdu. Kesendeki altının bir kısmına “hekim parası” diye el kondu.</p>', { p1: lh?.name || 'Bey' }) });
   }
   if (out.kind === 'mock') {
-    const attacks = q.kind === 'bandit' || (q.kind === 'lord' && healthyCount(q) > 0);
+    const attacks = forced || q.kind === 'bandit' || (q.kind === 'lord' && healthyCount(q) > 0);
     await choice(name, say + (attacks ? '<p>Kahkahalar dinmeden üzerine yürüyorlar.</p>' : '<p>Gülerek yollarına devam ediyorlar.</p>'), [{ label: attacks ? 'Savaşa hazırlan' : 'Utanç içinde çekil', primary: true }], { portrait: art, cls: 'sk-enc' });
     if (lh) changeRelation(g, lh, -3);
     if (attacks) return fight(ctx, q, 'enemy');
-    g.player.safeUntil = g.day * 24 + g.hour + 1; return;
+    return;
   }
   if (out.kind === 'refuse') {
     await choice(name, say, [{ label: 'Peki', primary: true }], { portrait: art, cls: 'sk-enc' });

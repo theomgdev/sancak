@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, DAYS_PER_SEASON } from '../src/sim/game.js';
+import { Game } from '../src/sim/game.js';
 import { Sim } from '../src/sim/sim.js';
 import { createPlayer, playerHero, playerClan, heirsOf, succeed } from '../src/sim/player.js';
 import { suitors, arrange, designate, teach, educationDay, mayWed } from '../src/sim/dynasty.js';
@@ -30,7 +30,7 @@ test('a match pays both houses, binds the spouses once and rechecks consent', ()
   assert.ok(!mayWed(g, me, g.heroes[me.father]));
 });
 
-import { PREGNANCY, pregnancyDay } from '../src/sim/dynasty.js';
+import { pregnancyDay } from '../src/sim/dynasty.js';
 import { stay } from '../src/ui/rest.js';
 
 test('nine months, two milestones and a single birth across save boundaries',()=>{
@@ -40,25 +40,24 @@ test('nine months, two milestones and a single birth across save boundaries',()=
   sim.rng.chance=p=>p===.08/28;
   sim.life();
   const day=g.day;
-  assert.equal(me.pregnantUntil,day+63);
-  assert.equal(PREGNANCY,63);
+  assert.equal(me.pregnantUntil,day+275);
   assert.equal(me.children.length,0);
-  for(const delta of [13,14,15,55,56,62,63,64]){
+  for(const delta of [60,61,62,244,245,274,275,276]){
     g=deserialize(serialize(g));
     g.day=day+delta;
     const tick=new Sim(g);
     tick.rng.chance=()=>false;
     tick.life();
     me=playerHero(g);
-    assert.equal(me.children.length,+(delta>=63));
-    assert.equal(g.player.familyMoments.length,1+Number(delta>=14)+Number(delta>=56)+Number(delta>=63));
+    assert.equal(me.children.length,+(delta>=275));
+    assert.equal(g.player.familyMoments.length,1+Number(delta>=61)+Number(delta>=245)+Number(delta>=275));
   }
   const child=g.heroes[me.children[0]];
   assert.equal(child.father,partner.id);
   assert.equal(teach(g,child,'saddle'),false);
   assert.equal(g.player.annals.filter(row=>row.kind==='family').length,2);
-  assert.equal(child.birthDay,day+63);
-  assert.equal(g.age(child),1/84);
+  assert.equal(child.birthDay,day+275);
+  assert.equal(g.age(child),1/365);
   assert.deepEqual(g.player.familyMoments.map(e=>e.kind),['wedding','expecting','near','birth']);
 });
 test('late legacy pregnancy keeps its due date and father after a new marriage',()=>{
@@ -90,7 +89,7 @@ test('a designated heir studies through a save, never earns lessons twice, and k
   assert.ok(teach(g, kid, 'court'));
   assert.equal(teach(g, kid, 'court'), false);
   for (let i = 0; i < 4; i++) {
-    g.day += DAYS_PER_SEASON;
+    g.day = g.heroes[kid.id].education.next;
     g = deserialize(serialize(g));
     educationDay(g); educationDay(g);
   }

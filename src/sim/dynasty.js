@@ -1,13 +1,10 @@
 import { t as Tt } from '../i18n/index.js';
 import { xpForLevel } from '../data/skills.js';
 import { freeParty, recordDeed } from './annals.js';
-import { DAYS_PER_SEASON, addTroops } from './game.js';
+import { addTroops } from './game.js';
 import { playerClan, playerHero, changeRelation, addRenown, heirsOf } from './player.js';
 
-// A month is one third of a season. Older saves already have an absolute
-// due date. Do not restart their pregnancy or replay both notices at once.
-import { MONTH, PREGNANCY } from './calendar.js';
-export { PREGNANCY };
+import { addMonths } from './calendar.js';
 
 export function familyMoment(g, kind, a, b, child) {
   const p = g.player;
@@ -20,7 +17,10 @@ export function familyMoment(g, kind, a, b, child) {
 export function pregnancyDay(g, mother) {
   const left = mother.pregnantUntil - g.day;
   if (left <= 0) return;
-  const stage = left <= MONTH ? 2 : left <= PREGNANCY - 2 * MONTH ? 1 : 0;
+  const due = mother.pregnantUntil;
+  const near = mother.shortTerm ? due-7 : addMonths(g,due,-1);
+  const news = mother.shortTerm ? due-49 : addMonths(g,mother.conceived ?? addMonths(g,due,-9),2);
+  const stage = g.day >= near ? 2 : g.day >= news ? 1 : 0;
   if (stage <= (mother.pregnancyStage || 0)) return;
   mother.pregnancyStage = stage;
   familyMoment(g, stage === 1 ? 'expecting' : 'near', mother, g.heroes[mother.childFather || mother.spouse]);
@@ -147,7 +147,7 @@ export function canStudy(g, h) {
 export function teach(g, h, school) {
   if (!canStudy(g, h) || !Object.hasOwn(SCHOOLS, school) || g.player.gold < 120) return false;
   g.player.gold -= 120;
-  h.education = { school, next: g.day + DAYS_PER_SEASON, left: 4 };
+  h.education = { school, next: addMonths(g,g.day,3), left: 4 };
   return true;
 }
 
@@ -168,7 +168,7 @@ export function educationDay(g) {
         h.skillXp[skill] = xpForLevel(h.skills[skill]) + progress;
       }
     }
-    ed.next = g.day + DAYS_PER_SEASON;
+    ed.next = addMonths(g,g.day,3);
     if (--ed.left === 0) {
       h.lessons = (h.lessons || 0) + 1;
       delete h.education;

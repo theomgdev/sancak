@@ -243,9 +243,13 @@ test('QA-100, QA-102, QA-103: rustle cooldown/clamping, peace gold guard, and lo
   const { g, sim } = makeGame(110);
   const v = Object.values(g.settlements).find(s => s.kind === 'village');
   v.store = { sheep: 1 };
+  g.hour = 12;
+  assert.equal(rustle(g, v, 'sheep'), null);
+  g.hour = 23;
   const r1 = rustle(g, v, 'sheep');
   if (r1.ok) assert.equal(r1.n, 1);
   // Same-night cooldown blocks repeat rustling
+  g.day++; g.hour = 1;
   const r2 = rustle(g, v, 'sheep');
   assert.equal(r2.tired, true);
 
@@ -368,7 +372,7 @@ test('QA-109 & QA-114 & QA-115: Divan ownership guard and newly localized string
     const reqs = foundRequirements(g);
     assert.ok(reqs.some(r => r.text.includes('crown')), `expected English foundRequirements, got: ${reqs.map(r => r.text).join(', ')}`);
 
-    g.day = 30; // summer
+    g.day = 101; // summer
     assert.equal(g.season, 'summer');
     const pp = playerParty(g);
     pp.inSettlement = null;

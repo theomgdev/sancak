@@ -63,7 +63,7 @@ export function profileTraits(lk) {
     sweep: trait('hairLine',67), locks: trait('hairCurl',68),
     braid: lk.genes?.hairStyle ? /braid/i.test(lk.genes.hairStyle) : r(69) > .54,
     drop: 1.6 + r(70) * 1.55,
-    lip: .22 + trait('mouthCurve',71) * 1.22,
+    lip: (trait('mouthCurve',71) - .5) * .58,
   };
 }
 
@@ -117,37 +117,49 @@ function complexion(b, lk, k, f) {
   c.restore();
 }
 
-function expression(b, lk, k, f, closed, slump, merry) {
+// Offsets in the profile's own coordinates, positive down. Keep the lips at
+// (14,9.4) for drinking. Only the corner, cheek and moustache follow the smile.
+const EXPRESSIONS = {
+  calm:   { tail: 0,    inner: 0,    lid: 1,   gaze: 0,   corner: 0 },
+  warm:   { tail: .35,  inner: -.24, lid: .92, gaze: 0,   corner: -1.52 },
+  weary:  { tail: .92,  inner: -.95, lid: .69, gaze: .37, corner: 1.32 },
+  stern:  { tail: -.96, inner: 1.1,  lid: .81, gaze: 0,   corner: .62 },
+  intent: { tail: -.38, inner: .65,  lid: .85, gaze: .64, corner: .16 },
+};
+
+function expression(b, lk, k, f, closed, e) {
   const {c, fill, pen, oval, glow} = b;
   const x = f.eye;
   c.save(); c.translate(x,-1.25);
   if (!lk.female) c.scale(.91,.95);
-  // The inner end sits above the tail, even on a broad or low arch.
   fill(glow('#6a362b5e',0,-1,5.2), [-6,-7],[6,-7],[6,5],[-6,5]);
-  fill(k.brow, [-5.3,-2.6], [-2.4,-3.9-f.arch,1.4,-4.35,3.45,-3.95],
-    [4,-3.8,3.6,-2.65,2.6,-2.72], [-1.5,-3.36-f.arch*.38,-5.3,-2.6]);
-  pen('#ffe6c35e', .5, [-3,-2.45],[0,-3.34,2,-2.38]);
+  const { tail, inner, gaze } = e;
+  fill(k.brow, [-5.3,-2.6+tail], [-2.4,-3.9-f.arch+tail,1.4,-4.35+inner,3.45,-3.95+inner],
+    [4,-3.8+inner,3.6,-2.65+inner,2.6,-2.72+inner], [-1.5,-3.36-f.arch*.38,-5.3,-2.6+tail]);
+  pen('#ffe6c35e', .5, [-3,-2.45+tail],[0,-3.34,2,-2.38+inner]);
   if (closed) {
     pen(k.dark, .85, [-3.5,0],[-.2,1.7,2.6,.4]);
   } else {
-    const lid = slump ? .6 : f.lid;
+    const lid = f.lid * e.lid;
     fill(k.white, [-3,0],[-.45,-lid*1.65,2.6,.1],[.3,1.5,-3,0]);
     c.save(); c.clip();
-    oval(k.iris, .65,0,1.47,1.67);
-    oval(k.dark, .82,0,.84,1.25);
-    oval('#fff9df',1.1,-.48,.37,.37);
+    oval(k.iris, .65,gaze,1.47,1.67);
+    oval(k.dark, .82,gaze,.84,1.25);
+    oval('#fff9df',1.1,gaze-.48,.37,.37);
     c.restore();
     fill(k.dark, [lk.female ? -4 : -3.1,-.45],[-2.2,.34,-.8,-lid-1.54,2.93,.22],
     [1,-lid*.87,-.3,-lid*.77,-2.7,.32]);
-    pen('#732f214d',.56,[-2.6,1],[-.8,1.95,1.8,1.2]);
-    pen('#69302466',.45,[-3.35,-1.15],[-1.1,-2.5,1.6,-1.7]);
+    pen('#732f214d',.56,[-2.6,1],[-.8,1.95+e.corner*.4,1.8,1.2]);
+    pen('#69302466',.45,[-3.35,-1.15],[-1.1,-2.5,1.6,-1.7+inner*.4]);
   }
+  if (e === EXPRESSIONS.warm) pen('#87352770',.56,[-3.3,.4],[-4.4,.9,-5,1.9]);
+  if (e === EXPRESSIONS.weary) pen('#72352855',.55,[-3.8,1.3],[-2,3.4,1,2.45]);
   c.restore();
 
-  const corner = slump ? 10.2 : 9.65 - f.lip - (merry ? .65 : 0);
-  fill(k.lip, [8,corner],[11.8,9.25,12.75,7.6,14.42,9.18],
+  const corner = 9.55 + e.corner - f.lip;
+  fill(k.lip, [8,corner],[11.8,9.25+e.corner*.2,12.75,7.6,14.42,9.18],
     [14.7,11.6,11,11.55,8,corner]);
-  pen('#502123d9',.6,[8,corner],[10.5,9.98,12.65,9.1,14.4,9.4]);
+  pen('#502123d9',.73,[7.4,corner],[10.5,9.55-e.corner*.3,12.65,9.1,14.4,9.4]);
   pen(lk.female ? '#ffe1bd85' : '#ffe1bd42',.5,[11.35,10.35],[12.4,10.73,13.48,10.24]);
 }
 
@@ -185,7 +197,7 @@ function hairline(b, lk, k, f) {
   }
 }
 
-function whiskers(b, lk, k, f) {
+function whiskers(b, lk, k, f, e) {
   const {c,fill,pen,wash} = b;
   const tip = (lk.longBeard ? 26 + f.locks*8 : f.jaw+1.5+f.locks*3);
   const beard = wash(-5,5,13,15,k.hairShadow,k.hair,k.hairLight,k.hair);
@@ -201,9 +213,10 @@ function whiskers(b, lk, k, f) {
     }
     c.restore();
   }
-  fill(k.hairShadow, [14.65,8.5],[10.4,5.1,8,8.8,5,10.3],
-    [5.9,11.7,4.7,12.1],[9.8,11.6,10.35,7.9,14.65,8.5]);
-  pen(k.hairLight,.57,[12,7.47],[9,7.25,8,10,6.4,10.1]);
+  const dy = e.corner * .8;
+  fill(k.hairShadow, [14.65,8.5],[10.4,5.1,8,8.8+dy,5,10.3+dy],
+    [5.9,11.7+dy,4.7,12.1+dy],[9.8,11.6+dy,10.35,7.9,14.65,8.5]);
+  pen(k.hairLight,.57,[12,7.47],[9,7.25,8,10+dy,6.4,10.1+dy]);
 }
 
 function ear(b, lk, k, f, jewel) {
@@ -408,15 +421,15 @@ function headdress(b, lk, k) {
 
 export function paintProfile(c, P, closed) {
   const {look:lk,k} = P, f = profileTraits(lk), role = P.person.role;
-  const slump = P.action === 'slump' || P.sad;
+  const e = EXPRESSIONS[P.expression] || (P.action === 'slump' || P.sad ? EXPRESSIONS.weary : P.merry ? EXPRESSIONS.warm : EXPRESSIONS.calm);
   c.save();
   c.lineCap = c.lineJoin = 'round';
   const b = brush(c,k);
   nape(b,lk,k,f);
   complexion(b,lk,k,f);
-  expression(b,lk,k,f,closed,slump,P.merry);
+  expression(b,lk,k,f,closed,e);
   hairline(b,lk,k,f);
-  if (lk.beard) whiskers(b,lk,k,f);
+  if (lk.beard) whiskers(b,lk,k,f,e);
   ear(b,lk,k,f,lk.female && role !== 'prisoner');
   if (['hood','veil','kerchief'].includes(lk.hat)) drape(b,lk,k,role);
   else headdress(b,lk,k);

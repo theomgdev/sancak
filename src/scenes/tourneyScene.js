@@ -610,9 +610,11 @@ export function openTourneyScene(container, info = {}) {
     clearance = (R - L) / 2 - 10;
     feetY = Math.max(H*.5, Math.min(H*.74, H - (W < 720 ? 268 : 196)));
     fs = Math.min(H * .345 / 180, clearance / 174, (feetY - H*.23)/196);
-    if (H < 590) {
-      feetY = H * .61;
-      fs = Math.min(fs, Math.max(.35, (feetY - top.getBoundingClientRect().bottom - 8) / 192));
+    if (H < 590 || (W < 560 && H < 720)) {
+      // Portrait stacks the plates and two rows of cards. Keep the soles above the deck
+      // and leave room beneath the plates for the herald's line in either orientation.
+      feetY = W < 560 ? H * .54 : H * .575;
+      fs = Math.min(fs, Math.max(.35, (feetY - top.getBoundingClientRect().bottom - 36) / 192));
     }
     build();
   }

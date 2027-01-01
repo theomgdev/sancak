@@ -44,7 +44,27 @@ html:lang(tr) :where(
   .cx-trait, .cx-attr small, .cx-chron__d, .cx-tg__col, .rl-tier, .rl-mem__n, .rl-tot td, .rl-rank, .rl-bd__tot,
   .rl-war__names, .rl-vellum__head, .rl-year__w, .rl-ent__d, .rl-ent.first, .cn-dec__q, .ar-std__cap b,
   .ar-row__main b, .sk-heir__epi, .sk-heir__card b, .ln-head > span:first-child, .ln-gen, .ln-card b, .tn-l.big
-) { font-variant-caps: small-caps; }
+) { font-variant-caps: small-caps; font-language-override: var(--sc-language, normal); }
+/* Firefox also folds i and ı together when synthesizing small capitals.
+   In this Cormorant SC subset only the AZE table maps i to i.loclTRK. */
+@supports (-moz-appearance: none) {
+  html:lang(tr) { font-synthesis-small-caps: none; --sc-language: "AZE "; }
+}
+/* WebKit can synthesize small capitals from the wrong Latin subset and
+   display a missing-glyph box for İ or ş. Keep the typeface's own capitals
+   and borrow only the dotted lowercase i from our existing text face. */
+@supports (-webkit-hyphens: auto) {
+  @font-face {
+    font-family: "Sancak Dotted I";
+    src: url(../fonts/eb-garamond-latin-500-normal.woff2) format('woff2');
+    unicode-range: U+0069;
+    font-display: swap;
+  }
+  html:lang(tr) {
+    font-synthesis-small-caps: none;
+    --display: "Sancak Dotted I", "Cormorant SC", "EB Garamond", Georgia, serif;
+  }
+}
 .hidden { display: none !important; }
 
 /* ---------- buttons ---------- */
@@ -112,23 +132,29 @@ html:lang(tr) :where(
 .sk-bd__r b { font-weight: 600; }
 
 /* ---------- toasts ---------- */
-.sk-toasts { position: fixed; right: 14px; bottom: 72px; top: auto; z-index: 60; display: flex; flex-direction: column-reverse; gap: 6px; width: min(340px, 100vw - 28px); pointer-events: none; }
-.sk-toast { pointer-events: auto; cursor: pointer; display: flex; gap: .6rem; align-items: flex-start; padding: .5rem .75rem; font-size: .92rem;
+.sk-toasts { position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 60; display: flex; flex-direction: column-reverse; gap: 6px; width: min(340px, 100vw - 28px); pointer-events: none; }
+.sk-toast { display: flex; gap: .6rem; align-items: center; padding: .42rem 0 .42rem .75rem; min-height: 44px; font-size: .92rem; line-height: 1.25;
   background: rgba(21,19,15,.94); box-shadow: inset 3px 0 0 var(--gold), 0 0 0 1px rgba(184,144,62,.22), 0 6px 18px rgba(0,0,0,.5);
-  animation: skt-in .25s cubic-bezier(.2,.8,.25,1) both; transition: opacity .7s, transform .7s; }
-button.sk-toast { border:0; color:var(--vellum); text-align:left; font-family:inherit; line-height:inherit; }
-button.sk-toast::after { content:'›'; color:var(--gold-hi); margin-left:auto; }
-.sk-toast.fade { opacity: 0; transform: translateX(20px); pointer-events:none; }
+  translate: var(--slide, 0); animation: skt-in .22s cubic-bezier(.2,.8,.25,1); transition: opacity .45s, transform .45s; }
+button.sk-toast, .sk-toast__dismiss { border:0; cursor:pointer; pointer-events:auto; touch-action:pan-y; }
+button.sk-toast { color:var(--vellum); text-align:left; padding-right:.75rem; }
+button.sk-toast::after { content:'›'; color:var(--gold-hi); margin-left:auto; font-size:1.4em; }
+.sk-toast__dismiss { background:none; color:var(--vellum-dim); flex:0 0 44px; margin:-.42rem 0 -.42rem auto; font-size:1.3rem; align-self:stretch; }
+.sk-toast__dismiss:hover, .sk-toast__dismiss:focus-visible { color:var(--gold-hi); background:rgba(184,144,62,.15); }
+.sk-toast.fade { opacity: 0; transform: translateX(14px); }
+.sk-toast.fade, .sk-toast.fade .sk-toast__dismiss { pointer-events:none; }
+.sk-toast:nth-child(n+5):not(:focus-within) { display:none; }
 .sk-toast.war { box-shadow: inset 3px 0 0 var(--oxblood-hi), 0 0 0 1px rgba(163,58,42,.35), 0 6px 18px rgba(0,0,0,.5); }
 .sk-toast.peace { box-shadow: inset 3px 0 0 var(--verdigris-hi), 0 0 0 1px rgba(95,154,134,.3), 0 6px 18px rgba(0,0,0,.5); }
 .sk-toast.family { box-shadow: inset 3px 0 0 #c28fb0, 0 0 0 1px rgba(194,143,176,.25), 0 6px 18px rgba(0,0,0,.5); }
 .sk-toast.good { box-shadow: inset 3px 0 0 var(--gold-hi), 0 0 0 1px rgba(224,189,106,.4), 0 6px 18px rgba(0,0,0,.5); }
-.sk-toast__mark { width: 7px; height: 7px; margin-top: .45em; background: var(--gold); transform: rotate(45deg); flex: 0 0 auto; }
+.sk-toast__mark { width: 7px; height: 7px; background: var(--gold); transform: rotate(45deg); flex: 0 0 auto; }
 @keyframes skt-in { from { opacity: 0; transform: translateX(24px); } }
 /* important news: a lit band across the middle of the screen, read at a glance, gone on its own */
 .sk-announce { position: fixed; left: 0; right: 0; top: 30%; z-index: 58; display: flex; justify-content: center; pointer-events: none; animation: ska-in .5s cubic-bezier(.2,.8,.25,1) both; }
 .sk-announce.out { animation: ska-out .45s ease-in both; }
-.sk-announce__band { pointer-events: auto; cursor: pointer; max-width: min(760px, 92vw); padding: .9rem 3.2rem 1rem; text-align: center;
+.sk-announce.linked:not(.out) .sk-announce__band { pointer-events:auto; cursor:pointer; }
+.sk-announce__band { max-width: min(760px, 92vw); padding: .9rem 3.2rem 1rem; text-align: center;
   background: radial-gradient(ellipse at center, rgba(21,19,15,.94) 40%, rgba(21,19,15,.0) 100%);
   --ac: var(--gold-hi); }
 .sk-announce.war .sk-announce__band { --ac: #d06a52; } .sk-announce.peace .sk-announce__band { --ac: var(--verdigris-hi); } .sk-announce.family .sk-announce__band { --ac: #d7a6c4; }
@@ -136,9 +162,35 @@ button.sk-toast::after { content:'›'; color:var(--gold-hi); margin-left:auto; 
 .sk-announce__head::before, .sk-announce__head::after { content: ''; width: 64px; height: 1px; background: linear-gradient(90deg, transparent, var(--ac)); }
 .sk-announce__head::after { transform: scaleX(-1); }
 .sk-announce__text { margin-top: .35rem; font-family: var(--display); font-size: clamp(1.15rem, 2.1vw, 1.7rem); line-height: 1.25; letter-spacing: .03em; color: var(--vellum); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
-@keyframes ska-in { from { opacity: 0; transform: translateY(10px) scale(.97); letter-spacing: .08em; } }
+@keyframes ska-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 @keyframes ska-out { to { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .sk-announce, .sk-announce.out { animation-duration: .01s; } }
+/* A decision always has the foreground, including the right side of its buttons. */
+body:has(> .sk-choice:not(.closing)) > :is(.sk-toasts, .sk-announce) { display:none; }
+@media (max-height: 840px) {
+  .sk-toast:nth-child(n+4):not(:focus-within) { display:none; }
+}
+@media (max-width: 760px), (max-height: 640px) {
+  .sk-toasts { width:min(310px, 92vw); right:calc(8px + env(safe-area-inset-right)); gap:4px; }
+  .sk-toast { font-size:.87rem; padding-left:.6rem; gap:.45rem; }
+  .sk-toast:nth-child(n+3):not(:focus-within) { display:none; }
+  .sk-announce__band { padding:.45rem 1rem; max-width:min(580px, 96vw); }
+  .sk-announce__text { margin-top:.18rem; font-size:1.04rem; overflow-wrap:anywhere; }
+}
+@media (max-height: 500px) {
+  .sk-toast:nth-child(n+2):not(:focus-within) { display:none; }
+  .sk-announce { top:26%; }
+}
+/* The phone dock has two rows from 580px up. Clear the player plaque above it, too. */
+@media (max-width: 540px) and (min-height: 481px) and (max-height: 579px) {
+  .sk-toasts { bottom:calc(136px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 540px) and (min-height: 580px) {
+  .sk-toasts { bottom:calc(184px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 541px) and (max-width: 760px) and (min-height: 580px) {
+  .sk-toasts { bottom:calc(116px + env(safe-area-inset-bottom)); }
+}
 
 /* ---------- choice dialog ---------- */
 .sk-choice .sk-panel__sheet { width: min(760px, 95vw); }

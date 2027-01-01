@@ -22,7 +22,7 @@ import { SKILL_INDEX, SKILL_IDS, xpForLevel, levelForXp, learningLimit, learning
 import { WANDERERS, fill } from '../data/flavor.js';
 import { makeGenes } from '../gfx/portrait.js';
 import { makeName } from '../data/cultures.js';
-import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName, DAYS_PER_YEAR } from './game.js';
+import { addTroops, removeTroops, troopCount, healthyCount, partyPower, clanName } from './game.js';
 import { recruitCost } from './sim.js';
 import { foodFactor } from './realism.js';
 import { difficultyOf } from './difficulty.js';
@@ -644,20 +644,25 @@ export function makePlayerFamily(g, h, clan, rng, picks = []) {
   const age = g.age(h);
   const lost = picks.includes('revenge'), exiled = picks.includes('exile'), foundling = picks.includes('foundling');
   const fa = g.makeHero(rng.fork('fa'), { culture: h.culture, female: false, age: age + rng.int(24, 34), clan: clan.id, isLord: false });
-  const mo = g.makeHero(rng.fork('mo'), { culture: h.culture, female: true, age: g.age(fa) - rng.int(2, 8), clan: clan.id, isLord: false });
+  // The eldest sibling may be three years older than the player.
+  const mo = g.makeHero(rng.fork('mo'), { culture: h.culture, female: true, age: Math.max(age + 22, g.age(fa) - rng.int(2, 8)), clan: clan.id, isLord: false });
   fa.spouse = mo.id; mo.spouse = fa.id;
   h.father = fa.id; h.mother = mo.id;
   const sibs = [];
   const nSib = rng.chance(0.35) ? 2 : 1;
   for (let i = 0; i < nSib; i++) {
-    const sa = i === 0 ? clamp(age - rng.int(4, 7), 13, 19) : clamp(age + rng.int(-2, 3), 16, 40);
+    // A foundling's surviving kin must predate the disappearance. For older
+    // starts, let younger siblings grow up too, rather than fixing them at 19.
+    const sa = foundling ? age + (i === 0 ? 1 : rng.int(2, 3))
+      : i === 0 ? Math.max(g.age(mo) - 41, clamp(age - rng.int(4, 7), 13, 19))
+      : clamp(age + rng.int(-2, 3), 16, 40);
     const sb = g.makeHero(rng.fork('sib' + i), { culture: h.culture, female: rng.chance(0.5), age: sa, clan: clan.id, father: fa.id, mother: mo.id, isLord: false });
     sibs.push(sb);
   }
   const kids = [h, ...sibs].sort((a, b) => a.birthDay - b.birthDay).map(x => x.id);
   fa.children = kids.slice(); mo.children = kids.slice();
   const bury = (x, daysAgo, cause) => { x.alive = false; x.deathDay = g.day - daysAgo; x.deathCause = cause; };
-  if (foundling) { const d = g.age(h) * DAYS_PER_YEAR + rng.int(0, 60); bury(fa, d, 'Akıbeti bilinmiyor'); bury(mo, d, 'Akıbeti bilinmiyor'); }
+  if (foundling) { const d = g.day - h.birthDay; bury(fa, d, 'Akıbeti bilinmiyor'); bury(mo, d, 'Akıbeti bilinmiyor'); }
   else if (lost) { const d = rng.int(40, 160); bury(fa, d, 'Eşkıya baskınında öldürüldü'); bury(mo, d, 'Eşkıya baskınında öldürüldü'); }
   else if (exiled) { if (rng.chance(0.5)) bury(fa, rng.int(200, 900), 'Hastalıktan öldü'); }
   else if (rng.chance(0.45)) bury(fa, rng.int(150, 1200), rng.pick(['Hastalıktan öldü', 'Bir seferden dönmedi', 'Kış ateşinden öldü']));

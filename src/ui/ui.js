@@ -146,7 +146,17 @@ export function panel(title, { wide = false, onClose = null, cls = '', sub = '',
     setTitle(t) { root.querySelector('h2').textContent = t; },
   };
   if (closeBtn) closeBtn.onclick = () => api.close();
-  root.addEventListener('pointerdown', e => { if (e.target === root && !locked) api.close(); });
+  // Keep the backdrop in place until the tap is consumed. Dismissing on
+  // pointerdown lets a mobile browser deliver click to the panel underneath.
+  if (!locked) {
+    let outside = false;
+    root.addEventListener('pointerdown', e => { outside = e.target === root && !e.button && e.isPrimary !== false; });
+    root.addEventListener('pointercancel', () => { outside = false; });
+    root.addEventListener('click', e => {
+      if (outside && e.target === root) api.close();
+      outside = false;
+    });
+  }
   if (topPanel()) topPanel().root.inert = true;
   document.body.append(root); stack.push(api);
   root.focus({ preventScroll:true });
@@ -218,38 +228,80 @@ export function tabs(defs, initial = 0, onChange = null) {
 
 // ----- toasts -------------------------------------------------------------------------------
 let toastHost = null;
+// A swipe belongs to the link or close handle. The rest of an ordinary notice is
+// transparent to map gestures and to controls in the settlement behind it.
+function swipeNotice(control, item, dismiss, pause, resume) {
+  let drag, moved;
+  control.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    moved = false;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    control.setPointerCapture(e.pointerId);
+    pause();
+  });
+  control.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 10 || Math.abs(e.clientY - drag.y) > 10) moved = true;
+    if (moved) item.style.setProperty('--slide', dx + 'px');
+  });
+  const end = e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    const swipe = e.type === 'pointerup' && Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(e.clientY - drag.y);
+    drag = null;
+    item.style.removeProperty('--slide');
+    if (swipe) { moved = true; dismiss(); }
+    else resume();
+  };
+  for (const type of ['pointercancel', 'pointerup', 'lostpointercapture']) control.addEventListener(type, end);
+  control.addEventListener('click', e => {
+    // Suppress the compatibility click from a drag without suppressing Enter/Space.
+    if (moved && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
 // Two levels: a plain toast slides in at the side; an important one ({ big: true }) is announced once in
 // the middle of the screen, large and readable, then settles into the side list like any other.
 export function toast(text, kind = 'info', onClick = null, opts = null) {
   if (!toastHost) { toastHost = el('div.sk-toasts', { 'aria-live':'polite', 'aria-relevant':'additions' }); document.body.append(toastHost); }
-  const pair = opts?.big ? {} : null;
-  let taken = false, hovering = false, timer, removeTimer;
-  const activate = () => {
+  const pair = opts?.big ? { linked: !!onClick } : null;
+  let taken = false, hovering = false, pressing = false, timer, removeTimer;
+  const dismiss = () => {
     if (taken) return;
     taken = true;
     if (pair) { pair.read = true; pair.dismiss?.(); }
     cancel();
     t.remove();
-    onClick?.();
+    return true;
   };
-  const t = el((onClick ? 'button' : 'div') + '.sk-toast.' + kind, { onclick: activate }, el('i.sk-toast__mark'), el('span', {}, text));
+  const activate = () => { if (dismiss()) onClick?.(); };
+  const close = onClick ? null : el('button.sk-toast__dismiss', { type: 'button',
+    'aria-label': locale() === 'tr-TR' ? 'Bildirimi kapat' : 'Dismiss notice' }, '×');
+  const t = el((onClick ? 'button' : 'div') + '.sk-toast.' + kind, { onclick: activate },
+    el('i.sk-toast__mark'), el('span', {}, text), close);
+  const control = close || t;
   const cancel = () => { clearTimeout(timer); clearTimeout(removeTimer); t.classList.remove('fade'); };
   const schedule = () => {
     cancel();
-    if (taken || document.activeElement === t || hovering) return;
+    if (taken || document.activeElement === control || hovering || pressing) return;
     timer = setTimeout(() => {
       t.classList.add('fade');
-      removeTimer = setTimeout(() => t.remove(), 800);
-    }, 6500);
+      removeTimer = setTimeout(() => t.remove(), 500);
+    }, onClick || pair ? 6500 : Math.min(6500, 3100 + String(text).length * 24));
   };
-  t.addEventListener('focus', cancel);
-  t.addEventListener('blur', schedule);
-  t.addEventListener('pointerenter', () => { hovering = true; cancel(); });
-  t.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+  control.addEventListener('focus', cancel);
+  control.addEventListener('blur', schedule);
+  control.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); dismiss(); }
+  });
+  t.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hovering = true; cancel(); } });
+  t.addEventListener('pointerleave', () => { if (hovering) { hovering = false; schedule(); } });
+  swipeNotice(control, t, dismiss, () => { pressing = true; cancel(); }, () => { pressing = false; schedule(); });
   toastHost.prepend(t);
   while (toastHost.children.length > 6) {
-    const last = toastHost.lastChild;
-    (last === document.activeElement ? last.previousElementSibling : last).remove();
+    const oldest = [...toastHost.children].reverse().find(n => !n.contains(document.activeElement));
+    oldest.remove();
   }
   schedule();
   if (pair) announce(text, kind, activate, pair);
@@ -268,7 +320,10 @@ function nextAnnounce() {
   annOn = true;
   const plain = String(a.text).replace(/<[^>]*>/g, '');
   const ms = Math.min(6000, 2600 + plain.length * 35);
-  const box = el('div.sk-announce.' + a.kind, { role: 'status', 'aria-live': 'polite', onclick: () => { if (!gone) { done(); a.onClick?.(); } } },
+  // The side list already speaks paired notices and owns keyboard activation.
+  const linked = a.pair ? a.pair.linked : !!a.onClick;
+  const box = el('div.sk-announce.' + a.kind, { class: linked ? 'linked' : null,
+    role: a.pair ? null : 'status', onclick: () => { if (!gone) { done(); a.onClick?.(); } } },
     el('div.sk-announce__band', {},
       el('div.sk-announce__head', {}, ANN_HEAD[a.kind] || ANN_HEAD.info),
       el('div.sk-announce__text', {}, a.text)));

@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import '../src/sim/game.js';
-import {DAYS_PER_YEAR,DAYS_PER_SEASON,PREGNANCY,MONTH} from '../src/sim/calendar.js';
+import {DAYS_PER_YEAR} from '../src/sim/calendar.js';
 import {GOODS,WORKSHOPS,VILLAGE_TYPES} from '../src/data/goods.js';
 import {TROOPS} from '../src/data/troops.js';
 import {ITEMS} from '../src/data/items.js';
@@ -14,7 +14,7 @@ import {CULTURES} from '../src/data/cultures.js';
 import {SAGAS} from '../src/data/sagas.js';
 import {FAITHS,HEAL_PER} from '../src/sim/faith.js';
 import {TACTICS} from '../src/sim/combat.js';
-import {STANCES,SPECIAL_COST,MAX_EXCHANGES} from '../src/sim/tourney.js';
+import {STANCES,SPECIAL_COST,STUDY_COST,MAX_EXCHANGES} from '../src/sim/tourney.js';
 import {DIFFICULTY} from '../src/sim/difficulty.js';
 import {SCHOOLS} from '../src/sim/dynasty.js';
 import {BUILDINGS} from '../src/sim/fief.js';
@@ -49,7 +49,7 @@ function add(slug,title,body,files=[]){
   const tail=files.length?'\n\n**Oyun kodu** · '+files.map(f=>source('src/'+f+'.js',f.split('/').pop())).join(' · '):'';
   pages.set(slug,{title,body:body.trim()+tail});
 }
-const rules={DAYS_PER_YEAR,DAYS_PER_SEASON,PREGNANCY,MONTH,HEAL_PER,SPECIAL_COST,MAX_EXCHANGES};
+const rules={DAYS_PER_YEAR,HEAL_PER,SPECIAL_COST,STUDY_COST,MAX_EXCHANGES};
 for(const name of ['attire','founding','sovereign','army','lender','camp','saray','enlist','council','hunt','yurt','bounty','sagas']){
   const mod=await import('../src/sim/'+name+'.js');
   for(const [k,v] of Object.entries(mod)) if(typeof v==='number') rules[name+'.'+k]=v;

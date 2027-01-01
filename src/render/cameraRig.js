@@ -43,6 +43,12 @@ export class CameraRig {
     this._on(c, 'pointerdown', (e) => this._down(e));
     this._on(c, 'pointermove', (e) => this._move(e));
     this._on(c, 'pointerup', (e) => this._up(e));
+    // Wait for the browser's click before opening a window under a finger.
+    this._on(c, 'click', () => {
+      const tap = this._tap;
+      this._tap = null;
+      if (tap && this.enabled && this.onClick) this.onClick(tap);
+    });
     this._on(c, 'pointercancel', (e) => this._cancel(e));
     this._on(c, 'pointerleave', (e) => { if (!this._drag && this.onHover) this.onHover(null); });
     this._on(c, 'wheel', (e) => this._wheel(e), { passive: false });
@@ -72,10 +78,11 @@ export class CameraRig {
   }
 
   _down(e) {
+    this._tap = null;
     if (!this.enabled) return;
     try { this.canvas.setPointerCapture && this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     this._ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this._ptr.size === 2) { // pinch
+    if (this._ptr.size >= 2) { // pinch
       const [a, b] = [...this._ptr.values()];
       this._drag = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: this.goalDist, moved: true };
       return;
@@ -106,8 +113,10 @@ export class CameraRig {
       const q = this.planeHit(e.clientX, e.clientY, d.grab.y, this._tmp);
       if (!q) return;
       let mx = d.grab.x - q.x, mz = d.grab.z - q.z;
-      const lim = this.dist * 3;
-      const l = Math.hypot(mx, mz); if (l > lim) { mx *= lim / l; mz *= lim / l; }
+      // The ground intersection approaches infinity near the horizon.
+      // Limit motion per screen pixel and re-anchor a clipped drag.
+      const lim = this.dist * Math.min(.28, 3 * Math.hypot(dx, dy) / Math.max(1,this.canvas.clientHeight));
+      const l = Math.hypot(mx, mz); if (l > lim) { mx *= lim / l; mz *= lim / l; d.grab.set(q.x+mx,q.y,q.z+mz); }
       this.target.x += mx; this.target.y += mz; this.goal.copy(this.target);
       this.apply();
     } else if (d.button === 2) {
@@ -119,17 +128,17 @@ export class CameraRig {
   }
   _up(e) {
     const d = this._drag;
-    this._ptr.delete(e.pointerId);
+    if (!this._ptr.delete(e.pointerId)) return;
     try { this.canvas.releasePointerCapture && this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     if (!d) return;
     if (d.pinch) { if (this._ptr.size === 0) this._drag = null; return; }
     this._drag = null;
-    if (!d.moved && this.enabled) {
-      if (d.button === 0 && this.onClick) this.onClick(e);
+    if (!d.moved && this.enabled && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= 5) {
+      if (d.button === 0) this._tap = e;
       else if (d.button === 2 && this.onRightClick) this.onRightClick(e);
     }
   }
-  _cancel(e) { this._ptr.delete(e.pointerId); this._drag = null; }
+  _cancel(e) { this._ptr.delete(e.pointerId); this._drag = this._tap = null; }
   _wheel(e) {
     if (!this.enabled) return;
     e.preventDefault();
@@ -143,7 +152,8 @@ export class CameraRig {
     if (!this.followFn) {
       const p = this.planeHit(e.clientX, e.clientY, this.targetY);
       if (p && nd < old) {
-        const k = (1 - nd / old) * 0.85;
+        const radius = Math.hypot(p.x-this.goal.x,p.z-this.goal.y);
+        const k = (1 - nd / old) * Math.min(.78, .62*nd / Math.max(1,radius));
         this.goal.x += (p.x - this.goal.x) * k; this.goal.y += (p.z - this.goal.y) * k;
       }
     }
@@ -151,9 +161,10 @@ export class CameraRig {
   }
   _key(e, down) {
     if (!this.enabled) { if (this.keys.size) this.keys.clear(); return; }
+    // Release keys even if focus or modifiers changed while panning.
     const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (down && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+    if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
     const k = (e.key || '').toLowerCase();
     const map = { w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', z: 'rotl', e: 'rotr' };
     const a = map[k]; if (!a) return;

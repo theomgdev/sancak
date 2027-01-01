@@ -100,17 +100,18 @@ test('without a player a failed regional market costs prosperity, then the court
 });
 test('drought follows the actual summer weather. Rain brings recovery',()=>{
   const {g,k,s,v}=setup();
-  g.weatherAt=()=>g.day===22?'rain':'clear';
-  through(g,31);
+  g.day=91; // eve of summer
+  g.weatherAt=()=>g.day===93?'rain':'clear';
+  through(g,102);
   assert.ok(!k.crisis);
-  through(g,32);
+  through(g,103);
   assert.equal(k.crisis.kind,'drought');
   s.foodStock=12;
-  through(g,35);
+  through(g,106);
   assert.equal(v.hearth,258);
   assert.equal(s.foodStock,8);
   g.weatherAt=()=>'rain';
-  through(g,38);
+  through(g,109);
   assert.ok(!k.crisis);
 });
 test('raids drive migration, moving families to town, without double charging or granting free supplies',()=>{

@@ -156,7 +156,7 @@ export default {
   // calendar, clock, map region line
   'İlkbahar': 'Spring', 'Yaz': 'Summer', 'Sonbahar': 'Autumn', 'Güz': 'Autumn', 'Kış': 'Winter',
   'gece': 'night', 'sabah': 'morning', 'gündüz': 'day', 'akşam': 'evening', '{n} gün': '{n} days',
-  '{name} yöresi': 'near {name}', 'Ovalar': 'Plains', 'Bozkır': 'Steppe', 'Çöl': 'Desert', 'Vaha': 'Oasis', 'Orman': 'Forest',
+  '{name} yöresi': 'near {name}', 'Ova': 'Plains', 'Ovalar': 'Plains', 'Bozkır': 'Steppe', 'Çöl': 'Desert', 'Vaha': 'Oasis', 'Orman': 'Forest',
   'Tayga': 'Taiga', 'Karlı topraklar': 'Snowfields', 'Bataklık': 'Marsh', 'Tepeler': 'Hills', 'Dağlar': 'Mountains',
   'Kıyı': 'Coast', 'Nehir kıyısı': 'Riverbank', 'Deniz': 'Sea',
   'Kaldığın yerden devam ediyorsun.': 'You pick up where you left off.',

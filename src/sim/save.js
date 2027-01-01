@@ -6,7 +6,8 @@ import { RNG } from '../core/rng.js';
 import { makeGenes } from '../gfx/portrait.js';
 
 const DB = 'sancak', STORE = 'saves', KEY = 'slot1', LS = 'sancak.save.slot1', META = 'sancak.save.meta';
-const FIELDS = ['seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
+import { migrateCalendar } from './calendar.js';
+const FIELDS = ['calendarOffset', 'calendarCutover', 'seed', 'hour', 'day', 'kingdoms', 'clans', 'heroes', 'settlements', 'parties', 'log', 'notices', 'nextId', 'player', 'quests', 'chiefs'];
 const BASE_ITEM_IDS = new Set(Object.keys(ITEMS));
 
 const r2 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
@@ -42,8 +43,9 @@ function unpackGenes(genes, culture, female) {
 
 function packSettlement(s) {
   const o = {};
-  for (const [k, v] of Object.entries(s)) {
+  for (const k of Object.keys(s)) {
     if (k.startsWith('_')) continue;
+    const v = s[k];
     if (k === 'x' || k === 'y') { o[k] = r2(v); continue; }
     if (k === 'garrison') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
     if (k === 'prisoners') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
@@ -77,8 +79,9 @@ function unpackSettlement(s) {
 function packHero(h, playerHeroId) {
   const o = {};
   const isPl = h.isPlayer || h.id === playerHeroId;
-  for (const [k, v] of Object.entries(h)) {
+  for (const k of Object.keys(h)) {
     if (k.startsWith('_')) continue;
+    const v = h[k];
     if (k === 'genes') { o[k] = packGenes(v, isPl); continue; }
     if ((k === 'spouse' || k === 'father' || k === 'mother' || k === 'party' || k === 'location' || k === 'prisonerOf') && v == null) continue;
     if ((k === 'lastMet' || k === 'pregnantUntil') && v === -1) continue;
@@ -101,8 +104,9 @@ function unpackHero(h) {
 function packParty(p) {
   // AI can re-plan. A player's order must survive closing the browser mid-march.
   const o = p.kind === 'player' && p.path?.length ? { march:p.path } : {};
-  for (const [k, v] of Object.entries(p)) {
+  for (const k of Object.keys(p)) {
     if (k.startsWith('_') || k === 'path') continue;
+    const v = p[k];
     if (k === 'x' || k === 'y' || k === 'tx' || k === 'ty' || k === 'heading') { o[k] = r2(v); continue; }
     if (k === 'troops' || k === 'prisoners') { const pk = packStacks(v); if (pk) o[k] = pk; continue; }
     if ((k === 'target' || k === 'army' || k === 'besieging' || k === 'inSettlement' || k === 'name' || k === 'banditType') && v == null) continue;
@@ -159,6 +163,13 @@ export function serialize(g) {
   o.activeRealms = [...g.activeRealms];
   o.rng = g.rng.s;
   o.simRng = g.simRng.s;
+  // Most campaigns are already clean after packing. Avoid a JS callback for
+  // every number, array element and property in a multi-realm autosave.
+  // Unusual nested fields (or cycles in private caches) need the full filter.
+  try {
+    const json = JSON.stringify(o);
+    if (!json.includes('"_') && !json.includes('"path":[')) return json;
+  } catch { /* the filter can discard a circular cache before it is visited */ }
   return JSON.stringify(o, (k, v) => {
     if (k === 'path' && Array.isArray(v)) return null;
     if (k.startsWith('_')) return undefined;
@@ -186,6 +197,14 @@ export function deserialize(json) {
     }
   }
   g.activeRealms = new Set(o.activeRealms || []);
+  if (!Number.isSafeInteger(o.calendarOffset)) migrateCalendar(g);
+  // Older campaigns needed a manual wait to make time pass during service.
+  // Its deadline must never stop the lord's march when that save is resumed.
+  if (g.player?.enlisted) {
+    Object.assign(g.player, { waiting: false, waitUntil: 0, campSince: 0, campPitched: false });
+    const p = g.parties[g.player.partyId];
+    if (p) Object.assign(p, { hidden: true, path: null, target: null });
+  }
   if (Number.isInteger(o.rng)) g.rng.s = o.rng >>> 0;
   if (Number.isInteger(o.simRng)) g.simRng.s = o.simRng >>> 0;
   for (const it of Object.values(g.player?.craftedItems || {})) ITEMS[it.id] = it; // smithed weapons

@@ -1,3 +1,4 @@
+import { DAYS_PER_YEAR } from '../sim/calendar.js';
 import { el } from './ui.js';
 import { LANG } from '../i18n/index.js';
 import { ambitions, backWish, canBackWish, WISHES } from '../sim/ambitions.js';
@@ -10,7 +11,7 @@ export function ambitionsPage(ctx,root,refresh){
   for(const {a,s,h} of ambitions(g)){
     const distance=Math.ceil(Math.hypot(pos.x-s.x,pos.y-s.y));
     if(distance>420&&!a.backed&&!p.known[s.id])continue;
-    const face=h.birthDay!=null?h:{...h,birthDay:g.day-84*h.age};
+    const face=h.birthDay!=null?h:{...h,birthDay:g.day-DAYS_PER_YEAR*h.age};
     const achieved=a.done!=null?(a.success?L('Muradına erdi','Fulfilled'):L('Yarım kaldı','Unfinished')):null;
     const ready=canBackWish(g,h);
     const reason=!freeParty(g)?L('Bölüğüne dön.','Rejoin your party.')

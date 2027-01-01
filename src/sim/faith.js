@@ -1,3 +1,4 @@
+import { SEASON_START, calendarDay } from './calendar.js';
 // Faith, the temple and the calendar. Each of the seven peoples keeps its own old belief, its own house of prayer
 // and its own feast days; the towns keep a market day each week. All of it is worked out from the seed, the day and
 // the culture: nothing new is stored but what the player did (prayed, gave, read, joined a feast), so old saves load.
@@ -6,7 +7,7 @@
 import { t as Tt } from '../i18n/index.js';
 import { RNG, hash, hashStr, clamp } from '../core/rng.js';
 import { makeName } from '../data/cultures.js';
-import { troopCount, DAYS_PER_SEASON, DAYS_PER_YEAR } from './game.js';
+import { troopCount, DAYS_PER_YEAR } from './game.js';
 import { addCheer } from './tavern.js';
 import { giveSkillXp, addTrait, addRenown, changeRelation } from './player.js';
 
@@ -96,9 +97,10 @@ const BOOK_KEEPING = { spot: 'Kitaplık', intro: 'Rahiplerin özenle sakladığ�
 export const loreKeeping = culture => LORE_KEEPING[culture] || BOOK_KEEPING;
 
 // ---- the calendar ---------------------------------------------------------------------------------
-const yearDay = (season, day) => SEASON_ORDER.indexOf(season) * DAYS_PER_SEASON + (day - 1);
+const yearDay = (season, day) => SEASON_START[SEASON_ORDER.indexOf(season)] + (day - 1);
 // the feast going on in this culture today, if any
 export function festivalToday(g, culture, day = g.day) {
+  day = calendarDay(g,day);
   const yd = ((day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
   for (const f of faithOf(culture).festivals) {
     const start = yearDay(f.season, f.day);
@@ -112,7 +114,7 @@ export const festivalAt = (g, s) => (s && (s.kind === 'town' || s.kind === 'vill
 export function upcomingFestivals(g, cultures, n = 6) {
   const out = [];
   for (const c of new Set(cultures)) for (const f of faithOf(c).festivals) {
-    const yd = g.day % DAYS_PER_YEAR, start = yearDay(f.season, f.day);
+    const yd = calendarDay(g) % DAYS_PER_YEAR, start = yearDay(f.season, f.day);
     const now = festivalToday(g, c);
     const inDays = now && now.id === f.id ? 0 : (start - yd + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     out.push({ festival: f, culture: c, inDays, seasonName: SEASON_NAME[f.season] });

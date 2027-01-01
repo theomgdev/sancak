@@ -1,3 +1,4 @@
+import { seasonOf } from '../src/sim/calendar.js';
 import './helpers/fake-dom.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,8 +45,8 @@ test('the route uses real local dates, seasonal gaps and distinct towns, no camp
   assert.equal(new Set(c.stops.map(s=>s.town)).size,4);
   c.stops.forEach((s,i)=>{
     assert.equal((s.start+g.settlements[s.town].tournamentDay)%21,0);
-    assert.equal(Math.floor(s.start/21),i);
-    assert.ok(s.end<=84);
+    assert.equal(seasonOf(s.start),i);
+    assert.ok(s.end<=DAYS_PER_YEAR);
     if (i) assert.ok(c.stops[i-1].end<s.start);
   });
   assert.equal(g.simRng.s,seed);

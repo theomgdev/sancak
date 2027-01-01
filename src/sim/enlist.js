@@ -31,6 +31,8 @@ export function enlistCheck(g, h) {
 }
 export function enlist(g, h) {
   const c = enlistCheck(g, h); if (!c.ok) return c;
+  // Military service advances the clock without pitching a second camp.
+  g.player.waiting=false; g.player.campSince=0; g.player.waitUntil=0; g.player.campPitched=false;
   g.player.enlisted = { lord: h.id, since: g.day, rank: 0, xp: 0, battles: 0, paid: 0 };
   const p = party(g); p.path = null; p.target = null; p.hidden = true;
   return { ok: true };
@@ -72,7 +74,8 @@ export function canTakeLeave(g) { const e = g.player.enlisted; return !!e && g.d
 export function discharge(g, how) {
   const e = g.player.enlisted; if (!e) return null;
   const h = g.heroes[e.lord]; const p = party(g);
-  g.player.enlisted = null; p.hidden = false;
+  g.player.enlisted = null; p.hidden = false; p.moving = false;
+  g.player.waiting=false; g.player.waitUntil=0; g.player.campSince=0;
   g.player.safeUntil = g.day * 24 + g.hour + 4;
   const out = { how, rank: RANKS[e.rank].name, days: g.day - e.since, paid: e.paid, battles: e.battles, lord: h?.name };
   if (how === 'leave' && h) { h.relation = clamp((h.relation || 0) + 5 + e.rank * 2, -100, 100); out.renown = 2 + e.rank * 2; }

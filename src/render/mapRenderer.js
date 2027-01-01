@@ -158,11 +158,11 @@ export class MapRenderer {
     if (this.labels) this.labels.resize();
   }
 
-  setTime(hours, season = 'summer', weather = 'clear') {
-    const key = `${(+hours || 0).toFixed(3)}|${season}|${weather}`;
+  setTime(hours, season = 'summer', weather = 'clear', light) {
+    const key = `${(+hours || 0).toFixed(3)}|${season}|${weather}|${light?.day}`;
     if (key === this._timeKey) return;
     this._timeKey = key;
-    this._envTarget = skyState(hours, season, weather);
+    this._envTarget = skyState(hours, season, weather, light);
     if (!this._env) this._env = JSON.parse(JSON.stringify(this._envTarget));
     if (this.weather && this._weatherKind !== weather) { this.weather.setWeather(weather, this.reducedMotion); this._weatherKind = weather; }
   }

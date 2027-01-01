@@ -27,10 +27,10 @@ export function seasonWeights(season) {
 }
 
 // Returns everything the renderer needs to light the scene (all colours linear RGB).
-export function skyState(hours = 12, season = 'summer', weather = 'clear') {
+export function skyState(hours = 12, season = 'summer', weather = 'clear', light) {
   hours = ((Number(hours) % 24) + 24) % 24;
   if (!Number.isFinite(hours)) hours = 12;
-  const [rise, set, maxEl] = SEASON_SUN[season] || SEASON_SUN.summer;
+  const [rise, set, maxEl] = light ? [light.rise,light.set,light.elevation] : SEASON_SUN[season] || SEASON_SUN.summer;
   // Sun: elevation follows a sine over the day; azimuth sweeps east -> south -> west.
   const dayLen = set - rise;
   const dayT = (hours - rise) / dayLen;                         // 0 at sunrise, 1 at sunset
@@ -41,7 +41,10 @@ export function skyState(hours = 12, season = 'summer', weather = 'clear') {
     let nt = (hours - set) / nightLen; if (nt < 0) nt += 24 / nightLen;
     sunEl = -Math.sin(clamp01(nt) * Math.PI) * 0.9;
   }
-  const az = lerp(-Math.PI * 0.55, Math.PI * 0.55, clamp01(dayT)) + (dayT > 1 ? (dayT - 1) * 1.2 : dayT < 0 ? dayT * 1.2 : 0);
+  // Complete the night arc continuously across midnight.
+  const nightT=((hours-set+24)%24)/(24-dayLen);
+  const az = dayT>=0 && dayT<=1 ? lerp(-Math.PI*.55,Math.PI*.55,dayT)
+    : lerp(Math.PI*.55,Math.PI*1.45,nightT);
   const ce = Math.cos(sunEl);
   // world: +X east, -Z north (three default); south is +Z.
   const sunDir = [Math.sin(az) * ce, Math.sin(sunEl), Math.cos(az) * ce * 0.8 + 0.2 * ce];
@@ -109,8 +112,8 @@ export function skyState(hours = 12, season = 'summer', weather = 'clear') {
     cloudLit: lin(cloudLit), cloudDark: lin(cloudDark),
     cloudCover, fogNearK, fogFarK, wet, snowFall, precip, windK,
     stars: night * (weather === 'clear' ? 1 : weather === 'cloudy' ? 0.4 : weather === 'fog' ? 0.15 : 0.05),
-    snowLine: { spring: 46, summer: 55, autumn: 50, winter: 30 }[season] ?? 54,
-    seasonWeights: seasonWeights(season),
+    snowLine: light?.snowLine ?? { spring: 46, summer: 55, autumn: 50, winter: 30 }[season] ?? 54,
+    seasonWeights: light?.weights.slice() ?? seasonWeights(season),
   };
 }
 

@@ -657,6 +657,13 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
   stage.addEventListener('click', e => {
     if (e.detail > 0) e.target.closest('button')?.blur();
   }, true);
+  // Some engines stop scrolling once the card title is visible, leaving
+  // its bonuses behind the footer on a landscape phone.
+  stage.addEventListener('focusin', e => {
+    if (e.target.matches('.skc-bgcard:focus-visible, .skc-ccard:focus-visible')) {
+      e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  });
   const backBtn = el('button.sk-btn.skc-back', { onclick: () => back() }, el('span.sk-key', {}, '⌫'), 'Geri');
   const nextBtn = el('button.sk-btn.primary.skc-next', { onclick: () => next() });
   const footInfo = el('div.skc-footinfo');
@@ -703,6 +710,12 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
 
   // =========================================================================================
   // STEP 1 — culture
+  function markChoice(group, chosen) {
+    for (const button of group.children) {
+      button.classList.toggle('on', button === chosen);
+      button.setAttribute('aria-pressed', String(button === chosen));
+    }
+  }
   function renderCulture() {
     const grid = el('div.skc-cultures');
     for (const cid of CULTURE_IDS) {
@@ -713,7 +726,14 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       const sh = shieldCanvas(makeBanner(new RNG(hash(seed, hashStr(cid), 3)), { culture: cid }), 46, 'skc-ccard__shield');
       const card = el('button.skc-ccard' + (cid === st.culture ? '.on' : ''), {
         style: { '--c0': C.colors[0], '--c1': C.colors[1], '--c2': C.colors[2], '--c3': C.colors[3] },
-        onclick: () => { if (st.culture === cid) return; st.culture = cid; rollFace(); rollBanner(); rollName(); rollClan(); bd.setCulture(cid); refresh(); },
+        'aria-pressed': String(cid === st.culture),
+        onclick: () => {
+          if (st.culture === cid) return;
+          st.culture = cid; rollFace(); rollBanner(); rollName(); rollClan(); bd.setCulture(cid);
+          markChoice(grid, card);
+          section.querySelector('.skc-cdetail').replaceWith(cultureDetail());
+          renderRail(); // the name and arms shown on the rail can change too
+        },
       },
         el('div.skc-ccard__band', {}, C.colors.map(c => el('i', { style: { background: c } }))),
         el('div.skc-ccard__art', {}, face, sh),
@@ -722,8 +742,12 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
         el('div.skc-ccard__tag', {}, L.tagline || ''));
       grid.append(card);
     }
+    const section = el('div.skc-pane-culture', {}, grid, cultureDetail());
+    return section;
+  }
+  function cultureDetail() {
     const C = CULTURES[st.culture], L = CULTURE_LORE[st.culture] || {}, O = BACKGROUNDS.origin[st.culture] || {};
-    const detail = el('div.skc-cdetail', { style: { '--c0': C.colors[0], '--c1': C.colors[1] } },
+    return el('div.skc-cdetail', { style: { '--c0': C.colors[0], '--c1': C.colors[1] } },
       el('div.skc-cdetail__main', {},
         el('h3', {}, CXk(C.people), el('small', {}, LANGk === 'en' ? ` — ${TXk(C.name)} · ${CXk(C.realmWord).toLowerCase()}` : ` — ${C.name} ${C.realmWord.toLocaleLowerCase('tr')}`)),
         el('p.skc-lore', {}, L.text || ''),
@@ -731,7 +755,6 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
           el('div', {}, el('div.skc-mini', {}, 'Güçlü yanları'), el('div.skc-chips', {}, (L.strengths || []).map(s => el('span.sk-chip', {}, s)))),
           el('div', {}, el('div.skc-mini', {}, 'Unvanlar'), el('div.skc-chips', {}, [C.rulerTitle, C.lordTitle, C.ladyTitle].map(s => el('span.sk-chip', {}, CXk(s))))))),
       el('div.skc-cdetail__origin.sk-card', {}, el('div.skc-mini', {}, 'Doğduğun yer'), el('b', {}, O.title || ''), el('p', {}, O.text || ''), bonusChips(O)));
-    return el('div.skc-pane-culture', {}, grid, detail);
   }
 
   // =========================================================================================
@@ -739,31 +762,44 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
   function renderBackground() {
     const stages = backgroundStages(st.culture);
     const cur = stages[st.stage] || stages[0];
-    const chosenList = chosenBackground(st.culture, st.picks);
     const thread = el('div.skc-thread', {}, stages.map((s, i) => {
       const picked = s.id === 'origin' ? s.options[0] : s.options.find(o => o.id === st.picks[s.id]);
       const reachable = i === 0 || stages.slice(1, i).every(x => st.picks[x.id]);
       return el('button.skc-thread__node' + (i === st.stage ? '.on' : '') + (picked ? '.done' : ''), {
-        disabled: reachable ? null : true, onclick: () => { st.stage = i; refresh(); },
+        'aria-current': i === st.stage ? 'step' : null,
+        disabled: reachable ? null : true, onclick: () => { if (st.stage !== i) { st.stage = i; refresh(); } },
       }, el('span.skc-thread__num', {}, ROMAN[i]), el('span.skc-thread__lab', {}, s.label), el('span.skc-thread__pick', {}, picked ? picked.title : '—'));
     }));
     const opts = el('div.skc-bgopts' + (cur.options.length === 1 ? '.single' : ''), {}, cur.options.map((o, i) => {
       const on = cur.id === 'origin' || st.picks[cur.id] === o.id;
       return el('button.skc-bgcard' + (on ? '.on' : ''), {
-        style: { animationDelay: (i * 45) + 'ms' },
-        onclick: () => {
+        'aria-pressed': String(on),
+        'aria-keyshortcuts': cur.options.length > 1 && i < 10 ? String((i + 1) % 10) : null,
+        onclick: e => {
           if (cur.id === 'origin') { next(); return; }
+          clearTimeout(advanceTimer);
           st.picks[cur.id] = o.id;
-          // later stages stay; simply move on after a short beat
-          refresh();
+          // Keep the actual cards, focus and scroll during the confirmation beat.
+          // Rebuilding here used to restart their entry animation before next().
+          markChoice(opts, e.currentTarget);
+          const node = thread.children[st.stage];
+          node.classList.add('done');
+          node.querySelector('.skc-thread__pick').textContent = TXk(o.title);
+          if (node.nextElementSibling) node.nextElementSibling.disabled = false;
+          section.querySelector('.skc-tally').replaceWith(backgroundTally());
+          renderRail(); updateFoot();
           if (st.stage < stages.length - 1) advanceTimer = setTimeout(next, 320);
         },
       },
         el('div.skc-bgcard__num', {}, cur.options.length > 1 ? String(i + 1) : '❧'),
         el('h4', {}, o.title), el('p', {}, o.text), bonusChips(o));
     }));
-    const tot = backgroundTotals(chosenList);
-    const side = el('aside.skc-tally', {},
+    const section = el('div.skc-pane-bg', {}, el('div.skc-bgmain', {}, thread, el('h3.skc-stagetitle', { tabindex: -1 }, cur.title), opts), backgroundTally());
+    return section;
+  }
+  function backgroundTally() {
+    const tot = backgroundTotals(chosenBackground(st.culture, st.picks));
+    return el('aside.skc-tally', {},
       el('div.skc-mini', {}, 'Nitelikler'),
       ATTRIBUTES.map(a => el('div.skc-tally__attr', { tip: a.desc }, el('span', {}, a.name), el('span.skc-pips', {}, pips(tot.attrs[a.id], 10)), el('b', {}, tot.attrs[a.id]))),
       el('div.skc-mini', { style: { marginTop: '.8rem' } }, 'Öne çıkan beceriler'),
@@ -772,7 +808,6 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       el('div.skc-tally__gold', {}, el('span', {}, 'Kese'), el('b', {}, Tt('{p1} altın', { p1: fmt(tot.gold) }))),
       el('div.skc-tally__gold', {}, el('span', {}, 'Yanındakiler'), el('b', {}, Tt('{p1} kişi', { p1: tot.troops }))),
       tot.renown ? el('div.skc-tally__gold', {}, el('span', {}, 'Şöhret'), el('b', {}, String(tot.renown))) : null);
-    return el('div.skc-pane-bg', {}, el('div.skc-bgmain', {}, thread, el('h3.skc-stagetitle', {}, cur.title), opts), side);
   }
   function pips(n, max) { return Array.from({ length: max }, (_, i) => el('i' + (i < n ? '.on' : ''))); }
 
@@ -795,7 +830,8 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
   function renderFace() {
     faceCv = el('canvas.skc-face__cv', { width: 440, height: 440 });
     drawPortraitInto(faceCv, 440);
-    agesStrip = el('div.skc-ages');
+    // Reuse the previous previews during the short delay for a fresh portrait.
+    if (!agesStrip || !pane?.contains(agesStrip)) agesStrip = el('div.skc-ages');
     clearTimeout(agesTimer); agesTimer = setTimeout(renderAges, 60);
     const ageVal = el('b', {}, String(st.age));
     const ageSl = el('input.skc-range', { type: 'range', min: 18, max: 40, step: 1, value: st.age });
@@ -979,6 +1015,7 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
     if (sub) sub.textContent = text;
   }
   function renderRail() {
+    const left = rail.scrollLeft;
     clear(rail);
     STEPS.forEach((s, i) => {
       const reachable = i <= st.step || STEPS.slice(0, i).every((_, j) => stepValid(j));
@@ -986,6 +1023,7 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       rail.append(el('li' + (i === st.step ? '.on' : '') + (i < st.step ? '.done' : ''), {},
         el('button', { disabled: reachable ? null : true, onclick: () => go(i) }, el('span.skc-steps__num', {}, el('span', {}, ROMAN[i])), el('span.skc-steps__lab', {}, s.label), el('span.skc-steps__sub', { text: i === 4 ? sub : TXk(sub) }))));
     });
+    rail.scrollLeft = left;
   }
   function updateFoot() {
     const last = st.step === STEPS.length - 1;
@@ -1027,6 +1065,8 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       const controls = [...fresh.querySelectorAll('button')];
       const target = active.dataset.edit ? controls.find(b => b.dataset.edit === active.dataset.edit) : controls[buttonIndex];
       target?.focus({ preventScroll:true });
+    } else if (st.step === 1 && active?.matches('.skc-bgcard, .skc-thread__node')) {
+      fresh.querySelector('.skc-stagetitle').focus({ preventScroll:true });
     } else if (st.step === 4 && !st.nameTouched) {
       const field = fresh.querySelector('.skc-input');
       field.focus(); field.select();
@@ -1087,9 +1127,9 @@ export function openCreator({ seed = 1, onDone = null, onCancel = null, auto = f
       next();
     }
     else if (e.key === 'Backspace' && !isText) { e.preventDefault(); back(); }
-    else if (!isText && st.step === 1 && /^[1-9]$/.test(e.key)) {
-      const stg = backgroundStages(st.culture)[st.stage]; const o = stg?.options[+e.key - 1];
-      if (o && stg.id !== 'origin') { e.preventDefault(); pane.querySelectorAll('.skc-bgcard')[+e.key - 1]?.click(); }
+    else if (!isText && st.step === 1 && /^\d$/.test(e.key)) {
+      const card = pane.querySelector('.skc-bgcard[aria-keyshortcuts="' + e.key + '"]');
+      if (card) { e.preventDefault(); card.click(); }
     }
   }
   function cleanup() { clearTimeout(agesTimer); clearTimeout(advanceTimer); removeEventListener('keydown', onKey); bd.destroy(); hideTip(); }

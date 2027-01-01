@@ -128,6 +128,11 @@ export const TACTICS = {
     mods: { melee: { '*': 1.3, cav: 1.5, hcav: 1.5 }, ranged: { '*': 0.7 }, taken: { '*': 1.1 } }, tempo: 1.15, req: { minMen: 10 } }),
 };
 export const FIELD_TACTICS = ['charge', 'hold', 'flank', 'volley', 'cavalry', 'feint'];
+// One phase of momentum. Regroup after a rush, shoot from cover, sweep
+// around the pinned line, ride through the gap, lure out a pursuit and turn.
+const FOLLOW_UP = { charge: 'hold', hold: 'volley', volley: 'flank', flank: 'cavalry', cavalry: 'feint', feint: 'charge' };
+export const PREPARED_ATTACK = 0.08;
+const COUNTER = 0.12;
 export const SIEGE_ATTACK_TACTICS = ['assault', 'gate', 'bombard', 'volley'];
 export const SIEGE_DEFEND_TACTICS = ['man_walls', 'sally', 'volley'];
 const TACTIC_IDS = Object.keys(TACTICS);
@@ -169,7 +174,7 @@ export function tacticMatchups(tacticId, sideKey = 'attacker', siege = false) {
   const beats = [], losesTo = [];
   for (const o of pool) {
     const e = tacticEdge(tacticId, o, sideKey, siege);
-    if (e >= 0.12) beats.push(o); else if (e <= -0.12) losesTo.push(o);
+    if (e >= COUNTER) beats.push(o); else if (e <= -COUNTER) losesTo.push(o);
   }
   return { beats, losesTo };
 }
@@ -317,7 +322,12 @@ function checkReq(battle, sideKey, id) {
   const c = composition(S);
   if (c.total + fitHeroes(S) <= 0) return Tt('Savaşacak asker kalmadı');
   if (!r) return null;
-  if (r.minMen && c.total < r.minMen) return Tt('En az {p1} savaşçı gerekir', { p1: r.minMen });
+  // Two small bands need an answer to Shield Wall before either can field
+  // archers. Eight can split into two wings against at most sixteen foes.
+  if (r.minMen) {
+    const need = id === 'flank' ? clamp(Math.ceil(fitTotal(battle.sides[other(sideKey)]) / 2), 8, r.minMen) : r.minMen;
+    if (c.total < need) return Tt('En az {p1} savaşçı gerekir', { p1: need });
+  }
   if (r.ranged && c.rangedAll < Math.max(5, c.total * r.ranged)) return Tt('Yeterli okçu yok');
   if (r.mounted && c.mounted < Math.max(5, c.total * r.mounted)) return Tt('Yeterli atlı yok');
   if (r.feint && !(c.mounted + c.ranged * 0.5 >= Math.max(5, c.total * 0.15) || S.leader.tactics >= 75)) return Tt('Atlı birlik ya da usta bir kumandan gerekir');
@@ -328,14 +338,25 @@ function checkReq(battle, sideKey, id) {
   if (r.ram && sg.gateBroken) return Tt('Kapı zaten kırıldı');
   return null;
 }
-/** List tactics for a side with availability: [{id,name,desc,icon,available,reason,beats,losesTo}]. */
+// Derive readiness from the last resolved order, never a highlighted card.
+// Recheck numbers after casualties. Small companies can still counterattack.
+export function preparedTactic(battle, sideKey, from = battle.sides[sideKey].lastTactic) {
+  if (battle.siege || battle.over || !FIELD_TACTICS.includes(from)) return null;
+  const next = FOLLOW_UP[from];
+  if (!checkReq(battle, sideKey, next)) return next;
+  return !checkReq(battle, sideKey, 'charge') ? 'charge' : null;
+}
+/** List legal and unavailable cards with their current and next-phase opportunities. */
 export function availableTactics(battle, sideKey) {
   const siege = !!battle.siege;
+  const ready = preparedTactic(battle, sideKey);
   return tacticPool(battle, sideKey).map(id => {
     const reason = checkReq(battle, sideKey, id);
     const m = tacticMatchups(id, sideKey, siege);
     const t = TACTICS[id];
-    return { id, name: t.name, desc: t.desc, icon: t.icon, available: !reason, reason, beats: m.beats, losesTo: m.losesTo };
+    const prepares = reason || battle.phase + 1 >= battle.maxPhases ? null : preparedTactic(battle, sideKey, id);
+    return { id, name: t.name, desc: t.desc, icon: t.icon, available: !reason, reason, beats: m.beats, losesTo: m.losesTo,
+      prepared: id === ready, prepares };
   });
 }
 function fallbackTactic(battle, sideKey) {
@@ -381,22 +402,42 @@ function prefScore(battle, sideKey, id) {
   }
   return 0;
 }
-export function aiChooseTactic(battle, sideKey) {
+// A scout report is available only to the player's adviser. Autonomous
+// commanders see past orders and formation opportunities on both sides.
+export function aiChooseTactic(battle, sideKey, report = null) {
   sideKey = sideKey === 'defender' ? 'defender' : 'attacker';
   const siege = !!battle.siege;
   const mine = tacticPool(battle, sideKey).filter(id => !checkReq(battle, sideKey, id));
   if (!mine.length) return fallbackTactic(battle, sideKey);
   const foeKey = other(sideKey);
   const theirs = tacticPool(battle, foeKey).filter(id => !checkReq(battle, foeKey, id));
-  // Predict the foe as a soft-max over its own preferences.
-  let tot = 0;
-  const pred = theirs.map(id => { const w = Math.exp(prefScore(battle, foeKey, id) * 4); tot += w; return [id, w]; });
+  const ready = preparedTactic(battle, sideKey), foeReady = preparedTactic(battle, foeKey);
   const skill = battle.sides[sideKey].leader.tactics / 300;
+  const seen = battle.sides[foeKey].lastTactic;
+  const repeated = seen && battle.history.at(-2)?.tactics[foeKey] === seen;
+  const scouted = !siege && battle.sides[sideKey].isPlayer && theirs.includes(report);
+  // The opponent may exploit readiness or repeat a favourite play. Neither
+  // overrides the conditions on the field, and both can be used as bait.
+  let tot = 0;
+  const pred = theirs.map(id => {
+    let score = prefScore(battle, foeKey, id);
+    if (id === foeReady) score += 0.12 + 0.08 * skill;
+    if (!siege && repeated && id === seen) score += 0.3 + 0.2 * skill;
+    const w = scouted ? Number(id === report) : Math.exp(score * 4);
+    tot += w;
+    return [id, w];
+  });
   const r = new RNG(hash(battle.seed, battle.phase + 1, sideKey === 'attacker' ? 11 : 23, 0xA1));
   let best = mine[0], bestV = -Infinity;
   for (const id of mine) {
     let v = prefScore(battle, sideKey, id);
-    for (const [o, w] of pred) v += (w / (tot || 1)) * tacticEdge(id, o, sideKey, siege) * (0.8 + skill * 1.2);
+    for (const [o, w] of pred) {
+      const edge = tacticEdge(id, o, sideKey, siege);
+      let utility = edge * (0.8 + skill * 1.2);
+      if (id === ready && edge > -COUNTER) utility += PREPARED_ATTACK * 1.75;
+      if (o === foeReady && edge >= COUNTER) utility += PREPARED_ATTACK;
+      v += (w / (tot || 1)) * utility;
+    }
     v += (r.next() - 0.5) * (0.35 - 0.25 * skill);
     if (battle.sides[sideKey].lastTactic === id) v -= 0.04; // a little variety
     if (v > bestV) { bestV = v; best = id; }
@@ -448,6 +489,15 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   adv += (sk.attacker - sk.defender) * 0.12;
   adv = clamp(adv, -0.6, 0.6);
   const outMul = { attacker: 1 + Math.max(0, adv) - Math.max(0, -adv) * 0.35, defender: 1 + Math.max(0, -adv) - Math.max(0, adv) * 0.35 };
+  // A strong counter on the card breaks preparation before terrain and
+  // command modifiers. Opposing prepared orders can both succeed.
+  const preparations = {};
+  for (const k of SIDES) {
+    if (preparedTactic(battle, k) !== tac[k]) continue;
+    const broken = tacticEdge(tac[k], tac[other(k)]) <= -COUNTER;
+    preparations[k] = broken ? 'broken' : 'used';
+    if (!broken) outMul[k] *= 1 + PREPARED_ATTACK;
+  }
   const luck = {};
   for (const k of SIDES) luck[k] = clamp(rng.gauss(1, 0.1 - 0.05 * sk[k]), 0.75, 1.25);
   const intensity = ((TACTICS[tac.attacker].tempo + TACTICS[tac.defender].tempo) / 2) * terr.tempo * wx.tempo;
@@ -862,6 +912,17 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
   // ---- chronicle
   const Sa = A.name, Sd = D.name;
   log.push(Tt('{p1} safhada {p2} {p3}; {p4} ise {p5}.', { p1: TXc(ORD[ph - 1] || ph + '.'), p2: Sa, p3: TXc(VERB[tac.attacker]), p4: Sd, p5: TXc(VERB[tac.defender]) }));
+  for (const k of SIDES) if (preparations[k]) {
+    const name = battle.sides[k].name, order = TXc(TACTICS[tac[k]].name);
+    const answer = TXc(TACTICS[tac[other(k)]].name);
+    const bonus = Math.round(PREPARED_ATTACK * 100);
+    if (Tloc() === 'en-GB') log.push(preparations[k] === 'broken'
+      ? `${name} — ${answer} disrupted the prepared order (${order}).`
+      : `${name} — ${order} struck from a prepared position (+${bonus}% attack).`);
+    else log.push(preparations[k] === 'broken'
+      ? `${name} — ${answer}, hazırlanan hamleyi (${order}) bozdu.`
+      : `${name} — ${order} hazırlığı sonuç verdi (saldırı +%${bonus}).`);
+  }
   if (Math.abs(adv) >= 0.12) {
     const wk = adv > 0 ? 'attacker' : 'defender';
     const key = adv > 0 ? `${tac.attacker}>${tac.defender}` : `${tac.defender}>${tac.attacker}`;
@@ -930,8 +991,8 @@ export function runPhase(battle, attackerTactic, defenderTactic) {
 
   events.sort((a, b) => a.t - b.t);
   for (const l of log) battle.log.push(l);
-  battle.history.push({ phase: ph, tactics: { ...tac }, edge: Math.round(adv * 100) / 100, casualties: cas, moraleDelta });
-  return { phase: ph, tactics: tac, edge: Math.round(adv * 100) / 100, events, casualties: cas, moraleDelta, log, over: battle.over, winner: battle.winner };
+  battle.history.push({ phase: ph, tactics: { ...tac }, edge: Math.round(adv * 100) / 100, casualties: cas, moraleDelta, preparations });
+  return { phase: ph, tactics: tac, edge: Math.round(adv * 100) / 100, events, casualties: cas, moraleDelta, preparations, log, over: battle.over, winner: battle.winner };
 }
 
 const VERB = {

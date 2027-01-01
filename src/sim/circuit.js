@@ -3,15 +3,15 @@
 import { RNG, hash, clamp } from '../core/rng.js';
 import { locale } from '../i18n/index.js';
 import { makeName, CULTURES } from '../data/cultures.js';
-import { DAYS_PER_YEAR, DAYS_PER_SEASON } from './game.js';
-import { createTourney, advance, meOf, playerPair, playerIn, tourneyPeriod } from './tourney.js';
+import { DAYS_PER_YEAR, SEASON_START, calendarDay } from './calendar.js';
+import { createTourney, advance, meOf, playerPair, playerIn, PERIOD_DAYS, tourneyPeriod } from './tourney.js';
 import { recordDeed } from './annals.js';
 
 const L = (tr,en) => locale().startsWith('en') ? en : tr;
 export const FINAL_GOLD = 450;
 export const FINAL_RENOWN = 10;
 export const fanBonus = c => Math.min(8,Math.floor(c.fans/15));
-const yearOf = g => Math.floor(g.day / DAYS_PER_YEAR);
+const yearOf = g => Math.floor(calendarDay(g) / DAYS_PER_YEAR);
 const score = wins => [1,3,6,10,15][wins];
 
 function competitors(g) {
@@ -30,25 +30,18 @@ function competitors(g) {
 function itinerary(g,year) {
   const pp = g.parties[g.player.partyId];
   const dist = s => Math.hypot(s.x-pp.x,s.y-pp.y);
-  const offset = s => (DAYS_PER_SEASON-(s.tournamentDay || 0)) % DAYS_PER_SEASON;
   const towns = Object.values(g.settlements).filter(s=>s.kind==='town')
     .sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   if (!towns.length) return [];
   // Prefer four different nearby towns, with enough time to reach each one.
   const rng = new RNG(hash(g.seed,year,8250));
-  const pool = rng.shuffle(towns).sort((a,b)=>Number(offset(a)>17)-Number(offset(b)>17));
-  const route = Array.from({length:4},(_,i)=>pool[i%pool.length]).sort((a,b)=>offset(a)-offset(b));
-  // An opening near the year's end needs the longest winter window available.
-  if (offset(route[3])>17) {
-    const winter = route.findLastIndex(s=>offset(s)<=17);
-    // Moving an early opening behind a very late autumn leg can put
-    // the championship before the qualifying bracket has closed.
-    if (winter>=0 && DAYS_PER_SEASON + offset(route[winter]) - offset(route[3]) > 4)
-      route.push(route.splice(winter,1)[0]);
-  }
-  return route.map((s,i)=>{
-    const start = year*DAYS_PER_YEAR+i*DAYS_PER_SEASON+offset(s);
-    return {town:s.id,start,end:Math.min(start+4,(year+1)*DAYS_PER_YEAR),final:i===3};
+  const pool = rng.shuffle(towns);
+  return Array.from({length:4},(_,i)=>{
+    const s=pool[i%pool.length];
+    const first=year*DAYS_PER_YEAR+SEASON_START[i]-(g.calendarOffset || 0);
+    const phase=(s.tournamentDay || 0);
+    const start=Math.ceil((first+phase)/PERIOD_DAYS)*PERIOD_DAYS-phase;
+    return {town:s.id,start,end:start+4,final:i===3};
   });
 }
 
@@ -204,6 +197,6 @@ export function register(g,T) {
   const entries = g.player.arenaEntries ||= {};
   for (const [key,end] of Object.entries(entries)) if (end<=g.day) delete entries[key];
   const key = g.player.lastTournament = T.s.id+':'+T.period;
-  entries[key] = (T.period+1)*DAYS_PER_SEASON - (T.s.tournamentDay || 0);
+  entries[key] = (T.period+1)*PERIOD_DAYS - (T.s.tournamentDay || 0);
   return true;
 }

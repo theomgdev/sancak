@@ -29,19 +29,19 @@ function recruit(g) {
 }
 test('fractional campaign clock visits each boundary once, even at year end',()=>{
   const ctx=setup(), {g}=ctx;
-  g.day=DAYS_PER_YEAR-1;g.hour=23.75;
+  g.day=305;g.hour=23.75;
   const year=g.year, age=g.age(playerHero(g)), hours=[];
   g.on('hour',()=>hours.push([g.day,g.hour]));
   const r=spendTime(ctx,HOURS.bath);
-  assert.deepEqual(hours,[[84,0],[84,1]]);
+  assert.deepEqual(hours,[[306,0],[306,1]]);
   assert.equal(g.year,year+1);
-  assert.ok(Math.abs(g.age(playerHero(g))-age-1/84)<1e-9);
+  assert.ok(Math.abs(g.age(playerHero(g))-age-1/DAYS_PER_YEAR)<1e-9);
   assert.equal(r.hours,2);
   assert.equal(clock(now(g)),'01:45');
   assert.equal(duration(.25),'15 dk');
   assert.throws(()=>ctx.sim.advance(Infinity));
   assert.throws(()=>spendTime(ctx,-1));
-  assert.equal(g.age({alive:false,birthDay:-84,deathDay:0}),1);
+  assert.equal(g.age({alive:false,birthDay:-DAYS_PER_YEAR,deathDay:0}),1);
 });
 test('a day in town runs the same world, prices, wages, food and injuries as the map',()=>{
   const a=setup(),b=setup();

@@ -158,7 +158,14 @@ export class World {
     }
     return h;
   }
-  isRiver(x, y) { const h = this.rawHeight(x, y); return h > 0 && h < 48 && this.riverValue(x, y) < 0.0105; }
+  isRiver(x, y) {
+    const h = this.rawHeight(x,y);
+    if (h <= 0 || h >= 48) return false;
+    const r = this.riverValue(x,y);
+    // On low ground the channel cut in naturalHeight can submerge the
+    // shoulders too. They belong to the river, not impassable strips of sea.
+    return r < .0105 || (r < .022 && this.naturalHeight(x,y) < SEA_LEVEL);
+  }
   climate(x, y) {
     const temp = this.nClim.fbm(x / 6000, y / 6000, 3) * 1.1 + this.nClim.n(x / 900, y / 900) * 0.12;
     const moist = this.nMoist.fbm(x / 3200, y / 3200, 4) + this.nMoist.n(x / 500, y / 500) * 0.1;
@@ -194,7 +201,10 @@ export class World {
     for (const [dx, dy] of BRIDGE_PROBE) {
       if (dx * dx + dy * dy > R * R) break;
       const x = st.x + dx, y = st.y + dy;
-      if (this.height(x, y) < 0 && this.isRiver(x, y)) { P = [x, y]; break; }
+      // Keep saved bridge sites anchored to the original channel core,
+      // ignoring flooded shoulders. Most of ~2,000 probes need no terrain.
+      if (this.riverValue(x,y) >= .0105) continue;
+      if (this.naturalHeight(x,y) < 0 && this.isRiver(x,y)) { P = [x,y]; break; }
     }
     let out = null;
     if (P) {
@@ -290,7 +300,9 @@ export class World {
     if (h < SEA_LEVEL) return this.isRiver(x, y) ? CROSSING_SPEED[this.crossing(x, y)] : 0;
     return BIOMES[this.biome(x, y, h)].speed;
   }
-  passable(x, y) { const h = this.height(x, y); return h >= SEA_LEVEL || this.isRiver(x, y); }
+  // Only the river cut can submerge land. Both the banks and the channel
+  // allow travel, so the uncarved coastline alone determines passability.
+  passable(x, y) { return this.rawHeight(x, y) >= SEA_LEVEL; }
   treeDensity(x, y, b = this.biome(x, y)) {
     const base = { forest: 0.75, taiga: 0.7, marsh: 0.25, plains: 0.07, hills: 0.18, oasis: 0.25, steppe: 0.015, snow: 0.05, mountain: 0.05 }[b] || 0;
     if (!base) return 0;

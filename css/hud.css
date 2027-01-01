@@ -159,7 +159,7 @@ html .sk-set.sk-volume { grid-template-columns: minmax(4.4em, 26%) minmax(0, 1fr
 .sk-stat span { color: #cfb989; letter-spacing: .08em; }
 .sk-ico { filter: drop-shadow(0 1px 1px #0a0908); }
 .sk-die { fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; width: 20px; height: 20px; color: #d4ac62; }
-.sk-speed { line-height: 1; height: 32px; }
+.sk-speed { line-height: 1; height: 32px; font-variant-numeric: tabular-nums; letter-spacing: normal; padding-inline: 5px; }
 .sk-hud__menu { padding: 5px 11px; gap: 0; max-width: calc(100vw - 20px); }
 .sk-menu { flex-direction: column; gap: 3px; position: relative; padding: 4px 9px; font-size: .87rem; min-width: clamp(70px,7.5vw,111px); line-height: 1.2; }
 .sk-menu + .sk-menu { border-left: 1px solid #cfa95430; }

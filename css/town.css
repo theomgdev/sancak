@@ -53,13 +53,22 @@
 .sk-tipline { color: #8fc2a4; }
 
 /* quests */
-.sk-qlist { display: grid; gap: 10px; max-height: 64vh; overflow-y: auto; padding-right: 4px; }
-.sk-qcard { padding: .8rem 1rem; }
+.sk-qlist { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding-right: 4px; }
+.sk-qcard { padding: .8rem 1rem; overflow-wrap: anywhere; }
 .sk-qcard.done { opacity: .75; } .sk-qcard.failed { opacity: .55; }
 .sk-qcard__head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-family: var(--display); font-size: 1.1rem; letter-spacing: .04em; }
 .sk-qcard p { margin: .4rem 0; color: var(--vellum-2); }
 .sk-qcard__prog { color: var(--gold-hi); margin: .3rem 0 .5rem; }
 .sk-qcard .sk-btn { margin-right: 6px; }
+@media (max-width: 540px), (max-height: 480px), (pointer: coarse) {
+  .sk-quests .sk-tab { padding: .4rem .48rem; min-height: 40px; }
+  .sk-quests .sk-tabs { margin-bottom: .45rem; }
+  .sk-qcard .sk-btn { min-height: 40px; margin-block: 3px; }
+}
+@media (max-height: 480px) {
+  .sk-quests .sk-panel__body { padding-block: .25rem; }
+  .sk-qcard { padding: .55rem .75rem; }
+}
 
 /* tournament */
 .sk-tourney__wrap { display: grid; grid-template-columns: 1fr 360px; gap: 16px; min-height: 420px; }

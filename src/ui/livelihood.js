@@ -7,7 +7,7 @@ import { playerHero, playerParty, addTrait, addRenown, giveSkillXp, changeRelati
 import { GOODS } from '../data/goods.js';
 import { companionsReact, companionLeaves } from '../sim/standing.js';
 import {
-  canSellCompany, sellCompany, isNight, isDay, fieldWork, canBeg, beg, youngKin, sendKinToBeg, rustle, rustleOdds, herdsOf, NIGHT_JOBS, nightOdds, nightJob,
+  canSellCompany, sellCompany, isNight, nightOf, isDay, fieldWork, canBeg, beg, youngKin, sendKinToBeg, rustle, rustleOdds, herdsOf, NIGHT_JOBS, nightOdds, nightJob,
   rollStreetAmbush, fightThugs, bandSkill, companionsWithYou, crimeIn,
 } from '../sim/livelihood.js';
 
@@ -21,7 +21,7 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   if (s.kind === 'village') {
     opts.push({ label: 'Tarlada çalış', value: 'field', disabled: !day || g.player.fieldWork?.[s.id] === g.day,
       tip: !day ? 'Tarlada iş gün ışığında olur.' : g.player.fieldWork?.[s.id] === g.day ? 'Bugün zaten çalıştın.' : 'Sen ve gönüllü adamların harman yerinde çalışır. Köylüler biraz ısınır.' });
-    const rustled = g.player.rustled?.[s.id] === g.day;
+    const rustled = g.player.rustled?.[s.id] === nightOf(g);
     for (const what of [...herdsOf(s), 'grain']) {
       opts.push({ label: what === 'grain' ? 'Harman yerinden buğday çal' : Tt('Ağıldan {p1} çal', { p1: GOODS[what]?.name?.toLowerCase() || what }), value: 'rustle:' + what, disabled: !night || rustled,
         tip: !night ? 'Bunun için gece olmalı.' : rustled ? 'Bu gece burada zaten iş çevirdin; köpekler ayakta.' : Tt('Başarı şansı aşağı yukarı {p1}. Yakalanırsan köy ve diyarın sana düşman olur.{p2}', { p1: pct(rustleOdds(g, s)), p2: rog.who ? (' ' + Tt('İşi {p1} üstlenir.', { p1: rog.who.name })) : '' }) });
@@ -29,13 +29,13 @@ export async function breadMoney(ctx, s, { wait, redraw }) {
   }
   if (s.kind === 'town') {
     for (const [id, j] of Object.entries(NIGHT_JOBS)) {
-      const done = g.player.nightJobs?.[s.id] === g.day;
+      const done = g.player.nightJobs?.[s.id] === nightOf(g);
       opts.push({ label: j.label, value: 'night:' + id, disabled: !night || done,
         tip: !night ? 'Bunun için gece olmalı.' : done ? 'Bu gece şansını zaten denedin.' : Tt('Başarı şansı aşağı yukarı {p1}. Hilekâr yoldaşlar işini kolaylaştırır; yakalanırsan ceza, yara ve kara liste.', { p1: pct(nightOdds(g, s, id)) }) });
     }
   }
   if (canSellCompany(g, s)) {
-    const done = g.player.nightJobs?.[s.id] === g.day;
+    const done = g.player.nightJobs?.[s.id] === nightOf(g);
     opts.push({ label: 'Bir yolcunun gecesine eşlik et', value: 'company', disabled: done, danger: true,
       tip: done ? 'Bu gece başka bir iş kovaladın.' : 'Biraz altın getirir. Onurun ağır yara alır; tanınırsan hanedanının adı da. Yoldaşların bunu hoş karşılamayabilir.' });
   }

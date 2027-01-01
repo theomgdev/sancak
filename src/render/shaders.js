@@ -469,6 +469,7 @@ uniform float uBob;     // bob amplitude (0 when idle)
 uniform float uBobSpeed;
 uniform float uPhase;
 #ifdef PARTY_CARVING
+uniform vec2 uGait;   // cycle phase, local travel per cycle
 uniform float uRoll;
 uniform vec3 uGrade;
 #endif
@@ -481,6 +482,7 @@ varying float vEmit;
 void main() {
   vec3 p = position;
   vec3 nn = normal;
+#ifndef PARTY_CARVING
   if (aAnim.z != 0.0) {
     float ang = uTime * aAnim.z;
     float c = cos(ang); float s = sin(ang);
@@ -488,6 +490,7 @@ void main() {
     p = aHub + vec3(q.x, c * q.y - s * q.z, s * q.y + c * q.z);
     nn = vec3(nn.x, c * nn.y - s * nn.z, s * nn.y + c * nn.z);
   }
+#endif
 #ifdef PARTY_CARVING
   if (aAnim.w == 2.0) {
     float c = cos(uRoll), s = sin(uRoll);
@@ -495,11 +498,30 @@ void main() {
     p.xy = aHub.xy + wheel * (p.xy - aHub.xy);
     nn.xy = wheel * nn.xy;
   } else if (aAnim.y >= 0.0 && uBob > 0.0) {
-    // Opposite legs share a phase. Only the advancing foot leaves the ground.
-    float t = uTime * uBobSpeed + aAnim.y + uPhase;
-    float foot = 1.0 - smoothstep(0.04, 0.19, p.y);
-    p.y += uBob * (0.24 * abs(sin(t)) * (1.0 - foot) + 0.68 * max(0.0, cos(t) * aAnim.w) * foot);
-    p.x += uBob * sin(t) * aAnim.w * foot;
+    // Diagonal hooves move together. The rider follows the same saddle beat.
+    float t = uGait.x + (aAnim.y + uPhase) * 0.159154943;
+    float beat = sin(t * 6.283185307);
+    float lift = 0.24 * beat * beat;
+    if (aAnim.z != 0.0) {
+      // Leg height is signed so hocks flex back while knees bend forward.
+      // On the ground, cancel travel linearly. Bound reach and contact
+      // time when one fast-forward frame spans a whole horse or more.
+      float leg = abs(aAnim.z);
+      float foot = 1.0 - smoothstep(0.038, leg, p.y);
+      float reach = min(leg * 0.45, uGait.y * 0.25);
+      float contact = max(0.055, reach / uGait.y);
+      float phase = fract(t + (aAnim.w > 0.0 ? 0.5 : 0.0)) - 0.5;
+      float swing = smoothstep(contact, 0.5, abs(phase));
+      float travel = clamp(phase / contact, -1.0, 1.0) - sign(phase) * swing;
+      float arc = swing * (2.0 - swing);
+      float flex = aAnim.z * 0.44 * (1.0 - foot) * arc;
+      p.x += (flex - travel * reach) * foot * (uBob / 0.045);
+      lift = mix(lift, arc * leg * 3.6, foot);
+    } else if (aAnim.w != 0.0) {
+      // Free arms counter-swing from the shoulder at y = .199 + .138.
+      p.x += (0.337 - p.y) * aAnim.w * beat * uBob * 6.0;
+    }
+    p.y += uBob * lift;
   }
   p.y += dot(vec2(p.x + uGrade.z, p.z), uGrade.xy);
 #else

@@ -41,6 +41,12 @@ Run from the checkout root. The game stays static. The simulation tests only nee
 | `python tools/soundcheck.py` | Check the bilingual mixer, persistence and scene transitions. Render music, ambience and every effect in Chromium, including silence and maximum settings |
 | `python tools/soundcheck.py --full --wav` | Add a whole title cycle, all cultures and fallback instruments. Listen to the stereo takes under `test-results/audio/mix/` |
 | `python tools/app_icon.py` | Regenerate the three install icons locally with Chromium |
+| `python tools/pace.py` | Check sight across the former zoom threshold, all four clock speeds, enlistment and edge controls. Pass `--baseline PATH` for an old checkout. |
+| `python tools/ux_input.py` | Reproduce town click-through and creator selection flicker with touch and keyboard. |
+| `python tools/notices.py` | Exercise tap-through, swipe, expiry, keyboard and contextual replies. Add `--legacy PATH` for an older campaign. |
+| `python tools/gait.py` | Measure planted feet and paused motion on WebGL. |
+| `python tools/news_perf.py --days 5` | Compare event, route and autosave costs. Repeat with `--atlas` on the same seed. |
+| `node tools/demography.mjs` | Isolate 20 years of household events across seeded realms. This omits war and economy. |
 | `python tools/ux_welcome.py` | Create and cancel a character, migrate a save and exercise map controls |
 | `python tools/ux_market.py` | Check keyboard, touch, party actions and market prices at narrow widths |
 | `python tools/readers.py` | Replay codex history, notices, tab order, clan and treasury in both languages |
@@ -138,7 +144,7 @@ Pull requests and pushes to main run the suite, deployment stamp check, short ca
 
 Run `npm run test:time` to exercise quarter-hour movement, hourly food, daily
 listeners, age and save continuity. Override `QA_DAYS` and `QA_SEEDS` for
-longer campaigns. A full year uses 84 days. The audit varies action durations
+longer campaigns. A full year uses 365 days. The audit varies action durations
 without buying the services themselves.
 
 Run `python tools/hours.py` for real barber, bath and recovery controls,

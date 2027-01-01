@@ -189,7 +189,7 @@ test('Y13 the arena action and herald change together at the end of a tournament
 
 test('Y14 a festival notification cannot start a remote celebration after leaving', async () => {
   const { ctx, g, town } = setup();
-  while (!festivalAt(g, town) && g.day < 84) g.day++;
+  while (!festivalAt(g, town) && g.day < 365) g.day++;
   const f = festivalAt(g, town);
   const { press } = await enter(ctx, town);
   await new Promise(resolve => setTimeout(resolve, 960));

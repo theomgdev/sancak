@@ -19,6 +19,7 @@ export { figurePose, hammerPhase };
 import { Noise2 } from '../core/noise.js';
 import { CULTURES } from '../data/cultures.js';
 import { tx } from '../i18n/index.js';
+import { roomExpression } from './roomMood.js';
 import { paintProfile, profilePainter } from './miniature.js';
 import { skinColor } from '../gfx/portrait.js';
 
@@ -108,6 +109,7 @@ function normPerson(p, culture, i) {
     portrait, highlight: !!p.highlight, mood: p.mood, female: p.female === true || role === 'lady' ? true : p.female === false ? false : null,
     genes: p.genes && typeof p.genes === 'object' ? p.genes : null,
     age: Number.isFinite(p.age) ? p.age : null,
+    relation: Number.isFinite(p.relation) ? p.relation : 0,
     identity: p.identity == null ? id : String(p.identity),
     _i: i,
   };
@@ -140,7 +142,8 @@ export function normalizeOpts(o) {
     hotspots.push({ id: String(h.id), kind: k, label: h.label != null && String(h.label).trim() ? String(h.label) : HOTSPOT_LABELS[k] });
   });
   return {
-    _norm: true, kind, culture, wealth, timeOfDay: tod, season, weather, seed,
+    _norm: true, kind, culture, wealth, timeOfDay: tod, daylight: o.daylight, season, weather, seed,
+    spirit: Number.isFinite(o.spirit) ? clamp(o.spirit,-1,1) : (wealth-.5)*.42,
     settlementName: o.settlementName != null ? String(o.settlementName) : '',
     kindLabel: o.kindLabel != null && String(o.kindLabel).trim() ? String(o.kindLabel) : '',
     people, hotspots,
@@ -154,17 +157,18 @@ export function normalizeOpts(o) {
 // lighting
 const CLOUD = { clear: 0, cloudy: 0.6, rain: 0.78, storm: 0.92, snow: 0.66, fog: 0.72 };
 
-export function lightingAt(hours, weather = 'clear', outdoor = false) {
+export function lightingAt(hours, weather = 'clear', outdoor = false, light) {
   const h = ((((+hours) || 0) % 24) + 24) % 24;
-  const day = smooth(5, 7.6, h) * (1 - smooth(17.4, 20.2, h));
-  const warm = clamp(Math.exp(-(((h - 6.7) / 1.15) ** 2)) + Math.exp(-(((h - 18.7) / 1.15) ** 2)), 0, 1);
+  const rise=light?.rise ?? 6.3, set=light?.set ?? 18.8;
+  const day = smooth(rise-1.3, rise+1.3, h) * (1 - smooth(set-1.4, set+1.4, h));
+  const warm = clamp(Math.exp(-(((h - rise - .4) / 1.15) ** 2)) + Math.exp(-(((h - set + .1) / 1.15) ** 2)), 0, 1);
   const cloud = CLOUD[weather] != null ? CLOUD[weather] : 0;
   let skyTop = mixc('#070b13', '#5d7d94', day), skyBot = mixc('#151d2b', '#c6cbbd', day);
   skyTop = mixc(skyTop, '#3b3d45', warm * 0.55); skyBot = mixc(skyBot, '#c2844c', warm * 0.72);
   const gray = mixc('#181b20', '#8c9092', day);
   skyTop = mixc(skyTop, mulc(gray, weather === 'storm' ? 0.55 : 0.82), cloud);
   skyBot = mixc(skyBot, weather === 'storm' ? mulc(gray, 0.7) : gray, cloud * 0.85);
-  const a = clamp((h - 6) / 12, -0.1, 1.1) * Math.PI;
+  const a = clamp((h - rise) / (set-rise), -0.1, 1.1) * Math.PI;
   const sunX = 0.5 - Math.cos(a) * 0.46, sunY = 0.95 - Math.sin(a) * 0.8;
   const ma = frac((h - 18 + 24) / 24) * 2 * Math.PI;
   const moonX = 0.5 - Math.cos(ma) * 0.42, moonY = 0.9 - Math.sin(ma) * 0.7;
@@ -955,6 +959,7 @@ function personPlacement(L, p, s, r, extra = false) {
     f: s.lift && y <= L.floorY ? L.wallF : depthFactor(L, y), sc: depthScale(L, y),
     pose, action, facing: s.facing || 1, seat: pose === 'sit' ? (s.seat || null) : null, slot: s.key,
     phase: hash01(hh, 3), speed: 0.85 + hash01(hh, 5) * 0.3, strike: s.strike || null, worktop: s.worktop, dim: extra,
+    expression: roomExpression(p, action, mood, L.spirit),
     sad: mood === 'sad' || mood === 'kederli' || (typeof mood === 'number' && mood < -0.2 && mood >= -0.5),
     merry: mood === 'happy' || mood === 'drunk' || mood === 'keyifli' || mood === 'sarhoş' || (typeof mood === 'number' && mood > 0.5),
     h: POSE_H[pose] || 262,
@@ -994,7 +999,7 @@ function populate(L, people, r) {
   const pump = L.slots.find(s => !s.used && s.action === 'pump');
   if (pump) {
     pump.used = true;
-    const apprentice = normPerson({id:'~bellows',role:'smith'},L.culture,999);
+    const apprentice = normPerson({id:'~bellows',identity:L.seed+'/bellows',role:'smith'},L.culture,999);
     L.extras.push(personPlacement(L,apprentice,pump,r,true));
   }
   let n = 0;
@@ -1004,6 +1009,7 @@ function populate(L, people, r) {
     const id = '~x' + n;
     const ep = { id, name: '', title: '', role: L.kind === 'keep' || L.kind === 'dungeon' ? 'guard' : 'commoner', colors: [cul.colors[r.int(0, 3)], cul.colors[r.int(0, 3)]], _i: 1000 + n };
     s.used = true;
+    ep.identity = L.seed + '/' + id;
     L.extras.push(personPlacement(L, ep, s, r, true));
     n++;
   }
@@ -1042,8 +1048,8 @@ export function layoutScene(opts) {
   const outdoor = isOutdoor(o.kind, o.culture);
   const floorY = outdoor ? 520 : 560;
   const L = {
-    kind: o.kind, culture: o.culture, wealth: o.wealth, seed: o.seed, season: o.season, weather: o.weather,
-    timeOfDay: o.timeOfDay, settlementName: o.settlementName, outdoor, W, H, floorY,
+    kind: o.kind, culture: o.culture, wealth: o.wealth, spirit: o.spirit, seed: o.seed, season: o.season, weather: o.weather,
+    timeOfDay: o.timeOfDay, daylight:o.daylight, settlementName: o.settlementName, outdoor, W, H, floorY,
     vpX: W / 2, vpY: floorY - (outdoor ? 320 : 340),
     wallF: outdoor && o.kind !== 'arena' ? 0.4 : 0.7,
     style: styleFor(o.culture, o.kind, o.wealth, o.season), pal: paletteFor(o.culture, o.kind, o.wealth),
@@ -1060,8 +1066,9 @@ export function layoutScene(opts) {
 }
 
 // Re-place people on an existing layout (keeps architecture & hotspots). Pure.
-export function relayoutPeople(L, people) {
+export function relayoutPeople(L, people, spirit) {
   const o = normalizeOpts({ culture: L.culture, people });
+  if (Number.isFinite(spirit)) L.spirit = clamp(spirit,-1,1);
   L.slots = L.slots.filter(s => !s.generated);
   populate(L, o.people, new RNG(L._peopleSeed));
   return L;
@@ -2366,11 +2373,18 @@ const DRAW = {
     }
     // Crossed hammers in a cast bronze seal.
     ell(c,0,-235,40,40); c.fillStyle=ramp(c,-26,-268,27,-200,'#dba964','#694329','#b57844'); c.fill();
-    ell(c,0,-235,35,35); c.fillStyle='#37272a'; c.fill();
+    ell(c,0,-235,35,35); c.fillStyle=ramp(c,-20,-265,24,-210,'#251821','#412d29','#5f3727'); c.fill();
+    ell(c,0,-235,31,31); c.strokeStyle='#fbc17568'; c.lineWidth=1; c.stroke();
+    for(let j=0;j<8;j++) stud(c,37*Math.cos(j*TAU/8),-235+37*Math.sin(j*TAU/8),1.8);
     for(const s of [-1,1]) {
       c.save(); c.translate(0,-235); c.rotate(s*.76);
-      line(c,0,-18,0,26,'#bb885a',4);
-      poly(c,[-13,-25,10,-25,15,-18,8,-15,-13,-15]); c.fillStyle='#dfbe84'; c.fill();
+      line(c,0,-18,0,26,'#26181b',6);
+      fillR(c,-2,-18,4,44,ramp(c,-2,0,2,0,'#8d5535','#ffd080','#93603a'));
+      for(let j=0;j<3;j++) line(c,-2.7,18+j*3,2.7,17+j*3,'#9d6541',1.5);
+      poly(c,[-13,-25,-6,-23,3,-24,12,-21,13,-17,4,-15,-4,-16,-13,-14]);
+      c.fillStyle=ramp(c,0,-25,0,-14,'#ffe6ad','#ab7145','#efb765','#855533'); c.fill();
+      line(c,-12,-25,-12,-14,'#ffe0a1',1.7);
+      stud(c,0,-19.5,2);
       c.restore();
     }
     // hearth block
@@ -2393,15 +2407,38 @@ const DRAW = {
     const w = p.w, h = p.h, pal = E.pal;
     shadow(c, 0, 0, w * 0.6, h * 0.12, 0.5);
     for(let j=-2;j<=2;j++)plank(c,(j-.5)*w*.1,-h*.55,w*.098,h*.55,mulc(pal.wood,.64-.08*Math.abs(j)),new RNG(77+j),true);
+    fillR(c,-w*.25,-h*.55,w*.5,h*.55,ramp(c,-w*.25,0,w*.25,0,'#180d0c7c','#fbae512a','#160e1175'));
     for(const level of [.42,.1]){
-      fillR(c,-w*.25,-h*level,w*.5,5,'#282127');
-      for(const j of [-1,0,1])fillR(c,j*w*.19-1,-h*level+1,2,2,'#b18a5c');
+      fillR(c,-w*.255,-h*level,w*.51,6,ramp(c,-w*.25,0,w*.25,0,'#342426','#8d6d53','#4d4140','#201a1c'));
+      line(c,-w*.25,1-h*level,w*.25,1-h*level,'#ffcc985e',1);
+      for(const j of [-1,0,1]) stud(c,j*w*.19,3-h*level,1.75);
     }
-    ell(c, 0, -h * 0.55, w * 0.25, h * 0.05); c.fillStyle = css(mulc(pal.wood, 0.6)); c.fill();
-    poly(c, [-w * 0.14, -h * 0.58, w * 0.14, -h * 0.58, w * 0.08, -h * 0.72, -w * 0.08, -h * 0.72]); c.fillStyle = '#26262a'; c.fill();
+    ell(c, 0, -h * 0.55, w * 0.25, h * 0.05); c.fillStyle = css(mulc(pal.wood, 0.83)); c.fill();
+    ell(c, 0, -h * 0.545, w * 0.2, h * 0.032); c.fillStyle = '#211519a6'; c.fill();
+    // Flared waist and a broad foot seated on the stump. The hot billet
+    // and the strike solver share the unchanged top plane at -.86 h.
+    c.beginPath(); c.moveTo(-w*.18,-h*.54);
+    c.bezierCurveTo(-w*.18,-h*.61,-w*.046,-h*.61,-w*.126,-h*.75);
+    c.lineTo(w*.126,-h*.75);
+    c.bezierCurveTo(w*.046,-h*.61,w*.18,-h*.61,w*.18,-h*.54);
+    c.closePath(); c.fillStyle=ramp(c,-w*.14,0,w*.15,0,'#694740','#424045','#222128','#5d5956'); c.fill();
+    fillR(c,-w*.18,-h*.57,w*.36,h*.04,ramp(c,0,-h*.57,0,-h*.53,'#7c7469','#252227','#131116'));
+    for(const d of [-1,1]) {
+      line(c,d*w*.15,-h*.58,d*w*.17,-h*.4,'#443939',4);
+      line(c,d*w*.15,-h*.58,d*w*.17,-h*.4,'#a68a6a',1.2);
+      stud(c,d*w*.17,3-h*.42,2.15);
+    }
     c.beginPath(); c.moveTo(-w * 0.3, -h * 0.86); c.lineTo(w * 0.3, -h * 0.86); c.quadraticCurveTo(w * 0.44, -h * 0.86, w * 0.52, -h * 0.82); c.quadraticCurveTo(w * 0.4, -h * 0.74, w * 0.22, -h * 0.72); c.lineTo(-w * 0.26, -h * 0.72); c.closePath();
     c.fillStyle = lg(c, 0, -h * 0.86, 0, -h * 0.72, [[0, '#6a6e72'], [0.3, '#3a3c40'], [1, '#1e1e22']]); c.fill();
-    line(c, -w * 0.28, -h * 0.86, w * 0.3, -h * 0.86, '#9aa0a4', h * 0.015);
+    c.save(); c.clip();
+    line(c, -w * 0.28, -h * 0.86, w * 0.3, -h * 0.86, '#9aa0a4', h * 0.03);
+    fillR(c,-w*.3,-h*.86,w*.8,h*.14,ramp(c,-w*.3,0,w*.5,0,'#662e1700','#ff8e3861','#ffad5800','#d8d3ca25'));
+    line(c,w*.26,-h*.85,w*.5,-h*.806,'#e1e0d382',1.4);
+    for(let j=0;j<20;j++){
+      const u=w*(hash01(p.seed,j)*.54-.27), v=-h*(.765+.086*hash01(p.seed,30+j));
+      line(c,u,v,u+2,v-1.4,j%3 ? '#19151f59' : '#ffedcc5a',.65);
+    }
+    c.restore();
   },
   quench(c, p, E) {
     const w = p.w, h = p.h, wd = E.pal.wood;
@@ -3765,8 +3802,29 @@ function drawWallDecor(c, L, E, d, r) {
           }
           stud(c,tx,y+37+(h*.85-37)*5/12,3.7);
         }
-        else if (t === 2) { c.strokeStyle = '#3a3a3e'; c.lineWidth = 4; c.beginPath(); c.arc(tx, y + 44, 12, 0.2, Math.PI - 0.2, true); c.stroke(); }
-        else { line(c, tx, y + 26, tx, y + h * 0.75, '#5a5a5e', 3); poly(c, [tx - 7, y + h * 0.75, tx + 7, y + h * 0.75, tx, y + h * 0.9]); c.fillStyle = '#5a5a5e'; c.fill(); }
+        else if (t === 2) {
+          // A pinned horseshoe, with punched holes and square heels.
+          line(c,tx,y+24,tx,y+37,'#39251f',3);
+          c.beginPath(); c.moveTo(tx-9,y+56);
+          c.bezierCurveTo(tx-23,y+20,tx+23,y+20,tx+9,y+56);
+          c.strokeStyle=ramp(c,tx-12,0,tx+12,0,'#292528','#958a76','#48464b','#27272c'); c.lineWidth=5; c.stroke();
+          for(const d of [-1,1]){
+            fillR(c,tx+d*9-3,y+54,6,3,'#393234');
+            for(const j of [0,1,2]) {
+              ell(c,tx+d*(11-j*.6),y+42+j*4,1,1.3); c.fillStyle='#16151a'; c.fill();
+            }
+          }
+          stud(c,tx,y+33,2.8);
+        } else {
+          const tip = y + h*.9;
+          line(c,tx,y+25,tx,tip-16,'#383237',4);
+          line(c,tx-1,y+25,tx-1,tip-12,'#948776',1);
+          fillR(c,tx-4,y+26,8,32,cylinderGrad(c,tx-4,tx+4,pal.wood));
+          for(const j of [26,53,57]) fillR(c,tx-4,y+j,8,2,'#b08750');
+          poly(c,[tx-3,tip-26,tx+3,tip-26,tx+7,tip-6,tx+7,tip,tx-7,tip,tx-7,tip-6]);
+          c.fillStyle=ramp(c,tx-7,0,tx+7,0,'#282429','#968c7e','#49494e','#2c292d'); c.fill();
+          fillR(c,tx-7,tip-4,14,4,ramp(c,0,tip-4,0,tip,'#5f5d5e','#dad1bb'));
+        }
       }
       break;
     }
@@ -5234,7 +5292,7 @@ export function createRenderer(L, env = {}) {
   if (typeof makeCanvas !== 'function') throw new Error('createRenderer: makeCanvas gerekli');
   const R = {
     L, reduced: !!env.reducedMotion, t: 0, dpr: 1, cw: 0, ch: 0, v: null, k: 1,
-    lit: lightingAt(L.timeOfDay, L.weather, L.outdoor), dirty: true, peopleDirty: true,
+    lit: lightingAt(L.timeOfDay, L.weather, L.outdoor, L.daylight), dirty: true, peopleDirty: true,
     spr: {}, parts: [], wx: [], wAcc: 0, nextBolt: 4, lightning: 0, shafts: [],
     hover: null, select: null, pointer: { x: 0, y: 0, active: false },
     rnd: null, E: null, layers: null, spectators: null, strikes: 0,
@@ -5342,7 +5400,7 @@ export function createRenderer(L, env = {}) {
 
   function bake() {
     R.dirty = false;
-    R.lit = lightingAt(L.timeOfDay, L.weather, L.outdoor);
+    R.lit = lightingAt(L.timeOfDay, L.weather, L.outdoor, L.daylight);
     const lit = R.lit, E = R.E, fy = L.floorY;
     const seedR = tag => new RNG(hash(L.seed, hashStr(tag)));
     // sky
@@ -5433,7 +5491,8 @@ export function createRenderer(L, env = {}) {
     R.k = clamp(R.v.s0 * dpr * 1.02, 0.3, 2.6);
     R.dirty = true;
   };
-  R.setTime = (hours, weather) => {
+  R.setTime = (hours, weather, daylight=L.daylight) => {
+    L.daylight=daylight;
     const sky = WEATHERS[lowerTr(weather)] || L.weather;
     if (sky !== L.weather) {
       L.weather = sky; R.wx.length = 0; R.wAcc = 0; R.lightning = 0; R.nextBolt = 4;
@@ -5441,7 +5500,7 @@ export function createRenderer(L, env = {}) {
     L.timeOfDay = ((((+hours) || 0) % 24) + 24) % 24;
     R.dirty = true;
   };
-  R.setPeople = people => { relayoutPeople(L, people); R.peopleDirty = true; R.hover = null; };
+  R.setPeople = (people, spirit) => { relayoutPeople(L, people, spirit); R.peopleDirty = true; R.hover = null; };
   R.setPointer = (nx, ny, active = true) => { R.pointer.x = clamp(nx, -1, 1); R.pointer.y = clamp(ny, -1, 1); R.pointer.active = active; };
   R.drag = (dx, dy) => { if (!R.v) return; R.v.scroll = clamp(R.v.scroll - dx / R.v.s, -R.v.maxScroll, R.v.maxScroll); R.v.scrollY = clamp(R.v.scrollY - dy / R.v.s, -R.v.maxScrollY, R.v.maxScrollY); };
   R.hit = (sx, sy) => (R.v ? hitTest(L, R.v, sx, sy) : null);
@@ -5827,7 +5886,28 @@ export function openInterior(container, opts = {}) {
   setMeta();
 
   // --- portraits --------------------------------------------------------------------------------
-  function thumb(p, size) {
+  // Local shopkeepers have no campaign portrait. Reuse their face, collar
+  // and clothes in the roster and hover card, under steady daylight. Cache
+  // per placement so refreshing relationships also refreshes the likeness.
+  const studies = new WeakMap();
+  function study(P) {
+    if (studies.has(P)) return studies.get(P);
+    const tile = makeCanvas(128,128), g = tile.getContext('2d');
+    if (!g) return null;
+    const bust = {...P, sc:1, lift:0, pose:'stand', facing:1, phase:0,
+      action:'idle', pipe:false, merry:false, sad:false};
+    figureColors(bust,L,lightingAt(12,'clear',true));
+    fillR(g,0,0,128,128,ramp(g,16,12,106,124,'#bda47d','#e3d4ad','#81694d'));
+    const tall = ['helm','bork'].includes(bust.look.hat);
+    const scale = tall ? 1.5 : 1.8;
+    const {hx,hy} = figurePose(bust,0,true);
+    g.translate(66,tall ? 75 : 65); g.scale(scale,scale);
+    g.translate(-bust.x-hx,-bust.y-hy);
+    drawFigure(g,bust,0,true);
+    studies.set(P,tile);
+    return tile;
+  }
+  function thumb(P, size) {
     const dpr = clamp(window.devicePixelRatio || 1, 1, 2);
     const c = makeCanvas(size * dpr, size * dpr);
     c.className = 'sk-int__portrait';
@@ -5836,16 +5916,11 @@ export function openInterior(container, opts = {}) {
     const x = c.getContext('2d');
     if (!x) return c;
     x.scale(dpr, dpr);
-    const src = p.portrait;
-    if (src && src.width > 0 && src.height > 0) {
+    const portrait = P.person.portrait;
+    const src = portrait?.width > 0 && portrait.height > 0 ? portrait : study(P);
+    if (src) {
       const s = Math.max(size / src.width, size / src.height);
       try { x.drawImage(src, (size - src.width * s) / 2, (size - src.height * s) / 2, src.width * s, src.height * s); } catch (e) { /* tainted or detached */ }
-    } else {
-      const g = x.createLinearGradient(0, 0, 0, size); g.addColorStop(0, p.colors[0]); g.addColorStop(1, css(mulc(p.colors[0], 0.55)));
-      x.fillStyle = g; x.fillRect(0, 0, size, size);
-      x.strokeStyle = p.colors[1]; x.lineWidth = Math.max(1, size * 0.05); x.strokeRect(size * 0.1, size * 0.1, size * 0.8, size * 0.8);
-      x.fillStyle = '#e9dfc6'; x.font = `${Math.round(size * 0.5)}px "Sancak Display", Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText((p.name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR') || '?', size / 2, size * 0.54);
     }
     return c;
   }
@@ -5861,7 +5936,7 @@ export function openInterior(container, opts = {}) {
     const p = P.person;
     card.textContent = '';
     const frame = el('div', 'sk-int__card-frame');
-    frame.appendChild(thumb(p, 64));
+    frame.appendChild(thumb(P, 64));
     const txt = el('div', 'sk-int__card-text');
     txt.appendChild(el('div', 'sk-int__card-name', p.name || ROLE_LABELS[p.role] || ''));
     if (p.title) txt.appendChild(el('div', 'sk-int__card-title', p.title));
@@ -5928,8 +6003,8 @@ export function openInterior(container, opts = {}) {
       const li = el('li');
       const b = el('button', 'sk-int__item sk-int__item--person');
       b.type = 'button'; b.dataset.sel = 'person:' + p.id;
-      b.setAttribute('aria-label', [p.name, tx(p.title), tx(ROLE_LABELS[p.role]), p.highlight ? tx('görev var') : ''].filter(Boolean).join(', '));
-      b.appendChild(thumb(p, 38));
+      b.setAttribute('aria-label', [tx(p.name), tx(p.title), tx(ROLE_LABELS[p.role]), p.highlight ? tx('görev var') : ''].filter(Boolean).join(', '));
+      b.appendChild(thumb(P, 38));
       const t = el('span', 'sk-int__item-text');
       t.append(el('span', 'sk-int__item-name', p.name || ROLE_LABELS[p.role]), el('span', 'sk-int__item-sub', p.title || ROLE_LABELS[p.role] || ''));
       b.appendChild(t);
@@ -5961,7 +6036,7 @@ export function openInterior(container, opts = {}) {
   buildPeople(); buildSpots();
 
   // --- pointer ---------------------------------------------------------------------------------
-  let down = null;
+  let down = null, tap = null;
   const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   function onMove(e) {
     const q = local(e);
@@ -5977,6 +6052,8 @@ export function openInterior(container, opts = {}) {
     }
   }
   function onDown(e) {
+    tap = null;
+    if (e.button || e.isPrimary === false) { down = null; return; }
     const q = local(e);
     down = { id: e.pointerId, x: q.x, y: q.y, lx: q.x, ly: q.y, drag: false, type: e.pointerType };
     if (e.pointerType !== 'mouse') touchMode = true;
@@ -5984,22 +6061,30 @@ export function openInterior(container, opts = {}) {
   }
   function onUp(e) {
     if (!down || down.id !== e.pointerId) return;
-    const wasDrag = down.drag, type = down.type;
+    const q = local(e), wasDrag = down.drag || Math.hypot(q.x - down.x, q.y - down.y) > 8;
+    if (!wasDrag) tap = { ...q, type: down.type };
     down = null;
     try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    if (wasDrag) return;
-    const q = local(e), h = R.hit(q.x, q.y);
-    if (type === 'mouse') { if (h) activate(h); return; }
+  }
+  // A touch can generate mouse events *after* pointerup. Open the dialog on
+  // the canvas click so that same tap cannot also press a newly shown option.
+  function onClick() {
+    if (!tap) return;
+    const q = tap;
+    tap = null;
+    const h = R.hit(q.x, q.y);
+    if (q.type === 'mouse') { if (h) activate(h); return; }
     if (h && same(h, select)) { activate(h); return; }
     select = h; if (h) sfx('hover');
     sync();
   }
   function onLeave(e) { if (e.pointerType === 'mouse') { R.setPointer(0, 0, false); if (hover) { hover = null; sync(); } } }
-  function onCancel() { down = null; }
+  function onCancel() { down = tap = null; }
   function onKey(e) { if (e.key === 'Escape' && (select || focusSel)) { select = null; focusSel = null; sync(); } }
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('click', onClick);
   canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('pointercancel', onCancel);
   root.addEventListener('keydown', onKey);
@@ -6054,22 +6139,24 @@ export function openInterior(container, opts = {}) {
       cancelAnimationFrame(raf); clearTimeout(rsTimer); clearTimeout(flashTimer);
       if (ro) ro.disconnect(); else window.removeEventListener('resize', measure);
       canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerdown', onDown);
-      canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave); canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('pointerleave', onLeave); canvas.removeEventListener('pointercancel', onCancel);
       root.removeEventListener('keydown', onKey);
       if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', onMq); else if (mq.removeListener) mq.removeListener(onMq); }
       try { if (audio && typeof audio.ambience === 'function') audio.ambience(null); } catch (e) { /* optional */ }
       R.destroy();
       root.remove();
     },
-    setPeople(people) {
+    setPeople(people, spirit) {
       if (!alive) return;
-      R.setPeople(people);
+      R.setPeople(people, spirit);
+      down = tap = null;
       hover = select = focusSel = null; shown = null;
       buildPeople(); sync();
     },
-    setTime(hours, weather) {
+    setTime(hours, weather, daylight) {
       if (!alive) return;
-      R.setTime(hours, weather); setMeta();
+      R.setTime(hours, weather, daylight); setMeta();
       try { audio?.setTimeOfDay?.(L.timeOfDay); audio?.setWeather?.(L.weather); } catch (e) { /* optional */ }
     },
     flash,

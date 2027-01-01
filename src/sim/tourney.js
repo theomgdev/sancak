@@ -23,6 +23,7 @@ export const STANCES = {
 };
 export const STANCE_IDS = ['aggr', 'bal', 'cau'];
 export const SPECIAL_COST = 35;
+export const STUDY_COST = 16;
 export const EXHAUSTED = 15;   // below this much breath no heavy blows
 
 // Each realm fights its own game in the sand. The two skills weigh the fighter; the trick is used once a bout and
@@ -157,27 +158,52 @@ const cost = m => isSpecial(m) ? SPECIAL_COST : STANCES[m].cost;
 export function canMove(bout, side, m) {
   if (isSpecial(m)) return !bout.used[side] && bout.st[side] >= SPECIAL_COST;
   if (m === 'aggr') return bout.st[side] >= EXHAUSTED;
+  return m === 'bal' || m === 'cau';
+}
+// A fighter may spend breath on footwork once, after the opponent commits but before answering.
+// A discipline trick, if shown, is unmistakable. Never charge the player to confirm it.
+export function canStudy(bout) {
+  return !bout.over && bout.studiedAt == null && bout.st[0] >= STUDY_COST &&
+    !!bout.pending && !isSpecial(bout.pending.shown);
+}
+export function study(bout) {
+  if (!canStudy(bout)) return false;
+  bout.st[0] -= STUDY_COST;
+  bout.studiedAt = bout.ex;
   return true;
 }
+// Only completed exchanges are public. Repeating a stance invites a counter, or can bait one.
+export function repeatedStance(bout, side) {
+  if (bout.ex < 2) return null;
+  const key = side === 0 ? 'moveA' : 'moveB', last = bout.log[bout.ex - 1][key];
+  return !isSpecial(last) && last === bout.log[bout.ex - 2][key] ? last : null;
+}
+const counterOf = stance => STANCE_IDS.find(k => STANCES[k].beats === stance);
 // the AI's choice for one side, and the tell it shows. Read skill decides how often the tell is honest.
 export function intent(T, bout, side, read = 0.6) {
   const rng = T.rng, w = { ...bout.w[side] }, st = bout.st[side];
+  const repeat = repeatedStance(bout, 1 - side);
+  if (repeat) w[counterOf(repeat)] *= 2.4;
   if (st < 30) { w.cau *= 3; w.aggr *= 0.25; }
   if (st < EXHAUSTED) w.aggr = 0;
   // a fighter down on points late in the bout gambles
   const behind = bout.hp[side] < bout.hp[1 - side] - 15 && bout.ex >= 3;
   if (behind) w.aggr *= 1.8;
   let move;
-  if (canMove(bout, side, 'special') && rng.chance(behind ? 0.35 : 0.18)) move = 'special';
-  else { const tot = w.aggr + w.bal + w.cau; let r = rng.next() * tot; move = 'bal'; for (const k of STANCE_IDS) { r -= w[k]; if (r <= 0) { move = k; break; } } }
+  const trick = repeat && T.disc.special.vs[repeat] >= 1.8;
+  if (canMove(bout, side, 'special') && rng.chance(trick ? 0.4 : behind ? 0.35 : 0.18)) move = 'special';
+  else { const tot = w.aggr + w.bal + w.cau; let r = rng.next() * tot; move = 'bal'; for (const k of STANCE_IDS) { r -= w[k]; if (r < 0) { move = k; break; } } }
   const honest = rng.chance(read);
-  const shown = honest ? move : rng.pick(STANCE_IDS.filter(k => k !== move));
+  const shown = honest ? move : rng.pick(STANCE_IDS.filter(k => k !== move && canMove(bout, side, k)));
   const tell = isSpecial(shown) ? T.disc.special.tell : rng.pick(tellsFor(T.disc, shown));
   return { move, shown, tell, honest };
 }
 export const DMG = { lo: 11, hi: 21, pow: 0.45, win: 0.25, lose: 0.35 };
 const fatigue = st => 0.65 + 0.35 * clamp(st / 50, 0, 1);
 const favourMul = f => f >= 75 ? 1.08 : f <= 20 ? 0.95 : 1;
+// Card hints describe the match-up only. Power, crowd, breath and luck still decide the damage.
+const advantage = (a, b) => a > b * 1.3 ? 'a' : b > a * 1.3 ? 'b' : 'clash';
+export const matchup = (T, a, b) => advantage(edgeOf(T, a, b), edgeOf(T, b, a));
 
 // One exchange. moveA/moveB are what each side does. For the player's bout, side 0 is the player.
 // Returns what happened so the scene can play it and the log can tell it.
@@ -202,7 +228,7 @@ export function exchange(T, bout, moveA, moveB, { playerSide = -1 } = {}) {
   if (isSpecial(moveA)) bout.used[0] = true;
   if (isSpecial(moveB)) bout.used[1] = true;
   bout.ex++;
-  const outcome = eA > eB * 1.3 ? 'a' : eB > eA * 1.3 ? 'b' : 'clash';
+  const outcome = advantage(eA, eB);
   // an opponent who keeps getting caught changes his habits
   if (outcome === 'a' && !isSpecial(moveB)) bout.w[1][moveB] *= 0.7;
   if (outcome === 'b' && !isSpecial(moveA)) bout.w[0][moveA] *= 0.7;
@@ -232,7 +258,7 @@ export function smartMove(T, bout, side, shown) {
   const sp = T.disc.special, st = bout.st[side];
   if (canMove(bout, side, 'special') && !isSpecial(shown) && sp.vs[shown] >= 1.8) return 'special';
   if (isSpecial(shown)) { const best = STANCE_IDS.filter(k => canMove(bout, side, k)).sort((x, y) => sp.vs[x] - sp.vs[y])[0]; return best; }
-  const counter = STANCE_IDS.find(k => STANCES[k].beats === shown);
+  const counter = counterOf(shown);
   if (counter === 'aggr' && st < EXHAUSTED) return 'bal';
   return counter;
 }
@@ -241,7 +267,9 @@ export function autoBout(T, a, b, { smart = 0 } = {}) {
   const bout = newBout(T, a, b);
   while (!bout.over) {
     const ib = intent(T, bout, 1, smart ? honesty({ read: smart }, b) : 0.6);
-    const ma = smart ? smartMove(T, bout, 0, ib.shown) : intent(T, bout, 0).move;
+    // The bookmaker models a reader who saves the look for a late exchange.
+    if (smart && bout.ex >= 3) { bout.pending = ib; study(bout); bout.pending = null; }
+    const ma = smart ? smartMove(T, bout, 0, bout.studiedAt === bout.ex ? ib.move : ib.shown) : intent(T, bout, 0).move;
     exchange(T, bout, ma, ib.move);
   }
   return bout;
@@ -266,6 +294,10 @@ export function advance(T, decided = []) {
   return results;
 }
 export const playerIn = T => T.alive.some(e => e.isMe);
+// Once the bracket advances, the whole surviving field counts, including off-screen pairs.
+export function wagerPayout(T, wager) {
+  return wager && T.alive.includes(wager.who) ? Math.round(wager.amt * wager.odds) : 0;
+}
 
 // ---- the bookmaker ---------------------------------------------------------------------------------------
 // He prices a bout from the field, not from your cleverness: many quiet bouts fought in his head, a margin

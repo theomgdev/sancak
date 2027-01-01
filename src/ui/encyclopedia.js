@@ -20,7 +20,7 @@ import { BIOMES } from '../world/worldgen.js';
 import { renderPortrait } from '../gfx/portrait.js';
 import { renderShield, renderBanner, bannerColors, BANNER_OPTIONS } from '../gfx/heraldry.js';
 import { TIER_RENOWN } from '../sim/player.js';
-import { partyPower, troopCount, DAYS_PER_YEAR, DAYS_PER_SEASON, START_YEAR } from '../sim/game.js';
+import { partyPower, troopCount, DAYS_PER_YEAR } from '../sim/game.js';
 
 // ------------------------------------------------------------------------------------------------
 // lazy ui.js
@@ -54,14 +54,11 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 // ------------------------------------------------------------------------------------------------
 // vocabulary
 export const SEASON_NAMES = ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'];
-export function dateParts(day) {
-  const d = Math.floor(day || 0);
-  const inYear = ((d % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
-  return { season: Math.floor(inYear / DAYS_PER_SEASON), year: START_YEAR + Math.floor(d / DAYS_PER_YEAR), dos: (inYear % DAYS_PER_SEASON) + 1 };
-}
+import { dateParts, civilDate, calendarDay, historyDay } from '../sim/calendar.js';
+export { dateParts };
 export function fmtDate(day, short = false) {
   const p = dateParts(day);
-  return short ? `${TX(SEASON_NAMES[p.season])} ${p.year}` : Tt('{p1}. gün, {p2} {p3}', { p1: p.dos, p2: TX(SEASON_NAMES[p.season]), p3: p.year });
+  return short ? `${TX(SEASON_NAMES[p.season])} ${p.year}` : civilDate(day,TLANG==='en');
 }
 export const KIND_NAMES = { town: 'Şehir', castle: 'Kale', village: 'Köy', hideout: 'Sığınak' };
 const KIND_PLURAL = { town: 'Şehirler', castle: 'Kaleler', village: 'Köyler', hideout: 'Sığınaklar' };
@@ -357,7 +354,7 @@ function linkTip(ctx, ref) {
     case 'hero': {
       const c = g.clans[x.clan];
       return row(heroPortrait(g, x, 54), E('div', {}, E('h4', {}, x.name), E('div', {}, [heroTitle(g, x), c?.name].filter(Boolean).join(' · ')),
-        E('div.muted', {}, x.alive === false ? `† ${fmtDate(x.deathDay, true)} · ${x.deathCause || 'bilinmeyen sebep'}` : Tt('{p1} yaşında', { p1: Math.floor(heroAge(g, x)) }))));
+        E('div.muted', {}, x.alive === false ? `† ${fmtDate(calendarDay(g,x.deathDay), true)} · ${x.deathCause || 'bilinmeyen sebep'}` : Tt('{p1} yaşında', { p1: Math.floor(heroAge(g, x)) }))));
     }
     case 'notable': {
       const s = notableIndex(g).get(x.id)?.s;
@@ -745,7 +742,7 @@ function chronicleFor(ctx, names, nav, limit = 10) {
   const box = E('ol.cx-chron');
   const draw = n => {
     UI.clear(box);
-    for (const e of hits.slice(0, n)) box.append(E('li', {}, E('span.cx-chron__d', {}, fmtDate(e.day, true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav))));
+    for (const e of hits.slice(0, n)) box.append(E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day), true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav))));
     if (hits.length > n) box.append(E('li.cx-chron__more', {}, E('button.cx-textbtn', { onclick: () => draw(hits.length) }, Tt('Bütün kayıtlar ({p1})', { p1: hits.length }))));
   };
   draw(limit);
@@ -773,12 +770,12 @@ PAGES.home = (ctx, r, L, nav) => {
   for (const k of alive) for (const oid of k.wars) { const key = [k.id, oid].sort().join('|'); if (seen.has(key)) continue; seen.add(key); const o = g.kingdoms[oid]; if (o) wars.push([k, o]); }
   const ph = g.player ? g.heroes[g.player.heroId] : null; const pc = g.player ? g.clans[g.player.clan] : null;
   return E('div.cx-home', {},
-    pageHead('Bilinen Dünya', { kicker: 'Önsöz', sub: Tt('Bu defter, {p1} itibarıyla katiplerin kayda geçirdiği her krallığı, hanedanı ve yerleşimi içerir. Dünya sonsuzdur; defter yalnızca bilineni yazar.', { p1: fmtDate(g.day) }) }),
+    pageHead('Bilinen Dünya', { kicker: 'Önsöz', sub: Tt('Bu defter, {p1} itibarıyla katiplerin kayda geçirdiği her krallığı, hanedanı ve yerleşimi içerir. Dünya sonsuzdur; defter yalnızca bilineni yazar.', { p1: fmtDate(historyDay(g,g.day)) }) }),
     E('div.cx-bigs', {}, big(alive.length, PL('Krallık', 'Kingdoms'), ks.length > alive.length ? Tt('{p1} krallık yıkıldı', { p1: ks.length - alive.length }) : null), big(vals(g.clans).length, PL('Hanedan', 'Clans')), big(heroes.filter(h => h.alive).length, 'Yaşayan kişi', Tt('{p1} kişi toprağa verildi', { p1: heroes.filter(h => !h.alive).length })), big(nTown + nCastle, 'Şehir ve kale'), big(nVil, PL('Köy', 'Villages'))),
     ph ? sec('Senin Sayfan', E('div.cx-cards', {}, E('div.cx-card.cx-card--row', {}, heroPortrait(g, ph, 64), E('div', {}, L({ type: 'hero', id: ph.id }), E('div.muted', {}, pc ? L({ type: 'clan', id: pc.id }) : null), pc && g.kingdoms[pc.kingdom] ? E('div.muted', {}, L({ type: 'kingdom', id: pc.kingdom })) : E('div.muted', {}, 'Henüz kimseye biat etmedin.'))))) : null,
     sec('Güç Dengesi', powers.length ? E('div.cx-powers', {}, powers.slice(0, 12).map(([k, v]) => E('div.cx-power', {}, shieldIcon(k.banner, 18), L({ type: 'kingdom', id: k.id }, k.short || k.name), UI.bar(v, maxP, k.wars.length ? 'red' : ''), E('span.cx-power__v', {}, fmt(v))))) : empty('Henüz bilinen bir krallık yok.')),
     sec('Süregiden Savaşlar', wars.length ? E('ul.cx-wars', {}, wars.map(([a, b]) => E('li', {}, shieldIcon(a.banner, 16), L({ type: 'kingdom', id: a.id }, a.short || a.name), E('span.cx-vs', {}, 'karşı'), shieldIcon(b.banner, 16), L({ type: 'kingdom', id: b.id }, b.short || b.name)))) : empty('Bilinen dünyada şimdilik kılıçlar kınında.')),
-    g.log.length ? sec('Son Kayıtlar', E('ol.cx-chron', {}, g.log.slice(-8).reverse().map(e => E('li', {}, E('span.cx-chron__d', {}, fmtDate(e.day, true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav)))))) : null,
+    g.log.length ? sec('Son Kayıtlar', E('ol.cx-chron', {}, g.log.slice(-8).reverse().map(e => E('li', {}, E('span.cx-chron__d', {}, fmtDate(historyDay(g,e.day), true)), E('span.cx-chron__t', {}, linkify(ctx, e.text, nav)))))) : null,
     E('p.cx-colophon', {}, 'İpucu: soldaki dizinde arama kutusuna yazıp Enter’a bas; Alt+← ve Alt+→ ile sayfalar arasında gezin.'));
 };
 
@@ -798,7 +795,7 @@ PAGES.kingdom = (ctx, r, L, nav) => {
   const lords = vals(g.parties).filter(p => p.kind === 'lord' && p.kingdom === k.id);
   const men = lords.reduce((a, p) => a + troopCount(p), 0);
   const garrison = fiefs.reduce((a, s) => a + (s.garrison || []).reduce((b, t) => b + t.count, 0), 0);
-  const founded = typeof k.founded === 'number' ? dateParts(k.founded).year : null;
+  const founded = typeof k.founded === 'number' ? dateParts(calendarDay(g,k.founded)).year : null;
   const head = pageHead(k.name, {
     kicker: k.alive ? `${CX(C.people)} · ${CX(realmNoun(C.realmWord))}` : 'Yıkılmış krallık',
     sub: E('span', {}, rh ? [CX(C.rulerTitle) + ' ', L({ type: 'hero', id: rh.id })] : 'Tahtı boş', founded ? (' ' + Tt('· kuruluşu {p1}', { p1: founded })) : ''),
@@ -864,7 +861,7 @@ PAGES.clan = (ctx, r, L, nav) => {
     return E('div.cx-mem' + (h.alive ? '' : '.dead') + (h.id === c.leader ? '.lead' : ''), { onclick: () => nav({ type: 'hero', id: h.id }) },
       heroPortrait(g, h, 72), E('div.cx-mem__n', {}, L({ type: 'hero', id: h.id })),
       E('div.cx-mem__r', {}, clanRole(g, h)),
-      E('div.cx-mem__a', {}, h.alive ? Tt('{p1} yaşında', { p1: age }) : `† ${dateParts(h.deathDay).year}`),
+      E('div.cx-mem__a', {}, h.alive ? Tt('{p1} yaşında', { p1: age }) : `† ${dateParts(calendarDay(g,h.deathDay)).year}`),
       h.alive && g.player && !h.isPlayer ? relChip(h.relation) : null);
   };
   return E('div', {}, head,
@@ -906,7 +903,7 @@ PAGES.hero = (ctx, r, L, nav) => {
   const sibs = (h.father || h.mother) ? vals(g.heroes).filter(o => o.id !== h.id && ((h.father && o.father === h.father) || (h.mother && o.mother === h.mother))).sort((a, b) => a.birthDay - b.birthDay) : [];
   // status
   let status;
-  if (h.alive === false) status = E('div.cx-status.dead', {}, E('b', {}, '†'), (' ' + Tt('{p1} tarihinde, {p2} yaşında öldü. Sebep: {p3}.', { p1: fmtDate(h.deathDay), p2: Math.floor(age), p3: h.deathCause || 'bilinmiyor' })));
+  if (h.alive === false) status = E('div.cx-status.dead', {}, E('b', {}, '†'), (' ' + Tt('{p1} tarihinde, {p2} yaşında öldü. Sebep: {p3}.', { p1: fmtDate(calendarDay(g,h.deathDay)), p2: Math.floor(age), p3: h.deathCause || 'bilinmiyor' })));
   else if (h.prisonerOf) {
     const cap = h.prisonerOf === 'player' ? null : g.parties[h.prisonerOf];
     const ch = cap && g.heroes[cap.leader];
@@ -926,7 +923,7 @@ PAGES.hero = (ctx, r, L, nav) => {
   const portrait = heroPortrait(g, h, 168, { frame: 'none' });
   const head = pageHead(h.name, {
     kicker: [title, c ? c.name : null].filter(Boolean).join(' · ') || 'Kişi',
-    sub: E('span', {}, h.alive === false ? `${dateParts(h.birthDay).year} – ${dateParts(h.deathDay).year}` : Tt('{p1} yaşında · doğumu {p2}', { p1: Math.floor(age), p2: fmtDate(h.birthDay, true) })),
+    sub: E('span', {}, h.alive === false ? `${dateParts(calendarDay(g,h.birthDay)).year} – ${dateParts(calendarDay(g,h.deathDay)).year}` : Tt('{p1} yaşında · doğumu {p2}', { p1: Math.floor(age), p2: fmtDate(calendarDay(g,h.birthDay), true) })),
   });
   const tree = E('div.cx-fam', {},
     E('div.cx-fam__row', {}, famNode(ctx, father, 'Baba', L), famNode(ctx, mother, 'Anne', L)),

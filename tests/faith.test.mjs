@@ -1,7 +1,8 @@
+import { SEASON_START } from '../src/sim/calendar.js';
 import './helpers/fake-dom.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, DAYS_PER_YEAR, DAYS_PER_SEASON } from '../src/sim/game.js';
+import { Game, DAYS_PER_YEAR } from '../src/sim/game.js';
 import { createPlayer, marketPrice, playerParty } from '../src/sim/player.js';
 import {
   FAITHS, faithOf, festivalToday, upcomingFestivals, joinFeast, joinFeastCheck, priestOf, canPray, pray, offeringCost, makeOffering, canOffer,
@@ -21,7 +22,7 @@ test('every people has a faith with two feasts that fit inside the year and neve
     const f = FAITHS[c]; assert.ok(f, c);
     assert.ok(f.name && f.temple && f.priest && f.creed && f.hall && f.blessing, c);
     assert.equal(f.festivals.length, 2, c);
-    for (const fe of f.festivals) { assert.ok(SEASON_ORDER.includes(fe.season)); assert.ok(fe.day >= 1 && fe.day + fe.len - 1 <= DAYS_PER_SEASON, fe.id); assert.ok(fe.act?.label, fe.id); }
+    for (const fe of f.festivals) { assert.ok(SEASON_ORDER.includes(fe.season)); assert.ok(fe.day >= 1 && fe.day + fe.len - 1 <= SEASON_START[SEASON_ORDER.indexOf(fe.season)+1]-SEASON_START[SEASON_ORDER.indexOf(fe.season)], fe.id); assert.ok(fe.act?.label, fe.id); }
     let days = 0; for (let d = 0; d < DAYS_PER_YEAR; d++) if (festivalToday({}, c, d)) days++;
     assert.equal(days, f.festivals.reduce((a, x) => a + x.len, 0), c + ' feast days counted once');
   }
@@ -29,7 +30,7 @@ test('every people has a faith with two feasts that fit inside the year and neve
 test('the calendar: upcoming feasts are sorted and a feast today shows as 0 days', () => {
   const g = world();
   const f = FAITHS.steppe.festivals[0];
-  g.day = SEASON_ORDER.indexOf(f.season) * DAYS_PER_SEASON + f.day - 1 + DAYS_PER_YEAR * 3;
+  g.day = SEASON_START[SEASON_ORDER.indexOf(f.season)] + f.day - 1 + DAYS_PER_YEAR * 3;
   const up = upcomingFestivals(g, ['steppe', 'north', 'west'], 6);
   assert.equal(up[0].inDays, 0); assert.equal(up[0].festival.id, f.id);
   for (let i = 1; i < up.length; i++) assert.ok(up[i].inDays >= up[i - 1].inDays);
@@ -37,7 +38,7 @@ test('the calendar: upcoming feasts are sorted and a feast today shows as 0 days
 test('a feast can be joined once; a race pays or bruises', () => {
   const g = world(), s = town(g);
   const fs = FAITHS[s.culture].festivals[0];
-  g.day = SEASON_ORDER.indexOf(fs.season) * DAYS_PER_SEASON + fs.day - 1 + DAYS_PER_YEAR;
+  g.day = SEASON_START[SEASON_ORDER.indexOf(fs.season)] + fs.day - 1 + DAYS_PER_YEAR;
   const f = festivalToday(g, s.culture); assert.ok(f);
   g.player.gold = 1000; addMen(g, 30);
   assert.ok(joinFeastCheck(g, s, f).ok);

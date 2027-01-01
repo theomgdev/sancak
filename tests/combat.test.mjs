@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TACTICS, FIELD_TACTICS, SIEGE_ATTACK_TACTICS, SIEGE_DEFEND_TACTICS, createBattle, aiChooseTactic, runPhase,
-  autoResolve, retreat, battleResult, availableTactics, tacticEdge, sideStrength,
+  autoResolve, retreat, battleResult, availableTactics, tacticEdge, sideStrength, preparedTactic,
 } from '../src/sim/combat.js';
 
 const RANGED = ['arc', 'xbow', 'harc', 'skirm'], MOUNTED = ['cav', 'hcav', 'harc'];
@@ -202,6 +202,84 @@ test('AI picks valid tactics; invalid requests fall back', () => {
   const sb = createBattle({ ...setup(1), siege: SIEGE });
   assert.ok(SIEGE_ATTACK_TACTICS.includes(aiChooseTactic(sb, 'attacker')));
   assert.ok(SIEGE_DEFEND_TACTICS.includes(aiChooseTactic(sb, 'defender')));
+});
+
+test('field preparation lasts one phase, is symmetric, and a printed counter breaks it', () => {
+  const b = createBattle(setup(21));
+  const card = id => availableTactics(b, 'attacker').find(t => t.id === id);
+  assert.equal(card('hold').prepares, 'volley');
+  assert.equal(preparedTactic(b, 'attacker'), null);
+  runPhase(b, 'hold', 'feint');
+  assert.ok(card('volley').prepared);
+  assert.ok(card('volley').losesTo.includes('charge'));
+  const restored = JSON.parse(JSON.stringify(b));
+  const second = runPhase(b, 'volley', 'charge');
+  assert.deepEqual(second.preparations, { attacker: 'broken', defender: 'used' });
+  assert.deepEqual(second, runPhase(restored, 'volley', 'charge'));
+  assert.equal(card('volley').prepared, false);
+  assert.equal(preparedTactic(b, 'attacker'), 'flank');
+  assert.deepEqual(runPhase(b, 'hold', 'hold').preparations, { defender: 'used' });
+  b.phase = b.maxPhases - 1;
+  assert.ok(availableTactics(b, 'attacker').every(t => t.prepares === null));
+});
+
+test('preparation rechecks casualties and never carries into sieges or a finished fight', () => {
+  const b = createBattle(setup(9));
+  runPhase(b, 'hold', 'hold');
+  b.sides.attacker.troops.find(s => s.cls === 'arc').fit = 0;
+  assert.equal(preparedTactic(b, 'attacker'), 'charge');
+  assert.equal(preparedTactic(b, 'defender'), 'volley');
+  b.over = true;
+  assert.equal(preparedTactic(b, 'attacker'), null);
+  const siege = createBattle(setup(9, { siege: SIEGE }));
+  runPhase(siege, 'volley', 'volley');
+  for (const k of ['attacker', 'defender']) {
+    assert.ok(availableTactics(siege, k).every(t => !t.prepared && !t.prepares));
+  }
+});
+
+test('preparation changes casualties, and disruption completely removes that benefit', () => {
+  let ordinary = 0, prepared = 0;
+  for (let seed = 1; seed <= 64; seed++) {
+    const compare = (ready, response) => {
+      const b = createBattle(setup(seed));
+      b.phase = 1;
+      b.sides.attacker.lastTactic = ready ? 'hold' : 'charge';
+      return runPhase(b, 'volley', response).casualties.defender;
+    };
+    const lost = cas => Object.values(cas).reduce((n, stack) => n + stack.killed + stack.wounded, 0);
+    ordinary += lost(compare(false, 'hold'));
+    prepared += lost(compare(true, 'hold'));
+    assert.deepEqual(compare(false, 'charge'), compare(true, 'charge'));
+  }
+  assert.ok(prepared > ordinary);
+});
+
+test('small equal bands can envelop a shield wall without flanking a whole army', () => {
+  const flank = (n, m) => availableTactics(createBattle({
+    attacker: side('A', [stack('a', 'inf', 2, n)]), defender: side('D', [stack('d', 'inf', 2, m)]),
+  }), 'attacker').find(t => t.id === 'flank');
+  assert.ok(flank(8, 16).available);
+  assert.equal(flank(7, 7).available, false);
+  assert.equal(flank(8, 17).available, false);
+  assert.ok(flank(24, 64).available);
+});
+
+test('commanders notice repeated charges without reading the current selection', () => {
+  function counterCount(repeated) {
+    let count = 0;
+    for (let seed = 1; seed <= 100; ++seed) {
+      const b = createBattle(setup(seed));
+      b.phase = 2;
+      b.sides.attacker.lastTactic = 'charge';
+      b.history = [{ tactics: { attacker: repeated ? 'charge' : 'hold' } }, { tactics: { attacker: 'charge' } }];
+      const pick = aiChooseTactic(b, 'defender');
+      assert.equal(aiChooseTactic(b, 'defender', 'volley'), pick);
+      if (tacticEdge(pick, 'charge') >= 0.12) count++;
+    }
+    return count;
+  }
+  assert.ok(counterCount(true) > counterCount(false) + 10);
 });
 
 test('retreat leaves a rearguard and ends the battle', () => {

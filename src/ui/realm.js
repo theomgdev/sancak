@@ -1,3 +1,4 @@
+import { calendarDay, historyDay } from '../sim/calendar.js';
 import { present } from '../sim/presence.js';
 import { followNotice, noticeAction, showOnMap } from './navigation.js';
 import { earlierFamily } from './household.js';
@@ -191,7 +192,7 @@ function memberCard(ctx, h) {
   const roles = Object.entries(g.player.roles || {}).filter(([, id]) => id === h.id).map(([r]) => ROLE_NAMES[r] || r);
   const sk = Object.entries(h.skills || {}).sort((a, b) => b[1] - a[1]).slice(0, 2);
   let status;
-  if (!h.alive) status = E('span.neg', {}, `† ${fmtDate(h.deathDay, true)} · ${h.deathCause || ''}`);
+  if (!h.alive) status = E('span.neg', {}, `† ${fmtDate(calendarDay(g,h.deathDay), true)} · ${h.deathCause || ''}`);
   else if (h.prisonerOf) status = E('span.neg', {}, 'Esir düştü');
   else if (h.isPlayer) status = E('span.gold', {}, 'Sen');
   else if (inParty) status = E('span.pos', {}, 'Bölükte');
@@ -279,7 +280,7 @@ function clanFinance(ctx, c) {
   const table = (title, rows, cls) => E('div.rl-ledger', {}, E('h4', {}, title),
     rows.length ? E('table.rl-bd', {}, E('tbody', {}, rows.map(([l, v]) => E('tr', {}, E('td', {}, l), E('td.r.' + (v < 0 ? 'neg' : 'pos'), {}, sgn(v)))))) : empty(cls === 'pos' ? 'Düzenli bir gelirin yok.' : 'Gider yok.'),
     E('div.rl-bd__tot', {}, E('span', {}, 'Toplam'), E('b.' + cls, {}, sgn(rows.reduce((a, r) => a + r[1], 0)) + currency())));
-  const chart = ledgerChart(ledger);
+  const chart = ledgerChart(ledger,g);
   return E('div.rl-pane', {},
     E('div.rl-stats', {},
       stat('Hazine', fmt(g.player.gold) + currency(), 'gold'),
@@ -293,7 +294,7 @@ function clanFinance(ctx, c) {
 }
 
 /** Canvas chart of the treasury ledger [{day,wages,income,gold}]: income bars up, wages down, gold line. */
-export function ledgerChart(ledger) {
+export function ledgerChart(ledger,g={}) {
   const wrap = E('div.rl-chart');
   if (!ledger.length) { wrap.append(empty('Defter henüz boş; ilk günün sonunda kâtibin ilk satırı düşecek.')); return wrap; }
   const W = 860, H = 250, M = { l: 50, r: 62, t: 18, b: 30 };
@@ -325,7 +326,7 @@ export function ledgerChart(ledger) {
     c2.strokeStyle = 'rgba(184,144,62,.12)'; c2.lineWidth = 1;
     for (let i = 0; i <= 4; i++) { const y = M.t + ph * i / 4; c2.beginPath(); c2.moveTo(M.l, Math.round(y) + .5); c2.lineTo(M.l + pw, Math.round(y) + .5); c2.stroke(); }
     // season boundaries
-    for (let i = 1; i < n; i++) { if (dateParts(ledger[i].day).season !== dateParts(ledger[i - 1].day).season) { const x = M.l + slot * i; c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]); c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]); c2.fillStyle = 'rgba(224,189,106,.6)'; c2.textAlign = 'left'; c2.fillText(TXr(SEASON_NAMES[dateParts(ledger[i].day).season]), x + 4, M.t + 10); } }
+    for (let i = 1; i < n; i++) { if (dateParts(historyDay(g,ledger[i].day)).season !== dateParts(historyDay(g,ledger[i - 1].day)).season) { const x = M.l + slot * i; c2.strokeStyle = 'rgba(224,189,106,.28)'; c2.setLineDash([3, 4]); c2.beginPath(); c2.moveTo(x, M.t); c2.lineTo(x, M.t + ph); c2.stroke(); c2.setLineDash([]); c2.fillStyle = 'rgba(224,189,106,.6)'; c2.textAlign = 'left'; c2.fillText(TXr(SEASON_NAMES[dateParts(historyDay(g,ledger[i].day)).season]), x + 4, M.t + 10); } }
     if (hover >= 0) { c2.fillStyle = 'rgba(224,189,106,.09)'; c2.fillRect(M.l + slot * hover, M.t, slot, ph); }
     // bars
     const bw = Math.max(2, slot * 0.56);
@@ -350,14 +351,14 @@ export function ledgerChart(ledger) {
     c2.fillText(fmt(gMax), M.l + pw + 6, M.t + 8); c2.fillText(fmt((gMax + gMin) / 2), M.l + pw + 6, M.t + ph / 2 + 4); c2.fillText(fmt(gMin), M.l + pw + 6, M.t + ph);
     c2.textAlign = 'center'; c2.fillStyle = 'rgba(168,154,122,.9)';
     const step = n > 20 ? 5 : n > 10 ? 3 : 1;
-    for (let i = 0; i < n; i += step) c2.fillText(String(dateParts(ledger[i].day).dos), xOf(i), H - 10);
+    for (let i = 0; i < n; i += step) c2.fillText(String(dateParts(historyDay(g,ledger[i].day)).dos), xOf(i), H - 10);
   };
   const setRead = i => {
     UI.clear(read);
     const l = ledger[i >= 0 ? i : n - 1]; if (!l) return;
     const net = (l.income || 0) - (l.wages || 0);
     const o = l.other || 0;
-    read.append(E('b', {}, fmtDate(l.day)), E('span.pos', {}, (LANGr === 'en' ? 'Income ' : 'Gelir ') + sgn(l.income || 0)), E('span.neg', {}, (LANGr === 'en' ? 'Expenses ' : 'Gider ') + sgn(-(l.wages || 0))), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, TXr('Hazine') + ' ' + fmt(l.gold) + currency()),
+    read.append(E('b', {}, fmtDate(historyDay(g,l.day))), E('span.pos', {}, (LANGr === 'en' ? 'Income ' : 'Gelir ') + sgn(l.income || 0)), E('span.neg', {}, (LANGr === 'en' ? 'Expenses ' : 'Gider ') + sgn(-(l.wages || 0))), E('span.' + (net >= 0 ? 'pos' : 'neg'), {}, `Net ${sgn(net)}`), E('span.gold', {}, TXr('Hazine') + ' ' + fmt(l.gold) + currency()),
       o ? E('span.muted', {}, o > 0 ? Tt('içinde ticaret, ganimet ve kazançlar {p1}', { p1: sgn(o) }) : Tt('içinde alışveriş ve harcamalar {p1}', { p1: sgn(o) })) : '');
   };
   // Keep a chosen day on touch and keyboard. A mouse hover only previews it.
@@ -394,7 +395,7 @@ function clanArms(ctx, c, h) {
   try { const s = renderShield(c.banner, Math.round(200 * dpr())); shield = UI.canvasCopy(s, s.width, s.height, 'rl-arms__sh'); shield.style.width = '200px'; shield.style.height = '236px'; } catch (e) { shield = null; }
   try { const s = renderPennant(c.banner, Math.round(300 * dpr()), Math.round(64 * dpr())); pennant = UI.canvasCopy(s, s.width, s.height, 'rl-arms__pn'); pennant.style.width = '300px'; pennant.style.height = '64px'; } catch (e) { pennant = null; }
   const C = CULTURES[c.culture] || CULTURES.west;
-  const founded = fmtDate(g.player?.startDay ?? 0, true);
+  const founded = fmtDate(historyDay(g,g.player?.startDay ?? 0), true);
   return E('div.rl-pane.rl-arms', {},
     E('div.rl-arms__stage', {}, shield, E('div.rl-arms__flags', {}, bannerArt(c.banner, 340, 212, 'rl-arms__bn'), pennant)),
     E('div.rl-arms__text', {},
@@ -509,7 +510,7 @@ function kingdomWars(ctx, k) {
       E('div.rl-split', { tip: `${k.short}: ${fmt(pw)} · ${o.short}: ${fmt(op)}` }, E('i.us', { style: { width: (pw / tot * 100) + '%' } }, fmt(pw)), E('i.them', { style: { width: (op / tot * 100) + '%' } }, fmt(op))),
       E('div.sk-grid2', {}, exBar(ex1, 'Bizim yorgunluğumuz'), exBar(ex2, 'Onların yorgunluğu')),
       sieges.length ? E('div.rl-fronts', {}, E('span.muted', {}, 'Kuşatmalar: '), ...sieges.flatMap((s, i) => [i ? ', ' : '', codexLink(ctx, { type: 'settlement', id: s.id }), s.siege.kingdom === k.id ? ' (biz kuşatıyoruz)' : ' (kuşatılıyor)'])) : null,
-      lines.length ? E('ul.rl-warlog', {}, lines.map(e => E('li', {}, E('small.muted', {}, fmtDate(e.day, true) + ' — '), linkify(ctx, e.text)))) : null);
+      lines.length ? E('ul.rl-warlog', {}, lines.map(e => E('li', {}, E('small.muted', {}, fmtDate(historyDay(g,e.day), true) + ' — '), linkify(ctx, e.text)))) : null);
   }));
 }
 
@@ -695,7 +696,7 @@ function chronicleTab(ctx) {
     if (!ents.length) { book.append(E('p.rl-empty', {}, g.log.length ? 'Bu süzgeçle eşleşen kayıt yok.' : 'Kâtip henüz kalemini mürekkebe batırmadı.')); return; }
     let year = null, season = null, sbox = null, first = false;
     for (const e of ents) {
-      const d = dateParts(e.day);
+      const d = dateParts(historyDay(g,e.day));
       if (d.year !== year) { year = d.year; season = null; book.append(E('div.rl-year', {}, E('span.rl-year__n', {}, `${year}`), LANGr === 'en' ? '' : E('span.rl-year__w', {}, 'yılı'), ornamentRule('rl-year__orn'))); }
       if (d.season !== season) {
         season = d.season;
@@ -704,7 +705,7 @@ function chronicleTab(ctx) {
         first = true;
       }
       const kind = chronicleKind(e.text);
-      sbox.append(E('li.rl-ent.k-' + kind + (first ? '.first' : ''), {}, E('span.rl-ent__d', { tip: fmtDate(e.day) }, `${d.dos}.`), E('i.rl-ent__m', { tip: (CHRON_KINDS.find(k => k.id === kind) || { name: 'Kayıt' }).name }), E('span.rl-ent__t', {}, linkify(ctx, e.text))));
+      sbox.append(E('li.rl-ent.k-' + kind + (first ? '.first' : ''), {}, E('span.rl-ent__d', { tip: fmtDate(historyDay(g,e.day)) }, `${d.dos}.`), E('i.rl-ent__m', { tip: (CHRON_KINDS.find(k => k.id === kind) || { name: 'Kayıt' }).name }), E('span.rl-ent__t', {}, linkify(ctx, e.text))));
       first = false;
     }
   };
@@ -721,7 +722,7 @@ function noticesTab(ctx) {
   let lastBucket = null;
   for (const n of ns) {
     const ago = g.day - n.day;
-    const bucket = ago <= 0 ? 'Bugün' : ago === 1 ? 'Dün' : ago < 7 ? Tt('{p1} gün önce', { p1: ago }) : fmtDate(n.day, true);
+    const bucket = ago <= 0 ? 'Bugün' : ago === 1 ? 'Dün' : ago < 7 ? Tt('{p1} gün önce', { p1: ago }) : fmtDate(historyDay(g,n.day), true);
     if (bucket !== lastBucket) { lastBucket = bucket; list.append(E('div.rl-nday', {}, bucket)); }
     const r = n.ref;
     const open = noticeAction(ctx, r) ? () => followNotice(ctx, r) : null;

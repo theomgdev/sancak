@@ -7,6 +7,7 @@ import { shore } from './sim/coast.js';
 import { t as Tt, tx as TXm } from './i18n/index.js';
 import { plagued, setQuarantine } from './sim/plague.js';
 import { featureHere } from './world/features.js';
+import { EdgePan } from './render/edgePan.js';
 import { Game, HOUR_REAL_SEC, SEASON_TR } from './sim/game.js';
 import { Sim, partyName } from './sim/sim.js';
 import { troopCount, healthyCount, partyPower } from './sim/game.js';
@@ -47,7 +48,9 @@ import { CAMP_HOURS, campState, campEventDue } from './sim/camp.js';
 import { RNG, hash } from './core/rng.js';
 import { notablePortrait } from './ui/settlement.js';
 
-const ctx = { g: null, sim: null, map: null, audio, speed: 1, paused: true, refresh: () => hud.refresh(),
+// Simulation multipliers. The HUD reports multiples of the calm first gear.
+const RATES = [.5, 1, 3, 8];
+const ctx = { g: null, sim: null, map: null, audio, speed: RATES[0], paused: true, refresh: () => hud.refresh(),
   focusMap: (x, y) => { ctx.map?.follow(null); ctx.map?.focus(x, y); },
   focusParty: id => { const p = ctx.g?.parties[id]; if (p && ctx.map) { ctx.map.focus(p.x, p.y); ctx.map.follow?.(id); } } };
 window.__sancak = ctx;
@@ -92,9 +95,10 @@ ctx.goTo = t => {
   ctx.sim.setDestination(p, destination.x, destination.y, {
     type: g.settlements[t.id] ? 'settlement' : 'party', id:t.id
   });
-  ctx.map.setPath(p.path?.length ? [[p.x,p.y], ...p.path] : null);
+  if (!p.path?.length) { ctx.map.setPath(null); return; }
+  ctx.map.setPath([[p.x,p.y], ...p.path]);
   g.player.waiting = false;
-  if (ctx.paused) ctx.setSpeed(ctx.speed || 1);
+  if (ctx.paused) ctx.setSpeed(ctx.speed);
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -230,7 +234,7 @@ const ABOUT_EN = `
     <p><a href="https://cahitkarahan.com/projects/sancak/" target="_blank" rel="noopener noreferrer">Cahit Karahan · Building Sancak</a> · <a href="https://alienlife.cahitkarahan.com/" target="_blank" rel="noopener noreferrer">Another simulation · Alien Life Engine</a></p>
     <p>Sancak by theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Source-available under the Sancak License 1.0 (PolyForm Noncommercial 1.0.0 with the Sancak Additional Terms). Free for non-commercial use with attribution; forks stay open.</p>
     <h3>Shortcuts</h3>
-    <p>Space: pause or resume · 1/2/3: speed · I: inventory · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · B: house ledger · J: chronicle · Q: quests · T: wait · F: centre on party · H: scenic view · M: atlas · F5: save · Esc: close or open settings</p>`;
+    <p>Space: pause or resume · 1/2/3/4: speed · I: inventory · C: character · P: party · N: encyclopedia · L: clan · K: kingdom · O: army · B: house ledger · J: chronicle · Q: quests · T: wait · F: centre on party · H: scenic view · M: atlas · F5: save · Esc: close or open settings</p>`;
 function showAbout() {
   const p = panel('Hakkında');
   p.body.append(el('div.sk-about', { html: LANG === 'en' ? ABOUT_EN : `
@@ -244,7 +248,7 @@ function showAbout() {
     <p><a href="https://cahitkarahan.com/tr/projeler/sancak/" target="_blank" rel="noopener noreferrer">Cahit Karahan · Sancak’ın yapımı</a> · <a href="https://alienlife.cahitkarahan.com/" target="_blank" rel="noopener noreferrer">Bir başka simülasyon · Alien Life Engine</a></p>
     <p>Sancak, theomgdev, <a href="https://github.com/theomgdev/sancak" target="_blank" rel="noopener">github.com/theomgdev/sancak</a>. Sancak Lisansı 1.0 ile kaynağı açık (PolyForm Noncommercial 1.0.0 ve Sancak Ek Koşulları). Ticari olmayan kullanım atıfla serbest; çatallamalar açık kalır.</p>
     <h3>Kısayollar</h3>
-    <p>Boşluk: duraklat veya sürdür · 1/2/3: hız · I: envanter · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · B: defter · J: vakayiname · Q: görevler · T: bekle · F: bölüğe dön · H: seyir · M: atlas · F5: kaydet · Esc: kapat veya ayarları aç</p>` }));
+    <p>Boşluk: duraklat veya sürdür · 1/2/3/4: hız · I: envanter · C: karakter · P: bölük · N: ansiklopedi · L: hanedan · K: krallık · O: ordu · B: defter · J: vakayiname · Q: görevler · T: bekle · F: bölüğe dön · H: seyir · M: atlas · F5: kaydet · Esc: kapat veya ayarları aç</p>` }));
 }
 
 async function newGame(auto = false, difficulty = 1) {
@@ -290,8 +294,8 @@ function intro(town) {
   const g = ctx.g, h = playerHero(g);
   choice('İlk sancak', Tt(`<p>Cebinde {p1} altın, arkanda bir avuç köylü delikanlı var. {p2} surlarının üstünde bayraklar rüzgârda dalgalanıyor.</p>
   <p><em>Haritada</em> bir yere tıklayarak yürü, bir şehre tıklayarak gir. Yolda karşılaştığın birliklere tıklarsan onları kovalarsın. Köylerden ve şehirlerden asker topla, pazarlarda ucuz al pahalı sat, haydutları temizle, lordların dikkatini çek. Zenginleşince atölye satın al, kendi kervanını yola çıkar, demirhanede kendi kılıcını döv.</p>
-  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, { p1: fmt(g.player.gold), p2: town.name }), [{ label: Tt('{p1} şehrine gir', { p1: town.name }), primary: true, value: 'enter' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
-    .then(v => { if (v === 'enter') arrive(town); });
+  <p>Zaman ancak sen hareket ettiğinde ya da beklediğinde akar. Boşluk tuşu zamanı durdurur.</p>`, { p1: fmt(g.player.gold), p2: town.name }), [{ label: Tt('{p1} şehrine gir', { p1: town.name }), primary: true, value: 'enter' }, { label: LANG==='en'?'Field guide':'Yol rehberi', value:'guide' }, { label: 'Önce etrafa bakın', value: 'look' }], { portrait: heroPortrait(h, 120) })
+    .then(v => { if (v === 'enter') arrive(town); else if (v === 'guide') openQuests(ctx,true); });
 }
 async function continueGame(id) {
   showLoading('Kayıt yükleniyor…');
@@ -322,9 +326,11 @@ function persistMapOption(key, value) {
   catch { toast(LANG === 'en' ? 'Map setting applied for this session only.' : 'Harita ayarı yalnızca bu oturumda geçerli.', 'info'); }
 }
 let atlas = !HAS_GL || readMapOption('sancak.mapMode') === 'atlas';
+const edgePan = new EdgePan(Number(readMapOption('sancak.edgePan')));
 let shadows = readMapOption('sancak.shadows') !== 'off';
 function initMap(g) {
   const keep = ctx.map?.getCameraTarget(), follow = ctx.map?.followId;
+  edgePan.reset();
   if (ctx.map) { ctx.map.dispose(); ctx.map = null; }
   const m = atlas ? new AtlasRenderer(canvas, g.world, {}) : new MapRenderer(canvas, g.world, { shadows });
   if (keep) { m.focus(keep.x, keep.y, true); m.setZoom(keep.zoom); m.follow(follow); }
@@ -390,11 +396,11 @@ function startGame(g) {
     if (st === 'pitched' && !was) g.notify('Ordugâh kuruldu: çadırlar dikildi, nöbetçiler yerinde, etrafa kazık çakıldı. Yaralar daha çabuk iyileşir.', 'good');
     if (Math.floor(g.hour) === 21 && campEventDue(g, new RNG(hash(g.day, 21, 5)))) ctx.campPending = true;
   });
-  g.on('day', () => { playerDaily(g, ctx.sim); questsDaily(ctx); if (g.day % 1 === 0) autosave(); });
+  g.on('day', () => { playerDaily(g, ctx.sim); questsDaily(ctx); autosave(); });
   g.on('playerDeath', () => playerDied());
   const p = playerParty(g);
   ctx.map.focus(p.x, p.y, true); ctx.map.setZoom(150); ctx.map.follow(p.id);
-  settDirty = true; ctx.paused = true; ctx.speed = 1;
+  settDirty = true; ctx.paused = true; ctx.speed = RATES[0];
   hud.build();
   if (playerHero(g)?.alive === false) playerDied();
   audio.music('map', playerHero(g).culture);
@@ -402,8 +408,10 @@ function startGame(g) {
 }
 // plague in your own town: shut the gates or keep the market open
 function plagueAsk() {
-  const g = ctx.g, s = Object.values(g.settlements).find(t => t.plague?.ask && t.owner === g.player.clan);
-  if (!s) return false;
+  const g = ctx.g;
+  if (g._checkedOutbreaks===g.day) return false;
+  const s = Object.values(g.settlements).find(t => t.plague?.ask && t.owner === g.player.clan);
+  if (!s) { g._checkedOutbreaks=g.day; return false; }
   s.plague.ask = false; ctx.paused = true;
   choice(Tt('{p1}: salgın', { p1: s.name }), Tt('<p>Kâhyanın mektubu titrek bir elle yazılmış: {p1} sokaklarında salgın başladı. Hekimler kapıları kapatmanı istiyor; tüccarlar açık tutmanı.</p><p class="muted">Kapatırsan pazar durur ve refah daha hızlı düşer, ama salgın komşu şehirlere sıçramaz ve daha çabuk söner. Açık tutarsan ticaret sürer, salgın yollara karışabilir.</p>', { p1: s.name }), [
     { label: 'Kapıları kapat', value: 'shut', primary: true },
@@ -465,15 +473,19 @@ ctx.visitLandmark = site => {
   if (!site || !p || g.player.enlisted || p.prisonerHold) return;
   if (withinReach(g, site)) { inspectLandmark(ctx, site); return; }
   ctx.sim.setDestination(p, site.x, site.y, { type: 'legend', id: site.id });
+  if (!p.path?.length) { ctx.map.setPath(null); return; }
   g.player.waiting = false;
   ctx.map.setPath([[p.x, p.y], ...p.path]);
-  setSpeed(ctx.speed || 1);
+  setSpeed(ctx.speed);
 };
 function onMapClick(pick, ev, right = false) {
   const g = ctx.g; if (!g?.player || anyPanel()) return;
   if (ctx.scenic) { setScenic(false); return; }
   audio.init();
-  if (g.player.enlisted && !right) { enlistedPanel(); return; }
+  if (g.player.enlisted) {
+    if (!right) { enlistedPanel(); return; }
+    if (pick?.type !== 'entity' || pick.id === SITE_ID) return;
+  }
   const p = playerParty(g);
   if (!pick) return;
   if (pick.type === 'entity') {
@@ -483,8 +495,9 @@ function onMapClick(pick, ev, right = false) {
       const site = siteOf(g);
       if (Math.hypot(site.x - p.x, site.y - p.y) <= 4) { openFounding(ctx); return; }
       ctx.sim.setDestination(p, site.x, site.y, { type: 'point' });
-      ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null);
-      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      if (!p.path?.length) { ctx.map.setPath(null); return; }
+      ctx.map.setPath([[p.x, p.y], ...p.path]);
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed);
       audio.sfx('click');
       return;
     }
@@ -493,8 +506,9 @@ function onMapClick(pick, ev, right = false) {
       if (right) { ctx.openEncyclopedia({ type: 'settlement', id: s.id }); return; }
       if (s.hidden && !g.player.known[s.id]) return;
       ctx.sim.setDestination(p, s.x, s.y, { type: 'settlement', id: s.id });
-      ctx.map.setPath(p.path ? [[p.x, p.y], ...p.path] : null);
-      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      if (!p.path?.length) { ctx.map.setPath(null); return; }
+      ctx.map.setPath([[p.x, p.y], ...p.path]);
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed);
       audio.sfx('click');
       return;
     }
@@ -503,24 +517,33 @@ function onMapClick(pick, ev, right = false) {
       if (right) { if (q.leader) ctx.openEncyclopedia({ type: 'hero', id: q.leader }); return; }
       if (Math.hypot(q.x - p.x, q.y - p.y) < 2.2) { encounter(q.id, false); return; }
       ctx.sim.setDestination(p, q.x, q.y, {type:'party', id:q.id});
-      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+      if (!p.path?.length) { ctx.map.setPath(null); return; }
+      g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed);
       audio.sfx('click');
       return;
     }
   }
   if (pick.type === 'ground') {
-    if (!ctx.sim.pf.speedAt(pick.x, pick.y)) { toast('Oraya yürünemez.', 'info'); return; }
+    if (!g.world.passable(pick.x, pick.y)) { toast('Oraya yürünemez.', 'info'); return; }
     ctx.sim.setDestination(p, pick.x, pick.y, { type: 'point' });
-    if (!p.path?.length) { toast('Oraya giden bir yol bulunamadı.', 'info'); return; }
+    if (!p.path?.length) { ctx.map.setPath(null); return; }
     ctx.map.setPath([[p.x, p.y], ...p.path]);
-    g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed || 1);
+    g.player.waiting = false; if (ctx.paused) setSpeed(ctx.speed);
     audio.sfx('click');
   }
 }
 const hoverTip = el('div.sk-tip.sk-maptip');
 document.body.append(hoverTip);
 let lastPtr = { clientX: 0, clientY: 0 };
-addEventListener('pointermove', e => { lastPtr = e; }, { passive: true });
+addEventListener('pointermove', e => {
+  lastPtr = e;
+  if (ctx.map && e.target === ctx.map.canvas && e.pointerType === 'mouse' && !e.buttons)
+    edgePan.point(e.clientX,e.clientY,innerWidth,innerHeight);
+  else edgePan.reset();
+}, { passive: true });
+for (const event of ['pointerdown','wheel','blur','keydown','resize'])
+  addEventListener(event, () => edgePan.reset(), {passive:true,capture:true});
+document.addEventListener('pointerleave', () => edgePan.reset());
 function onMapHover(pick, ev) {
   ev = ev || lastPtr;
   const g = ctx.g;
@@ -583,7 +606,13 @@ function encounter(partyId, forced) {
   ctx.paused = true; hud.refresh();
   // what happens on the road happens: the slot is written before and after, so a reload cannot undo it
   autosave();
-  openEncounter(ctx, partyId, forced).then(() => { ctx.map.setPath(null); hud.refresh(); autosave(); });
+  openEncounter(ctx, partyId, forced).then(() => {
+    const p=playerParty(ctx.g);
+    ctx.map.setPath(p?.path?.length ? [[p.x,p.y],...p.path] : null);
+    if (ctx.g.player.enlisted) { centerOnParty(); setSpeed(ctx.speed); }
+    else hud.refresh();
+    autosave();
+  });
 }
 function arrive(s) {
   const g = ctx.g, p = playerParty(g);
@@ -636,7 +665,7 @@ function loop(t) {
         (!anyPanel() || g.player.familyMoments[0]?.kind === 'wedding')) showMoment(ctx);
     const blocked = anyPanel() || document.querySelector('.battle-root, .tourney-root, .sk-creator, .sk-title, .sk-town');
     if (!ctx.paused && !blocked && p) {
-      const moving = (p.path && p.path.length) || g.player.waiting;
+      const moving = p.path?.length || g.player.waiting || g.player.enlisted;
       if (moving) {
         const until = g.player.waiting && g.player.waitUntil;
         const limit = until ? Math.max(0,until - (g.day*24 + g.hour)) : Infinity;
@@ -649,7 +678,7 @@ function loop(t) {
         else {
           // reached a chased party?
           if (p.target?.type === 'party') { const q = g.parties[p.target.id]; if (q && Math.hypot(q.x - p.x, q.y - p.y) < 1.8) { p.path = null; const id = q.id; p.target = null; encounter(id, false); } else if (!q) { p.target = null; p.path = null; } }
-          if (!p.path?.length && !g.player.waiting && (!p.target || p.target.type === 'point')) { p.target = null; ctx.paused = true; ctx.map.setPath(null); }
+          if (!p.path?.length && !g.player.waiting && !g.player.enlisted && (!p.target || p.target.type === 'point')) { p.target = null; ctx.paused = true; ctx.map.setPath(null); }
         }
         if (p.path && p.path.length) ctx.map.setPath([[p.x, p.y], ...p.path]); else if (!p.target) ctx.map.setPath(null);
       }
@@ -659,6 +688,13 @@ function loop(t) {
   }
   // the town and battle screens cover the whole map: skip drawing it so they get the GPU to themselves
   const uiBlocking = anyPanel() || !!document.querySelector('.battle-root, .tourney-root, .sk-creator, .sk-title, .sk-town');
+  if (ctx.map) {
+    if (uiBlocking || ctx.scenic || document.hidden) {
+      edgePan.reset();
+      hoverTip.classList.remove('on');
+      ctx.map.keys?.clear();
+    } else edgePan.update(ctx.map,dt);
+  }
   if (ctx.map?.rig) {
     ctx.map.rig.enabled = !uiBlocking;
     if (uiBlocking && ctx.map.rig.keys?.size) ctx.map.rig.keys.clear();
@@ -679,7 +715,7 @@ function loop(t) {
       loop._drawAcc = 0;
       if (g) {
         const wn = g.player ? weatherNow(g) : 'clear';
-        ctx.map.setTime(g.hour, g.season, wn);
+        ctx.map.setTime(g.hour, g.season, wn, g.daylight);
         // the map's own sounds follow the sky and the ground under the player
         const ak = wn + '|' + Math.floor(g.hour) + '|' + (g.player ? Math.floor(g.day) : 0);
         if (ak !== loop._amb) { loop._amb = ak; const pq = g.player && playerParty(g); audio.setWeather(wn); audio.setTimeOfDay(g.hour); if (pq) audio.setBiome(g.world.biome(pq.x, pq.y)); }
@@ -753,14 +789,15 @@ function syncMap(g) {
   // parties (only those near the camera)
   const pp = g.player ? playerParty(g) : null;
   const R = Math.max(260, cam.zoom * 3);
+  const sight = pp ? ctx.sim.sight(pp) * 3.2 : Infinity;
   const list = [];
   for (const q of Object.values(g.parties)) {
     if (q.inSettlement) continue;
     if (Math.abs(q.x - cam.x) > R || Math.abs(q.y - cam.y) > R) continue;
-    if (pp && q !== pp && q.owner !== 'player') { const d = Math.hypot(q.x - pp.x, q.y - pp.y); if (d > ctx.sim.sight(pp) * 3.2 && cam.zoom < 900) continue; }
+    if (pp && q !== pp && q.owner !== 'player' && Math.hypot(q.x - pp.x, q.y - pp.y) > sight) continue;
     const c = g.clans[q.clan]; const k = g.kingdoms[g.partyKingdomId(q)];
     const wf = isWayfarer(q) ? sortOf(q) : null;
-    list.push({ id: q.id, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : wf || q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: wf === 'wolves' ? q.pack || 5 : troopCount(q),
+    list.push({ id: q.id, hidden: !!q.hidden, kind: q.army ? 'lord' : q.kind === 'refugee' ? 'villager' : wf || q.kind, x: q.x, y: q.y, heading: q.heading, moving: q.moving, size: wf === 'wolves' ? q.pack || 5 : troopCount(q),
       culture: q.culture || c?.culture || k?.culture || (q.kind === 'player' ? playerHero(g).culture : null),
       color: wf ? WAYFARER_COLOR[wf] : q.kind === 'bandit' ? '#4a3a2a' : c?.color || k?.color || '#7a6a50', bannerCanvas: q.clan ? clanBannerCanvas(q.clan) : null,
       label: q.kind === 'player' ? playerHero(g).name : partyName(g, q), hostile: pp ? g.hostile(pp, q) : false });
@@ -786,6 +823,7 @@ const hud = {
   build() {
     const self = this;
     this.root?.remove();
+    this._clockRate = this._dialTime = null;
     const g = ctx.g, h = playerHero(g);
     const speedBtn = (s, label, title) => el('button.sk-speed', { dataset: { s }, title, 'aria-label': title,
       onclick: e => {
@@ -798,7 +836,10 @@ const hud = {
         el('div.sk-hud__clock', {},
           this.dial = el('canvas.sk-dial', { width: 168, height: 168, 'aria-hidden': 'true' }),
           el('div', {}, this.date = el('div.sk-hud__date'), this.timeTxt = el('div.sk-hud__time')),
-          el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), speedBtn(1, '▶', 'Normal (1)'), speedBtn(3, '▶▶', 'Hızlı (2)'), speedBtn(8, '▶▶▶', 'Çok hızlı (3)')),
+          el('div.sk-speeds', {}, speedBtn(0, '❚❚', 'Duraklat (Boşluk)'), ...RATES.map((rate,i) => {
+            const name=(LANG==='en' ? ['Normal','Brisk','Fast','Very fast'] : ['Normal','Seri','Hızlı','Çok hızlı'])[i];
+            return speedBtn(rate, i ? rate/RATES[0]+'×' : '▶', name+' ('+(i+1)+')');
+          })),
           this.waitBtn = el('button.sk-btn.small', { onclick: () => toggleWait(), title: 'Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.' }, 'Bekle'),
           this.hereBtn = el('button.sk-btn.small.sk-herebtn', { onclick: (e) => openHere(ctx, e.currentTarget), title: 'Olduğun yerde yapılabilecekler: kamp, av, balık ve dahası', 'aria-haspopup': 'menu' }, 'Burada ▾'),
           el('button.sk-btn.small.sk-center', { onclick: () => centerOnParty(), title: 'Haritayı bölüğüne çevir (F)', 'aria-label': 'Bölüğünü ortala' }, insignia('F')),
@@ -867,33 +908,44 @@ const hud = {
     this.hpBar.title = Math.round(h.hp) + ' / 100';
     clear(this.hpBar).append(bar(h.hp, 100, h.hp < 40 ? 'red' : 'green'));
     if (!this.portrait.firstChild || this._pHero !== h || this._pAge !== Math.floor(g.age(h))) { this._pHero = h; this._pAge = Math.floor(g.age(h)); clear(this.portrait).append(heroPortrait(h, 72)); }
-    for (const b of this.root.querySelectorAll('.sk-speed')) {
-      const on = (ctx.paused ? 0 : ctx.speed) === +b.dataset.s;
-      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-    }
-    this.waitBtn.classList.toggle('primary', !!g.player.waiting);
     this.tick();
   },
   tick() {
     if (!this.root || !ctx.g?.player) return;
     const g = ctx.g;
-    this.date.textContent = `${T(SEASON_TR[g.season])} ${g.dayOfSeason}, ${g.year}`;
+    const rate=ctx.paused ? 0 : ctx.speed;
+    if (this._clockRate !== rate) {
+      this._clockRate=rate;
+      for (const b of this.root.querySelectorAll('.sk-speed')) {
+        const on=rate===+b.dataset.s;
+        b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on));
+      }
+    }
+    this.waitBtn.classList.toggle('primary', !!g.player.waiting);
+    this.date.textContent = g.dateText();
+    this.date.title = T(SEASON_TR[g.season])+' · '+g.dayOfSeason+' · '+(LANG==='en'?'Daylight ':'Gündüz ')+clock(g.daylight.rise)+'–'+clock(g.daylight.set);
     this.timeTxt.textContent = `${clock(g.hour)} · ${T(g.isNight ? 'gece' : g.hour < 11 ? 'sabah' : g.hour < 17 ? 'gündüz' : 'akşam')}`;
     const waiting = g.player.waiting;
     const building = waiting && siteOf(g) && atSite(g);
     const camp = waiting && !g.player.enlisted && !playerParty(g)?.inSettlement;
     const elapsed = Math.max(0,g.day*24+g.hour-(g.player.campSince||0));
     const progress = building ? siteProgress(siteOf(g)) : camp ? Math.min(1,elapsed/CAMP_HOURS) : 0;
-    const face = this.timeTxt.textContent+'|'+Math.round(progress*100);
+    const face = g.day+this.timeTxt.textContent+'|'+Math.round(progress*100);
     if (this._dialTime !== face) {
       this._dialTime = face;
-      drawDial(this.dial, g.hour, progress);
+      drawDial(this.dial, g.hour, progress, g.daylight);
     }
     this.waitBtn.setAttribute('aria-pressed', String(!!waiting));
-    this.waitBtn.textContent = waiting ? (LANG==='en'?'Stop':'Bitir') + (building ? ' ' + Math.floor(progress*100)+'%' : '') : T('Bekle');
-    this.waitBtn.title = !waiting ? TXm('Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.')
-      : camp && progress === 1 ? (LANG === 'en' ? 'Camp pitched. Stop waiting (T)' : 'Kamp kuruldu. Beklemeyi bitir (T)')
-      : (LANG === 'en' ? 'Stop waiting (T)' : 'Beklemeyi bitir (T)');
+    if (g.player.enlisted) {
+      this.waitBtn.textContent = LANG==='en' ? 'Service' : 'Bölük';
+      this.waitBtn.title = T(rankOf(g).name)+' · '+(g.heroes[g.player.enlisted.lord]?.name || '')+' (T)';
+      this.waitBtn.removeAttribute('aria-pressed');
+    } else {
+      this.waitBtn.textContent = waiting ? (LANG==='en'?'Stop':'Bitir') + (building ? ' ' + Math.floor(progress*100)+'%' : '') : T('Bekle');
+      this.waitBtn.title = !waiting ? TXm('Olduğun yerde kamp kur. Gece kamp ateşin uzaktan görünür; ormanda daha az.')
+        : camp && progress === 1 ? (LANG === 'en' ? 'Camp pitched. Stop waiting (T)' : 'Kamp kuruldu. Beklemeyi bitir (T)')
+        : (LANG === 'en' ? 'Stop waiting (T)' : 'Beklemeyi bitir (T)');
+    }
     this.sGold._v.textContent = fmt(g.player.gold);
     const p = playerParty(g);
     const b = g.world.biome(p.x, p.y);
@@ -939,7 +991,7 @@ function setScenic(on) {
   hoverTip.classList.remove('on');
   if (on) { ctx.paused = true; hud.refresh(); }
 }
-function drawDial(c, hour, progress) {
+function drawDial(c, hour, progress, {rise,set}) {
   const x = c.getContext('2d'), w = 56, r = w / 2;
   x.setTransform(c.width/w,0,0,c.height/w,0,0);
   x.clearRect(0, 0, w, w);
@@ -952,7 +1004,9 @@ function drawDial(c, hour, progress) {
     x.fillStyle = i%6 ? '#aa8649' : '#ffe299';
     x.fillRect(-.55, -24, 1.1, i%6 ? 1.5 : 3);
   }
-  const a = (hour / 24) * Math.PI * 2 + Math.PI;
+  // The sun crosses the dial's horizon at local dawn and dusk.
+  const turn = hour>=rise && hour<set ? (hour-rise)/(set-rise)-.5 : .5+((hour-set+24)%24)/(24-set+rise);
+  const a = turn * Math.PI;
   x.rotate(a);
   const gr = x.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, '#3b5f80'); gr.addColorStop(0.49, '#c9a861'); gr.addColorStop(0.51, '#1a1d2e'); gr.addColorStop(1, '#0b0c16');
   x.beginPath(); x.arc(0, 0, r - 7, 0, Math.PI * 2); x.fillStyle = gr; x.fill();
@@ -969,11 +1023,12 @@ function drawDial(c, hour, progress) {
 }
 function toggleWait() {
   const g = ctx.g; if (!g?.player) return;
+  if (g.player.enlisted) return enlistedPanel();
   g.player.waitUntil = 0;
   g.player.waiting = !g.player.waiting;
   g.player.campSince = g.player.waiting ? g.day*24 + g.hour : 0;
   g.player.campPitched = false;
-  if (g.player.waiting) { const p = playerParty(g); p.path = null; p.target = null; ctx.map.setPath(null); setSpeed(Math.max(3, ctx.speed)); }
+  if (g.player.waiting) { const p = playerParty(g); p.path = null; p.target = null; ctx.map.setPath(null); setSpeed(ctx.speed); }
   else ctx.paused = true;
   hud.refresh();
 }
@@ -1021,6 +1076,12 @@ function openSettings() {
     el('div.sk-section', {}, 'Ses'),
     ...soundControls(),
     el('div.sk-section', {}, 'Harita'),
+    el('label.sk-set', {}, el('span', {}, LANG==='en'?'Edge scrolling':'Kenardan kaydırma'),
+      el('select.sk-select.sk-edge-pan', { onchange:e=>{
+        edgePan.level=Number(e.target.value); edgePan.reset();
+        persistMapOption('sancak.edgePan',e.target.value);
+      } }, ...(LANG==='en'?['Off','Gentle','Brisk']:['Kapalı','Yumuşak','Seri']).map((name,i)=>
+        el('option',{value:String(i),selected:i===edgePan.level},name)))),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
       HAS_GL ? el('button.sk-btn', { onclick: () => { toggleMapMode(); p.close(); } }, atlas ? '3B haritaya geç (M)' : 'Atlas görünümüne geç (M)') : null,
       ctx.map?.setShadows ? el('button.sk-btn', { onclick: e => {
@@ -1113,8 +1174,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (anyPanel() || ctx.inTown) return;
-  if (e.key === ' ') { e.preventDefault(); setSpeed(ctx.paused ? ctx.speed || 1 : 0); }
-  else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(3); else if (k === '3') setSpeed(8);
+  if (e.key === ' ') { e.preventDefault(); setSpeed(ctx.paused ? ctx.speed : 0); }
+  else if (/^[1-4]$/.test(k)) setSpeed(RATES[Number(k)-1]);
   else if (k === 'c') ctx.openCharacter(); else if (k === 'p') ctx.openParty(); else if (k === 'n') ctx.openEncyclopedia();
   else if (k === 'l') ctx.openClan(); else if (k === 'k') ctx.openKingdom(); else if (k === 'o') ctx.openArmy(); else if (k === 'j') ctx.openChronicle();
   else if (k === 'b') ctx.openDefter();
@@ -1138,11 +1199,13 @@ async function enlistedPanel() {
     { label: 'İzin iste', value: 'leave', disabled: !canTakeLeave(g), tip: canTakeLeave(g) ? 'Onurlu bir ayrılık: bey seni hatırlar.' : Tt('{p1} gün dolmadan izin verilmez ({p2}/{p3}).', { p1: LEAVE_AFTER, p2: days, p3: LEAVE_AFTER }) },
     { label: 'Gece karanlığında kaç', value: 'desert', danger: true, tip: 'Kaçak sayılırsın: bey sana düşman olur, diyarında adın kara listeye girer.' },
   ]);
+  if (v === 'stay') setSpeed(ctx.speed);
   if (v === 'leave' || v === 'desert') {
+    setSpeed(0);
     const out = discharge(g, v);
     if (out.renown) addRenown(g, out.renown);
     if (v === 'desert') { addTrait(g, 'honor', -6); await companionsJudge(ctx, 'desert'); }
     toast(v === 'leave' ? Tt('{p1} seni {p2} olarak uğurladı. {p3} gün, {p4} savaş, {p5} altın.', { p1: out.lord, p2: out.rank, p3: out.days, p4: out.battles, p5: fmt(out.paid) }) : 'Gece karanlığında bölükten sıvıştın. Artık arkanı kollasan iyi olur.', v === 'leave' ? 'good' : 'war');
-    ctx.refresh();
+    ctx.refresh(); autosave();
   }
 }

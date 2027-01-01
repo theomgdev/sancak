@@ -15,7 +15,7 @@ Karakterini ve yolunu seç. Destan öğrenirken daha hafif ücret ve kayıp geti
 | Tuş | İş |
 | --- | --- |
 | Boşluk | Zamanı durdur veya sürdür |
-| 1 / 2 / 3 | Haritada zamanı 1×, 3× veya 8× hızla ilerlet |
+| 1 / 2 / 3 / 4 | Haritada bir gün sırasıyla 24, 12, 4 veya 1,5 saniye sürer |
 | T | Beklemeye başla veya beklemeyi bitir |
 | F5 | Seferi kaydet |
 | F / M / H | Bölüğe dön, atlası değiştir, manzarayı seyret |
@@ -25,7 +25,7 @@ Karakterini ve yolunu seç. Destan öğrenirken daha hafif ücret ve kayıp geti
 | B / J | Sancak defteri ve vakayiname |
 | Esc | En üstteki pencereyi kapat veya ayarları aç |
 
-Harf kısayollarını haritadayken kullan. Bir karar penceresi açıksa önce ona cevap ver. Hareket ve bekleme zamanı ilerletir. Bir yıl **{{DAYS_PER_YEAR}} gün**, bir mevsim **{{DAYS_PER_SEASON}} gün**. Oyun kapalıyken gerçek hayatta geçen bir hafta sefer saatini ileri sarmaz.
+Harf kısayollarını haritadayken kullan. Bir karar penceresi açıksa önce ona cevap ver. Hareket ve bekleme zamanı ilerletir. Bir yıl **{{DAYS_PER_YEAR}} gün**, aylar 28–31 gün sürer. Sefer 1 Mart 1084’te açılır. Mevsimler mart, haziran, eylül ve aralık başında değişir. Yıl 1 Ocak’ta yenilenir. Oyun kapalıyken gerçek hayatta geçen bir hafta sefer saatini ileri sarmaz.
 
 ## Hangi defter?
 

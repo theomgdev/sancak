@@ -75,7 +75,7 @@ test('R08–09: kin away on another assignment cannot be added to the party a se
   createPlayer(g,{name:'Burak',culture:town.culture,x:town.x,y:town.y,gold:500});
   const c = g.clans[g.player.clan];
   const kin = g.heroes[c.members.find(id => id !== g.player.heroId)];
-  kin.birthDay = -4000;
+  kin.birthDay = -25 * 365;
   kin.party = null; kin.alive = true; kin.companionOf = null;
   const join = async game => {
     const p = await openClan({g:game});

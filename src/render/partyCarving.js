@@ -82,7 +82,7 @@ function face(b,rng,culture,dye,skin,civil,leader){
 
 // Shared shoulder, hand and head stations. The wrist and the object it carries
 // use the same coordinates, including when a rider leans forward to the reins.
-function jacket(b,rng,dye,opts,mount){
+function jacket(b,rng,dye,opts,mount,phase){
   const {civil,ragged,leader,culture,robed,drum,banner,kind}=opts;
   const skin=rng.pick(skins), trim=leader?gold:(gear[culture]||gear.west)[1];
   const coat=ragged?leather:dye, front=mount?21:4;
@@ -111,6 +111,10 @@ function jacket(b,rng,dye,opts,mount){
   for(const d of sides){
     const shoulder=[front,138,78*d],elbow=[mount?34:9,70,100*d];
     const holdPole=banner&&d===-1;
+    // Carry the shield or spear with its hand. Keep a planted staff, drum
+    // and reins anchored; an empty hand swings further than a loaded one.
+    const swing = mount || drum || holdPole || (robed && d>0) ? 0 : d*(soldier ? .32 : 1);
+    b.setAnim(0,phase,0,swing);
     const hand=holdPole?[55,110,-122]:mount?[121,102,67*d]:drum?[109,91,61*d]:
       d>0&&(!civil||robed)?[91,91,117]:[51,29,107*d];
     beam(b,coat,shoulder,elbow,35,25,5,false);
@@ -145,6 +149,7 @@ function jacket(b,rng,dye,opts,mount){
       beam(b,walnut,hand,[350,-9,d*43],4,3,4,false);
     }
   }
+  b.setAnim(0,phase,0,0);
   if(robed){
     jewel(b,leather,-98,110,0,44,67,68);
     beam(b,ivory,[-96,149,-70],[-96,149,70],23,22,6);
@@ -163,12 +168,12 @@ export function footman(b,rng,dye,x,z,phase,opts){
   b.push().translate(x,0,z).scale(.001).setRect(null);
   for(const d of sides){
     const u=14*d;
-    b.setAnim(0,phase,0,d);
+    b.setAnim(0,phase,.2,d);
     loft(b,tone(dye,.46),[[52,u,25,23,44*d],[107,u+9,32,27,43*d],[218,0,38,35,42*d]],5,true);
     loft(b,leather,[[0,u+11,47,27,44*d],[15,u+14,48,26,44*d,umber],[38,u,27,25,44*d],[91,u,32,28,44*d],[101,u,34,30,44*d,walnut]],6);
   }
   b.setAnim(0,phase,0,0).translate(0,199,0);
-  jacket(b,rng,dye,opts,false);
+  jacket(b,rng,dye,opts,false,phase);
   b.pop();
 }
 
@@ -184,7 +189,7 @@ function beast(b,coat,ox,phase){
   for(const d of sides){
     for(const fore of sides){
       const f=fore>0, z=d*51, knee=(f?148:-163)+d*fore*7,foot=(f?138:-135)+d*fore*17;
-      b.setAnim(0,phase,0,d*fore);
+      b.setAnim(0,phase,fore*(ox ? .14 : .24),d*fore);
       loft(b,coat,[[0,foot+3,33,23,z],[23,foot,30,22,z,charcoal],
         [42,foot-6,19,16,z,ox?coat:ivory],[123,knee,18,16,z],[137,knee+2,23,19,z],
         [f?231:198,f?157:-125,34,28,z],[292,f?140:-134,60,44,d*49]],5,true);
@@ -230,7 +235,7 @@ export function rider(b,rng,dye,x,z,phase,opts){
     beam(b,walnut,[-125,363,97*d],[-91,282,101*d],35,33,6);
   }
   b.translate(-13,399,0);
-  jacket(b,rng,dye,opts,true);
+  jacket(b,rng,dye,opts,true,phase);
   b.pop();
 }
 
@@ -320,7 +325,7 @@ export function wolf(b,rng,x,z,phase,col){
   for(const d of sides){
     for(const i of sides){
       const f=i>0,a=f?111:-124;
-      b.setAnim(0,phase,0,i*d);
+      b.setAnim(0,phase,.12*i,i*d);
       loft(b,col,[[0,a+8,25,14,d*35],[17,a+3,18,12,d*35,fur],[67,f?104:-138,10,11,d*35],[100,f?107:-111,21,16,d*34],[156,f?91:-108,35,21,d*32]],5);
     }
   }

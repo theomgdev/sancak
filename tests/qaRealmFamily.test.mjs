@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, DAYS_PER_YEAR, DAYS_PER_SEASON } from '../src/sim/game.js';
+import { Game, DAYS_PER_YEAR } from '../src/sim/game.js';
 import { createPlayer, playerClan, playerParty } from '../src/sim/player.js';
 import { xpForLevel } from '../src/data/skills.js';
 import { mayWed, matchTerms, arrange, suitors, teach, educationDay } from '../src/sim/dynasty.js';
@@ -61,7 +61,7 @@ test('R20 obsolete kingdoms have neither a marriage offer nor a distance to rank
 test('R21 an educated heir retains fractional skill experience above each new threshold',()=>{
   const {g,child}=family(),h=child();
   h.skillXp={charm:xpForLevel(12)+.5};
-  g.day=DAYS_PER_SEASON;educationDay(g);
+  g.day=92;educationDay(g);
   assert.equal(h.skills.charm,15);
   assert.equal(h.skillXp.charm,xpForLevel(15)+.5);
   assert.equal(h.skillXp.steward,xpForLevel(11));

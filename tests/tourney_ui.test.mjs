@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const { Game } = await import('../src/sim/game.js');
 const { createPlayer, playerHero } = await import('../src/sim/player.js');
 const { runTournament, MIN_HP } = await import('../src/ui/tournament.js');
+const { STUDY_COST } = await import('../src/sim/tourney.js');
 const { setLang } = await import('../src/i18n/index.js');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -52,6 +53,16 @@ for (const lang of ['tr', 'en']) {
     if (lang === 'en') assert.doesNotMatch(r.textContent, /Meydana çık|Fikstür|Kalabalık|Bahis|Güç \d/);
     go.click();
     assert.ok(await until(() => r.querySelectorAll('.tn-move').length === 4), 'four moves offered after the walk-in');
+    assert.equal(r.querySelectorAll('.tn-edge').length, 4);
+    const read = r.querySelector('.tn-read');
+    if (read) {
+      assert.match(read.textContent, lang === 'tr' ? /Hamleyi oku/ : /Read move/);
+      read.click(); read.click();
+      assert.equal(r.querySelector('.tn-read'), null);
+      assert.equal(r.querySelector('.tn-left .st b').textContent, String(100 - STUDY_COST));
+    }
+    assert.match(r.querySelector('.tn-tell').textContent, lang === 'tr' ? /Kesin/ : /Confirmed/);
+    for (const hint of r.querySelectorAll('.tn-edge')) assert.doesNotMatch(hint.textContent, /\?/);
     const tell = r.querySelector('.tn-tell')?.textContent; assert.ok(tell);
     // the tell does not change when you open and close the leave dialog
     r.querySelector('.tn-close').click();

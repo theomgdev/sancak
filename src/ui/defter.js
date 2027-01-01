@@ -1,7 +1,7 @@
 import { showOnMap } from './navigation.js';
 import { el, panel, clear, fmt, topPanel, choice } from './ui.js';
 import { LANG } from '../i18n/index.js';
-import { START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
+import { civilDate, historyDay } from '../sim/calendar.js';
 import { RELICS, word, commission, reclaim, recovery, workshop, relicMorale } from '../sim/annals.js';
 import { miniature, jewel } from '../gfx/illumination.js';
 import { corpsPage } from './corps.js';
@@ -114,8 +114,8 @@ export function openDefter(ctx,key) {
   side.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   return p;
 }
-function lines(rows) {
-  return rows.map(a=>el('div.df-entry',{},el('small.gold',{},START_YEAR+Math.floor(a.day/DAYS_PER_YEAR),' · ',1+a.day%DAYS_PER_YEAR),
+function lines(g,rows) {
+  return rows.map(a=>el('div.df-entry',{},el('small.gold',{},civilDate(historyDay(g,a.day),LANG==='en')),
     el('div',{},L(a.tr,a.en),a.site?el('small.df-note',{},(a.site.from||'—')+' → '+a.site.to):null)));
 }
 function annalsPage(ctx,root) {
@@ -130,7 +130,7 @@ function annalsPage(ctx,root) {
       el('div',{},el('h3.gold',{},h?.name||'—'),el('span',{},L('Hanedan kaydı','House entries'),' · ',entries.length),
         el('div.df-note',{},L('Zaferler, el değiştiren topraklar ve hanenin dönüm noktaları burada yazılır.','Victories, lands changing hands and turning points in the life of your house appear here.')))));
     const slice=entries.slice(offset,offset+8);
-    for (const [i,node] of lines(slice).entries()) {
+    for (const [i,node] of lines(g,slice).entries()) {
       const a=slice[i], hero=g.heroes[a.heroId];
       if (a.site) node.lastChild.append(el('button.sk-btn.small',{onclick:()=>{
         showOnMap(ctx, a.site.x,a.site.y);
@@ -182,5 +182,5 @@ function relicPage(ctx,root,refresh) {
       el('button.sk-btn',{disabled:!a.ok||p.gold<a.cost,onclick:()=>reclaim(g)&&refresh()},
         a.local?L('Geri al','Recover'):L('Elçi gönder','Send courier'),' · ',a.cost,L(' altın',' gold')));
   }
-  root.append(...lines(r.history.slice().reverse()));
+  root.append(...lines(g,r.history.slice().reverse()));
 }

@@ -30,7 +30,7 @@ export function wayfarersNear(g, x, y, r = NEAR) {
 // What the road brings depends on where and when: no weddings in winter, wolves in the woods at dusk,
 // pilgrims thickest in the warm months.
 export function sortWeights(g, biome, hour = g.hour) {
-  const s = g.season, night = hour >= 18 || hour < 6;
+  const s = g.season, night = hour >= (g.daylight?.set ?? 18) || hour < (g.daylight?.rise ?? 6);
   const w = {
     pilgrims: (s === 'spring' || s === 'summer' ? 4 : s === 'winter' ? 1 : 2.5) * (night ? 0.3 : 1),
     wedding: (s === 'winter' ? 0 : s === 'autumn' ? 3 : 2) * (night ? 0.2 : 1),

@@ -14,8 +14,8 @@ Nikâh otomatik gebelik başlatmaz. Uygun eşlerde her gün ihtimal değerlendir
 | Vakit | Hanedanda ne görürsün? |
 | --- | --- |
 | Gebeliğin ikinci ayı dolunca | Müjdeli haber |
-| Son {{MONTH}} gün | Beşik hazırlığı |
-| {{PREGNANCY}} günün sonunda | Doğum ve soy ağacında yeni dal |
+| Son ay | Beşik hazırlığı |
+| Dokuzuncu ay dolunca | Doğum ve soy ağacında yeni dal |
 
 Tarihler gebeliğin başlangıcından sayılır. Oyuncunun anne veya baba olduğu doğumlarda sahne açılır. Diğer haneler kendi hayatını sürdürür. Eski kayıtlarda başlamış gebeliklerin vadesi değişmez. İlk yıl kundakta uyuyan, sonraki iki yılda gözleri açık bir çocuk portresi görürsün.
 

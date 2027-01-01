@@ -406,17 +406,28 @@ test('openInterior wires DOM, pointer and API (fake DOM)', () => {
     canvas.fire('pointermove', { pointerType: 'mouse', clientX: c.x, clientY: c.y, pointerId: 1 });
     canvas.fire('pointerdown', { pointerType: 'mouse', clientX: c.x, clientY: c.y, pointerId: 1 });
     canvas.fire('pointerup', { pointerType: 'mouse', clientX: c.x, clientY: c.y, pointerId: 1 });
+    assert.equal(got.person.length, 1, 'do not put a dialog under the pending click');
+    canvas.fire('click');
     assert.ok(got.person.length === 2 && L.people.some(p => p.id === got.person[1]), 'clicked a person: ' + got.person);
     // touch: first tap selects, second activates; a drag does neither
     canvas.fire('pointerdown', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 2 });
     canvas.fire('pointerup', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 2 });
+    canvas.fire('click');
     assert.equal(got.person.length, 2);
     canvas.fire('pointerdown', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 3 });
     canvas.fire('pointerup', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 3 });
+    assert.equal(got.person.length, 2, 'the touch release must not open a choice under its compatibility click');
+    canvas.fire('click');
+    canvas.fire('click');
     assert.equal(got.person.length, 3);
-    canvas.fire('pointerdown', { pointerType: 'touch', clientX: 100, clientY: 100, pointerId: 4 });
+    canvas.fire('pointerdown', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 4 });
     canvas.fire('pointermove', { pointerType: 'touch', clientX: 180, clientY: 110, pointerId: 4 });
-    canvas.fire('pointerup', { pointerType: 'touch', clientX: 180, clientY: 110, pointerId: 4 });
+    canvas.fire('pointerup', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 4 });
+    canvas.fire('click');
+    canvas.fire('pointerdown', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 5 });
+    canvas.fire('pointercancel', { pointerId: 5 });
+    canvas.fire('pointerup', { pointerType: 'touch', clientX: c.x, clientY: c.y, pointerId: 5 });
+    canvas.fire('click');
     assert.equal(got.person.length, 3);
     dom.pump(4);
     api.setTime(9); api.setPeople(makePeople(2, 'z')); api.flash('Yeni bir haber!');
@@ -429,6 +440,30 @@ test('openInterior wires DOM, pointer and API (fake DOM)', () => {
     assert.equal(got.amb.at(-1), null);
     assert.doesNotThrow(() => { api.close(); api.flash('x'); api.setTime(1); });
   } finally { dom.restore(); }
+});
+
+test('a local trader shares one painted study across the roster and hover until people refresh', () => {
+  const dom = installFakeDom(), host = new dom.El('div');
+  const elements = [];
+  const create = document.createElement;
+  document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'canvas') elements.push(element);
+    return element;
+  };
+  // The renderer also allocates a 128px radial glow with a single fill.
+  const studies = () => elements.filter(el=>el.width===128 && el.height===128 && el.getContext('2d').stats.calls>100);
+  const people = [{id:'vendor',name:'Pazarcı',role:'merchant'}, {id:'notable',portrait:mockCanvas(96,96)}];
+  let api;
+  try {
+    api = M.openInterior(host,{kind:'market',seed:25,people});
+    assert.equal(studies().length,1,'preserve an existing campaign portrait');
+    const vendor = host.querySelectorAll('[data-sel]').find(b=>b.dataset.sel==='person:vendor');
+    vendor.fire('focus');
+    assert.equal(studies().length,1);
+    api.setPeople(people,-1);
+    assert.equal(studies().length,2,'a change of mood invalidates the previous study');
+  } finally { api?.close(); dom.restore(); }
 });
 
 test('resting through a storm updates the same room and clears stale rain and lightning', () => {

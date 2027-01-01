@@ -18,6 +18,7 @@ import { RNG } from '../core/rng.js';
 import { CULTURES } from '../data/cultures.js';
 import {
   createTourney, pairs, newBout, sideColours, intent, exchange, advance, oddsPair, stakeSteps, canMove, honesty, autoBout,
+  study, canStudy, STUDY_COST, repeatedStance, matchup, wagerPayout,
   STANCES, STANCE_IDS, SPECIAL_COST, EXHAUSTED, MAX_EXCHANGES, ROUND_NAMES, renownFor, favourWord, moveName, isSpecial, playerIn, meOf,
 } from '../sim/tourney.js';
 
@@ -109,7 +110,7 @@ export function runTournament(ctx, s) {
             el('div.tn-meta', {}, Tt('Güç {p1}', { p1: e.power }) + (e.hero && !e.isMe ? ' · ' + Tt('soylu') : '') +
               (e.rival ? L(' · Rekabet ',' · Rivalry ')+e.won+'–'+e.lost : '')),
             el('div.tn-bar.hp', { title: Tt('Dayanma gücü') }, el('label', {}, 'Can'), el('div', {}, el('span', { style: { width: hp + '%' } })), el('b', {}, String(Math.round(hp)))),
-            el('div.tn-bar.st', { title: Tt('Nefes') }, el('label', {}, 'Nefes'), el('div', {}, el('span', { style: { width: br + '%' }, class: br < EXHAUSTED ? 'low' : br < SPECIAL_COST ? 'mid' : '' })), el('b', {}, String(Math.round(br)))),
+            el('div.tn-bar.st', { title: Tt('Nefes') }, el('label', {}, 'Nefes'), el('div', {}, el('span', { style: { width: br + '%' }, class: br < EXHAUSTED ? 'low' : br < SPECIAL_COST ? 'mid' : '' })), el('b', {}, String(Math.floor(br)))),
             el('div.tn-trick', { class: used ? 'used' : br >= SPECIAL_COST ? 'ready' : '' }, Tt(T.disc.special.name) + ' · ' + Tt(used ? 'kullanıldı' : br >= SPECIAL_COST ? 'hazır' : 'nefes yetmiyor'))));
       }
       function favour() {
@@ -146,9 +147,10 @@ export function runTournament(ctx, s) {
         say(Tt('{p1} altın {p2} üstüne, oran {p3}×', { p1: fmt(amt), p2: betOn.who.isMe ? Tt('kendi') : betOn.who.name, p3: betOn.odds.toFixed(1) }), 'muted');
         const b = { who: betOn.who, amt, odds: betOn.odds }; stake = 0; return b;
       }
-      function settle(b, winners) {
+      function settle(b) {
         if (!b) return;
-        if (winners.includes(b.who)) { const pay = Math.round(b.amt * b.odds); g.player.gold += pay; T.purse += pay; say(Tt('Bahsini kazandın: +{p1} altın', { p1: fmt(pay) }), 'good'); ctx.audio?.sfx?.('coins'); }
+        const pay = wagerPayout(T, b);
+        if (pay) { g.player.gold += pay; T.purse += pay; say(Tt('Bahsini kazandın: +{p1} altın', { p1: fmt(pay) }), 'good'); ctx.audio?.sfx?.('coins'); }
         else say(Tt('Bahsin gitti: −{p1} altın', { p1: fmt(b.amt) }), 'bad');
       }
 
@@ -197,19 +199,45 @@ export function runTournament(ctx, s) {
         const it = bout.pending || (bout.pending = intent(T, bout, 1, honesty(T, opp)));
         plate(E.left, meOf(T), bout, 0); plate(E.right, opp, bout, 1);
         const moves = [...STANCE_IDS, 'special'];
-        const ring = el('div.tn-ring', {}, Tt('Saldırgan dikkatliyi, dikkatli dengeliyi, dengeli saldırganı yener.'));
-        ctl(el('div.tn-tell', {}, el('span.tn-ex', {}, Tt('{p1}. hamle / {p2}', { p1: bout.ex + 1, p2: MAX_EXCHANGES })), el('b', {}, opp.name + ':'), el('i', {}, ' ' + Tt(it.tell))),
+        const studied = bout.studiedAt === bout.ex, known = studied || isSpecial(it.shown);
+        const seen = studied ? it.move : it.shown;
+        const readLabel = L('Hamleyi oku', 'Read move');
+        const readHint = L('Dövüşte bir kez rakibin gerçek hamlesini öğrenirsin. Sıra hâlâ sende.',
+          'Once per bout, reveal the actual move. You still choose how to respond.');
+        const tell = el('div.tn-tell', { role: 'status' },
+          el('span.tn-ex', {}, Tt('{p1}. hamle / {p2}', { p1: bout.ex + 1, p2: MAX_EXCHANGES })),
+          el('b', {}, (known ? L('Kesin', 'Confirmed') : L('Sezgi', 'Hunch')) + ' · ' + Tt(moveName(T, seen))),
+          el('i', {}, studied && !it.honest ? L('Çalımını sezdin.', 'You saw through the feint.') : Tt(it.tell)));
+        const read = bout.studiedAt != null || known ? null : el('button.tn-read', {
+          type: 'button', title: readHint, disabled: !canStudy(bout), onclick: () => {
+            if (busy || bout?.pending !== it || !study(bout)) return;
+            nextExchange();
+            E.ctl.querySelector('.tn-tell')?.focus({ preventScroll: true });
+          },
+        }, readLabel, el('span', {}, Tt('Nefes −{p1}', { p1: STUDY_COST })), el('small', {}, L('Dövüşte bir kez', 'Once per bout')));
+        tell.setAttribute('tabindex', '-1');
+        const repeat = repeatedStance(bout, 0), last = bout.log[bout.ex - 1];
+        const ring = el('div.tn-ring', {},
+          last ? el('span', {}, Tt(moveName(T, last.moveA)) + ' · ' + Tt(moveName(T, last.moveB)) + ' — ' +
+            Tt('vurdun {p1}, yedin {p2}', { p1: last.dA, p2: last.dB })) : null,
+          repeat ? el('strong', {}, L('Aynı duruşu iki kez seçtin. Rakibin karşılık arıyor.', 'Same stance twice. Your rival is looking for a counter.')) :
+            last ? null : known ? L('Hamlesini biliyorsun. Darbenin gücü sana ve nefesine bağlı.', 'You know the move. Power and breath still matter.') :
+              L('Üstünlük görünen hamleye göredir. Rakibin çalım atabilir.', 'The cards rate the apparent move. Your rival can feint.'));
+        ctl(el('div.tn-counsel', {}, tell, read),
           el('div.tn-moves', {}, moves.map((k, i) => {
             const ok = canMove(bout, 0, k), sp = isSpecial(k);
             const cost = sp ? SPECIAL_COST : STANCES[k].cost;
             const why = ok ? '' : sp ? (bout.used[0] ? Tt('Bu dövüşte kullandın') : Tt('Nefesin yetmiyor')) : Tt('Nefesin tükendi');
-            return el('button.tn-move' + (sp ? '.special' : ''), { type: 'button', disabled: !ok, title: sp ? Tt(T.disc.special.desc) : Tt(STANCES[k].desc), onclick: () => ok && choose(k) },
+            const edge = matchup(T, k, seen);
+            const hint = edge === 'a' ? L('Üstün', 'Edge') : edge === 'b' ? L('Açık verir', 'Exposed') : L('Denk', 'Even');
+            return el('button.tn-move' + (sp ? '.special' : ''), { type: 'button', disabled: !ok, title: sp ? Tt(T.disc.special.desc) : Tt(STANCES[k].desc), onclick: () => ok && bout?.pending === it && choose(k) },
               el('kbd', {}, String(i + 1)), el('b', {}, sp ? Tt(T.disc.special.name) : Tt(STANCES[k].name)),
-              el('small', {}, why || (cost > 0 ? Tt('Nefes −{p1}', { p1: cost }) : Tt('Nefes +{p1}', { p1: -cost }))));
+              el('small', {}, why || (cost > 0 ? Tt('Nefes −{p1}', { p1: cost }) : Tt('Nefes +{p1}', { p1: -cost })),
+                ok ? el('strong.tn-edge', { class: edge }, hint + (known ? '' : '?')) : null));
           })), ring);
       }
       async function choose(k) {
-        if (busy || st !== 'bout' || !bout || bout.over) return;
+        if (busy || st !== 'bout' || !bout?.pending || bout.over || !canMove(bout, 0, k)) return;
         busy = true;
         const it = bout.pending, m = meOf(T); bout.pending = null;
         const r = exchange(T, bout, k, it.move, { playerSide: 0 });
@@ -218,7 +246,7 @@ export function runTournament(ctx, s) {
         say(`${Tt(moveName(T, r.moveA))} · ${Tt(moveName(T, r.moveB))}: ${phrase} (${Tt('vurdun {p1}, yedin {p2}', { p1: r.dA, p2: r.dB })})`, r.outcome === 'a' ? 'good' : r.outcome === 'b' ? 'bad' : 'muted');
         if (r.favourDelta <= -6) say(Tt('Kalabalık ıslık çalıyor: geri çekilenden hoşlanmazlar.'), 'bad');
         else if (r.favourDelta >= 7) say(Tt('Kalabalık ayağa kalktı!'), 'good');
-        if (it.honest === false && r.outcome === 'b') say(Tt('{p1} sana çalım attı.', { p1: opp.name }), 'muted');
+        if (!it.honest && bout.studiedAt !== bout.ex - 1 && r.outcome === 'b') say(Tt('{p1} sana çalım attı.', { p1: opp.name }), 'muted');
         ctl(el('div.tn-wait', {}, Tt(phrase)));
         sc.say(phrase);
         await sc.playExchange(r, T.disc);
@@ -239,9 +267,8 @@ export function runTournament(ctx, s) {
         giveSkillXp(g, 'tactics', 15 + wonEx * 8);
         if (opp.hero && !won) changeRelation(g, opp.hero, 1);
         if (opp.hero && won && (opp.hero.traits?.valor || 0) > 0) { changeRelation(g, opp.hero, 2); remember(g, opp.hero, 'bested'); } // a brave man respects the one who beat him
-        const winners = [won ? m : opp];
-        settle(b.bet, winners);
-        const res = advance(T, winners);
+        const res = advance(T, [won ? m : opp]);
+        settle(b.bet);
         for (const x of res) if (!(x.a.isMe || x.b.isMe)) say(Tt('{p1}, {p2} karşısında galip.', { p1: x.w.name, p2: (x.w === x.a ? x.b : x.a).name }), 'muted');
         drawBracket();
         if (!won) {
@@ -274,8 +301,8 @@ export function runTournament(ctx, s) {
         if (closing) return;
         const w = bt.winner === 0 ? a : b;
         say(fill(rng.pick(TOURNAMENT_LINES.win), { a: w.name }), 'big');
-        settle(myBet, [w]);
         const res = advance(T, [w]);
+        settle(myBet);
         for (const x of res) if (x.w !== w) say(Tt('{p1}, {p2} karşısında galip.', { p1: x.w.name, p2: (x.w === x.a ? x.b : x.a).name }), 'muted');
         busy = false; lobby();
       }
@@ -355,6 +382,7 @@ export function runTournament(ctx, s) {
       }
       E.close.onclick = () => leave();
       function onKey(e) {
+        if (closing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === 'Escape') { e.preventDefault(); return leave(); }
         if (busy) return;
         if (e.target?.matches?.('select, input, button') && e.key === 'Enter') return;

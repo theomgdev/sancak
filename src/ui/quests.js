@@ -1,8 +1,10 @@
 // Quests: offered by notables and lords, tracked in the journal, resolved on arrival or victory.
-import { showOnMap, setOut } from './navigation.js';
+import { mapBlock, showOnMap, setOut } from './navigation.js';
+import { forecast, openMarket, settleTerms } from './questRoutes.js';
+import { fieldGuide } from './questGuide.js';
 import { sagaJournal } from './sagas.js';
 import { LANG, t as Tt, tx } from '../i18n/index.js';
-import { el, choice, panel, toast, fmt, clear, tabs } from './ui.js';
+import { el, esc, choice, panel, toast, fmt, clear, tabs } from './ui.js';
 import { playerHero, playerParty, playerClan, partyLimit, addRenown, changeRelation, giveSkillXp, addTrait, findNotable, perkEffects } from '../sim/player.js';
 import { troopCount, healthyCount, addTroops, removeTroops } from '../sim/game.js';
 import { RNG, hash, hashStr } from '../core/rng.js';
@@ -16,6 +18,8 @@ const PERIOD = 7;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pickT = (rng, arr) => Array.isArray(arr) ? rng.pick(arr) : arr;
 const active = g => g.player.quests.filter(q => q.status === 'active');
+const L = (tr,en) => LANG === 'en' ? en : tr;
+const delivering = new WeakSet();
 
 function giverInfo(g, giver) {
   if (giver.type === 'hero') { const h = giver.hero; const k = g.kingdomOfClan(h.clan); const home = Object.values(g.settlements).find(s => s.id === g.parties[h.party]?.inSettlement) || (g.clans[h.clan]?.fiefs.map(id => g.settlements[id]).find(Boolean)); return { id: h.id, name: h.name, kind: 'hero', role: 'lord', settlement: home, culture: h.culture, rel: h }; }
@@ -23,7 +27,7 @@ function giverInfo(g, giver) {
   return { id: n.id, name: n.name, kind: 'notable', role: n.type, settlement: s, culture: n.culture, rel: n };
 }
 
-export function questFor(g, giver, preview = false) {
+export function questFor(g, giver, preview = false, ctx = null) {
   const gi = giverInfo(g, giver); if (!gi.settlement) return null;
   const period = Math.floor(g.day / PERIOD);
   const key = gi.id + ':' + period;
@@ -36,16 +40,17 @@ export function questFor(g, giver, preview = false) {
   const kinds = IMPLEMENTED.filter(k => QUESTS[k].givers.includes(gi.role) && !(k === 'caravan_guard' && (honor < -1 || g.player.escort)));
   if (!kinds.length) return null;
   const kind = rng.pick(kinds);
-  const q = buildQuest(g, rng, kind, gi, key);
+  const q = buildQuest(g, rng, kind, gi, key, ctx);
   if (q && !preview) q.id = g.uid('q');
   return q;
 }
 
-function buildQuest(g, rng, kind, gi, key) {
+function buildQuest(g, rng, kind, gi, key, ctx) {
   const def = QUESTS[kind]; const s = gi.settlement;
   const days = rng.int(def.days[0], def.days[1]);
-  const towns = g.settlementsNear(s.x, s.y, 420, ['town']).filter(t => t.id !== s.id && t.owner);
-  const villages = g.settlementsNear(s.x, s.y, 300, ['village']).filter(t => t.id !== s.id);
+  const towns = g.settlementsNear(s.x, s.y, 420, ['town']).filter(t => t.id !== s.id && t.owner && openMarket(g,t));
+  const villages = kind === 'retrieve_debt'
+    ? g.settlementsNear(s.x, s.y, 300, ['village']).filter(t => t.id !== s.id && openMarket(g,t)) : [];
   const hideouts = g.settlementsNear(s.x, s.y, 360, ['hideout']).filter(t => !t.cleared);
   const castles = g.settlementsNear(s.x, s.y, 300, ['castle']);
   const q = { kind, giver: gi.id, giverKind: gi.kind, giverName: gi.name, from: s.id, status: 'active', stage: 'go', start: g.day, deadline: g.day + days, offerKey: key };
@@ -54,11 +59,12 @@ function buildQuest(g, rng, kind, gi, key) {
   switch (kind) {
     case 'deliver_goods': {
       const t = near(towns); if (!t) return null;
-      const opts = Object.keys(GOODS).filter(id => GOODS[id].basePrice > 15 && GOODS[id].basePrice < 140);
+      // The company automatically eats rations and uses herbs on the road.
+      const opts = Object.keys(GOODS).filter(id => !GOODS[id].foodValue && id !== 'herbs' && GOODS[id].basePrice > 15 && GOODS[id].basePrice < 140);
       const good = rng.pick(opts); const count = rng.int(4, 12);
       q.to = t.id; q.good = good; q.count = count; q.gold = Math.round(count * GOODS[good].basePrice * 0.55 + dist(s, t) * 0.8 + 60);
       q.giveGoods = rng.chance(0.5); // giver hands you the goods (else you must buy them)
-      Object.assign(vars, { town: t.name, good: GOODS[good].name.toLowerCase(), count, gold: q.gold });
+      Object.assign(vars, { town: t.name, good: tx(GOODS[good].name).toLocaleLowerCase(L('tr','en')), count, gold: q.gold });
       break;
     }
     case 'hunt_bandits': case 'protect_village': {
@@ -124,6 +130,13 @@ function buildQuest(g, rng, kind, gi, key) {
       break;
     }
   }
+  // Settlement hotspots only need availability. Price routes on opening
+  // the offer, never in the per-person render loop or in the saved contract.
+  if (ctx && q.to && q.to !== q.from) {
+    q.estimate = settleTerms(ctx,q);
+    if (kind === 'deliver_goods') vars.gold = q.gold;
+    if (kind !== 'find_person') vars.days = q.deadline - g.day;
+  }
   q.title = fill(pickT(rng, def.title), vars);
   q.desc = fill(pickT(rng, def.desc), vars);
   q.successText = fill(pickT(rng, def.success), vars);
@@ -131,27 +144,63 @@ function buildQuest(g, rng, kind, gi, key) {
   return q;
 }
 
+function routeNotes(g, plan, q) {
+  if (!plan) return [];
+  const { source, missing, hours, wages, roundTrip } = plan;
+  const notes = [];
+  if (source) {
+    const { n, cost, s } = source;
+    notes.push(L(`${s.name} · ${n} yük ${tx(GOODS[q.good].name)} ≈ ${fmt(cost)} altın. Stok değişebilir.`,
+      `${s.name} · ${n} ${n === 1 ? 'load' : 'loads'} of ${tx(GOODS[q.good].name)} ≈ ${fmt(cost)} gold. Stock may change.`));
+    if (cost > g.player.gold) notes.push(L(`Alış için ${fmt(cost-g.player.gold)} altın eksik.`,`You need ${fmt(cost-g.player.gold)} more gold to buy this.`));
+    if (n < missing) {
+      notes.push(L(`Başka bir pazardan ${missing-n} yük daha bul.`,`Still needed elsewhere · ${missing-n} ${missing-n === 1 ? 'load' : 'loads'}.`));
+      return notes;
+    }
+  }
+  if (!Number.isFinite(hours)) {
+    notes.push(missing
+      ? L('Yakında açık bir pazarda mal bulunamadı. Bir gün sonra stokları yeniden kontrol et.', 'No stock found on a nearby open route. Check the markets again tomorrow.')
+      : L('Kara yolu bulunamadı.', 'No overland route found.'));
+    return notes;
+  }
+  const trip = roundTrip ? L('Gidiş dönüş', 'Round trip') : L('Yol', 'Travel');
+  const duration = Math.ceil(hours), d = Math.floor(duration / 24), h = duration % 24;
+  const period = d ? L(`${d} gün`,`${d} ${d === 1 ? 'day' : 'days'}`) : '';
+  const clock = h || !d ? L(`${h} saat`,`${h} ${h === 1 ? 'hour' : 'hours'}`) : '';
+  const pay = wages ? L(` · Yaklaşık ${fmt(wages)} altın ulufe`, ` · Est. wages ${fmt(wages)} gold`) : '';
+  notes.push(`${trip} ≈ ${[period,clock].filter(Boolean).join(' ')}` + pay);
+  if (hours >= (q.deadline - g.day + 1) * 24 - g.hour) {
+    notes.push(L('Bu hızla süre yetmeyebilir.', 'You may miss the deadline at this pace.'));
+  }
+  return notes;
+}
+
 export async function offerQuest(ctx, giver) {
   const g = ctx.g;
-  const q = questFor(g, giver); if (!q) return null;
+  const q = questFor(g, giver, false, ctx); if (!q) return null;
+  const plan = q.estimate; delete q.estimate;
   const gi = giverInfo(g, giver);
   const art = giver.type === 'hero' ? ctx.heroPortrait(giver.hero, 140) : ctx.notablePortrait?.(giver.notable, 140);
   const extra = [];
   if (q.to) { const t = g.settlements[q.to]; if (t) extra.push(Tt('Hedef: <b>{p1}</b> ({p2} fersah)', { p1: t.name, p2: Math.round(dist(t, playerParty(g))) })); }
   extra.push(Tt('Süre: {p1} gün · Ödül: <b>{p2}</b> altın', { p1: q.deadline - g.day, p2: fmt(q.gold) }));
-  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: GOODS[q.good].name }) : Tt('Malı kendin tedarik etmelisin.'));
+  if (q.kind === 'deliver_goods') extra.push(q.giveGoods ? Tt('{p1} yük {p2} sana teslim edilecek.', { p1: q.count, p2: tx(GOODS[q.good].name) }) : Tt('Malı kendin tedarik etmelisin.'));
+  extra.push(...routeNotes(g,plan,q).map(esc));
   let roomShort = 0;
   if (q.kind === 'train_militia') {
     extra.push(Tt('{p1} köylü gencini yanına alacaksın; onları en az 2. kademeye yükseltip geri getirmelisin.', { p1: q.count }));
     const room = Math.max(0, partyLimit(g, ctx.sim).total - troopCount(playerParty(g)));
     if (room < q.count) { roomShort = q.count - room; extra.push(Tt('Bölüğünde {p1} kişilik boş yer gerek.', { p1: q.count })); }
   }
-  const acceptOpts = roomShort
+  const unavailable = roomShort || (plan && !Number.isFinite(plan.hours));
+  const acceptOpts = unavailable
     ? [{ label: 'Reddet', value: 'n', primary: true }]
     : [{ label: 'Kabul ediyorum', value: 'y', primary: true }, { label: 'Reddet', value: 'n' }];
   const v = await choice(q.title, `<p><i>“${questDescription(q)}”</i></p><p class="muted">${extra.join('<br>')}</p>`, acceptOpts, { portrait: art, cls: 'sk-questoffer' });
   // A dismissed offer can be revisited. Only an explicit refusal spends it.
-  if (!roomShort && (v === 'y' || v === 'n')) (g.player.offered ||= {})[q.offerKey] = true;
+  if (g.player.offered?.[q.offerKey] || unavailable) return false;
+  if (v === 'y' || v === 'n') (g.player.offered ||= {})[q.offerKey] = true;
   if (v !== 'y') return false;
   accept(ctx, q);
   return q;
@@ -204,17 +253,33 @@ function finish(ctx, q, ok, opts = {}) {
   const giver = q.giverKind === 'hero' ? g.heroes[q.giver] : findNotable(g, q.giver);
   if (ok) {
     const gold = opts.gold ?? q.gold; g.player.gold += gold;
-    if (giver) changeRelation(g, giver, 6 + Math.round(q.gold / 150));
-    addRenown(g, 3 + Math.round(q.gold / 200));
+    const fee = q.fee ?? q.gold; // Reimbursement does not grant extra renown.
+    if (giver) changeRelation(g, giver, 6 + Math.round(fee / 150));
+    addRenown(g, 3 + Math.round(fee / 200));
     if (giver && q.giverKind === 'notable') giver.power = (giver.power || 100) + 10;
     g.player.stats.quests = (g.player.stats.quests || 0) + 1;
-    toast(Tt('Görev tamamlandı: {p1} (+{p2} altın)', { p1: q.title, p2: fmt(gold) }), 'good');
+    if (!opts.focused) toast(Tt('Görev tamamlandı: {p1} (+{p2} altın)', { p1: q.title, p2: fmt(gold) }), 'good');
   } else {
     if (giver) changeRelation(g, giver, -8);
-    toast(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war');
+    if (!opts.focused) toast(Tt('Görev başarısız: {p1}', { p1: q.title }), 'war');
   }
   for (const pid of q.parties || []) { const bp = g.parties[pid]; if (bp) bp.questOf = null; }
   ctx.refresh();
+}
+
+// Keep the speaker's answer in the conversation. Commit the outcome before
+// showing it so closing with Escape has the same effect as acknowledging it.
+function reply(q, outcome, detail, positive = true) {
+  const body = el('div.sk-choice__text', {},
+    el('p', { class: positive ? 'pos' : 'neg' }, el('b', {}, outcome)),
+    el('p', {}, detail));
+  return choice(q.title, body, [{ label: 'Anlaşıldı.', primary: true }], { sub: q.person });
+}
+function refused(g, q) {
+  return reply(q, LANG === 'en' ? 'You could not persuade them.' : 'İkna edemedin.',
+    g.day < q.deadline
+      ? (LANG === 'en' ? 'Try again tomorrow or choose another approach.' : 'Yarın yeniden dene ya da başka bir yol seç.')
+      : (LANG === 'en' ? 'Today is the last day. Try a different approach.' : 'Bugün son gün. Başka bir yol dene.'), false);
 }
 
 // called before the settlement screen opens
@@ -226,8 +291,17 @@ export async function questsOnArrive(ctx, s, only = null) {
     const giver = q.giverKind === 'hero' ? g.heroes[q.giver] : findNotable(g, q.giver);
     const gName = q.giverName;
     if (q.kind === 'deliver_goods' && q.to === s.id) {
-      if ((inv[q.good] || 0) >= q.count) { inv[q.good] -= q.count; await choice(q.title, Tt('<p>{p1} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Kesenin ağırlığı güzel', primary: true }]); finish(ctx, q, true); }
-      else toast(Tt('{p1}: Teslim için {p2} yük {p3} gerekiyor, sende {p4} var.', { p1: q.title, p2: q.count, p3: GOODS[q.good].name, p4: inv[q.good] || 0 }), 'war');
+      if (q.status !== 'active' || delivering.has(q)) continue;
+      if ((inv[q.good] || 0) >= q.count) {
+        delivering.add(q);
+        try {
+          await choice(q.title, Tt('<p>{p1} pazarındaki ortak malları teslim aldı ve bir mühürlü kese uzattı.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Kesenin ağırlığı güzel', primary: true }]);
+          if (q.status === 'active' && inv[q.good] >= q.count) {
+            inv[q.good] -= q.count;
+            finish(ctx, q, true);
+          }
+        } finally { delivering.delete(q); }
+      } else toast(Tt('{p1}: Teslim için {p2} yük {p3} gerekiyor, sende {p4} var.', { p1: q.title, p2: q.count, p3: tx(GOODS[q.good].name), p4: Math.floor(inv[q.good] || 0) }), 'war');
     }
     else if (q.kind === 'caravan_guard' && q.to === s.id) {
       await choice(q.title, Tt('<p>Kervan {p1} kapısından geçiyor. Develer çöküp denkler indiriliyor; kervanbaşı keseni sayıp eline bırakıyor.</p><p><i>“{p2}”</i></p>', { p1: s.name, p2: q.successText }), [{ label: 'Hayırlı kazançlar', primary: true }]);
@@ -248,21 +322,45 @@ export async function questsOnArrive(ctx, s, only = null) {
       const rng = new RNG(hash(hashStr(q.id), g.day, 5));
       const tried = q.lastTryDay === g.day;
       const v = await choice(q.title, Tt('<p>Handaki yaşlı bir garson, tarifini verdiğin kişiyi tanıyor: <b>{p1}</b> arka odalardan birinde kalıyormuş. Kapıyı açan yorgun bir yüz…</p><p><i>“Beni geri götürmeye mi geldin? Dönmek istemiyorum.”</i></p>', { p1: q.person }), [
-        { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true, disabled: tried, tip: tried ? 'Bugün zaten ikna etmeyi denedin; yarın yeniden dene.' : null }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
-      if (v === 'charm') { q.lastTryDay = g.day; giveSkillXp(g, 'charm', 50); if (rng.int(0, 100) < 35 + (h.skills.charm || 0) * 0.4 + (perkEffects(g).persuasion || 0) * 100) { q.stage = 'return'; toast(Tt('{p1} seninle dönmeyi kabul etti. {p2} yoluna düş.', { p1: q.person, p2: g.settlements[q.from].name }), 'good'); } else { toast('İkna edemedin. Yarın yeniden dene.', 'war'); } }
-      else if (v === 'pay') { g.player.gold -= 100; q.stage = 'return'; toast(`${q.person} seninle geliyor.`, 'good'); }
-      else if (v === 'force') { q.stage = 'return'; addTrait(g, 'mercy', -6); toast(Tt('{p1} arabaya bağlandı.', { p1: q.person }), 'war'); }
+        { label: Tt('İkna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true, disabled: tried, tip: tried ? 'Bugün zaten denedin.' : null }, { label: 'Borcunu ödeyeceğimi söyle (100 altın)', value: 'pay', disabled: g.player.gold < 100 }, { label: 'Zorla götür', value: 'force', danger: true }]);
+      if (q.stage !== 'go' || q.status !== 'active') continue;
+      if (v === 'charm' && q.lastTryDay !== g.day) {
+        q.lastTryDay = g.day;
+        giveSkillXp(g, 'charm', 50);
+        if (rng.int(0, 100) >= 35 + (h.skills.charm || 0) * 0.4 + (perkEffects(g).persuasion || 0) * 100) {
+          await refused(g, q);
+          continue;
+        }
+      } else if (v === 'pay' && g.player.gold >= 100) g.player.gold -= 100;
+      else if (v === 'force') addTrait(g, 'mercy', -6);
+      else continue;
+      q.stage = 'return';
+      const result = v === 'force' ? Tt('{p1} arabaya bağlandı.', { p1: q.person })
+        : v === 'pay' ? (LANG === 'en' ? 'You paid the debt of 100 gold.' : '100 altın borcu ödedin.')
+        : (LANG === 'en' ? 'They agreed to return with you.' : 'Seninle dönmeyi kabul etti.');
+      await reply(q, result, questProgress(g, q), v !== 'force');
     }
     else if (q.kind === 'retrieve_debt' && q.to === s.id && q.stage === 'go') {
       const rng = new RNG(hash(hashStr(q.id), g.day, 6));
       const v = await choice(q.title, Tt('<p><b>{p1}</b> seni görünce benzi atıyor. <i>“O parayı ödeyecektim, yemin ederim!”</i></p>', { p1: q.person }), [
         { label: Tt('Konuşarak ikna et (Hitabet {p1})', { p1: h.skills.charm || 0 }), value: 'charm', primary: true }, { label: Tt('Tehdit et (Hilekârlık {p1})', { p1: h.skills.roguery || 0 }), value: 'threat' }, { label: 'Borcunu affet', value: 'mercy' }], { locked: true });
+      if (q.stage !== 'go' || q.status !== 'active') continue;
       if (v === 'charm' || v === 'threat') {
         const sk = v === 'charm' ? 'charm' : 'roguery'; giveSkillXp(g, sk, 50);
         const pers = v === 'charm' ? (perkEffects(g).persuasion || 0) * 100 : 0;
-        if (rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + pers + (v === 'threat' ? troopCount(p) * 0.3 : 0)) { q.stage = 'return'; q.carry = q.debt; g.player.gold += q.debt; toast(Tt('{p1} altını tahsil ettin. {p2} şehrine götür.', { p1: fmt(q.debt), p2: g.settlements[q.from].name }), 'good'); if (v === 'threat') addTrait(g, 'mercy', -3); }
-        else { q.carry = Math.round(q.debt * 0.4); g.player.gold += q.carry; q.stage = 'return'; toast(Tt('Ancak {p1} altın koparabildin.', { p1: fmt(q.carry) }), 'war'); }
-      } else if (v === 'mercy') { addTrait(g, 'mercy', 8); addTrait(g, 'generosity', 4); finish(ctx, q, false); }
+        const full = rng.int(0, 100) < 40 + (h.skills[sk] || 0) * 0.4 + pers + (v === 'threat' ? troopCount(p) * 0.3 : 0);
+        q.stage = 'return';
+        q.carry = full ? q.debt : Math.round(q.debt * 0.4);
+        g.player.gold += q.carry;
+        if (full && v === 'threat') addTrait(g, 'mercy', -3);
+        const result = full ? (LANG === 'en' ? 'You collected the debt in full.' : 'Borcun tamamını tahsil ettin.')
+          : Tt('Ancak {p1} altın koparabildin.', { p1: fmt(q.carry) });
+        await reply(q, result, questProgress(g, q), full);
+      } else if (v === 'mercy') {
+        addTrait(g, 'mercy', 8); addTrait(g, 'generosity', 4); finish(ctx, q, false, { focused: true });
+        await reply(q, LANG === 'en' ? 'You forgave the debt.' : 'Borcu affettin.',
+          LANG === 'en' ? 'The quest ended without a reward.' : 'Görev ödülsüz sona erdi.', false);
+      }
     }
     else if (q.from === s.id && q.stage === 'return') {
       if (q.kind === 'retrieve_debt') {
@@ -323,6 +421,8 @@ export function questActionsAt(ctx, s) {
   for (const q of active(g)) {
     if (q.kind === 'rival_dispute' && q.to === s.id && q.stage === 'go') {
       actions.push({ label: Tt('{p1} ile hesaplaş', { p1: q.person }), run: () => rivalDispute(ctx, q) });
+    } else if (q.kind === 'find_person' && q.to === s.id && q.stage === 'go') {
+      actions.push({ label: LANG === 'en' ? `Talk to ${q.person}` : `${q.person} ile konuş`, run: () => questsOnArrive(ctx, s, q) });
     } else if ((q.kind === 'deliver_goods' && q.to === s.id) ||
                (q.kind === 'retrieve_debt' && q.from === s.id && q.stage === 'return')) {
       actions.push({ label: Tt('Teslim et') + ' · ' + q.title, run: () => questsOnArrive(ctx, s, q) });
@@ -331,6 +431,7 @@ export function questActionsAt(ctx, s) {
   return actions;
 }
 async function rivalDispute(ctx, q) {
+  if (q.status !== 'active') return;
   const g = ctx.g, h = playerHero(g), p = playerParty(g);
   const rng = new RNG(hash(hashStr(q.id), g.day));
   const tried = q.lastTryDay === g.day;
@@ -339,9 +440,24 @@ async function rivalDispute(ctx, q) {
     { label: Tt('Adamlarını göster ({p1} kişi)', { p1: healthyCount(p) }), value: 'force' },
     { label: 'Ona 200 altın ver, meseleyi kapat', value: 'pay', disabled: g.player.gold < 200 },
     { label: 'Vazgeç', value: 'n' }]);
-  if (v === 'charm') { q.lastTryDay = g.day; giveSkillXp(g, 'charm', 60); if (rng.int(0, 100) < 30 + (h.skills.charm || 0) * 0.45 + (perkEffects(g).persuasion || 0) * 100) { finish(ctx, q, true); addTrait(g, 'calculating', 3); } else toast('Laf dinlemiyor. Başka bir gün yeniden dene.', 'war'); }
-  else if (v === 'force') { if (healthyCount(p) >= 15) { addTrait(g, 'mercy', -4); finish(ctx, q, true); } else toast('Adamların onu korkutmaya yetmedi.', 'war'); }
-  else if (v === 'pay') { g.player.gold -= 200; addTrait(g, 'generosity', 3); finish(ctx, q, true); }
+  if (q.status !== 'active') return;
+  if (v === 'charm' && q.lastTryDay !== g.day) {
+    q.lastTryDay = g.day;
+    giveSkillXp(g, 'charm', 60);
+    if (rng.int(0, 100) >= 30 + (h.skills.charm || 0) * 0.45 + (perkEffects(g).persuasion || 0) * 100) return refused(g, q);
+    addTrait(g, 'calculating', 3);
+  } else if (v === 'force') {
+    if (healthyCount(p) < 15) return reply(q, 'Adamların onu korkutmaya yetmedi.',
+      LANG === 'en' ? 'Bring at least 15 fit troops or try another approach.' : 'En az 15 sağlam asker getir ya da başka bir yol seç.', false);
+    addTrait(g, 'mercy', -4);
+  } else if (v === 'pay' && g.player.gold >= 200) {
+    g.player.gold -= 200;
+    addTrait(g, 'generosity', 3);
+  } else return;
+  finish(ctx, q, true, { focused: true });
+  await reply(q, v === 'pay' ? (LANG === 'en' ? 'You settled the dispute for 200 gold.' : '200 altın verip meseleyi kapattın.')
+    : (LANG === 'en' ? 'Your rival backed down.' : 'Rakibin geri adım attı.'),
+    Tt('Görev tamamlandı: {p1} (+{p2} altın)', { p1: q.title, p2: fmt(q.gold) }));
 }
 
 export function questsOnVictory(ctx, party) {
@@ -377,7 +493,7 @@ export function questsDaily(ctx) {
 function questProgress(g, q) {
   const to = q.to && g.settlements[q.to], from = g.settlements[q.from];
   switch (q.kind) {
-    case 'deliver_goods': return Tt('{p1} yük {p2} → {p3}. Elinde: {p4}', { p1: q.count, p2: GOODS[q.good]?.name, p3: to?.name, p4: g.player.inventory.goods[q.good] || 0 });
+    case 'deliver_goods': return Tt('{p1} yük {p2} → {p3}. Elinde: {p4}', { p1: q.count, p2: tx(GOODS[q.good]?.name), p3: to?.name, p4: Math.floor(g.player.inventory.goods[q.good] || 0) });
     case 'deliver_message': return Tt('Mektubu {p1} şehrine götür.', { p1: to?.name });
     case 'smuggle': return Tt('Sandığı {p1} şehrine sok.', { p1: to?.name });
     case 'caravan_guard': return Tt('{p1} develik kervanı {p2} şehrine sağ salim ulaştır. Kervanla yol daha yavaş.', { p1: q.camels, p2: to?.name });
@@ -401,28 +517,38 @@ function questTarget(g, q) {
   return g.settlements[id];
 }
 
-export function openQuests(ctx) {
+export function openQuests(ctx, guide = false) {
   const g = ctx.g;
-  const pn = panel('Görev Defteri', { wide: true, cls: 'sk-quests', sub: Tt('{p1} etkin görev', { p1: active(g).length }) });
+  const count = active(g).length;
+  const pn = panel('Görev Defteri', { wide: true, cls: 'sk-quests', sub: count === 1 && LANG === 'en' ? '1 active quest' : Tt('{p1} etkin görev', { p1: count }) });
   const draw = (which) => {
     const list = which === 'active' ? active(g) : g.player.quests.filter(q => q.status !== 'active').reverse();
     const box = el('div.sk-qlist');
+    const travelBlock = mapBlock(ctx,true), viewBlock = mapBlock(ctx);
+    if (which === 'active' && list.length && travelBlock) box.append(el('p.muted',{},travelBlock));
     if (!list.length) box.append(el('p.muted', {}, which === 'active' ? 'Şu an üstlendiğin bir görev yok. Şehirlerin ileri gelenleri ve lordlar iş verebilir.' : 'Henüz biten görev yok.'));
     for (const q of list) {
       const left = q.deadline - g.day;
       const tgt = questTarget(g, q);
+      const plan = q.status === 'active' && q.kind === 'deliver_goods' ? forecast(ctx,q) : null;
+      const market = plan?.source?.s;
+      const local = market && ctx.inTown?.s?.id === market.id;
       box.append(el('div.sk-card.sk-qcard', { class: q.status },
         el('div.sk-qcard__head', {}, el('b', {}, q.title), el('span.sk-chip', { class: left <= 2 && q.status === 'active' ? 'red' : '' }, q.status === 'active' ? (left === 0 ? (LANG === 'en' ? 'Last day' : 'Son gün') : Tt('{p1} gün', { p1: left })) : q.status === 'done' ? 'Tamamlandı' : 'Başarısız')),
         el('div.muted', {}, Tt('{p1} · {p2} · Ödül {p3} altın', { p1: q.giverName, p2: g.settlements[q.from]?.name || '', p3: fmt(questReward(q)) })),
         el('p', {}, el('i', {}, `“${questDescription(q)}”`)),
         q.status === 'active' ? el('div.sk-qcard__prog', {}, '➤ ', questProgress(g, q)) : null,
-        q.status === 'active' && tgt ? el('button.sk-btn.small', { onclick: () => showOnMap(ctx, tgt.x, tgt.y) }, 'Haritada göster') : null,
-        q.status === 'active' && tgt ? el('button.sk-btn.small.primary', { onclick: () => setOut(ctx, tgt) }, 'Oraya git') : null,
+        plan ? el('p.muted', {}, routeNotes(g,plan,q).map(line => el('span', { style: { display:'block' } }, line))) : null,
+        market && local && ctx.openTrade ? el('button.sk-btn.small.primary', { onclick: () => { pn.close(); ctx.openTrade(market); } }, L('Pazarı aç','Open market')) : null,
+        !travelBlock && market && !local && market !== tgt ? el('button.sk-btn.small.primary', { onclick: () => setOut(ctx, market) }, L('Pazara git','Go to market')) : null,
+        !viewBlock && q.status === 'active' && tgt ? el('button.sk-btn.small', { onclick: () => showOnMap(ctx, tgt.x, tgt.y) }, 'Haritada göster') : null,
+        !travelBlock && q.status === 'active' && tgt ? el('button.sk-btn.small' + (market && market !== tgt ? '' : '.primary'), { onclick: () => setOut(ctx, tgt) }, market ? L('Teslim yerine git','Go to delivery') : 'Oraya git') : null,
       ));
     }
     return box;
   };
-  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Destanlar', render: () => sagaJournal(ctx) }, { label: 'Geçmiş', render: () => draw('old') }], 0);
+  const t = tabs([{ label: 'Etkin', render: () => draw('active') }, { label: 'Destanlar', render: () => sagaJournal(ctx) }, { label: 'Geçmiş', render: () => draw('old') },
+    { label: L('Yol rehberi','Field guide'), render: () => fieldGuide(ctx, notable => !!questFor(g,{ type:'notable', notable },true)) }], guide ? 3 : 0);
   pn.body.append(t.el);
 }
 

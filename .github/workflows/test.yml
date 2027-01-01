@@ -83,6 +83,8 @@ jobs:
       - name: Check creator, notices, reading history and touch controls
         run: |
           python tools/ux_welcome.py
+          python tools/ux_input.py
+          python tools/pace.py
           python tools/readers.py
           python tools/ux_market.py
       - name: Check scenes with reduced motion

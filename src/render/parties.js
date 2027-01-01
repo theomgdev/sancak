@@ -42,7 +42,8 @@ function footman(b, rng, tunic, x, z, phase, opts) {
   const skin = rng.pick(detail.skins);
   const legs = opts.ragged ? L('#4a3e30') : mulColor(tunic, 0.55);
   b.setRect(null).setColor(legs);
-  b.box(x, 0, z - 0.04, 0.07, 0.2, 0.06); b.box(x, 0, z + 0.04, 0.07, 0.2, 0.06);
+  for (const d of [-1, 1]) b.setAnim(0, phase, .2, d).box(x, 0, z + .04*d, .07, .2, .06);
+  b.setAnim(0, phase, 0, 0);
   b.setColor(tunic); b.box(x, 0.19, z, 0.12, 0.2, 0.17);
   b.setColor(skin); b.blob(x, 0.45, z, 0.055, 0.06, 0.055, 0);
   if (opts.civil) { // no helmet, no weapon: a cap, a headscarf, or bare hair; arms swinging empty
@@ -60,7 +61,9 @@ function rider(b, rng, tunic, x, z, phase, opts) {
   const hc = rng.pick(detail.hides);
   b.setRect(null).setColor(hc);
   // horse (faces +X)
-  for (const [dx, dz] of [[0.14, 0.05], [0.14, -0.05], [-0.14, 0.05], [-0.14, -0.05]]) b.box(x + dx, 0, z + dz, 0.05, 0.24, 0.05);
+  for (const [dx, dz] of [[0.14, 0.05], [0.14, -0.05], [-0.14, 0.05], [-0.14, -0.05]])
+    b.setAnim(0, phase, .24*Math.sign(dx), Math.sign(dx*dz)).box(x + dx, 0, z + dz, 0.05, 0.24, 0.05);
+  b.setAnim(0, phase, 0, 0);
   b.box(x, 0.22, z, 0.42, 0.15, 0.14);
   b.push().translate(x + 0.22, 0.3, z).rotateZ(-0.7); b.box(0, 0, 0, 0.08, 0.22, 0.09); b.pop();
   b.box(x + 0.33, 0.39, z, 0.15, 0.07, 0.07);
@@ -80,7 +83,9 @@ function wagon(b, rng, x, z, phase, cover, cart) {
   b.box(x, 0.12, z, len, 0.12, 0.3, 4);
   b.setRect(null).setColor(L('#3a2a1e'));
   for (const dx of cart ? [0] : [-len * 0.32, len * 0.32]) for (const dz of [-0.17, 0.17]) {
-    b.push().translate(x + dx, 0.1, z + dz).rotateX(Math.PI / 2); b.cylinder(0, -0.02, 0, 0.1, 0.1, 0.04, 7, true, true); b.pop();
+    b.push().translate(x + dx, .105, z + dz).rotateX(Math.PI / 2);
+    b.setHub(0,0,0).setAnim(0,-1,0,2).cylinder(0, -.02, 0, .103, .103, .04, 7, true, true);
+    b.pop().setAnim(0,-1,0,0);
   }
   if (!cart) {
     b.setRect(ATLAS.cloth).setColor(cover);
@@ -97,10 +102,12 @@ function wagon(b, rng, x, z, phase, cover, cart) {
   for (let k = 0; k < ox; k++) {
     const oz = ox === 1 ? 0 : (k ? 0.1 : -0.1);
     const c = L(k ? '#8a6a4a' : '#6a4a32');
-    b.setAnim(0, phase + k, 0, 0);
+    const oxPhase = phase + (cart ? 0 : k ? 1 : -1);
     b.setColor(c);
     const fx = x + len / 2 + 0.3;
-    for (const [dx, dz] of [[0.1, 0.04], [0.1, -0.04], [-0.1, 0.04], [-0.1, -0.04]]) b.box(fx + dx, 0, z + oz + dz, 0.05, 0.14, 0.04);
+    for (const [dx, dz] of [[0.1, 0.04], [0.1, -0.04], [-0.1, 0.04], [-0.1, -0.04]])
+      b.setAnim(0, oxPhase, .14*Math.sign(dx), Math.sign(dx*dz)).box(fx + dx, 0, z + oz + dz, 0.05, 0.14, 0.04);
+    b.setAnim(0, oxPhase, 0, 0);
     b.box(fx, 0.13, z + oz, 0.32, 0.13, 0.11);
     b.box(fx + 0.2, 0.17, z + oz, 0.09, 0.08, 0.07);
     b.setColor(L('#d8cba9')); b.box(fx + 0.22, 0.24, z + oz, 0.02, 0.03, 0.14);
@@ -122,7 +129,9 @@ function robed(b, rng, col, x, z, phase) {
 // a wolf, nose to +X
 function wolf(b, rng, x, z, phase, col) {
   b.setAnim(0, phase, 0, 0); b.setRect(null).setColor(col);
-  for (const [dx, dz] of [[0.11, 0.035], [0.11, -0.035], [-0.1, 0.035], [-0.1, -0.035]]) b.box(x + dx, 0, z + dz, 0.03, 0.12, 0.03);
+  for (const [dx, dz] of [[0.11, 0.035], [0.11, -0.035], [-0.1, 0.035], [-0.1, -0.035]])
+    b.setAnim(0, phase, .12*Math.sign(dx), Math.sign(dx*dz)).box(x + dx, 0, z + dz, 0.03, 0.12, 0.03);
+  b.setAnim(0, phase, 0, 0);
   b.box(x - 0.02, 0.1, z, 0.28, 0.09, 0.085);
   b.setColor(mixColor(col, L('#d8d0c0'), 0.25)); b.box(x + 0.1, 0.09, z, 0.1, 0.12, 0.1);
   b.setColor(col); b.box(x + 0.19, 0.16, z, 0.09, 0.07, 0.07);
@@ -268,6 +277,22 @@ export function partyVisualScale(camDist) {
   return clamp(1+(camDist-45)/120,1,6)+.17*close*close*(3-2*close);
 }
 
+// The campaign compresses hours into seconds. Keep a physical stride at a
+// walk, then cover more map distance per cycle rather than aliasing at 20+ Hz.
+// A longer stride preserves the slower cadence of a loaded column.
+function march(u, distance, dt, kind) {
+  if (!(dt > 0)) return;
+  const speed = distance / dt;
+  if (speed < .00001) { u.uBob.value = 0; return; }
+  const laden = kind === 'caravan' || kind === 'villager';
+  const stride = (.36 + Math.max(0, speed - .36) / (1 + .54 * Math.log1p(speed))) * (laden ? 1.5 : 1);
+  const gait = u.uGait.value;
+  gait.x = (gait.x + distance / stride) % 1;
+  gait.y = stride;
+  u.uBob.value = .045 * Math.min(1, speed / .15);
+  u.uRoll.value = (u.uRoll.value - distance / .103) % (Math.PI * 2);
+}
+
 export class PartyLayer {
   constructor(scene, U, atlas, heightFn) {
     this.scene = scene; this.U = U; this.atlas = atlas; this.heightFn = heightFn;
@@ -287,7 +312,7 @@ export class PartyLayer {
       let e = this.entries.get(id);
       const heading = Number.isFinite(+p.heading) ? +p.heading : 0;
       if (!e) {
-        e = { id, data: p, x: +p.x, y: +p.y, h: heading, tx: +p.x, ty: +p.y, th: heading, group: new THREE.Group(), inner: new THREE.Group(), mesh: null, geo: null, mat: null, banner: null, bannerMat: null, geoKey: null, bob: 0 };
+        e = { id, data: p, x: +p.x, y: +p.y, h: heading, tx: +p.x, ty: +p.y, th: heading, group: new THREE.Group(), inner: new THREE.Group(), mesh: null, geo: null, mat: null, banner: null, bannerMat: null, geoKey: null };
         e.group.add(e.inner); this.group.add(e.group);
         e.shadow = new THREE.Mesh(this.quad, this.shadowMat); e.shadow.renderOrder = 3; this.group.add(e.shadow);
         e.ringMat = createRingMaterial([1, 1, 1], 0);
@@ -323,11 +348,10 @@ export class PartyLayer {
       e.mat = createObjectMaterial(this.U, this.atlas);
       e.mat.defines.PARTY_CARVING = 1;
       e.mat.uniforms.uPhase.value = (hashStr(e.id) % 1000) / 100;
+      e.mat.uniforms.uGait = { value: new THREE.Vector2() };
       e.mat.uniforms.uRoll = { value: 0 };
       e.mat.uniforms.uGrade = { value: new THREE.Vector3() };
     }
-    // Visual cadence in radians per second. Wheel rotation follows distance.
-    e.mat.uniforms.uBobSpeed.value = (kind === 'caravan' || kind === 'villager') ? 6.6 : 9.9;
     e.mat.uniforms.uGrade.value.set(0,0,e.geo.offsetX);
     e.mesh = new THREE.Mesh(e.geo.geometry, e.mat);
     e.mesh.position.x = e.geo.offsetX;
@@ -350,13 +374,17 @@ export class PartyLayer {
   update(dt, camDist, camPos) {
     const s = partyVisualScale(camDist);
     this.scale = s;
-    const k = 1 - Math.exp(-dt * 10), kh = 1 - Math.exp(-dt * 8);
+    const k = 1 - Math.exp(-dt * 18), kh = 1 - Math.exp(-dt * 8);
     let upgrades=0;
     for (const e of this.entries.values()) {
       const p = e.data;
-      const oldX=e.x,oldY=e.y;
-      e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k;
-      e.h += angDiff(e.h, e.th) * kh;
+      const dx=e.tx-e.x, dy=e.ty-e.y, gap=Math.hypot(dx,dy);
+      // At fast forward a fixed smoothing time puts the column several
+      // riders behind its waypoint. Limit both trailing and side-stepping.
+      const follow = dt > 0 && gap > .18 ? Math.max(k,1-.18/gap) : k;
+      const travel = gap * follow / s;
+      e.x += dx * follow; e.y += dy * follow;
+      e.h += angDiff(e.h, e.th) * Math.max(kh, Math.min(1,travel/.4));
       const distance=camPos?Math.hypot(e.x-camPos.x,e.y-camPos.z):camDist;
       const close=!p.hidden && camDist<(e.near?72:58) && distance<(e.near?79:65);
       if(close!==!!e.near && (!close||p.kind==='player'||upgrades++===0)){
@@ -367,17 +395,15 @@ export class PartyLayer {
       e.group.position.set(e.x, gy, e.y);
       e.group.scale.setScalar(s);
       e.inner.rotation.y = -e.h;
-      const moving = !!p.moving;
-      e.bob += ((moving ? 1 : 0) - e.bob) * Math.min(1, dt * 6);
-      if (e.mat) e.mat.uniforms.uBob.value = 0.045 * e.bob;
+      // Use the displayed displacement after interpolation. The simulation's
+      // moving flag can stay true while paused or clear before the last step.
+      march(e.mat.uniforms, travel, dt, p.kind);
       const vis = !p.hidden;
       e.group.visible = vis;
       // blob shadow and ring sit on the ground in world space
       const rs = (e.radius || 0.8) * s * 2.2;
       e.shadow.visible = vis;
       if (e.near) {
-        const roll=e.mat.uniforms.uRoll;
-        roll.value=(roll.value-Math.hypot(e.x-oldX,e.y-oldY)/(.103*s))%(Math.PI*2);
         // Project the terrain gradient into column coordinates.
         // Apply the same grade to the cloth as to the tip of its staff.
         const a=e.geo.bannerAnchor,g=e.mat.uniforms.uGrade.value;

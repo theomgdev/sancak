@@ -4,7 +4,7 @@
 import { t as Tt } from '../i18n/index.js';
 import {
   createBattle, runPhase, aiChooseTactic, retreat, battleResult, availableTactics, TACTICS, CLASSES,
-  nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects,
+  nightLevel, sideStrength, terrainName, timeName, WEATHER, terrainEffects, preparedTactic, PREPARED_ATTACK,
 } from '../sim/combat.js';
 import { locale as Tloc, tx as TXb } from '../i18n/index.js';
 /** Translates the plain text nodes of a block built from a static HTML template. */
@@ -645,7 +645,7 @@ export function openBattleScene(container, setup, opts = {}) {
     <aside class="bt-chronicle"><h3><button type="button" aria-expanded="true">Vakayiname</button></h3><div class="bt-log"></div></aside>
     <div class="bt-herald" aria-live="polite"></div>
     <footer class="bt-bottom">
-      <div class="bt-intel"></div>
+      <div class="bt-intel" aria-live="polite" aria-atomic="true"></div>
       <div class="bt-tactics"></div>
       <div class="bt-actions">
         <button class="bt-btn bt-go" type="button"><span>Safhayı Başlat</span><kbd>Boşluk</kbd></button>
@@ -1018,6 +1018,39 @@ export function openBattleScene(container, setup, opts = {}) {
 
   // ---------------- tactic cards
   let cards = [];
+  const en = Tloc() === 'en-GB';
+  const orderName = id => TXb(TACTICS[id].name);
+  const boost = Math.round(100 * PREPARED_ATTACK);
+  const attackBonus = en ? `+${boost}% attack` : `Saldırı +%${boost}`;
+  let report = null, foeReady = null;
+  function updateIntel() {
+    const card = cards.find(c => c.id === selected);
+    if (!card) return;
+    const { tactic } = card;
+    const lead = report || foeReady;
+    const hints = [];
+    if (report) hints.push((en ? 'Scouts sighted ' : 'Öncü haberi · ') + orderName(report));
+    else if (foeReady) hints.push((en ? 'Enemy may use ' : 'Olası düşman hamlesi · ') + orderName(foeReady));
+    else hints.push(TXb('Öncüler düşmanın niyetini sezemedi.'));
+    // Readiness is public. Never expose the AI choice if our scouts failed.
+    if (lead && tactic.losesTo.includes(lead)) {
+      hints.push(tactic.prepared ? (en ? 'Risk of disruption' : 'Hazırlık bozulabilir') : (en ? 'At risk' : 'Riskli hamle'));
+    } else if (lead && tactic.beats.includes(lead)) {
+      hints.push(lead === foeReady ? (en ? 'Disrupts preparation' : 'Hazırlığı bozar') : (en ? 'Strong counter' : 'Üstün hamle'));
+    }
+    if (tactic.prepares) hints.push((en ? 'Prepares ' : 'Hazırlar · ') + orderName(tactic.prepares) + ' (' + attackBonus + ')');
+    elIntel.replaceChildren();
+    for (const text of hints) {
+      const line = document.createElement('span');
+      line.textContent = text;
+      elIntel.appendChild(line);
+    }
+    // On a short landscape screen only the selected card has space for the matchups.
+    const brief = document.createElement('span');
+    brief.className = 'bt-brief';
+    brief.textContent = card.hint;
+    elIntel.appendChild(brief);
+  }
   function svgIcon(path) {
     return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
@@ -1028,9 +1061,14 @@ export function openBattleScene(container, setup, opts = {}) {
       return;
     }
     const list = availableTactics(battle, playerKey);
-    const rec = aiChooseTactic(battle, playerKey);
+    const enemyKey = other(playerKey);
+    const sk = battle.sides[playerKey].leader.tactics / 300;
+    const roll = hash01(seed, battle.phase + 1, 0x5c);
+    report = roll < 0.15 + sk * 0.7 ? aiChooseTactic(battle, enemyKey) : null;
+    foeReady = preparedTactic(battle, enemyKey);
+    const rec = aiChooseTactic(battle, playerKey, report);
+    const possible = new Set(availableTactics(battle, enemyKey).filter(t => t.available).map(t => t.id));
     if (!selected || !list.find(t => t.id === selected && t.available)) selected = rec;
-    const name = id => TACTICS[id]?.name || id;
     elTactics.innerHTML = '';
     cards = list.map((t, i) => {
       const b = document.createElement('button');
@@ -1038,33 +1076,37 @@ export function openBattleScene(container, setup, opts = {}) {
       b.className = 'bt-card' + (t.available ? '' : ' is-off') + (t.id === selected ? ' is-sel' : '') + (t.id === rec ? ' is-rec' : '');
       b.disabled = !t.available;
       b.setAttribute('aria-pressed', String(t.id === selected));
-      const hint = [t.beats.length ? Tt('Üstün: {p1}', { p1: t.beats.map(x => TXb(name(x))).join(', ') }) : '', t.losesTo.length ? Tt('Zayıf: {p1}', { p1: t.losesTo.map(x => TXb(name(x))).join(', ') }) : ''].filter(Boolean).join(' · ');
+      const beats = t.beats.filter(id => possible.has(id)), loses = t.losesTo.filter(id => possible.has(id));
+      const hint = [beats.length ? Tt('Üstün: {p1}', { p1: beats.map(orderName).join(', ') }) : '', loses.length ? Tt('Zayıf: {p1}', { p1: loses.map(orderName).join(', ') }) : ''].filter(Boolean).join(' · ');
       b.innerHTML = `<span class="bt-key">${i + 1}</span><span class="bt-icon">${svgIcon(t.icon)}</span><span class="bt-cname"></span><span class="bt-cdesc"></span><span class="bt-chint"></span>${t.id === rec ? ('<span class="bt-rec">' + TXb('Kumandanın tavsiyesi') + '</span>') : ''}`;
       b.querySelector('.bt-cname').textContent = TXb(t.name);
-      b.querySelector('.bt-cdesc').textContent = TXb(t.available ? t.desc : t.reason);
-      b.querySelector('.bt-chint').textContent = hint;
+      if (t.id === rec) b.querySelector('.bt-rec').dataset.short = en ? 'Tip' : 'Öneri';
+      if (t.prepared) {
+        const seal = document.createElement('span');
+        seal.className = 'bt-prepared';
+        seal.textContent = attackBonus;
+        b.querySelector('.bt-cname').appendChild(seal);
+        b.title = en ? 'Prepared for this phase. A strong counter cancels the bonus.' : 'Bu safha için hazır. Üstün karşı hamle saldırı artışını bozar.';
+      }
+      b.querySelector('.bt-cdesc').textContent = t.available ? TXb(t.desc) : '';
+      b.querySelector('.bt-chint').textContent = t.available ? hint : TXb(t.reason);
       b.addEventListener('click', () => selectTactic(t.id));
       b.addEventListener('dblclick', () => { selectTactic(t.id); startPhase(); });
       elTactics.appendChild(b);
-      return { id: t.id, el: b, available: t.available };
+      return { id: t.id, el: b, available: t.available, tactic: t, hint };
     });
-    // scouting intel scales with the commander's tactics
-    const enemyKey = other(playerKey);
-    const sk = battle.sides[playerKey].leader.tactics / 300;
-    const guess = aiChooseTactic(battle, enemyKey);
-    const roll = hash01(seed, battle.phase + 1, 0x5c);
-    if (roll < 0.15 + sk * 0.7) elIntel.textContent = Tt('Öncüler, düşmanın {p1} hazırlığında olduğunu bildiriyor.', { p1: TXb(name(guess)) });
-    else elIntel.textContent = TXb('Öncüler düşmanın niyetini sezemedi.');
+    updateIntel();
   }
   function selectTactic(id) {
     if (state !== 'plan') return;
     const c = cards.find(c => c.id === id);
-    if (!c || !c.available) return;
+    if (!c || !c.available || selected === id) return;
     selected = id;
     for (const cc of cards) {
       cc.el.classList.toggle('is-sel', cc.id === id);
       cc.el.setAttribute('aria-pressed', String(cc.id === id));
     }
+    updateIntel();
     sfx('march');
   }
   function setControls(on) {
@@ -1095,7 +1137,12 @@ export function openBattleScene(container, setup, opts = {}) {
     setControls(false);
     const ph = phaseRes.phase;
     const tName = k => TXb(TACTICS[phaseRes.tactics[k]].name);
-    if (playerKey) herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) }));
+    if (playerKey) {
+      const prep = phaseRes.preparations[playerKey];
+      const outcome = prep === 'broken' ? (en ? 'Preparation disrupted' : 'Hazırlık bozuldu') : prep === 'used' ? attackBonus : '';
+      const orders = Tt('{p1} — düşman: {p2}', { p1: tName(playerKey), p2: tName(other(playerKey)) });
+      herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), outcome ? `${orders} · ${outcome}` : orders);
+    }
     else herald(Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }), `${tName('attacker')} — ${tName('defender')}`);
     chronicle([phaseRes.log[0]], Tt('{p1}. Safha', { p1: ROMAN[ph - 1] || ph }));
     // movement / engagement orders

@@ -222,7 +222,7 @@ export class AtlasRenderer {
     this.labels.resize();
   }
   get ppu() { return this.height / (this.dist * 1.25); }
-  setTime(hours, season = 'summer', weather = 'clear') { this.hour = hours; this.season = season; this.weather = weather; }
+  setTime(hours, season = 'summer', weather = 'clear', light) { this.light=light; this.hour = hours; this.season = season; this.weather = weather; }
   // fallen bridges: the workers' worlds learn it and every painted tile is redone (rare: a storm, a mending)
   setBridges(ids) {
     const list = [...(ids || [])];
@@ -301,12 +301,13 @@ export class AtlasRenderer {
   _attach() {
     this._ls = [];
     const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); this._ls.push([el, ev, fn, o]); };
-    const c = this.canvas; let drag = null; const ptrs = new Map();
+    const c = this.canvas; let drag = null, tap = null; const ptrs = new Map();
     on(c, 'contextmenu', e => e.preventDefault());
     on(c, 'pointerdown', e => {
+      tap = null;
       try { c.setPointerCapture(e.pointerId); } catch (_) { /* */ }
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: this.goalDist, moved: true }; return; }
+      if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: this.goalDist, moved: true }; return; }
       drag = { b: e.button, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
     });
     on(c, 'pointermove', e => {
@@ -317,19 +318,25 @@ export class AtlasRenderer {
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) drag.moved = true;
       if (drag.moved && drag.b === 0) { this._breakFollow(); this.cx -= dx / this.ppu; this.cy -= dy / this.ppu; this.goal = null; }
     });
+    const activate = (e, red) => {
+      const p = this.pick(e.clientX, e.clientY);
+      if (red) this.onRightClick?.(p, e);
+      else this.onClick?.(p, e);
+      if (p && p.type === 'ground') this._pulse = { x: p.x, y: p.y, t: 0, red };
+    };
     const up = e => {
-      ptrs.delete(e.pointerId);
+      if (!ptrs.delete(e.pointerId)) return;
       const d = drag; if (!d) return;
       if (d.pinch) { if (!ptrs.size) drag = null; return; }
       drag = null;
-      if (!d.moved) {
-        const p = this.pick(e.clientX, e.clientY);
-        if (d.b === 0 && this.onClick) this.onClick(p, e);
-        else if (d.b === 2 && this.onRightClick) this.onRightClick(p, e);
-        if (p && p.type === 'ground') this._pulse = { x: p.x, y: p.y, t: 0, red: d.b === 2 };
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= 5) {
+        if (d.b === 0) tap = e;
+        else if (d.b === 2) activate(e, true);
       }
     };
-    on(c, 'pointerup', up); on(c, 'pointercancel', e => { ptrs.delete(e.pointerId); drag = null; });
+    on(c, 'pointerup', up); on(c, 'pointercancel', e => { ptrs.delete(e.pointerId); drag = tap = null; });
+    // As in CameraRig, a map tap must consume its click before opening a panel.
+    on(c, 'click', () => { const e = tap; tap = null; if (e) activate(e, false); });
     on(c, 'pointerleave', () => { if (!drag && this._hover) { this._hover = null; this.onHover && this.onHover(null); } });
     on(c, 'wheel', e => {
       e.preventDefault();
@@ -457,13 +464,16 @@ export class AtlasRenderer {
   }
   _wash() {
     const g = this.g, h = ((this.hour % 24) + 24) % 24;
-    const night = h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 19 ? (h - 19) / 2 : 0;
-    const dusk = h > 17 && h < 20.5 ? 1 - Math.abs(h - 19) / 1.5 : h > 5 && h < 8 ? 1 - Math.abs(h - 6.5) / 1.5 : 0;
+    const {rise,set,weights}=this.light || {rise:6,set:20};
+    const night=clamp(Math.max(rise+1-h,h-set+1)/2,0,1);
+    const dusk=Math.max(0,1-Math.min(Math.abs(h-set+.5),Math.abs(h-rise-.5))/1.5);
+    const winter=weights?.[3] ?? Number(this.season==='winter');
+    const autumn=weights?.[2] ?? Number(this.season==='autumn');
     g.save(); g.globalCompositeOperation = 'multiply';
     if (night > 0) { g.fillStyle = `rgba(70,84,130,${0.55 * night})`; g.fillRect(0, 0, this.width, this.height); }
     if (dusk > 0) { g.fillStyle = `rgba(240,170,110,${0.25 * dusk})`; g.fillRect(0, 0, this.width, this.height); }
-    if (this.season === 'winter') { g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(80,90,110,.16)'; g.fillRect(0, 0, this.width, this.height); }
-    if (this.season === 'autumn') { g.fillStyle = 'rgba(230,170,110,.12)'; g.fillRect(0, 0, this.width, this.height); }
+    if (winter) { g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(80,90,110,${.16*winter})`; g.fillRect(0, 0, this.width, this.height); }
+    if (autumn) { g.globalCompositeOperation='multiply'; g.fillStyle = `rgba(230,170,110,${.12*autumn})`; g.fillRect(0, 0, this.width, this.height); }
     if (this.weather === 'rain' || this.weather === 'storm') { g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(120,130,140,.22)'; g.fillRect(0, 0, this.width, this.height); }
     if (this.weather === 'fog') { g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(120,120,120,.22)'; g.fillRect(0, 0, this.width, this.height); }
     g.restore();

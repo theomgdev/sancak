@@ -2,9 +2,58 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as interior from '../src/scenes/interior.js';
 import { BELLOWS, HAMMER, IMPACT } from '../src/scenes/figurePose.js';
+import { roomConditions, ambientExpression } from '../src/scenes/roomMood.js';
+import { profileTraits } from '../src/scenes/miniature.js';
 
 const cultures = ['west', 'north', 'desert', 'highland', 'steppe', 'empire', 'forest'];
 const figures = (role, n = 1) => Array.from({ length: n }, (_, i) => ({ id: role + i, role }));
+
+test('room expressions reflect local setbacks and recovery without changing a cast or a gesture', () => {
+  const village = { kind:'village', hearth:350, loyalty:50, raidedUntil:24 };
+  const spirit = day => roomConditions(village, day).spirit;
+  assert.ok(spirit(11) < spirit(21) && spirit(21) < spirit(24));
+  assert.equal(spirit(24), 0);
+  const town = { kind:'town', prosperity:3500, loyalty:50 };
+  const feeling = fields => roomConditions({...town,...fields}, 25).spirit;
+  assert.ok(feeling({loyalty:30}) < 0 && feeling({prosperity:7000}) > 0);
+  assert.ok(feeling({siege:true}) < 0 && feeling({plague:{}}) < 0);
+  assert.equal(feeling({plague:{immuneUntil:34}}), 0);
+  assert.equal(roomConditions({}, 2).spirit, 0);
+
+  const people = figures('commoner',8);
+  const L = interior.layoutScene({kind:'tavern', seed:25, people, spirit:spirit(24)});
+  const cast = () => [...L.people,...L.extras];
+  const poses = () => cast().map(p => [p.id,p.x,p.y,p.action,interior.figurePose(p,2.4)]);
+  const original = poses(), expressions = cast().map(p => p.expression);
+  assert.ok(new Set(expressions).size >= 3);
+  interior.relayoutPeople(L,people,spirit(11));
+  assert.ok(!cast().some(p => p.expression === 'warm'));
+  assert.notDeepEqual(cast().map(p=>p.expression),expressions);
+  assert.deepEqual(poses(),original);
+  interior.relayoutPeople(L,people,spirit(24));
+  assert.deepEqual(cast().map(p=>p.expression),expressions);
+});
+
+test('a known face responds to the player across venues while a working smith stays intent', () => {
+  const notable = {id:'n1',relation:5};
+  for(const kind of ['market','village','tavern','smithy']) {
+    const people = [{...notable,id:'n:n1',identity:notable.id,role:'notable'}];
+    const L = interior.layoutScene({kind,seed:25,people,spirit:0});
+    assert.equal(L.people[0].expression,ambientExpression(notable));
+    for(const [relation,expected] of [[30,'warm'],[-30,'stern']]) {
+      interior.relayoutPeople(L,[{...people[0],relation}]);
+      assert.equal(L.people[0].expression,expected);
+    }
+  }
+  const L = interior.layoutScene({kind:'smithy',people:figures('smith'),spirit:-1});
+  assert.equal(L.people[0].expression,'intent');
+  assert.equal(L.extras.find(p=>p.action==='pump').expression,'intent');
+  for (const [mood,expected] of [['neşeli','warm'],['angry','stern'],['neutral','calm'],['sad','weary']]) {
+    const person = interior.layoutScene({kind:'village',spirit:-1,people:[{id:'guest',mood}]}).people[0];
+    assert.equal(person.expression,expected);
+  }
+  assert.equal(profileTraits({seed:8,genes:{mouthCurve:.5}}).lip,0);
+});
 
 test('profile accents follow the upper body light and stay subdued on distant figures', () => {
   const p = {x:200,y:700,h:262,lift:40,sc:1,facing:1};

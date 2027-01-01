@@ -2,7 +2,7 @@ import { showOnMap, setOut } from './navigation.js';
 import { el } from './ui.js';
 import { locale, t } from '../i18n/index.js';
 import { circuit, standings, qualified, entered, fanBonus, FINAL_GOLD, FINAL_RENOWN } from '../sim/circuit.js';
-import { DAYS_PER_SEASON, START_YEAR, DAYS_PER_YEAR } from '../sim/game.js';
+import { dateParts, historyDay } from '../sim/calendar.js';
 import { disciplineFor } from '../sim/tourney.js';
 import { faceOf } from './tournament.js';
 import { freeParty, townOpen } from '../sim/annals.js';
@@ -19,7 +19,8 @@ function itinerary(ctx,c) {
   c.stops.forEach((stop,i)=>{
     const town = g.settlements[stop.town];
     if (!town) return;
-    const when = L(...seasons[i])+' · '+(1+stop.start%DAYS_PER_SEASON)+'–'+(1+(stop.end-1)%DAYS_PER_SEASON);
+    const first=dateParts(historyDay(g,stop.start)), last=dateParts(historyDay(g,stop.end-1));
+    const when = L(...seasons[first.season])+' · '+first.dos+'–'+(last.season!==first.season ? L(...seasons[last.season])+' ' : '')+last.dos;
     const row = el('div.df-entry',{},el('small.gold',{},when));
     const details = el('div',{},el('strong',{},town.name,stop.final ? L(' · Büyük final',' · Championship') : ''),
       el('div.df-note',{},t(disciplineFor(town).name)));
@@ -61,7 +62,7 @@ function ranks(ctx,c) {
       const style = r.w.aggr>1 ? L('Atılgan','Bold') : r.w.bal>1 ? L('Ölçülü','Steady') : L('Temkinli','Patient');
       records.append(el('div.df-note',{},style,' · ',L('Güç ','Power '),r.power,' · ',L('Kupa ','Titles '),r.titles));
       for (const m of r.history) records.append(el('div',{},el(m.won?'b.pos':'b.neg',{},m.won?L('Galibiyet','Win'):L('Yenilgi','Loss')),
-        ' · ',g.heroes[m.hero]?.name || '—',' · ',g.settlements[m.town]?.name || '—',' · ',START_YEAR+Math.floor(m.start/DAYS_PER_YEAR)));
+        ' · ',g.heroes[m.hero]?.name || '—',' · ',g.settlements[m.town]?.name || '—',' · ',dateParts(historyDay(g,m.start)).year));
       details.append(records);
     }
     const face = me ? ctx.heroPortrait?.(g.heroes[g.player.heroId],46) : faceOf(r,46);

@@ -10,6 +10,14 @@ Hız düşerse önce yük, sürü, yaralılar ve araziye bak. Mevsim, hava ve yo
 - **Ordugâh.** Yerleşim dışında {{camp.CAMP_HOURS}} saat bekleyince çadırlar kurulur. Dinlenme iyileşmeyi hızlandırır. Gece ateşi uzaktan görülebilir. Av için {{hunt.HUNT_HOURS}} saat ayır. Geliri garantili sayma.
 - **Güvenli durak.** Bir günlük dinlenme, odada yarım günlük konaklama ve yaralılar için uzun kalış ayrı seçenekler. Oda ücreti varsa eylemle alınır. Atla yalnızca geçişi kısaltır. Uzun kalış en çok on gün sürer. Yeni aile haberinde defterine dön.
 
+## Saati ve yolu okumak
+
+Tarihin üzerine gelince güneşin doğuş ve batış saatlerini görürsün. Yazın uzun gündüzler yol kazandırır. Kışın erken çöken karanlık hem görüşü hem yürüyüş hızını düşürür. Yakınlaştırma yalnızca haritanın ölçeğini değiştirir. **Ayarlar → Harita** bölümünde kenardan kaydırmayı açabilir, imleci kısa süre kenarda tutarak manzarayı kaydırabilirsin. **F** bölüğüne döner.
+
+**İlk sancak → Yol rehberi** ya da **Q → Yol rehberi** ile erzağına ve günlük giderine bak. Eksik mal isteyen işlerde görülen pazar önerisi o günün stok ve fiyatına dayanır. Yola çıkınca mal senin adına ayrılmaz. Bir köprü kapanırsa veya yükün ağırlaşırsa birlikte hesaplanan süre de şaşabilir.
+
+Bir bey seni erliğe aldığında zaman kendiliğinden akar. Duraklatabilir, hız seçebilir, **Bölük** veya **T** ile hizmet şartlarını görebilirsin. Bir takipçiden çekilirken iki tarafın kaçış yönündeki hızlarını karşılaştır. Aynı hızdaki rakiple aranı açmak için de artçı gerekir.
+
 ## Şehirde bir akşam
 
 Çarşıda fiyat sor, hamamda söylenti dinle, meyhanede gezginlere ve hana uğra. Üst kata çıkıldığında masadaki sohbet ve odaların kendi eylemleri var. Konakta soyluları, zindanda esirleri bulabilirsin. Mekândaki kişilerin listesi yer ve zamana göre değişir. Kılığın da kapıdaki karşılamayı etkileyebilir.

@@ -1,3 +1,4 @@
+import { calendarDay, historyDay } from '../sim/calendar.js';
 // Sancak — the dynasty tree: every generation of the player's house, couples side by side,
 // children hanging beneath, the fallen in ash-grey, the head of the house crowned.
 // Built from plain DOM cards over one SVG of connecting lines, inside a scrollable vellum sheet.
@@ -55,8 +56,8 @@ export function lineageTree(ctx, c, UI) {
   let meCard = null;
   const card = (h, x, y, married) => {
     const age = Math.floor(heroAge(g, h));
-    const born = dateParts(h.birthDay).year;
-    const life = h.alive ? Tt('{p1} · {p2} yaşında', { p1: born, p2: age }) : `${born} – ${dateParts(h.deathDay ?? g.day).year} †`;
+    const born = dateParts(calendarDay(g,h.birthDay)).year;
+    const life = h.alive ? Tt('{p1} · {p2} yaşında', { p1: born, p2: age }) : `${born} – ${dateParts(calendarDay(g,h.deathDay ?? g.day)).year} †`;
     const hero = H(g.player.heroId), partner = H(hero.spouse);
     const earlier = partner && [h.mother,h.father].includes(partner.id) && ![h.mother,h.father].includes(hero.id);
     const outsider = married && h.clan !== c.id;

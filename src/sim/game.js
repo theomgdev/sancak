@@ -15,11 +15,11 @@ import { makeBanner, bannerColors } from '../gfx/heraldry.js';
 import { NOTABLE_TYPES } from '../data/flavor.js';
 
 export const HOUR_REAL_SEC = 0.5;
-import { DAYS_PER_SEASON, DAYS_PER_YEAR } from './calendar.js';
-export { DAYS_PER_SEASON, DAYS_PER_YEAR };
+import { START_YEAR, DAYS_PER_YEAR, calendarDay, seasonOf, dateParts, civilDate, daylightAt } from './calendar.js';
+export { START_YEAR, DAYS_PER_YEAR };
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export const SEASON_TR = { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' };
-export const ACTIVATE_R = REALM_CELL * 1.7, START_YEAR = 1084;
+export const ACTIVATE_R = REALM_CELL * 1.7;
 
 const TRAITS = ['honor', 'mercy', 'valor', 'generosity', 'calculating'];
 
@@ -28,7 +28,8 @@ export class Game {
   constructor(seed = 1337) {
     this.seed = seed >>> 0;
     this.world = new World(this.seed);
-    this.hour = 8; this.day = 0; // absolute day counter
+    this.hour = 8; this.day = 0; // elapsed days, independent of calendar migration
+    this.calendarOffset = 0;
     this.kingdoms = {}; this.clans = {}; this.heroes = {}; this.settlements = {}; this.parties = {};
     this.activeRealms = new Set();
     this.log = []; this.notices = [];
@@ -43,12 +44,12 @@ export class Game {
   emit(ev, data) { for (const fn of this.listeners[ev] || []) try { fn(data); } catch (e) { console.error(e); } }
   uid(p) { return p + (this.nextId++).toString(36); }
 
-  get season() { return SEASONS[Math.floor((this.day % DAYS_PER_YEAR) / DAYS_PER_SEASON)]; }
-  get year() { return START_YEAR + Math.floor(this.day / DAYS_PER_YEAR); }
-  get dayOfSeason() { return (this.day % DAYS_PER_SEASON) + 1; }
+  get season() { return SEASONS[seasonOf(calendarDay(this))]; }
+  get year() { return dateParts(calendarDay(this)).year; }
+  get dayOfSeason() { return dateParts(calendarDay(this)).dos; }
   // Weather is a pure function of place and day, so the map, the sim and the battles agree.
   weatherAt(x, y) {
-    const r = (Math.sin(this.day * 0.37 + x * 0.003) + Math.sin(this.day * 1.13 + 2 + y * 0.002)) * 0.5;
+    const r = (Math.sin(this.day * 0.24 + x * 0.003) + Math.sin(this.day * 0.69 + 2 + y * 0.002)) * 0.5;
     const b = this.world?.biome ? this.world.biome(x, y) : 'grass';
     if (this.season === 'winter' && (b === 'snow' || b === 'taiga' || b === 'mountain' || r > 0.3)) return r > 0.55 ? 'snow' : 'cloudy';
     if (b === 'desert') return 'clear';
@@ -56,8 +57,9 @@ export class Game {
     if (r < -0.85 && (this.hour < 9 || this.hour > 19)) return 'fog';
     return 'clear';
   }
-  get isNight() { return this.hour < 5 || this.hour >= 20; }
-  dateText() { return LANG === 'en' ? `${T(SEASON_TR[this.season])} ${this.dayOfSeason}, ${this.year}` : Tt('{p1}, {p2}. gün, {p3}', { p1: SEASON_TR[this.season], p2: this.dayOfSeason, p3: this.year }); }
+  get daylight() { return daylightAt(calendarDay(this)); }
+  get isNight() { const sun=this.daylight; return this.hour < sun.rise || this.hour >= sun.set; }
+  dateText() { return civilDate(calendarDay(this), LANG === 'en'); }
   age(h) { return ((h.alive === false ? h.deathDay ?? this.day : this.day) - h.birthDay) / DAYS_PER_YEAR; }
 
   // big: an important line that is also announced in the middle of the screen (see ui/ui.js announce)
@@ -256,11 +258,15 @@ export class Game {
       const sp = this.makeHero(rng.fork('S'), { culture: k.culture, female: !leaderFemale, age: clamp(la + rng.int(-8, 4), 20, 70), clan: id });
       leader.spouse = sp.id; sp.spouse = leader.id; c.members.push(sp.id);
       const nk = rng.int(0, 4);
+      // The younger parent also needs to have been an adult. Space births
+      // backwards from the eldest without changing the clan's RNG draw count.
+      let kidAge = Math.min(34, la - 20, this.age(sp) - 19);
       for (let i = 0; i < nk; i++) {
-        const ka = la - rng.int(19, 32) + 0; const kidAge = clamp(la - 20 - i * rng.int(1, 4), 0, 34);
+        const gap = Math.min(rng.int(1, 4), rng.int(1, 4));
         const kid = this.makeHero(rng.fork('K' + i), { culture: k.culture, female: rng.chance(0.5), age: kidAge, clan: id,
           father: leaderFemale ? sp.id : leader.id, mother: leaderFemale ? leader.id : sp.id });
         leader.children.push(kid.id); sp.children.push(kid.id); c.members.push(kid.id);
+        kidAge = Math.max(nk - i - 2, kidAge - gap);
       }
     }
     if (rng.chance(0.5)) {
